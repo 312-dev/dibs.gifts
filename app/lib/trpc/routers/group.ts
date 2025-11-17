@@ -3,7 +3,7 @@ import { router, protectedProcedure } from '../init';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
-import { Event } from '../../../entities/event/Event.entity';
+import { Event, EventMembershipMode } from '../../../entities/event/Event.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupInvite, InviteType } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
@@ -31,13 +31,16 @@ export const groupRouter = router({
         // Get member count
         const memberCount = await ctx.em.count(GroupMembership, { group: m.group });
 
-        // Get all events for this group
-        const allEvents = await ctx.em.find(Event, { group: m.group });
-        const eventCount = allEvents.length;
-
         // Get active events (isActive = true)
         const activeEvents = await ctx.em.find(Event, { group: m.group, isActive: true });
-        const activeListCount = activeEvents.length;
+        const activeEventCount = activeEvents.length;
+
+        // Get wishlists within active events
+        const activeEventIds = activeEvents.map(e => e.id);
+        const listCount = await ctx.em.count(Wishlist, {
+          event: { $in: activeEventIds },
+          type: WishlistType.EVENT
+        });
 
         return {
           group: m.group,
@@ -46,8 +49,8 @@ export const groupRouter = router({
           isSuperAdmin: m.group.superAdmin.id === user.id,
           stats: {
             memberCount,
-            eventCount,
-            activeListCount,
+            activeEventCount,
+            listCount,
           },
         };
       })
@@ -762,13 +765,14 @@ export const groupRouter = router({
       // Create GroupMembership (role: MEMBER)
       const membership = new GroupMembership(user, invite.group, GroupRole.MEMBER);
 
-      // Get all active events for this group
+      // Get all active events for this group with ALL_MEMBERS membership mode
       const activeEvents = await ctx.em.find(Event, {
         group: invite.group,
         isActive: true,
+        membershipMode: EventMembershipMode.ALL_MEMBERS,
       });
 
-      // Create or reactivate wishlists for all active events
+      // Create or reactivate wishlists for all active events with ALL_MEMBERS mode
       const wishlists: Wishlist[] = [];
       for (const event of activeEvents) {
         // Check if user already has a wishlist for this event (archived or active)
