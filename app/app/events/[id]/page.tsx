@@ -9,20 +9,21 @@ import {
   CardContent,
   Button,
   Input,
+  Textarea,
   Label,
   Avatar,
   AvatarStack,
   Empty,
   Skeleton,
 } from '@/shared/ui';
-import { Modal, Group as MantineGroup, Text } from '@mantine/core';
+import { Modal, Group as MantineGroup, Text, Select } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@mantine/notifications';
-import { ListChecks } from 'lucide-react';
+import { ListChecks, UserPlus, UserMinus } from 'lucide-react';
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -39,17 +40,27 @@ export default function EventDetailPage() {
     id: eventId,
     includeGroupMembers: true,
   });
-  const { data: wishlists, isLoading: wishlistsLoading } = trpc.wishlist.listByEvent.useQuery({
+  const { data: wishlists, isLoading: wishlistsLoading, refetch: refetchWishlists } = trpc.wishlist.listByEvent.useQuery({
     eventId,
   });
+  const { data: myMemberships } = trpc.group.list.useQuery();
   const updateEvent = trpc.event.update.useMutation();
   const deleteEvent = trpc.event.delete.useMutation();
+  const addUserWishlist = trpc.event.addUserWishlist.useMutation();
+  const removeUserWishlist = trpc.event.removeUserWishlist.useMutation();
 
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showManageWishlistsDialog, setShowManageWishlistsDialog] = useState(false);
   const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
   const [editStartDate, setEditStartDate] = useState('');
   const [editEndDate, setEditEndDate] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+
+  // Check if current user is admin
+  const currentMembership = event ? myMemberships?.find((m: any) => m.group.id === event.group.id) : null;
+  const isAdmin = currentMembership?.role === 'ADMIN';
 
   if (!session?.user) return null;
 
@@ -59,6 +70,7 @@ export default function EventDetailPage() {
       await updateEvent.mutateAsync({
         id: eventId,
         name: editName,
+        description: editDescription || undefined,
         startDate: new Date(editStartDate),
         endDate: editEndDate ? new Date(editEndDate) : undefined,
       });
@@ -91,9 +103,55 @@ export default function EventDetailPage() {
   const openEditDialog = () => {
     if (event) {
       setEditName(event.name);
+      setEditDescription(event.description || '');
       setEditStartDate(new Date(event.startDate).toISOString().split('T')[0]);
       setEditEndDate(event.endDate ? new Date(event.endDate).toISOString().split('T')[0] : '');
       setShowEditDialog(true);
+    }
+  };
+
+  const handleAddUserWishlist = async () => {
+    if (!selectedUserId) return;
+    try {
+      await addUserWishlist.mutateAsync({
+        eventId,
+        userId: selectedUserId,
+      });
+      notifications.show({
+        title: 'Success',
+        message: 'Wishlist added successfully!',
+        color: 'green',
+      });
+      setSelectedUserId(null);
+      refetchWishlists();
+    } catch (error: any) {
+      notifications.show({
+        title: 'Error',
+        message: error?.message || 'Failed to add wishlist',
+        color: 'red'
+      });
+    }
+  };
+
+  const handleRemoveUserWishlist = async (userId: string, userName: string) => {
+    if (!confirm(`Remove ${userName}'s wishlist from this event?`)) return;
+    try {
+      await removeUserWishlist.mutateAsync({
+        eventId,
+        userId,
+      });
+      notifications.show({
+        title: 'Success',
+        message: 'Wishlist removed successfully',
+        color: 'green',
+      });
+      refetchWishlists();
+    } catch (error: any) {
+      notifications.show({
+        title: 'Error',
+        message: error?.message || 'Failed to remove wishlist',
+        color: 'red'
+      });
     }
   };
 
@@ -159,6 +217,9 @@ export default function EventDetailPage() {
           <div className="mb-4 flex items-start justify-between">
             <div className="flex-1">
               <h1 className="mb-2 text-4xl font-bold">{event.name}</h1>
+              {event.description && (
+                <p className="text-foreground mb-2">{event.description}</p>
+              )}
               <p className="text-muted-foreground">
                 {new Date(event.startDate).toLocaleDateString()}
                 {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString()}`}
@@ -169,6 +230,12 @@ export default function EventDetailPage() {
                 <AvatarStack members={event.members} maxVisible={5} size="md" />
               )}
               <div className="flex gap-2">
+                {isAdmin && 'membershipMode' in event && event.membershipMode === 'SELECTED_USERS' && (
+                  <Button variant="outline" onClick={() => setShowManageWishlistsDialog(true)}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Manage Wishlists
+                  </Button>
+                )}
                 <Button variant="outline" onClick={openEditDialog}>
                   Edit Event
                 </Button>
@@ -300,6 +367,16 @@ export default function EventDetailPage() {
               />
             </div>
             <div>
+              <Label htmlFor="editEventDescription">Description (Optional)</Label>
+              <Textarea
+                id="editEventDescription"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder="Add details about the event..."
+                rows={3}
+              />
+            </div>
+            <div>
               <Label htmlFor="editStartDate">Start Date</Label>
               <Input
                 id="editStartDate"
@@ -346,6 +423,118 @@ export default function EventDetailPage() {
               Delete
             </Button>
           </MantineGroup>
+        </Modal>
+
+        {/* Manage Wishlists Modal (Selected Users Mode Only) */}
+        <Modal
+          opened={showManageWishlistsDialog}
+          onClose={() => {
+            setShowManageWishlistsDialog(false);
+            setSelectedUserId(null);
+          }}
+          title="Manage Event Wishlists"
+          size="lg"
+        >
+          <div className="space-y-6">
+            {/* Add User Section */}
+            <div className="space-y-3">
+              <Label>Add Member Wishlist</Label>
+              <p className="text-sm text-muted-foreground">
+                Select a group member to create a wishlist for this event
+              </p>
+              <div className="flex gap-2">
+                <Select
+                  placeholder="Select a member"
+                  value={selectedUserId}
+                  onChange={setSelectedUserId}
+                  data={
+                    event && 'members' in event && event.members
+                      ? event.members
+                          .filter((member: any) => {
+                            // Filter out members who already have wishlists
+                            return !wishlists?.some((w: any) => w.owner.id === member.id);
+                          })
+                          .map((member: any) => ({
+                            value: member.id,
+                            label: member.perGroupDisplayName || member.displayName,
+                          }))
+                      : []
+                  }
+                  className="flex-1"
+                  searchable
+                  clearable
+                />
+                <Button
+                  onClick={handleAddUserWishlist}
+                  disabled={!selectedUserId || addUserWishlist.isPending}
+                >
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Add
+                </Button>
+              </div>
+            </div>
+
+            {/* Current Wishlists Section */}
+            <div className="space-y-3 border-t border-border pt-4">
+              <Label>Current Wishlists ({wishlists?.length || 0})</Label>
+              <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+                {wishlists && wishlists.length > 0 ? (
+                  wishlists.map((wishlist: any) => (
+                    <div
+                      key={wishlist.id}
+                      className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Avatar
+                          src={wishlist.ownerEffectiveAvatarUrl}
+                          alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName}
+                          size={32}
+                          className="h-8 w-8"
+                        />
+                        <div>
+                          <p className="text-sm font-medium text-foreground">
+                            {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {wishlist.totalItems || 0} items
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          handleRemoveUserWishlist(
+                            wishlist.owner.id,
+                            wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName
+                          )
+                        }
+                        disabled={removeUserWishlist.isPending}
+                      >
+                        <UserMinus className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))
+                ) : (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No wishlists yet
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowManageWishlistsDialog(false);
+                  setSelectedUserId(null);
+                }}
+              >
+                Done
+              </Button>
+            </div>
+          </div>
         </Modal>
       </div>
     </AppLayout>

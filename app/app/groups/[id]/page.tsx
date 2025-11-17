@@ -14,13 +14,14 @@ import {
   Button,
   Modal,
   Input,
+  Textarea,
   Label,
   Empty,
   Skeleton,
   Avatar,
   Badge,
 } from '@/shared/ui';
-import { Tabs, Anchor } from '@mantine/core';
+import { Tabs, Anchor, Radio, Checkbox } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -74,8 +75,11 @@ export default function GroupDetailPage() {
   const [showCreateEventDialog, setShowCreateEventDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [newEventName, setNewEventName] = useState('');
+  const [newEventDescription, setNewEventDescription] = useState('');
   const [newEventStartDate, setNewEventStartDate] = useState<Date | undefined>(undefined);
   const [newEventEndDate, setNewEventEndDate] = useState<Date | undefined>(undefined);
+  const [eventMembershipMode, setEventMembershipMode] = useState<'ALL_MEMBERS' | 'SELECTED_USERS'>('ALL_MEMBERS');
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [showBannerSelector, setShowBannerSelector] = useState(false);
   const [showCustomUpload, setShowCustomUpload] = useState(false);
@@ -224,21 +228,31 @@ export default function GroupDetailPage() {
       await createEvent.mutateAsync({
         groupId,
         name: newEventName,
+        description: newEventDescription || undefined,
         startDate: newEventStartDate,
         endDate: newEventEndDate,
+        membershipMode: eventMembershipMode,
+        selectedUserIds: eventMembershipMode === 'SELECTED_USERS' ? selectedUserIds : undefined,
       });
       setShowCreateEventDialog(false);
       setNewEventName('');
+      setNewEventDescription('');
       setNewEventStartDate(undefined);
       setNewEventEndDate(undefined);
+      setEventMembershipMode('ALL_MEMBERS');
+      setSelectedUserIds([]);
       refetchEvents();
       notifications.show({
         title: 'Success',
         message: 'Event created successfully!',
         color: 'green',
       });
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create event', color: 'red' });
+    } catch (error: any) {
+      notifications.show({
+        title: 'Error',
+        message: error?.message || 'Failed to create event',
+        color: 'red'
+      });
     }
   };
 
@@ -486,9 +500,10 @@ export default function GroupDetailPage() {
                   className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                     activeTab === 'upcoming'
                       ? 'text-primary'
+                      : upcomingEvents.length === 0
+                      ? 'text-muted-foreground/50 cursor-not-allowed'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
-                  disabled={upcomingEvents.length === 0}
                 >
                   Upcoming
                   {upcomingEvents.length > 0 && (
@@ -508,9 +523,10 @@ export default function GroupDetailPage() {
                   className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                     activeTab === 'past'
                       ? 'text-primary'
+                      : pastEvents.length === 0
+                      ? 'text-muted-foreground/50 cursor-not-allowed'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
-                  disabled={pastEvents.length === 0}
                 >
                   Past
                   {pastEvents.length > 0 && (
@@ -564,7 +580,7 @@ export default function GroupDetailPage() {
                     const daysUntil = getDaysUntil(eventDate);
 
                     return (
-                      <Link key={event.id} href={`/groups/${groupId}/events/${event.id}`}>
+                      <Link key={event.id} href={`/events/${event.id}`}>
                         <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
                           {/* Header with accent background */}
                           <div className="bg-accent/10 border-b border-accent/30 px-6 py-4 space-y-0">
@@ -639,7 +655,7 @@ export default function GroupDetailPage() {
                     const year = eventDate.getFullYear().toString().slice(-2);
 
                     return (
-                      <Link key={event.id} href={`/groups/${groupId}/events/${event.id}`}>
+                      <Link key={event.id} href={`/events/${event.id}`}>
                         <Card className="p-0 overflow-hidden flex flex-col h-full bg-muted/20 border-muted/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
                           {/* Header with muted background */}
                           <div className="bg-muted/10 border-b border-muted/30 px-6 py-4 space-y-0">
@@ -775,8 +791,13 @@ export default function GroupDetailPage() {
           {/* Create Event Modal */}
           <Modal
             opened={showCreateEventDialog}
-            onClose={() => setShowCreateEventDialog(false)}
+            onClose={() => {
+              setShowCreateEventDialog(false);
+              setEventMembershipMode('ALL_MEMBERS');
+              setSelectedUserIds([]);
+            }}
             title="Create New Event"
+            size="lg"
           >
             <div className="space-y-4">
               <p className="mb-4 text-sm text-muted-foreground">
@@ -789,6 +810,16 @@ export default function GroupDetailPage() {
                   value={newEventName}
                   onChange={(e) => setNewEventName(e.target.value)}
                   placeholder="e.g., Christmas 2025"
+                />
+              </div>
+              <div>
+                <Label htmlFor="eventDescription">Description (Optional)</Label>
+                <Textarea
+                  id="eventDescription"
+                  value={newEventDescription}
+                  onChange={(e) => setNewEventDescription(e.target.value)}
+                  placeholder="Add details about the event..."
+                  rows={3}
                 />
               </div>
               <div>
@@ -807,8 +838,85 @@ export default function GroupDetailPage() {
                   placeholder="Select end date"
                 />
               </div>
+
+              <div className="space-y-3 pt-2">
+                <Label>Who should have a wishlist for this event?</Label>
+                <Radio.Group
+                  value={eventMembershipMode}
+                  onChange={(value) => setEventMembershipMode(value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
+                >
+                  <div className="space-y-2">
+                    <Radio
+                      value="ALL_MEMBERS"
+                      label="All group members (current and future)"
+                      description="New members who join later will automatically get a wishlist"
+                      classNames={{
+                        label: 'text-sm font-medium text-foreground',
+                        description: 'text-xs text-muted-foreground',
+                      }}
+                    />
+                    <Radio
+                      value="SELECTED_USERS"
+                      label="Selected members only"
+                      description="You choose which members get wishlists (can add/remove anytime)"
+                      classNames={{
+                        label: 'text-sm font-medium text-foreground',
+                        description: 'text-xs text-muted-foreground',
+                      }}
+                    />
+                  </div>
+                </Radio.Group>
+              </div>
+
+              {eventMembershipMode === 'SELECTED_USERS' && (
+                <div className="space-y-3 pt-2 border-t border-border">
+                  <Label>Select Members (Optional - can add later)</Label>
+                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-border p-3">
+                    {members && members.length > 0 ? (
+                      members.map((member: any) => (
+                        <Checkbox
+                          key={member.user.id}
+                          checked={selectedUserIds.includes(member.user.id)}
+                          onChange={(e) => {
+                            if (e.currentTarget.checked) {
+                              setSelectedUserIds([...selectedUserIds, member.user.id]);
+                            } else {
+                              setSelectedUserIds(selectedUserIds.filter(id => id !== member.user.id));
+                            }
+                          }}
+                          label={
+                            <div className="flex items-center gap-2">
+                              <Avatar
+                                src={member.user.avatarUrl}
+                                alt={member.user.displayName}
+                                size={24}
+                                className="h-6 w-6"
+                              />
+                              <span className="text-sm text-foreground">
+                                {member.user.displayName}
+                              </span>
+                            </div>
+                          }
+                        />
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No members available</p>
+                    )}
+                  </div>
+                  {selectedUserIds.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {selectedUserIds.length} member{selectedUserIds.length !== 1 ? 's' : ''} selected
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="mt-6 flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setShowCreateEventDialog(false)}>
+                <Button variant="outline" onClick={() => {
+                  setShowCreateEventDialog(false);
+                  setEventMembershipMode('ALL_MEMBERS');
+                  setSelectedUserIds([]);
+                }}>
                   Cancel
                 </Button>
                 <Button

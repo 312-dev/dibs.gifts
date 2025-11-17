@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
-import { Event } from '../../../entities/event/Event.entity';
+import { Event, EventMembershipMode } from '../../../entities/event/Event.entity';
 import { Group } from '../../../entities/group/Group.entity';
-import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
 import { Item } from '../../../entities/item/Item.entity';
+import { User } from '../../../entities/user/User.entity';
 import { TRPCError } from '@trpc/server';
 import { getAvatarUrl } from '../../utils/avatar';
 
@@ -119,30 +120,56 @@ export const eventRouter = router({
       z.object({
         groupId: z.string(),
         name: z.string(),
+        description: z.string().optional(),
         startDate: z.date(),
         endDate: z.date().optional(),
+        membershipMode: z.enum(['ALL_MEMBERS', 'SELECTED_USERS']),
+        selectedUserIds: z.array(z.string()).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const group = await ctx.em.findOne(Group, { id: input.groupId });
       if (!group) throw new TRPCError({ code: 'NOT_FOUND' });
 
+      // Verify user is group admin
+      const membership = await ctx.em.findOne(GroupMembership, {
+        group: { id: input.groupId },
+        user: { id: ctx.user.id },
+      });
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can create events' });
+      }
+
       const event = new Event(group, input.name, input.startDate);
+      if (input.description) event.description = input.description;
       if (input.endDate) event.endDate = input.endDate;
+      event.membershipMode = input.membershipMode as EventMembershipMode;
 
-      // Get all current group members
-      const memberships = await ctx.em.find(
-        GroupMembership,
-        { group: { id: input.groupId } },
-        { populate: ['user'] }
-      );
-
-      // Create an event-specific wishlist for each member
       const wishlists: Wishlist[] = [];
-      for (const membership of memberships) {
-        const wishlist = new Wishlist(membership.user, WishlistType.EVENT, input.name);
-        wishlist.event = event;
-        wishlists.push(wishlist);
+
+      if (input.membershipMode === 'ALL_MEMBERS') {
+        // Get all current group members
+        const memberships = await ctx.em.find(
+          GroupMembership,
+          { group: { id: input.groupId } },
+          { populate: ['user'] }
+        );
+
+        // Create an event-specific wishlist for each member
+        for (const membership of memberships) {
+          const wishlist = new Wishlist(membership.user, WishlistType.EVENT, input.name);
+          wishlist.event = event;
+          wishlists.push(wishlist);
+        }
+      } else if (input.membershipMode === 'SELECTED_USERS' && input.selectedUserIds) {
+        // Create wishlists only for selected users
+        const users = await ctx.em.find(User, { id: { $in: input.selectedUserIds } });
+
+        for (const user of users) {
+          const wishlist = new Wishlist(user, WishlistType.EVENT, input.name);
+          wishlist.event = event;
+          wishlists.push(wishlist);
+        }
       }
 
       await ctx.em.persistAndFlush([event, ...wishlists]);
@@ -154,6 +181,7 @@ export const eventRouter = router({
       z.object({
         id: z.string(),
         name: z.string().optional(),
+        description: z.string().optional(),
         startDate: z.date().optional(),
         endDate: z.date().optional(),
       })
@@ -163,6 +191,7 @@ export const eventRouter = router({
       if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
 
       if (input.name) event.name = input.name;
+      if (input.description !== undefined) event.description = input.description;
       if (input.startDate) event.startDate = input.startDate;
       if (input.endDate !== undefined) event.endDate = input.endDate;
 
@@ -180,6 +209,96 @@ export const eventRouter = router({
       event.isActive = false;
 
       await ctx.em.persistAndFlush(event);
+      return { success: true };
+    }),
+
+  addUserWishlist: protectedProcedure
+    .input(
+      z.object({
+        eventId: z.string(),
+        userId: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const event = await ctx.em.findOne(
+        Event,
+        { id: input.eventId, isActive: true },
+        { populate: ['group'] }
+      );
+      if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify user is group admin
+      const membership = await ctx.em.findOne(GroupMembership, {
+        group: { id: event.group.id },
+        user: { id: ctx.user.id },
+      });
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can manage event wishlists' });
+      }
+
+      // Verify target user is a member of the group
+      const targetMembership = await ctx.em.findOne(GroupMembership, {
+        group: { id: event.group.id },
+        user: { id: input.userId },
+      });
+      if (!targetMembership) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'User is not a member of this group' });
+      }
+
+      // Check if wishlist already exists for this user and event
+      const existingWishlist = await ctx.em.findOne(Wishlist, {
+        event: { id: input.eventId },
+        owner: { id: input.userId },
+      });
+      if (existingWishlist) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'User already has a wishlist for this event' });
+      }
+
+      // Create the wishlist
+      const user = await ctx.em.findOne(User, { id: input.userId });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+      wishlist.event = event;
+
+      await ctx.em.persistAndFlush(wishlist);
+      return wishlist;
+    }),
+
+  removeUserWishlist: protectedProcedure
+    .input(
+      z.object({
+        eventId: z.string(),
+        userId: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const event = await ctx.em.findOne(
+        Event,
+        { id: input.eventId, isActive: true },
+        { populate: ['group'] }
+      );
+      if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify user is group admin
+      const membership = await ctx.em.findOne(GroupMembership, {
+        group: { id: event.group.id },
+        user: { id: ctx.user.id },
+      });
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can manage event wishlists' });
+      }
+
+      // Find and delete the wishlist
+      const wishlist = await ctx.em.findOne(Wishlist, {
+        event: { id: input.eventId },
+        owner: { id: input.userId },
+      });
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      await ctx.em.removeAndFlush(wishlist);
       return { success: true };
     }),
 });

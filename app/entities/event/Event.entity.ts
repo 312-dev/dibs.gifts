@@ -1,6 +1,11 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
+
+export enum EventMembershipMode {
+  ALL_MEMBERS = 'ALL_MEMBERS',
+  SELECTED_USERS = 'SELECTED_USERS',
+}
 
 @Entity()
 export class Event {
@@ -12,6 +17,9 @@ export class Event {
 
   @Property()
   name!: string;
+
+  @Property({ nullable: true })
+  description?: string;
 
   @Property({ type: 'date' })
   startDate!: Date;
@@ -29,6 +37,9 @@ export class Event {
   bannerPosition?: {
     y: number; // Vertical offset percentage (0-100)
   };
+
+  @Enum(() => EventMembershipMode)
+  membershipMode: EventMembershipMode = EventMembershipMode.ALL_MEMBERS;
 
   @Property({ default: true })
   isActive: boolean = true;
