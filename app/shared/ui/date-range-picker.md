@@ -1,18 +1,20 @@
 # DateRangePicker Component
 
-A flexible date picker component with an optional checkbox to toggle between single date and date range selection modes.
+A flexible date picker component with a checkbox inside the popover to toggle between single date and date range selection modes.
 
 ## Features
 
 - ✅ Single date selection (default)
 - ✅ Date range selection (via checkbox toggle)
+- ✅ **Checkbox inside the date picker popover** (not outside)
 - ✅ Checkbox unchecked by default
 - ✅ Mantine-based (follows project standards)
 - ✅ Celebration palette styling
-- ✅ Clearable dates
+- ✅ Clearable dates with X icon
 - ✅ Disabled state support
 - ✅ Custom placeholders and labels
 - ✅ TypeScript support
+- ✅ Calendar icon indicator
 
 ## Installation
 
@@ -119,8 +121,11 @@ A demo page is available at `/demo/date-range-picker` to test the component with
 
 ## Implementation Details
 
-- Built with `@mantine/dates` DatePickerInput
+- Built with `@mantine/dates` DatePicker and Mantine Popover
 - Uses custom Checkbox component from `@/shared/ui`
+- Checkbox appears inside the popover, above the calendar
 - Automatically clears values when switching between modes
 - Follows celebration palette design system
 - Consistent styling with h-10 height and border-input border
+- Calendar icon on the left, clear (X) icon on the right when value exists
+- Single input field that handles both single and range dates
