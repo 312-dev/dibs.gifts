@@ -179,16 +179,16 @@ export default function GroupsPage() {
                         className="h-12 w-12 flex-shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="text-lg font-bold font-heading text-foreground truncate">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <h3 className="text-lg font-bold font-heading text-foreground break-words">
                             {group.name}
                           </h3>
                           <Badge variant={role === 'ADMIN' ? 'default' : 'secondary'} className="flex-shrink-0">
-                            {isSuperAdmin ? '👑 Super Admin' : role === 'ADMIN' ? '⚙️ Admin' : '👤 Member'}
+                            {isSuperAdmin ? '👑 SUPER ADMIN' : role === 'ADMIN' ? '⚙️ ADMIN' : '👤 MEMBER'}
                           </Badge>
                         </div>
                         {group.description && (
-                          <p className="text-sm text-muted-foreground truncate">
+                          <p className="text-sm text-muted-foreground line-clamp-2">
                             {group.description}
                           </p>
                         )}
@@ -198,30 +198,30 @@ export default function GroupsPage() {
                     {/* Stats */}
                     <div className="hidden md:flex items-center gap-6 flex-shrink-0">
                       <Tooltip label="Total members">
-                        <div className="flex items-center gap-2 text-sm">
-                          <Users className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <Users className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                           <span className="font-semibold text-foreground">{stats.memberCount}</span>
-                          <span className="text-muted-foreground">
+                          <span className="text-muted-foreground whitespace-nowrap">
                             {stats.memberCount === 1 ? 'member' : 'members'}
                           </span>
                         </div>
                       </Tooltip>
 
                       <Tooltip label="Total events">
-                        <div className="flex items-center gap-2 text-sm">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                           <span className="font-semibold text-foreground">{stats.eventCount}</span>
-                          <span className="text-muted-foreground">
+                          <span className="text-muted-foreground whitespace-nowrap">
                             {stats.eventCount === 1 ? 'event' : 'events'}
                           </span>
                         </div>
                       </Tooltip>
 
                       <Tooltip label="Active upcoming events">
-                        <div className="flex items-center gap-2 text-sm">
-                          <List className="h-4 w-4 text-accent" />
+                        <div className="flex items-center gap-1.5 text-sm">
+                          <List className="h-4 w-4 text-accent flex-shrink-0" />
                           <span className="font-semibold text-accent">{stats.activeListCount}</span>
-                          <span className="text-muted-foreground">active</span>
+                          <span className="text-muted-foreground whitespace-nowrap">active</span>
                         </div>
                       </Tooltip>
                     </div>

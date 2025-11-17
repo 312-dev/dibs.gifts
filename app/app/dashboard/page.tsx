@@ -30,11 +30,11 @@ export default async function DashboardPage() {
     <AppLayout user={session.user}>
       <PageContainer>
         {/* Greeting Header */}
-        <header className="mb-16">
-          <h1 className="mb-3 font-heading text-4xl font-black tracking-tight text-foreground">
+        <header className="mb-8">
+          <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
             Welcome back, {firstName}!
           </h1>
-          <p className="text-sm font-medium text-muted-foreground">{session.user?.email}</p>
+          <p className="text-lg text-muted-foreground">{session.user?.email}</p>
         </header>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
