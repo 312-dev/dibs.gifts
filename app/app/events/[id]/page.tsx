@@ -10,11 +10,12 @@ import {
   Button,
   Input,
   Label,
+  Avatar,
   AvatarStack,
   Empty,
   Skeleton,
 } from '@/shared/ui';
-import { Modal, Group as MantineGroup, Breadcrumbs, Anchor, Text } from '@mantine/core';
+import { Modal, Group as MantineGroup, Text } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
@@ -100,14 +101,6 @@ export default function EventDetailPage() {
     return (
       <AppLayout user={session.user}>
         <div className="mx-auto max-w-4xl">
-          {/* Breadcrumb skeleton */}
-          <div className="mb-4 flex items-center gap-2">
-            <Skeleton className="h-4 w-[60px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[80px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[120px]" />
-          </div>
           {/* Header skeleton */}
           <div className="mb-8">
             <div className="mb-4 flex items-start justify-between">
@@ -161,22 +154,6 @@ export default function EventDetailPage() {
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-4xl">
-        {/* Breadcrumbs */}
-        <Breadcrumbs className="mb-4">
-          <Anchor component={Link} href="/dashboard">
-            Home
-          </Anchor>
-          <Anchor component={Link} href="/groups">
-            Groups
-          </Anchor>
-          <Anchor component={Link} href={`/groups/${event.group.id}`}>
-            {event.group.name}
-          </Anchor>
-          <Text component="span" c="dimmed">
-            {event.name}
-          </Text>
-        </Breadcrumbs>
-
         {/* Event Header */}
         <div className="mb-8">
           <div className="mb-4 flex items-start justify-between">
@@ -223,23 +200,83 @@ export default function EventDetailPage() {
             </div>
           ) : wishlists && wishlists.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {wishlists.map((wishlist) => (
-                <Card key={wishlist.id}>
-                  <CardHeader>
-                    <CardTitle>
-                      {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
-                    </CardTitle>
-                    <CardDescription>{wishlist.name}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Link href={`/wishlists/${wishlist.id}`}>
-                      <Button className="w-full" variant="outline">
-                        View Wishlist
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
-              ))}
+              {wishlists.map((wishlist) => {
+                const totalItems = wishlist.totalItems || 0;
+                const claimedItems = wishlist.claimedItems || 0;
+                const remainingItems = wishlist.remainingItems || 0;
+                const claimedPercentage = totalItems > 0 ? Math.round((claimedItems / totalItems) * 100) : 0;
+
+                // Check if current user is the wishlist owner
+                const isOwner = session?.user?.email === wishlist.owner.email;
+
+                // For now, we'll show claimed counts to everyone.
+                // TODO: Add group setting to hide claimed counts from owners
+                const showClaimedCounts = true;
+
+                return (
+                  <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block">
+                    <Card className="p-6 hover:shadow-lg">
+                      <div className="flex flex-col items-center space-y-4">
+                        {/* Avatar */}
+                        <Avatar
+                          src={wishlist.ownerEffectiveAvatarUrl}
+                          alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
+                          className="h-16 w-16"
+                        >
+                          {(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
+                        </Avatar>
+
+                        {/* User Name */}
+                        <div className="text-center">
+                          <h3 className="font-heading text-lg font-semibold">
+                            {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
+                          </h3>
+                        </div>
+
+                        {/* Stats */}
+                        <div className="w-full space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Total Items:</span>
+                            <span className="font-semibold">{totalItems}</span>
+                          </div>
+
+                          {showClaimedCounts && !isOwner && (
+                            <>
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Claimed:</span>
+                                <span className="font-semibold text-success">{claimedItems}</span>
+                              </div>
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Remaining:</span>
+                                <span className="font-semibold text-primary">{remainingItems}</span>
+                              </div>
+
+                              {/* Progress Bar */}
+                              <div className="pt-2">
+                                <div className="mb-1 flex justify-between text-xs">
+                                  <span className="text-muted-foreground">Progress</span>
+                                  <span className="font-semibold">{claimedPercentage}%</span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-success to-accent transition-all duration-300"
+                                    style={{ width: `${claimedPercentage}%` }}
+                                  />
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* View Button */}
+                        <Button className="w-full" variant="outline">
+                          View Wishlist
+                        </Button>
+                      </div>
+                    </Card>
+                  </Link>
+                );
+              })}
             </div>
           ) : (
             <Empty

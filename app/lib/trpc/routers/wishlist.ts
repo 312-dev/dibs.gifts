@@ -4,6 +4,7 @@ import {
   Wishlist,
   WishlistType,
   WishlistVisibility,
+  WishlistStatus,
 } from '../../../entities/wishlist/Wishlist.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Item } from '../../../entities/item/Item.entity';
@@ -117,8 +118,8 @@ export const wishlistRouter = router({
         { populate: ['owner', 'event', 'event.group'] }
       );
 
-      // Add effective display for each wishlist owner
-      const wishlistsWithDisplay = await Promise.all(
+      // Add effective display and stats for each wishlist owner
+      const wishlistsWithStats = await Promise.all(
         wishlists.map(async (wishlist) => {
           // Get membership for per-group display name/avatar
           let ownerMembership: GroupMembership | null = null;
@@ -131,15 +132,24 @@ export const wishlistRouter = router({
 
           const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
 
+          // Get item counts
+          const totalItems = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
+          const claimedItems = await ctx.em.count(Dib, {
+            item: { wishlist: { id: wishlist.id } }
+          });
+
           return {
             ...wishlist,
             ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
             ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+            totalItems,
+            claimedItems,
+            remainingItems: totalItems - claimedItems,
           };
         })
       );
 
-      return wishlistsWithDisplay;
+      return wishlistsWithStats;
     }),
 
   create: protectedProcedure
