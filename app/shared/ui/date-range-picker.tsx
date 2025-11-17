@@ -85,7 +85,11 @@ export function DateRangePicker({
         if (start && end) {
           return `${format(start, valueFormat)} - ${format(end, valueFormat)}`;
         } else if (start) {
+          // Show single date when only start is selected in range mode
           return format(start, valueFormat);
+        } else if (end) {
+          // Show single date when only end is selected (edge case)
+          return format(end, valueFormat);
         }
         return '';
       } else {
@@ -112,6 +116,7 @@ export function DateRangePicker({
           className={cn(className)}
           classNames={{
             input: 'h-10 cursor-pointer border-input bg-background rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            section: 'flex items-center justify-center',
           }}
           leftSection={<Calendar className="h-4 w-4 text-muted-foreground" />}
           rightSection={
@@ -122,7 +127,7 @@ export function DateRangePicker({
                   e.stopPropagation();
                   handleClear();
                 }}
-                className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
               </ActionIcon>
