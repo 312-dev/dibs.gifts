@@ -31,3 +31,4 @@ export { SaveIndicator } from './save-indicator';
 export { FloatingSaveIndicator } from './floating-save-indicator';
 export { Empty, type EmptyProps } from './empty';
 export { Skeleton } from './skeleton';
+export { DateRangePicker, type DateRangePickerProps } from './date-range-picker';

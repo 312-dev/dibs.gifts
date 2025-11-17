@@ -364,7 +364,7 @@ export default function AccountPage() {
                 <DateInput
                   id="birthDate"
                   value={birthDate}
-                  onChange={setBirthDate}
+                  onChange={(value) => setBirthDate(value as Date | null)}
                   placeholder="Pick a date"
                   valueFormat="MMMM D, YYYY"
                   clearable
