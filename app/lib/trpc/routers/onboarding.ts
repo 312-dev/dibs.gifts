@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { router, protectedProcedure } from '../init';
+import { User } from '../../../entities/user/User.entity';
+import { encryptAddress } from '../../utils/encryption';
+import { TRPCError } from '@trpc/server';
+
+const onboardingDataSchema = z.object({
+  displayName: z.string().min(1, 'Display name is required'),
+  birthDate: z.string().min(1, 'Birth date is required'),
+  profileColor: z.string().optional(),
+  customAvatarUrl: z.string().optional(),
+  giftPreferences: z.string().optional(),
+  allowOfflistIdeas: z.boolean().default(true),
+  shippingAddress: z.object({
+    street: z.string().min(1, 'Street is required'),
+    city: z.string().min(1, 'City is required'),
+    state: z.string().min(1, 'State is required'),
+    zipCode: z.string().min(1, 'Zip code is required'),
+    country: z.string().min(1, 'Country is required'),
+  }),
+});
+
+export const onboardingRouter = router({
+  completeOnboarding: protectedProcedure
+    .input(onboardingDataSchema)
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+      }
+
+      // Update user profile
+      user.displayName = input.displayName;
+      user.birthDate = new Date(input.birthDate);
+      user.shippingAddress = encryptAddress(input.shippingAddress);
+      user.hasCompletedOnboarding = true;
+
+      if (input.profileColor) user.profileColor = input.profileColor;
+      if (input.customAvatarUrl) user.customAvatarUrl = input.customAvatarUrl;
+      if (input.giftPreferences) user.giftPreferences = input.giftPreferences;
+      user.allowOfflistIdeas = input.allowOfflistIdeas;
+
+      await ctx.em.persistAndFlush(user);
+      return { success: true, user };
+    }),
+
+  checkOnboardingStatus: protectedProcedure.query(async ({ ctx }) => {
+    if (!ctx.user?.email) {
+      throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Not authenticated' });
+    }
+
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      // User doesn't exist in MikroORM yet, so they haven't completed onboarding
+      return {
+        hasCompletedOnboarding: false,
+        email: ctx.user.email,
+        displayName: ctx.user.name || ctx.user.email.split('@')[0],
+        birthDate: null,
+        hasShippingAddress: false,
+      };
+    }
+
+    return {
+      hasCompletedOnboarding: user.hasCompletedOnboarding,
+      email: user.email,
+      displayName: user.displayName,
+      birthDate: user.birthDate,
+      hasShippingAddress: !!user.shippingAddress?.encrypted,
+    };
+  }),
+});

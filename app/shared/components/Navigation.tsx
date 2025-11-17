@@ -1,0 +1,181 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { signOut } from 'next-auth/react';
+import { Button } from '@/shared/ui';
+import { ActionIcon } from '@mantine/core';
+import { cn } from '@/lib/utils';
+import { Bell, LogOut, User } from 'lucide-react';
+import { trpc } from '@/lib/trpc/client';
+
+interface NavigationProps {
+  user: {
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+  };
+}
+
+export const Navigation = React.memo(function Navigation({ user }: NavigationProps) {
+  const pathname = usePathname();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+
+  const navItems = [
+    { href: '/dashboard', label: 'Dashboard' },
+    { href: '/wishlists', label: 'Wishlists' },
+    { href: '/groups', label: 'Groups' },
+    { href: '/account', label: 'Profile' },
+  ];
+
+  return (
+    <nav className="bg-card sticky top-0 z-40 border-b shadow-sm">
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
+          <div className="flex items-center gap-8">
+            <Link
+              href="/dashboard"
+              className="transition-colors hover:opacity-80"
+            >
+              <span className="text-2xl font-black">
+                <span className="text-primary">dib</span>
+                <span className="text-foreground">.</span>
+                <span className="text-accent">gifts</span>
+              </span>
+            </Link>
+            <div className="hidden gap-8 md:flex">
+              {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    'text-sm font-bold transition-colors relative group font-sans',
+                    pathname === item.href
+                      ? 'text-primary'
+                      : 'dark:text-white/70 dark:hover:text-white'
+                  )}
+                  style={{
+                    color: pathname === item.href ? undefined : 'var(--card-foreground)',
+                  }}
+                >
+                  {item.label}
+                  <span
+                    className={cn(
+                      'absolute bottom-0 left-0 h-0.5 bg-primary transition-all duration-300',
+                      pathname === item.href
+                        ? 'w-full'
+                        : 'w-0 group-hover:w-full'
+                    )}
+                    style={{
+                      animation: pathname === item.href ? 'underline-draw 0.3s ease-out forwards' : 'none'
+                    }}
+                  />
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Notifications dropdown */}
+            <div className="relative">
+              <ActionIcon
+                onClick={() => setNotificationsOpen(!notificationsOpen)}
+                variant="subtle"
+                radius="xl"
+                size="lg"
+                className={cn('relative transition-colors text-muted-foreground hover:text-foreground', notificationsOpen && 'text-foreground')}
+              >
+                <Bell className="h-5 w-5" />
+                {/* Notification badge */}
+                <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+              </ActionIcon>
+
+              {notificationsOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setNotificationsOpen(false)} />
+                  <div className="bg-card absolute right-0 z-50 mt-2 w-80 rounded-lg border shadow-lg">
+                    <div className="border-b p-4">
+                      <h3 className="text-lg font-semibold">Notifications</h3>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto">
+                      <div className="text-muted-foreground p-8 text-center">
+                        <Bell className="mx-auto mb-3 h-12 w-12 opacity-50" />
+                        <p>No new notifications</p>
+                      </div>
+                    </div>
+                    <div className="bg-muted/30 border-t p-3">
+                      <Link
+                        href="/notifications"
+                        className="text-primary block text-center text-sm font-medium hover:underline"
+                        onClick={() => setNotificationsOpen(false)}
+                      >
+                        View all notifications
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <ActionIcon
+              onClick={() => signOut({ callbackUrl: '/auth/signin' })}
+              variant="subtle"
+              radius="xl"
+              size="lg"
+              className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors"
+              title="Sign Out"
+            >
+              <LogOut className="h-5 w-5" />
+            </ActionIcon>
+
+            <Link href="/account">
+              <ActionIcon
+                variant="subtle"
+                radius="xl"
+                size="lg"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                title="Profile"
+              >
+                <User className="h-5 w-5" />
+              </ActionIcon>
+            </Link>
+          </div>
+        </div>
+
+        {/* Mobile navigation */}
+        <div className="flex gap-6 overflow-x-auto pb-3 md:hidden">
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                'text-sm font-bold transition-colors relative group whitespace-nowrap font-sans',
+                pathname === item.href
+                  ? 'text-primary'
+                  : 'dark:text-white/70 dark:hover:text-white'
+              )}
+              style={{
+                color: pathname === item.href ? undefined : 'var(--card-foreground)',
+              }}
+            >
+              {item.label}
+              <span
+                className={cn(
+                  'absolute bottom-0 left-0 h-0.5 bg-primary transition-all duration-300',
+                  pathname === item.href
+                    ? 'w-full'
+                    : 'w-0 group-hover:w-full'
+                )}
+                style={{
+                  animation: pathname === item.href ? 'underline-draw 0.3s ease-out forwards' : 'none'
+                }}
+              />
+            </Link>
+          ))}
+        </div>
+      </div>
+    </nav>
+  );
+});

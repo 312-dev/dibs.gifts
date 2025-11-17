@@ -1,0 +1,75 @@
+import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { randomUUID } from 'crypto';
+import { User } from '../user/User.entity';
+
+export enum NotificationType {
+  GROUP_INVITE = 'GROUP_INVITE',
+  MAGIC_LINK = 'MAGIC_LINK',
+  GROUP_DISBANDED = 'GROUP_DISBANDED',
+  OFFLIST_IDEA_ADDED = 'OFFLIST_IDEA_ADDED',
+  ITEM_COMMENT = 'ITEM_COMMENT',
+  EVENT_STARTING = 'EVENT_STARTING',
+  SUPER_ADMIN_ASSIGNED = 'SUPER_ADMIN_ASSIGNED',
+  GROUP_DIB_FILLED = 'GROUP_DIB_FILLED',
+  NEW_MEMBER_JOINED = 'NEW_MEMBER_JOINED',
+  ITEM_CLAIMED = 'ITEM_CLAIMED',
+}
+
+export enum NotificationPriority {
+  LOW = 'LOW',
+  MEDIUM = 'MEDIUM',
+  HIGH = 'HIGH',
+}
+
+@Entity()
+export class Notification {
+  @PrimaryKey({ type: 'uuid' })
+  id: string = randomUUID();
+
+  @ManyToOne(() => User)
+  user!: User;
+
+  @Enum(() => NotificationType)
+  type!: NotificationType;
+
+  @Enum(() => NotificationPriority)
+  priority: NotificationPriority = NotificationPriority.MEDIUM;
+
+  @Property()
+  title!: string;
+
+  @Property({ type: 'text' })
+  message!: string;
+
+  @Property({ type: 'jsonb', nullable: true })
+  metadata?: Record<string, unknown>;
+
+  @Property({ default: false })
+  isRead: boolean = false;
+
+  @Property({ default: false })
+  emailSent: boolean = false;
+
+  @Property({ default: false })
+  pushSent: boolean = false;
+
+  @Property({ onCreate: () => new Date() })
+  createdAt: Date = new Date();
+
+  @Property({ nullable: true, type: 'timestamp' })
+  readAt?: Date;
+
+  constructor(
+    user: User,
+    type: NotificationType,
+    title: string,
+    message: string,
+    priority: NotificationPriority = NotificationPriority.MEDIUM
+  ) {
+    this.user = user;
+    this.type = type;
+    this.title = title;
+    this.message = message;
+    this.priority = priority;
+  }
+}

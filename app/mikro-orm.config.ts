@@ -1,0 +1,41 @@
+import { defineConfig } from '@mikro-orm/core';
+import { PostgreSqlDriver } from '@mikro-orm/postgresql';
+import { Migrator } from '@mikro-orm/migrations';
+import { User } from './entities/user/User.entity';
+import { Group } from './entities/group/Group.entity';
+import { GroupMembership } from './entities/group/GroupMembership.entity';
+import { GroupInvite } from './entities/group_invite/GroupInvite.entity';
+import { GroupBlock } from './entities/group_block/GroupBlock.entity';
+import { Event } from './entities/event/Event.entity';
+import { Wishlist } from './entities/wishlist/Wishlist.entity';
+import { Item } from './entities/item/Item.entity';
+import { Dib } from './entities/dib/Dib.entity';
+import { Comment } from './entities/comment/Comment.entity';
+import { Reaction } from './entities/reaction/Reaction.entity';
+import { Notification } from './entities/notification/Notification.entity';
+
+export default defineConfig({
+  driver: PostgreSqlDriver,
+  clientUrl: process.env.DATABASE_URL,
+  entities: [
+    User,
+    Group,
+    GroupMembership,
+    GroupInvite,
+    GroupBlock,
+    Event,
+    Wishlist,
+    Item,
+    Dib,
+    Comment,
+    Reaction,
+    Notification,
+  ],
+  migrations: {
+    path: './migrations',
+    glob: '!(*.d).{js,ts}',
+  },
+  extensions: [Migrator],
+  debug: process.env.NODE_ENV === 'development',
+  allowGlobalContext: true,
+});

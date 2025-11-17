@@ -1,0 +1,267 @@
+@import 'tailwindcss';
+@import '@mantine/core/styles.css';
+@import '@mantine/dates/styles.css';
+@import '@mantine/notifications/styles.css';
+
+:root {
+  /* Cool Blue Light Mode - High Contrast, Vibrant */
+  --background: oklch(0.96 0.008 250);
+  --background-solid: oklch(0.96 0.008 250);
+  --foreground: oklch(0.15 0.08 260);
+  --card: oklch(0.99 0 0);
+  --card-foreground: oklch(0.15 0.08 260);
+  --popover: oklch(0.99 0 0);
+  --popover-foreground: oklch(0.15 0.08 260);
+  /* Vibrant warm coral */
+  --primary: oklch(0.58 0.19 15);
+  --primary-foreground: oklch(0.99 0 0);
+  /* Rich purple */
+  --secondary: oklch(0.61 0.15 280);
+  --secondary-foreground: oklch(0.99 0 0);
+  --muted: oklch(0.87 0.02 250);
+  --muted-foreground: oklch(0.42 0.05 250);
+  /* Vibrant blue (instead of green) */
+  --accent: oklch(0.63 0.15 260);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.88 0.01 250);
+  --input: oklch(0.88 0.01 250);
+  --ring: oklch(0.60 0.17 15);
+  --radius: 1rem;
+  /* Vibrant colors for charts */
+  --chart-1: oklch(0.60 0.17 15);
+  --chart-2: oklch(0.63 0.13 280);
+  --chart-3: oklch(0.65 0.13 260);
+  --chart-4: oklch(0.66 0.14 50);
+  --chart-5: oklch(0.62 0.13 200);
+  --overlay: oklch(0.2 0.02 30);
+
+  /* Semantic colors for consistent theming */
+  --success: oklch(0.66 0.13 150);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.68 0.14 60);
+  --warning-foreground: oklch(0.22 0.03 30);
+  --danger: var(--destructive);
+  --info: oklch(0.63 0.13 280);
+  --info-foreground: oklch(0.99 0 0);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-overlay: var(--overlay);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+}
+
+.dark {
+  /* Deep blue background */
+  --background: oklch(0.2 0.03 260);
+  --background-solid: oklch(0.2 0.03 260);
+  --foreground: oklch(0.97 0.01 70);
+  --card: oklch(0.28 0.03 260);
+  --card-foreground: oklch(0.97 0.01 70);
+  --popover: oklch(0.28 0.03 260);
+  --popover-foreground: oklch(0.97 0.01 70);
+  /* Vibrant hot pink for dark mode */
+  --primary: oklch(0.76 0.15 350);
+  --primary-foreground: oklch(0.2 0.03 260);
+  /* Deep vibrant blue for dark mode */
+  --secondary: oklch(0.68 0.14 250);
+  --secondary-foreground: oklch(0.2 0.03 260);
+  --muted: oklch(0.35 0.02 260);
+  --muted-foreground: oklch(0.72 0.01 70);
+  /* Bright cyan for dark mode */
+  --accent: oklch(0.75 0.12 190);
+  --accent-foreground: oklch(0.2 0.03 260);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.93 0.01 70);
+  --border: oklch(0.38 0.02 260);
+  --input: oklch(0.38 0.02 260);
+  --ring: oklch(0.76 0.15 350);
+  --chart-1: oklch(0.76 0.15 350);
+  --chart-2: oklch(0.68 0.14 250);
+  --chart-3: oklch(0.75 0.12 190);
+  --chart-4: oklch(0.74 0.1 40);
+  --chart-5: oklch(0.73 0.12 200);
+  --overlay: oklch(0.1 0.02 260);
+  --info-foreground: oklch(0.93 0.01 70);
+  --success: oklch(0.73 0.12 150);
+  --success-foreground: oklch(0.2 0.03 260);
+}
+
+/* Mantine CSS variable overrides to use our custom colors and fonts */
+:root {
+  /* Mantine uses these CSS variables for its components */
+  --mantine-color-body: var(--background);
+  --mantine-color-text: var(--foreground);
+  --mantine-color-dimmed: var(--muted-foreground);
+  --mantine-color-placeholder: var(--muted-foreground);
+  --mantine-color-default-border: var(--border);
+  --mantine-font-family: var(--font-nunito), sans-serif;
+  --mantine-font-family-heading: var(--font-poppins), sans-serif;
+}
+
+.dark {
+  --mantine-color-body: var(--background);
+  --mantine-color-text: var(--foreground);
+  --mantine-color-dimmed: var(--muted-foreground);
+  --mantine-color-placeholder: var(--muted-foreground);
+  --mantine-color-default-border: var(--border);
+  --mantine-font-family: var(--font-nunito), sans-serif;
+  --mantine-font-family-heading: var(--font-poppins), sans-serif;
+}
+
+* {
+  border-color: var(--border);
+  outline-color: oklch(from var(--ring) l c h / 0.5);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-nunito), sans-serif;
+  font-size: 1.25rem; /* 20px - larger for accessibility */
+  line-height: 1.6;
+}
+
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: var(--font-poppins), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+
+p {
+  line-height: 1.6;
+}
+
+/* Mantine overrides for typography */
+.mantine-Card-root {
+  font-family: var(--font-nunito), sans-serif;
+  box-shadow: none !important;
+  transition: transform 0.2s ease-out;
+}
+
+.mantine-Card-root:hover {
+  transform: translateY(-2px);
+}
+
+.mantine-Button-root {
+  font-family: var(--font-poppins), sans-serif;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+/* Navigation shadow cohesion */
+nav {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Notification dropdown shadow */
+.bg-card {
+  box-shadow: none;
+}
+
+.bg-card[data-floating-ui-portal] {
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.12),
+    0 2px 4px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Subtle animations for soft playful feel */
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes card-lift {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-4px);
+  }
+}
+
+.card-twist-hover:hover {
+  animation: card-lift 0.2s ease-out forwards;
+}
+
+/* Button Effects */
+
+@keyframes underline-draw {
+  0% {
+    width: 0;
+    left: 0;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+/* Button Base Styling - 3D Cartoony (scoped to app buttons) */
+.dib-button {
+  position: relative;
+  transition: all 0.15s ease-out;
+  font-weight: 600;
+  font-size: 1.125rem;
+  letter-spacing: 0.5px;
+  transform: translateY(-4px);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.dib-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+.dib-button:active {
+  transform: translateY(0);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0.2);
+}

@@ -1,0 +1,397 @@
+'use client';
+
+import { AppLayout } from '@/shared/components/AppLayout';
+import { PageHeader } from '@/shared/components/PageHeader';
+import { PageContainer } from '@/shared/components/PageContainer';
+import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  Button,
+  Input,
+  Label,
+  Badge,
+  Skeleton,
+  Avatar,
+  Select,
+} from '@/shared/ui';
+import { Modal, Stack, Group, Text as MantineText } from '@mantine/core';
+import { trpc } from '@/lib/trpc/client';
+import { useSession } from 'next-auth/react';
+import { redirect } from 'next/navigation';
+import { useState } from 'react';
+import Link from 'next/link';
+import { notifications } from '@mantine/notifications';
+import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper } from 'lucide-react';
+
+function getDaysUntil(date: Date): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const targetDate = new Date(date);
+  targetDate.setHours(0, 0, 0, 0);
+  const diffTime = targetDate.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+}
+
+export default function WishlistsPage() {
+  const { data: session } = useSession({
+    required: true,
+    onUnauthenticated() {
+      redirect('/auth/signin');
+    },
+  });
+
+  const { data: wishlists, isLoading, refetch } = trpc.wishlist.listByUser.useQuery({});
+  const createWishlist = trpc.wishlist.create.useMutation();
+
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [newWishlistName, setNewWishlistName] = useState('');
+  const [newWishlistType, setNewWishlistType] = useState<'BIRTHDAY' | 'CUSTOM' | 'EVENT'>('CUSTOM');
+  const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
+
+  if (!session?.user) return null;
+
+  const handleCreateWishlist = async () => {
+    try {
+      await createWishlist.mutateAsync({
+        name: newWishlistName,
+        type: newWishlistType,
+      });
+      setShowCreateDialog(false);
+      setNewWishlistName('');
+      setNewWishlistType('CUSTOM');
+      refetch();
+      notifications.show({
+        title: 'Success',
+        message: 'Wishlist created successfully!',
+        color: 'green',
+      });
+    } catch {
+      notifications.show({ title: 'Error', message: 'Failed to create wishlist', color: 'red' });
+    }
+  };
+
+  const getWishlistTypeBadge = (type: string) => {
+    switch (type) {
+      case 'BIRTHDAY':
+        return <Badge variant="default">🎂 Birthday</Badge>;
+      case 'EVENT':
+        return <Badge className="bg-accent/15 text-accent border-accent/30">🎉 Event</Badge>;
+      case 'CUSTOM':
+        return <Badge variant="secondary">Custom</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  // Filter wishlists into upcoming and past
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const upcomingWishlists = wishlists?.filter((wishlist) => {
+    const event = wishlist.event as { startDate: Date } | undefined;
+    if (!event?.startDate) return true; // Non-event wishlists always show in upcoming
+
+    const eventDate = new Date(event.startDate);
+    eventDate.setHours(0, 0, 0, 0);
+
+    // For birthday wishlists, check if it's been more than 7 days since the birthday
+    if (wishlist.type === 'BIRTHDAY') {
+      const daysSinceBirthday = Math.floor((today.getTime() - eventDate.getTime()) / (1000 * 60 * 60 * 24));
+      // If more than 7 days have passed, it moves back to upcoming (for next year)
+      if (daysSinceBirthday > 7) return true;
+      // Otherwise, show in the appropriate tab based on the date
+      return eventDate >= today;
+    }
+
+    // For non-birthday events, just check if the date is in the future
+    return eventDate >= today;
+  }) || [];
+
+  const pastWishlists = wishlists?.filter((wishlist) => {
+    const event = wishlist.event as { startDate: Date } | undefined;
+    if (!event?.startDate) return false; // Non-event wishlists don't show in past
+
+    const eventDate = new Date(event.startDate);
+    eventDate.setHours(0, 0, 0, 0);
+
+    // Birthday wishlists only show in past for 7 days after the birthday
+    if (wishlist.type === 'BIRTHDAY') {
+      const daysSinceBirthday = Math.floor((today.getTime() - eventDate.getTime()) / (1000 * 60 * 60 * 24));
+      return daysSinceBirthday >= 0 && daysSinceBirthday <= 7;
+    }
+
+    // For non-birthday events, show in past if the date has passed
+    return eventDate < today;
+  }) || [];
+
+  // Determine which tab to show by default
+  const shouldShowPastByDefault = upcomingWishlists.length === 0 && pastWishlists.length > 0;
+  const currentTab = shouldShowPastByDefault ? 'past' : activeTab;
+  const displayedWishlists = currentTab === 'upcoming' ? upcomingWishlists : pastWishlists;
+
+  return (
+    <AppLayout user={session.user}>
+      <PageContainer>
+        <PageHeader
+          title="My Wishlists"
+          description="Create and manage your wishlists"
+          action={<Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>}
+          breadcrumbs={[
+            { label: 'Home', href: '/dashboard' },
+            { label: 'Wishlists' },
+          ]}
+        />
+
+        {/* Tabs for Upcoming vs Past */}
+        {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
+          <div className="mb-6 flex gap-2 border-b border-border">
+            <button
+              onClick={() => setActiveTab('upcoming')}
+              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                currentTab === 'upcoming'
+                  ? 'text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+              disabled={upcomingWishlists.length === 0}
+            >
+              Upcoming
+              {upcomingWishlists.length > 0 && (
+                <Badge className="ml-2 bg-primary/15 text-primary border-primary/30">
+                  {upcomingWishlists.length}
+                </Badge>
+              )}
+              {currentTab === 'upcoming' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('past')}
+              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                currentTab === 'past'
+                  ? 'text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+              disabled={pastWishlists.length === 0}
+            >
+              Past
+              {pastWishlists.length > 0 && (
+                <Badge className="ml-2 bg-muted text-muted-foreground border-border">
+                  {pastWishlists.length}
+                </Badge>
+              )}
+              {currentTab === 'past' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+              )}
+            </button>
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="space-y-4">
+            {[...Array(3)].map((_, i) => (
+              <Card key={i}>
+                <CardHeader>
+                  <div className="mb-2 flex items-start justify-between">
+                    <Skeleton className="h-6 w-[180px]" />
+                    <Skeleton className="h-5 w-[70px]" />
+                  </div>
+                  <Skeleton className="h-4 w-[140px]" />
+                </CardHeader>
+                <CardContent>
+                  <Skeleton className="h-10 w-full" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : wishlists && wishlists.length > 0 ? (
+          displayedWishlists.length > 0 ? (
+          <div className="space-y-4">
+            {displayedWishlists.map((wishlist) => {
+              const group = (wishlist.event as { group?: { id: string; name: string; avatarUrl?: string } })?.group;
+              const event = wishlist.event as { id: string; name: string; startDate: Date } | undefined;
+              const owner = wishlist.owner as { name?: string; displayName?: string; avatarUrl?: string; birthDate?: Date };
+              // Use the effective avatar URL from the API response
+              const effectiveAvatarUrl = (wishlist as any).ownerEffectiveAvatarUrl;
+              const effectiveDisplayName = (wishlist as any).ownerEffectiveDisplayName;
+              const avatarSrc = group?.avatarUrl || effectiveAvatarUrl;
+              const avatarAlt = group?.name || effectiveDisplayName || owner?.displayName || owner?.name || 'User';
+              const avatarFallback = avatarAlt.charAt(0).toUpperCase();
+              const itemCount = (wishlist as any).itemCount || 0;
+
+              // Calendar badge data for event wishlists and birthday wishlists
+              let calendarData = null;
+              let eventDateToUse = null;
+
+              if (event?.startDate) {
+                // For EVENT wishlists, use the event's start date
+                eventDateToUse = new Date(event.startDate);
+              } else if (wishlist.type === 'BIRTHDAY' && owner?.birthDate) {
+                // For BIRTHDAY wishlists, calculate next occurrence of birthday
+                const birthDate = new Date(owner.birthDate);
+                const todayForCalc = new Date();
+                todayForCalc.setHours(0, 0, 0, 0);
+
+                // Get this year's birthday
+                const thisYearBirthday = new Date(todayForCalc.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+                thisYearBirthday.setHours(0, 0, 0, 0);
+
+                // If this year's birthday has passed (more than 7 days ago), use next year
+                const daysSince = Math.floor((todayForCalc.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+                if (daysSince > 7) {
+                  eventDateToUse = new Date(todayForCalc.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+                } else {
+                  eventDateToUse = thisYearBirthday;
+                }
+              }
+
+              if (eventDateToUse) {
+                const daysUntil = getDaysUntil(eventDateToUse);
+                const month = eventDateToUse.toLocaleDateString('en-US', { month: 'short' });
+                const day = eventDateToUse.getDate();
+                const year = eventDateToUse.getFullYear().toString().slice(-2);
+                calendarData = { month, day, year, daysUntil };
+              }
+
+              const typeConfig = {
+                BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: '🎂' },
+                EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: '🎉' },
+                CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: '📝' },
+              };
+
+              const config = typeConfig[wishlist.type as keyof typeof typeConfig];
+
+              return (
+                <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block">
+                  <Card className="p-0 overflow-hidden flex flex-col md:flex-row hover:shadow-xl transition-all duration-300 cursor-pointer">
+                    {/* Left section - Calendar and Title */}
+                    <div className={`${config.bg} border-b md:border-b-0 md:border-r ${config.border} px-6 py-4 flex items-center gap-4 md:min-w-[280px]`}>
+                      {calendarData && (
+                        <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                          <div className={`text-3xl font-black leading-none ${config.text}`}>
+                            {calendarData.day}
+                          </div>
+                          <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                            {calendarData.month} '{calendarData.year}
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-2xl">{config.icon}</span>
+                          <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
+                            {wishlist.event ? wishlist.event.name : wishlist.name}
+                          </h3>
+                        </div>
+                        {eventDateToUse && (
+                          <AnimatedCountdown
+                            targetDate={eventDateToUse}
+                            className={`text-xs font-semibold ${config.text}`}
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Middle section - Owner/Group info */}
+                    <div className="flex-1 px-6 py-4 flex items-center gap-3">
+                      <Avatar
+                        src={avatarSrc}
+                        alt={avatarAlt}
+                        fallback={avatarFallback}
+                        className="h-10 w-10 flex-shrink-0"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                          {wishlist.event ? 'Group' : 'Personal'}
+                        </div>
+                        <p className="text-sm font-bold text-foreground truncate">
+                          {wishlist.event ? group?.name : 'Your wishlist'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Right section - Items count and CTA */}
+                    <div className="flex items-center gap-4 px-6 py-4 border-t md:border-t-0 md:border-l border-border/50">
+                      <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
+                        <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
+                        <div className="text-xs font-semibold text-muted-foreground">
+                          {itemCount === 1 ? 'item' : 'items'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
+                        View
+                        <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                      </div>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+          ) : (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <p className="text-muted-foreground mb-4">
+                  No {currentTab} events to display.
+                </p>
+              </CardContent>
+            </Card>
+          )
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <p className="text-muted-foreground mb-4">You don&apos;t have any wishlists yet.</p>
+              <Button onClick={() => setShowCreateDialog(true)}>Create Your First Wishlist</Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Create Wishlist Modal */}
+        <Modal
+          opened={showCreateDialog}
+          onClose={() => setShowCreateDialog(false)}
+          title="Create New Wishlist"
+        >
+          <Stack gap="md">
+            <MantineText size="sm" c="dimmed">
+              Create a wishlist to organize your gift ideas
+            </MantineText>
+            <div>
+              <Label htmlFor="wishlistName">Wishlist Name</Label>
+              <Input
+                id="wishlistName"
+                value={newWishlistName}
+                onChange={(e) => setNewWishlistName(e.target.value)}
+                placeholder="e.g., Christmas 2025"
+              />
+            </div>
+            <div>
+              <Label htmlFor="wishlistType">Type</Label>
+              <Select
+                id="wishlistType"
+                value={newWishlistType}
+                onChange={(value) => setNewWishlistType(value as 'BIRTHDAY' | 'CUSTOM' | 'EVENT')}
+                data={[
+                  { value: 'CUSTOM', label: 'Custom' },
+                  { value: 'BIRTHDAY', label: 'Birthday' },
+                ]}
+              />
+            </div>
+            <Group justify="flex-end" mt="md">
+              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateWishlist} disabled={!newWishlistName.trim()}>
+                Create Wishlist
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      </PageContainer>
+    </AppLayout>
+  );
+}

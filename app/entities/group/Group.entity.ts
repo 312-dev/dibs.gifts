@@ -1,0 +1,70 @@
+import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { randomUUID } from 'crypto';
+import { User } from '../user/User.entity';
+
+@Entity()
+export class Group {
+  @PrimaryKey({ type: 'uuid' })
+  id: string = randomUUID();
+
+  @Property()
+  name!: string;
+
+  @Property({ type: 'text', nullable: true })
+  description?: string;
+
+  @Property({ nullable: true })
+  avatarUrl?: string;
+
+  @Property({ nullable: true })
+  bannerUrl?: string;
+
+  @Property({ nullable: true })
+  bannerOriginalUrl?: string; // Full uncropped banner for repositioning
+
+  @Property({ type: 'jsonb', nullable: true })
+  bannerPosition?: {
+    y: number; // Vertical offset percentage (0-100)
+  };
+
+  @Property({ nullable: true })
+  bannerHeightPercent?: number; // Height percentage (100 = default, 130 = 30% taller)
+
+  @Property({ nullable: true })
+  themeColor?: string;
+
+  @Property({ type: 'jsonb', nullable: true })
+  shippingAddress?: {
+    encrypted: string;
+  };
+
+  @Property({ type: 'jsonb' })
+  settings: {
+    enableBirthdays?: boolean;
+    enableSnowEffect?: boolean;
+    dibsLockoutDays?: number;
+    groupDibsEnabled?: boolean;
+    groupDibsMinPrice?: number;
+    spendLimitsEnabled?: boolean;
+    defaultSpendLimit?: number;
+    perMemberLimits?: {
+      [userId: string]: number;
+    };
+    maxMembers?: number; // Default 50
+    inviteCodesEnabled?: boolean; // Default true
+  } = {};
+
+  @ManyToOne(() => User)
+  superAdmin!: User;
+
+  @Property({ onCreate: () => new Date() })
+  createdAt: Date = new Date();
+
+  @Property({ onUpdate: () => new Date() })
+  updatedAt: Date = new Date();
+
+  constructor(name: string, superAdmin: User) {
+    this.name = name;
+    this.superAdmin = superAdmin;
+  }
+}

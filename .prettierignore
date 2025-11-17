@@ -1,0 +1,38 @@
+# Build outputs
+.next
+out
+build
+dist
+
+# Dependencies
+node_modules
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Migrations (auto-generated)
+migrations
+
+# Public assets
+public
+
+# Package locks
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Environment files
+.env*
+!.env.example
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+
+# Logs
+*.log

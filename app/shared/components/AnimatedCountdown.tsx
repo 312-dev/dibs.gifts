@@ -1,0 +1,92 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+interface AnimatedCountdownProps {
+  targetDate: Date;
+  className?: string;
+}
+
+interface TimeRemaining {
+  months: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  isPast: boolean;
+}
+
+export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountdownProps) {
+  const [timeRemaining, setTimeRemaining] = useState<TimeRemaining | null>(null);
+
+  useEffect(() => {
+    const calculateTimeRemaining = () => {
+      const now = new Date();
+      const eventDate = new Date(targetDate);
+      const diffMs = eventDate.getTime() - now.getTime();
+
+      const isPast = diffMs < 0;
+      const absDiffMs = Math.abs(diffMs);
+
+      const totalDays = Math.floor(absDiffMs / (1000 * 60 * 60 * 24));
+      const months = Math.floor(totalDays / 30);
+      const days = totalDays % 30;
+      const hours = Math.floor((absDiffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((absDiffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((absDiffMs % (1000 * 60)) / 1000);
+
+      setTimeRemaining({ months, days, hours, minutes, seconds, isPast });
+    };
+
+    calculateTimeRemaining();
+    const interval = setInterval(calculateTimeRemaining, 1000);
+
+    return () => clearInterval(interval);
+  }, [targetDate]);
+
+  if (timeRemaining === null) return null;
+
+  const { months, days, hours, minutes, seconds, isPast } = timeRemaining;
+
+  if (months === 0 && days === 0 && hours === 0 && minutes === 0 && seconds === 0 && !isPast) {
+    return (
+      <p className={`text-xs font-semibold opacity-80 ${className}`}>
+        🔥 Today!
+      </p>
+    );
+  }
+
+  if (isPast && days > 0) {
+    return (
+      <p className={`text-xs font-semibold opacity-80 ${className}`}>
+        Happened {days} {days === 1 ? 'day' : 'days'} ago
+      </p>
+    );
+  }
+
+  const parts: string[] = [];
+
+  if (months > 0) {
+    parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+  }
+  if (days > 0) {
+    parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+  }
+  if (hours > 0) {
+    parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
+  }
+  if (minutes > 0) {
+    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
+  }
+  if (seconds >= 0) {
+    parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`);
+  }
+
+  const countdownText = parts.join(', ');
+
+  return (
+    <p className={`text-xs font-semibold opacity-80 ${className}`}>
+      {countdownText}
+    </p>
+  );
+}

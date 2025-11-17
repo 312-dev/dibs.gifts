@@ -1,0 +1,322 @@
+import { z } from 'zod';
+import { router, protectedProcedure, publicProcedure } from '../init';
+import {
+  Wishlist,
+  WishlistType,
+  WishlistVisibility,
+} from '../../../entities/wishlist/Wishlist.entity';
+import { User } from '../../../entities/user/User.entity';
+import { Item } from '../../../entities/item/Item.entity';
+import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
+import { Comment } from '../../../entities/comment/Comment.entity';
+import { TRPCError } from '@trpc/server';
+import { getEffectiveUserDisplay } from '../../utils/identity';
+
+export const wishlistRouter = router({
+  getById: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+    const wishlist = await ctx.em.findOne(
+      Wishlist,
+      { id: input.id },
+      { populate: ['owner', 'event', 'event.group'] }
+    );
+    if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+    // Check visibility
+    if (wishlist.visibility === WishlistVisibility.PRIVATE) {
+      // Owner can always view their own wishlist
+      if (ctx.user && ctx.user.email === wishlist.owner.email) {
+        // Allow access
+      }
+      // For event wishlists, allow all group members to view
+      else if (wishlist.type === WishlistType.EVENT && wishlist.event?.group && ctx.user) {
+        const user = await ctx.em.findOne(User, { email: ctx.user.email });
+        if (user) {
+          const membership = await ctx.em.findOne(GroupMembership, {
+            user,
+            group: wishlist.event.group,
+          });
+          if (!membership) {
+            throw new TRPCError({ code: 'FORBIDDEN' });
+          }
+        } else {
+          throw new TRPCError({ code: 'FORBIDDEN' });
+        }
+      }
+      // Otherwise, block access
+      else {
+        throw new TRPCError({ code: 'FORBIDDEN' });
+      }
+    }
+
+    // Get effective display name and avatar for owner (group-specific if event wishlist)
+    let ownerMembership: GroupMembership | null = null;
+    if (wishlist.event?.group) {
+      ownerMembership = await ctx.em.findOne(GroupMembership, {
+        user: wishlist.owner,
+        group: wishlist.event.group,
+      });
+    }
+
+    const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+    return {
+      ...wishlist,
+      ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+      ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+    };
+  }),
+
+  listByUser: protectedProcedure
+    .input(z.object({ userId: z.string().optional() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const userId = input.userId || user.id;
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { owner: { id: userId } },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      // Get item counts and effective display for each wishlist
+      const wishlistsWithCounts = await Promise.all(
+        wishlists.map(async (wishlist) => {
+          const itemCount = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
+
+          // Get effective display name and avatar for owner
+          let ownerMembership: GroupMembership | null = null;
+          if (wishlist.event?.group) {
+            ownerMembership = await ctx.em.findOne(GroupMembership, {
+              user: wishlist.owner,
+              group: wishlist.event.group,
+            });
+          }
+
+          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+          return {
+            ...wishlist,
+            itemCount,
+            ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+            ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          };
+        })
+      );
+
+      return wishlistsWithCounts;
+    }),
+
+  listByEvent: protectedProcedure
+    .input(z.object({ eventId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { event: { id: input.eventId } },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      // Add effective display for each wishlist owner
+      const wishlistsWithDisplay = await Promise.all(
+        wishlists.map(async (wishlist) => {
+          // Get membership for per-group display name/avatar
+          let ownerMembership: GroupMembership | null = null;
+          if (wishlist.event?.group) {
+            ownerMembership = await ctx.em.findOne(GroupMembership, {
+              user: wishlist.owner,
+              group: wishlist.event.group,
+            });
+          }
+
+          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+          return {
+            ...wishlist,
+            ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+            ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          };
+        })
+      );
+
+      return wishlistsWithDisplay;
+    }),
+
+  create: protectedProcedure
+    .input(
+      z.object({
+        name: z.string(),
+        type: z.enum(['BIRTHDAY', 'CUSTOM', 'EVENT']),
+        eventId: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = new Wishlist(user, input.type as WishlistType, input.name);
+
+      await ctx.em.persistAndFlush(wishlist);
+      return wishlist;
+    }),
+
+  listByGroup: protectedProcedure
+    .input(z.object({ groupId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      // Get all wishlists for events in this group
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { event: { group: { id: input.groupId } }, status: WishlistStatus.ACTIVE },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      // Get item counts and dib counts for each wishlist
+      const wishlistsWithStats = await Promise.all(
+        wishlists.map(async (wishlist) => {
+          const itemCount = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
+          const claimedCount = await ctx.em.count(Dib, {
+            item: { wishlist: { id: wishlist.id } }
+          });
+
+          // Get effective display name and avatar for owner
+          let ownerMembership: GroupMembership | null = null;
+          if (wishlist.event?.group) {
+            ownerMembership = await ctx.em.findOne(GroupMembership, {
+              user: wishlist.owner,
+              group: wishlist.event.group,
+            });
+          }
+
+          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+          return {
+            id: wishlist.id,
+            name: wishlist.name,
+            itemCount,
+            claimedCount,
+            owner: {
+              id: wishlist.owner.id,
+              displayName: ownerDisplay.effectiveDisplayName,
+              avatarUrl: ownerDisplay.effectiveAvatarUrl,
+            },
+            event: wishlist.event ? {
+              id: wishlist.event.id,
+              name: wishlist.event.name,
+            } : null,
+          };
+        })
+      );
+
+      return wishlistsWithStats;
+    }),
+
+  /**
+   * Delete a wishlist permanently.
+   *
+   * Authorization:
+   * - Wishlist owner can delete their own EVENT-type wishlists
+   * - Group admin can delete any EVENT-type wishlist for events in their group
+   *
+   * Restrictions:
+   * - Only EVENT-type wishlists can be deleted
+   * - Cannot delete if there are active dibs from other users
+   * - Cascade deletes all items, dibs, and comments
+   */
+  deleteWishlist: protectedProcedure
+    .input(z.object({ wishlistId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Fetch wishlist with all necessary relationships
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Only EVENT-type wishlists can be deleted
+      if (wishlist.type !== WishlistType.EVENT) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Only event wishlists can be deleted. Use archive for other wishlist types.',
+        });
+      }
+
+      // Check if wishlist is associated with an event
+      if (!wishlist.event) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Wishlist is not associated with an event',
+        });
+      }
+
+      // Authorization check
+      const isOwner = wishlist.owner.id === user.id;
+      let isGroupAdmin = false;
+
+      if (!isOwner && wishlist.event.group) {
+        // Check if user is admin of the group that owns the event
+        const membership = await ctx.em.findOne(GroupMembership, {
+          user,
+          group: wishlist.event.group,
+        });
+
+        isGroupAdmin = membership?.role === GroupRole.ADMIN;
+      }
+
+      if (!isOwner && !isGroupAdmin) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to delete this wishlist',
+        });
+      }
+
+      // Get all items in the wishlist
+      const items = await ctx.em.find(Item, { wishlist });
+
+      // Check for active dibs from other users
+      if (!isGroupAdmin) {
+        // Owner can only delete if no one else has dibbed items
+        for (const item of items) {
+          const dibs = await ctx.em.find(Dib, { item });
+          const hasOtherUserDibs = dibs.some((dib) => dib.user.id !== user.id);
+
+          if (hasOtherUserDibs) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: 'Cannot delete wishlist with active dibs from other users',
+            });
+          }
+        }
+      }
+
+      // Cascade delete: Delete all related entities
+      // 1. Delete all comments on items
+      for (const item of items) {
+        const comments = await ctx.em.find(Comment, { item });
+        ctx.em.remove(comments);
+      }
+
+      // 2. Delete all dibs on items
+      for (const item of items) {
+        const dibs = await ctx.em.find(Dib, { item });
+        ctx.em.remove(dibs);
+      }
+
+      // 3. Delete all items
+      ctx.em.remove(items);
+
+      // 4. Delete the wishlist
+      ctx.em.remove(wishlist);
+
+      // Persist all deletions
+      await ctx.em.flush();
+
+      return { success: true };
+    }),
+});

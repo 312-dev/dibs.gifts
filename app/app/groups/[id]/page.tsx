@@ -1,0 +1,835 @@
+'use client';
+
+import { AppLayout } from '@/shared/components/AppLayout';
+import { InviteMembersDialog } from '@/shared/components/InviteMembersDialog';
+import { BannerDisplay } from '@/shared/components/BannerDisplay';
+import { BannerInlineEditor } from '@/shared/components/BannerInlineEditor';
+import { BannerSelector } from '@/shared/components/BannerSelector';
+import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
+import { EventCard } from '@/shared/components/EventCard';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  Button,
+  Modal,
+  Input,
+  Label,
+  Empty,
+  Skeleton,
+  Avatar,
+  Badge,
+} from '@/shared/ui';
+import { Tabs, Anchor } from '@mantine/core';
+import { DatePickerInput } from '@mantine/dates';
+import { trpc } from '@/lib/trpc/client';
+import { useSession } from 'next-auth/react';
+import { redirect, useParams } from 'next/navigation';
+import { useState, useCallback } from 'react';
+import Link from 'next/link';
+import { notifications } from '@mantine/notifications';
+import { Calendar, Gift, Gamepad2, UserPlus, Settings, Users, Zap, Share2 } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+
+interface EventWithStats {
+  id: string;
+  name: string;
+  startDate: Date;
+  endDate?: Date | null;
+  listCount?: number;
+  wishCount?: number;
+  members?: Array<{
+    id: string;
+    displayName: string | null;
+    email: string;
+    avatarUrl: string | null;
+  }>;
+}
+
+export default function GroupDetailPage() {
+  const params = useParams();
+  const groupId = params.id as string;
+
+  const { data: session } = useSession({
+    required: true,
+    onUnauthenticated() {
+      redirect('/auth/signin');
+    },
+  });
+
+  const { data: group, isLoading: groupLoading } = trpc.group.getById.useQuery({ id: groupId });
+  const {
+    data: eventsData,
+    isLoading: eventsLoading,
+    refetch: refetchEvents,
+  } = trpc.event.listByGroup.useQuery({ groupId, includeStats: true });
+  const { data: members, isLoading: membersLoading } = trpc.group.listMembers.useQuery({ groupId });
+  const { data: activityData, isLoading: activityLoading } = trpc.group.getRecentActivity.useQuery({ groupId, limit: 5 });
+
+  // Cast events to the proper type
+  const events = eventsData as EventWithStats[] | undefined;
+  const activity = activityData as any[] | undefined;
+  const createEvent = trpc.event.create.useMutation();
+
+  const [showCreateEventDialog, setShowCreateEventDialog] = useState(false);
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [newEventName, setNewEventName] = useState('');
+  const [newEventStartDate, setNewEventStartDate] = useState<Date | undefined>(undefined);
+  const [newEventEndDate, setNewEventEndDate] = useState<Date | undefined>(undefined);
+  const [isRepositioning, setIsRepositioning] = useState(false);
+  const [showBannerSelector, setShowBannerSelector] = useState(false);
+  const [showCustomUpload, setShowCustomUpload] = useState(false);
+  const [activeTab, setActiveTab] = useState<string | null>('upcoming');
+  const [showAllEvents, setShowAllEvents] = useState(false);
+
+  // Check if current user is admin or super admin
+  const { data: myMemberships } = trpc.group.list.useQuery();
+  const currentMembership = myMemberships?.find((m) => m.group.id === groupId);
+  const isAdmin = currentMembership?.role === 'ADMIN';
+  const isSuperAdmin = session?.user?.id === group?.superAdmin?.id;
+
+  // tRPC utilities for invalidating queries
+  const utils = trpc.useUtils();
+
+  // Banner mutations
+  const repositionBanner = trpc.group.repositionGroupBanner.useMutation({
+    onSuccess: async () => {
+      await utils.group.getById.invalidate();
+      notifications.show({
+        title: 'Success',
+        message: 'Banner position updated',
+        color: 'green',
+      });
+      setIsRepositioning(false);
+    },
+    onError: (error) => {
+      notifications.show({
+        title: 'Error',
+        message: error.message || 'Failed to update banner position',
+        color: 'red',
+      });
+    },
+  });
+
+  const selectUnsplashBanner = trpc.group.selectUnsplashBanner.useMutation({
+    onSuccess: async () => {
+      await utils.group.getById.invalidate();
+      notifications.show({
+        title: 'Success',
+        message: 'Banner updated successfully',
+        color: 'green',
+      });
+      setShowBannerSelector(false);
+    },
+    onError: (error) => {
+      notifications.show({
+        title: 'Error',
+        message: error.message || 'Failed to update banner',
+        color: 'red',
+      });
+    },
+  });
+
+  const uploadCustomBanner = trpc.group.uploadGroupBanner.useMutation({
+    onSuccess: async () => {
+      await utils.group.getById.invalidate();
+      notifications.show({
+        title: 'Success',
+        message: 'Banner uploaded successfully',
+        color: 'green',
+      });
+      setShowCustomUpload(false);
+    },
+    onError: (error) => {
+      notifications.show({
+        title: 'Error',
+        message: error.message || 'Failed to upload banner',
+        color: 'red',
+      });
+    },
+  });
+
+  const removeBanner = trpc.group.removeGroupBanner.useMutation({
+    onSuccess: async () => {
+      await utils.group.getById.invalidate();
+      notifications.show({
+        title: 'Success',
+        message: 'Banner removed successfully',
+        color: 'green',
+      });
+    },
+    onError: (error) => {
+      notifications.show({
+        title: 'Error',
+        message: error.message || 'Failed to remove banner',
+        color: 'red',
+      });
+    },
+  });
+
+  // Handle banner reposition
+  const handleRepositionBanner = useCallback(
+    async (newPosition: number, newHeight: number) => {
+      await repositionBanner.mutateAsync({ groupId, y: newPosition, height: newHeight });
+    },
+    [repositionBanner, groupId]
+  );
+
+  // Handle Unsplash banner selection
+  const handleSelectUnsplash = useCallback(
+    async (photoUrl: string, photoId: string, photographer: string) => {
+      await selectUnsplashBanner.mutateAsync({
+        groupId,
+        photoUrl,
+        photoId,
+        photographer,
+      });
+    },
+    [selectUnsplashBanner, groupId]
+  );
+
+  // Handle custom banner upload
+  const handleCustomUpload = useCallback(
+    (file: File) => {
+      setShowBannerSelector(false);
+      setShowCustomUpload(true);
+    },
+    []
+  );
+
+  // Handle custom banner upload from dialog
+  const handleCustomBannerUpload = useCallback(
+    async (imageData: string, filename: string, cropArea?: any) => {
+      await uploadCustomBanner.mutateAsync({
+        groupId,
+        imageData,
+        filename,
+        cropArea,
+      });
+    },
+    [uploadCustomBanner, groupId]
+  );
+
+  // Handle remove banner
+  const handleRemoveBanner = useCallback(async () => {
+    await removeBanner.mutateAsync({ groupId });
+  }, [removeBanner, groupId]);
+
+  if (!session?.user) return null;
+
+  const handleCreateEvent = async () => {
+    if (!newEventStartDate) return;
+
+    try {
+      await createEvent.mutateAsync({
+        groupId,
+        name: newEventName,
+        startDate: newEventStartDate,
+        endDate: newEventEndDate,
+      });
+      setShowCreateEventDialog(false);
+      setNewEventName('');
+      setNewEventStartDate(undefined);
+      setNewEventEndDate(undefined);
+      refetchEvents();
+      notifications.show({
+        title: 'Success',
+        message: 'Event created successfully!',
+        color: 'green',
+      });
+    } catch {
+      notifications.show({ title: 'Error', message: 'Failed to create event', color: 'red' });
+    }
+  };
+
+  if (groupLoading) {
+    return (
+      <AppLayout user={session.user}>
+        <div className="mx-auto max-w-4xl">
+          <Skeleton className="mb-8 h-32 w-full" />
+          <Skeleton className="mb-4 h-10 w-[300px]" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!group) {
+    return (
+      <AppLayout user={session.user}>
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground">Group not found</p>
+            <Link href="/groups">
+              <Button className="mt-4">Back to Groups</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </AppLayout>
+    );
+  }
+
+  // Split events into upcoming and past
+  const now = new Date();
+  const upcomingEvents = events?.filter((e) => new Date(e.startDate) >= now) || [];
+  const pastEvents = events?.filter((e) => new Date(e.startDate) < now) || [];
+
+  return (
+    <AppLayout user={session.user}>
+      <div className="-mt-8 w-full">
+        {/* Banner Section */}
+        <div className="relative w-full">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {isRepositioning && group.bannerOriginalUrl ? (
+              <BannerInlineEditor
+                bannerUrl={group.bannerOriginalUrl}
+                currentPosition={group.bannerPosition?.y ?? 50}
+                currentHeight={group.bannerHeightPercent}
+                onSave={handleRepositionBanner}
+                onCancel={() => setIsRepositioning(false)}
+                height="sm"
+              />
+            ) : (
+              <div className="group relative">
+                <BannerDisplay
+                  bannerUrl={group.bannerUrl}
+                  bannerPosition={group.bannerPosition}
+                  bannerHeightPercent={group.bannerHeightPercent}
+                  canEdit={isAdmin}
+                  onChangeBanner={() => setShowBannerSelector(true)}
+                  onRepositionBanner={() => setIsRepositioning(true)}
+                  onRemoveBanner={handleRemoveBanner}
+                  height="sm"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Group Avatar - Centered at bottom edge of banner */}
+          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2">
+            {group.avatarUrl && (
+              <div className="ring-background h-32 w-32 rounded-full border-4 border-solid shadow-xl ring-4 md:h-40 md:w-40">
+                <Avatar
+                  src={group.avatarUrl}
+                  alt={group.name}
+                  className="h-full w-full"
+                  fallback={group.name.charAt(0)}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Banner Selector (Unsplash + Custom) */}
+        {isAdmin && (
+          <>
+            <BannerSelector
+              open={showBannerSelector}
+              onClose={() => setShowBannerSelector(false)}
+              onSelectUnsplash={handleSelectUnsplash}
+              onUploadCustom={handleCustomUpload}
+            />
+            <AvatarUploadDialog
+              open={showCustomUpload}
+              onOpenChange={setShowCustomUpload}
+              onUpload={handleCustomBannerUpload}
+              type="banner"
+              title="Upload Custom Banner"
+            />
+          </>
+        )}
+
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {/* Group Actions - Centered on mobile, right-aligned on larger screens */}
+          <div className="flex flex-row justify-center sm:justify-end gap-2 mb-6 mt-20 sm:mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowInviteDialog(true)}
+              size="sm"
+              className="gap-1.5"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Invite</span>
+            </Button>
+            <Link href={`/groups/${groupId}/settings`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+              >
+                <Settings className="h-4 w-4" />
+                <span className="text-xs sm:text-sm">Settings</span>
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          {/* Group Header */}
+          <div className="mt-12 mb-8 text-center md:mt-16">
+            <h1 className="mb-2 text-4xl font-bold">{group.name}</h1>
+            {group.description && <p className="text-muted-foreground">{group.description}</p>}
+          </div>
+
+          {/* Members Section */}
+          <div className="mb-12">
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Users className="h-8 w-8 text-accent flex-shrink-0" />
+                <div className="flex items-center gap-2">
+                  <h2 className="text-3xl font-bold font-heading">Group Members</h2>
+                  {members && members.length > 0 && (
+                    <Badge className="bg-accent/15 text-accent border-accent/30 text-lg px-3 py-1">
+                      {members.length}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {membersLoading ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="flex flex-col items-center gap-2">
+                    <Skeleton className="h-24 w-24 rounded-full" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                ))}
+              </div>
+            ) : members && members.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+                {members.map((member, index) => {
+                  const roleEmoji = member.isSuperAdmin ? '👑' : member.role === 'ADMIN' ? '⭐' : '✨';
+                  const colors = [
+                    'bg-accent/10 border-accent/30',
+                    'bg-primary/10 border-primary/30',
+                    'bg-success/10 border-success/30',
+                    'bg-warning/10 border-warning/30',
+                  ];
+                  const colorClass = colors[index % colors.length];
+
+                  return (
+                    <Link key={member.id} href={`/profile/${member.user.id}`}>
+                      <Card className={`border ${colorClass} transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}>
+                        <CardContent className="flex flex-col items-center p-2">
+                          <div className="relative mb-2">
+                            <Avatar
+                              src={member.user.avatarUrl || undefined}
+                              alt={member.user.displayName}
+                              fallback={member.user.displayName?.charAt(0) || '?'}
+                              className="h-24 w-24"
+                            />
+                            <div className="absolute -bottom-2 -right-2 bg-background border-2 border-border rounded-full p-1 text-sm shadow-md">
+                              {roleEmoji}
+                            </div>
+                          </div>
+                          <p className="text-center font-bold text-xs leading-tight text-foreground line-clamp-2">
+                            {member.user.displayName}
+                          </p>
+                          <div className="mt-1 text-center">
+                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide line-clamp-1">
+                              {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <Empty
+                icon={Gift}
+                title="No members yet"
+                description="Invite members to start building your group."
+              />
+            )}
+          </div>
+
+          {/* Events Section */}
+          <div className="mb-12">
+            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Calendar className="h-8 w-8 text-accent flex-shrink-0" />
+                <div className="flex items-center gap-2">
+                  <h2 className="text-3xl font-bold font-heading">Events</h2>
+                  {upcomingEvents.length > 0 && (
+                    <Badge className="bg-accent/15 text-accent border-accent/30 text-lg px-3 py-1">
+                      {upcomingEvents.length}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Button onClick={() => setShowCreateEventDialog(true)} className="flex-1 sm:flex-none">+ Create Event</Button>
+                {((activeTab === 'upcoming' && upcomingEvents.length > 6) ||
+                  (activeTab === 'past' && pastEvents.length > 6)) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowAllEvents(!showAllEvents)}
+                    className="flex-1 sm:flex-none"
+                  >
+                    {showAllEvents ? 'Show Less' : 'View All'}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Tabs for Upcoming vs Past */}
+            {!eventsLoading && events && events.length > 0 && (upcomingEvents.length > 0 || pastEvents.length > 0) && (
+              <div className="mb-6 flex gap-2 border-b border-border">
+                <button
+                  onClick={() => {
+                    setActiveTab('upcoming');
+                    setShowAllEvents(false);
+                  }}
+                  className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                    activeTab === 'upcoming'
+                      ? 'text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  disabled={upcomingEvents.length === 0}
+                >
+                  Upcoming
+                  {upcomingEvents.length > 0 && (
+                    <Badge className="ml-2 bg-primary/15 text-primary border-primary/30">
+                      {upcomingEvents.length}
+                    </Badge>
+                  )}
+                  {activeTab === 'upcoming' && (
+                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                  )}
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveTab('past');
+                    setShowAllEvents(false);
+                  }}
+                  className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                    activeTab === 'past'
+                      ? 'text-primary'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  disabled={pastEvents.length === 0}
+                >
+                  Past
+                  {pastEvents.length > 0 && (
+                    <Badge className="ml-2 bg-muted text-muted-foreground border-border">
+                      {pastEvents.length}
+                    </Badge>
+                  )}
+                  {activeTab === 'past' && (
+                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
+                  )}
+                </button>
+              </div>
+            )}
+
+            {eventsLoading ? (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[...Array(3)].map((_, i) => (
+                  <Card key={i}>
+                    <CardHeader>
+                      <div className="mb-2 flex items-start justify-between">
+                        <Skeleton className="h-6 w-[180px]" />
+                        <Skeleton className="h-5 w-[70px]" />
+                      </div>
+                      <Skeleton className="h-4 w-[140px]" />
+                    </CardHeader>
+                    <CardContent>
+                      <Skeleton className="h-10 w-full" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : activeTab === 'upcoming' || !activeTab ? (
+              upcomingEvents.length > 0 ? (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
+                    const eventDate = new Date(event.startDate);
+                    const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
+                    const day = eventDate.getDate();
+                    const year = eventDate.getFullYear().toString().slice(-2);
+
+                    const getDaysUntil = (date: Date): number => {
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      const targetDate = new Date(date);
+                      targetDate.setHours(0, 0, 0, 0);
+                      const diffTime = targetDate.getTime() - today.getTime();
+                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                      return diffDays;
+                    };
+
+                    const daysUntil = getDaysUntil(eventDate);
+
+                    return (
+                      <Link key={event.id} href={`/groups/${groupId}/events/${event.id}`}>
+                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                          {/* Header with accent background */}
+                          <div className="bg-accent/10 border-b border-accent/30 px-6 py-4 space-y-0">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <span className="text-2xl">🎉</span>
+                                <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
+                                  {event.name}
+                                </h3>
+                              </div>
+                              <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                <div className="text-3xl font-black leading-none text-accent">
+                                  {day}
+                                </div>
+                                <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                                  {month} '{year}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-xs font-semibold text-accent mt-2">
+                              {daysUntil === 0 ? '🎊 Today!' : daysUntil === 1 ? '⏰ Tomorrow!' : `📅 In ${daysUntil} days`}
+                            </div>
+                          </div>
+
+                          {/* Content section */}
+                          <div className="flex-1 px-6 py-4 flex flex-col gap-4">
+                            {/* Wishlist and member counts */}
+                            <div className="flex gap-3">
+                              <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                                <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
+                                <div className="text-xs font-semibold text-muted-foreground">
+                                  {event.listCount === 1 ? 'list' : 'lists'}
+                                </div>
+                              </div>
+                              <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                                <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
+                                <div className="text-xs font-semibold text-muted-foreground">
+                                  {event.wishCount === 1 ? 'wish' : 'wishes'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* CTA Link */}
+                          <div className="px-6 py-4 border-t border-accent/30 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 w-full transition-colors">
+                            View Event
+                            <Gift className="h-4 w-4" />
+                          </div>
+                        </Card>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Empty
+                  icon={Calendar}
+                  title="No upcoming events"
+                  description="Create your first event to start organizing group wishlists."
+                  action={{
+                    label: 'Create Event',
+                    onClick: () => setShowCreateEventDialog(true),
+                  }}
+                />
+              )
+            ) : (
+              pastEvents.length > 0 ? (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {(showAllEvents ? pastEvents : pastEvents.slice(0, 6)).map((event) => {
+                    const eventDate = new Date(event.startDate);
+                    const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
+                    const day = eventDate.getDate();
+                    const year = eventDate.getFullYear().toString().slice(-2);
+
+                    return (
+                      <Link key={event.id} href={`/groups/${groupId}/events/${event.id}`}>
+                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-muted/20 border-muted/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                          {/* Header with muted background */}
+                          <div className="bg-muted/10 border-b border-muted/30 px-6 py-4 space-y-0">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <span className="text-2xl opacity-60">🎉</span>
+                                <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
+                                  {event.name}
+                                </h3>
+                              </div>
+                              <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                <div className="text-3xl font-black leading-none text-muted-foreground opacity-60">
+                                  {day}
+                                </div>
+                                <div className="text-xs font-semibold text-muted-foreground/60 leading-tight">
+                                  {month} '{year}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">
+                              ✨ Past event
+                            </div>
+                          </div>
+
+                          {/* Content section */}
+                          <div className="flex-1 px-6 py-4 flex flex-col gap-4">
+                            {/* Wishlist and member counts */}
+                            <div className="flex gap-3">
+                              <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
+                                <div className="text-2xl font-black text-muted-foreground opacity-60">{event.listCount || 0}</div>
+                                <div className="text-xs font-semibold text-muted-foreground/70">
+                                  {event.listCount === 1 ? 'list' : 'lists'}
+                                </div>
+                              </div>
+                              <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
+                                <div className="text-2xl font-black text-muted-foreground opacity-60">{event.wishCount || 0}</div>
+                                <div className="text-xs font-semibold text-muted-foreground/70">
+                                  {event.wishCount === 1 ? 'wish' : 'wishes'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* CTA Link */}
+                          <div className="px-6 py-4 border-t border-muted/30 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground w-full transition-colors opacity-70">
+                            View Event
+                            <Gift className="h-4 w-4" />
+                          </div>
+                        </Card>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Empty icon={Calendar} title="No past events" description="Past events will appear here." />
+              )
+            )}
+          </div>
+
+          {/* Recent Activity Section */}
+          <div className="mb-8">
+            <div className="flex items-start gap-3">
+              <Zap className="h-8 w-8 text-accent flex-shrink-0 mt-1" />
+              <div>
+                <h2 className="text-3xl font-bold font-heading">Recent Activity</h2>
+                <p className="text-sm text-muted-foreground mt-1">See what your group has been up to</p>
+              </div>
+            </div>
+
+            {activityLoading ? (
+              <div className="mt-6 space-y-4">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="flex items-start gap-4 rounded-lg border border-border/50 p-4">
+                    <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
+                    <div className="flex-1">
+                      <Skeleton className="mb-2 h-4 w-full" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : activity && activity.length > 0 ? (
+              <div className="mt-6 space-y-3">
+                {activity.map((item, idx) => (
+                  <div key={item.id} className="group relative">
+                    <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-all duration-300 hover:shadow-md hover:border-border">
+                      {/* Timeline connector */}
+                      {idx < activity.length - 1 && (
+                        <div className="absolute left-8 top-16 h-3 w-0.5 bg-gradient-to-b from-accent/50 to-transparent" />
+                      )}
+
+                      <Avatar
+                        src={item.actor?.avatarUrl || undefined}
+                        alt={item.actor?.displayName || 'User'}
+                        fallback={item.actor?.displayName?.charAt(0) || '?'}
+                        className="h-12 w-12 flex-shrink-0 ring-2 ring-accent/30"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm leading-relaxed">
+                          <span className="font-semibold text-foreground">{item.actor?.displayName || 'Someone'}</span>
+                          <span className="text-muted-foreground"> added </span>
+                          <Link
+                            href={`/wishlists/${item.wishlistId}`}
+                            className="inline font-medium text-accent hover:text-accent/80 transition-colors hover:underline break-words"
+                          >
+                            &quot;{item.itemName}&quot;
+                          </Link>
+                          <span className="text-muted-foreground"> to </span>
+                          <span className="font-medium text-foreground">{item.wishlistOwner.displayName}&apos;s</span>
+                          <span className="text-muted-foreground"> list for </span>
+                          <span className="font-medium text-foreground">{item.eventName}</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1">
+                          <span>📌</span>
+                          {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-6">
+                <Empty
+                  icon={Calendar}
+                  title="No recent activity"
+                  description="Activity will appear here as members interact with wishlists."
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Create Event Modal */}
+          <Modal
+            opened={showCreateEventDialog}
+            onClose={() => setShowCreateEventDialog(false)}
+            title="Create New Event"
+          >
+            <div className="space-y-4">
+              <p className="mb-4 text-sm text-muted-foreground">
+                Create an event like &quot;Christmas 2025&quot; or &quot;Secret Santa&quot;
+              </p>
+              <div>
+                <Label htmlFor="eventName">Event Name</Label>
+                <Input
+                  id="eventName"
+                  value={newEventName}
+                  onChange={(e) => setNewEventName(e.target.value)}
+                  placeholder="e.g., Christmas 2025"
+                />
+              </div>
+              <div>
+                <Label>Start Date</Label>
+                <DatePickerInput
+                  value={newEventStartDate}
+                  onChange={(date: any) => setNewEventStartDate(date || undefined)}
+                  placeholder="Select start date"
+                />
+              </div>
+              <div>
+                <Label>End Date (Optional)</Label>
+                <DatePickerInput
+                  value={newEventEndDate}
+                  onChange={(date: any) => setNewEventEndDate(date || undefined)}
+                  placeholder="Select end date"
+                />
+              </div>
+              <div className="mt-6 flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setShowCreateEventDialog(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleCreateEvent}
+                  disabled={!newEventName.trim() || !newEventStartDate}
+                >
+                  Create Event
+                </Button>
+              </div>
+            </div>
+          </Modal>
+
+          {/* Invite Members Dialog */}
+          <InviteMembersDialog
+            opened={showInviteDialog}
+            onClose={() => setShowInviteDialog(false)}
+            groupId={groupId}
+            groupName={group?.name || ''}
+          />
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

@@ -1,0 +1,271 @@
+import { z } from 'zod';
+import { router, protectedProcedure } from '../init';
+import { Item, ItemPriority } from '../../../entities/item/Item.entity';
+import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { TRPCError } from '@trpc/server';
+import { scrapeUrlMetadata } from '../../utils/url-scraper';
+import { getEffectiveUserDisplay } from '../../utils/identity';
+
+export const itemRouter = router({
+  fetchMetadata: protectedProcedure
+    .input(z.object({ url: z.string().url() }))
+    .query(async ({ input }) => {
+      try {
+        const metadata = await scrapeUrlMetadata(input.url);
+        return {
+          success: true,
+          data: metadata,
+        };
+      } catch (error) {
+        console.error('Failed to fetch metadata:', error);
+        return {
+          success: false,
+          error: 'Failed to fetch metadata from URL',
+        };
+      }
+    }),
+
+  listByWishlist: protectedProcedure
+    .input(z.object({ wishlistId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const items = await ctx.em.find(
+        Item,
+        { wishlist: { id: input.wishlistId } },
+        {
+          populate: ['wishlist', 'wishlist.event', 'wishlist.event.group', 'addedByUser', 'dibs', 'dibs.user'],
+          orderBy: { priority: 'ASC', sortOrder: 'ASC' },
+        }
+      );
+
+      // Add effective display names for item creators and dibbers (per-group identity protection)
+      const itemsWithDisplay = await Promise.all(
+        items.map(async (item) => {
+          // Get the group context if this is an event wishlist
+          const groupId = item.wishlist.event?.group?.id;
+
+          // Get effective display for addedByUser if present
+          let addedByUserDisplay;
+          if (item.addedByUser && groupId) {
+            const membership = await ctx.em.findOne(GroupMembership, {
+              user: item.addedByUser,
+              group: { id: groupId },
+            });
+            addedByUserDisplay = getEffectiveUserDisplay(item.addedByUser, membership);
+          }
+
+          // Get effective display for each dibber
+          const dibsWithDisplay = await Promise.all(
+            item.dibs.getItems().map(async (dib) => {
+              let dibberDisplay;
+              if (groupId) {
+                const membership = await ctx.em.findOne(GroupMembership, {
+                  user: dib.user,
+                  group: { id: groupId },
+                });
+                dibberDisplay = getEffectiveUserDisplay(dib.user, membership);
+              }
+
+              return {
+                ...dib,
+                ...(dibberDisplay && {
+                  userEffectiveDisplayName: dibberDisplay.effectiveDisplayName,
+                  userEffectiveAvatarUrl: dibberDisplay.effectiveAvatarUrl,
+                }),
+              };
+            })
+          );
+
+          return {
+            ...item,
+            ...(addedByUserDisplay && {
+              addedByUserEffectiveDisplayName: addedByUserDisplay.effectiveDisplayName,
+              addedByUserEffectiveAvatarUrl: addedByUserDisplay.effectiveAvatarUrl,
+            }),
+            dibs: dibsWithDisplay,
+          };
+        })
+      );
+
+      return itemsWithDisplay;
+    }),
+
+  create: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        name: z.string(),
+        notes: z.string().optional(),
+        url: z.string().optional(),
+        price: z.number().optional(),
+        priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+        quantity: z.number().int().min(1).optional(),
+        thumbnailUrl: z.string().optional(),
+        size: z.string().optional(),
+        color: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const wishlist = await ctx.em.findOne(Wishlist, { id: input.wishlistId }, { populate: ['owner'] });
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Authorization: only wishlist owner can add items
+      if (!wishlist.owner || wishlist.owner.id !== ctx.session.user?.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner can add items',
+        });
+      }
+
+      const item = new Item(wishlist, input.name);
+      if (input.notes) item.notes = input.notes;
+      if (input.url) item.url = input.url;
+      if (input.price) item.price = input.price;
+      if (input.priority) item.priority = input.priority as ItemPriority;
+      if (input.quantity) item.quantity = input.quantity;
+      if (input.thumbnailUrl) item.thumbnailUrl = input.thumbnailUrl;
+      if (input.size) item.size = input.size;
+      if (input.color) item.color = input.color;
+
+      await ctx.em.persistAndFlush(item);
+      return item;
+    }),
+
+  update: protectedProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        name: z.string().optional(),
+        notes: z.string().optional().nullable(),
+        url: z.string().optional().nullable(),
+        price: z.number().optional().nullable(),
+        priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+        quantity: z.number().int().min(1).optional(),
+        thumbnailUrl: z.string().optional().nullable(),
+        size: z.string().optional().nullable(),
+        color: z.string().optional().nullable(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Authorization: only wishlist owner can update items
+      if (!item.wishlist?.owner || item.wishlist.owner.id !== ctx.session.user?.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner can edit items',
+        });
+      }
+
+      // Update fields
+      if (input.name !== undefined) item.name = input.name;
+      if (input.notes !== undefined) item.notes = input.notes || undefined;
+      if (input.url !== undefined) item.url = input.url || undefined;
+      if (input.price !== undefined) item.price = input.price || undefined;
+      if (input.priority !== undefined) item.priority = input.priority as ItemPriority;
+      if (input.quantity !== undefined) item.quantity = input.quantity;
+      if (input.thumbnailUrl !== undefined) item.thumbnailUrl = input.thumbnailUrl || undefined;
+      if (input.size !== undefined) item.size = input.size || undefined;
+      if (input.color !== undefined) item.color = input.color || undefined;
+
+      await ctx.em.flush();
+      return item;
+    }),
+
+  delete: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Authorization: only wishlist owner can delete items
+      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner can delete items',
+        });
+      }
+
+      // Delete item (cascade will handle dibs and comments via onDelete: 'cascade' in entity)
+      await ctx.em.removeAndFlush(item);
+      return { success: true };
+    }),
+
+  reorderItems: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        itemId: z.string(),
+        newPriority: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+        newIndex: z.number().int().min(0), // Position within the priority group
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Fetch the item being moved
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.itemId },
+        { populate: ['wishlist.owner'] }
+      );
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Authorization: only wishlist owner can reorder items
+      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner can reorder items',
+        });
+      }
+
+      // Update the item's priority if it changed
+      const oldPriority = item.priority;
+      item.priority = input.newPriority as ItemPriority;
+
+      // Fetch all items in the target priority group (excluding the item being moved)
+      const newPriority = input.newPriority as ItemPriority;
+      const itemsInTargetPriority = await ctx.em.find(
+        Item,
+        {
+          wishlist: { id: input.wishlistId },
+          priority: newPriority,
+          id: { $ne: input.itemId },
+        },
+        { orderBy: { sortOrder: 'ASC' } }
+      );
+
+      // Insert the moved item at the new index and recalculate sortOrder
+      itemsInTargetPriority.splice(input.newIndex, 0, item);
+      itemsInTargetPriority.forEach((itm, index) => {
+        itm.sortOrder = index;
+      });
+
+      // If priority changed, recalculate sortOrder for the old priority group
+      if (oldPriority !== input.newPriority) {
+        const itemsInOldPriority = await ctx.em.find(
+          Item,
+          {
+            wishlist: { id: input.wishlistId },
+            priority: oldPriority,
+          },
+          { orderBy: { sortOrder: 'ASC' } }
+        );
+        itemsInOldPriority.forEach((itm, index) => {
+          itm.sortOrder = index;
+        });
+      }
+
+      await ctx.em.flush();
+
+      // Return all items for the wishlist in sorted order
+      const allItems = await ctx.em.find(
+        Item,
+        { wishlist: { id: input.wishlistId } },
+        {
+          populate: ['wishlist', 'addedByUser', 'dibs', 'dibs.user'],
+          orderBy: { priority: 'ASC', sortOrder: 'ASC' },
+        }
+      );
+      return allItems;
+    }),
+});

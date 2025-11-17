@@ -1,0 +1,158 @@
+import { z } from 'zod';
+import { router, protectedProcedure } from '../init';
+import { Dib } from '../../../entities/dib/Dib.entity';
+import { Item } from '../../../entities/item/Item.entity';
+import { User } from '../../../entities/user/User.entity';
+import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { Group } from '../../../entities/group/Group.entity';
+import { TRPCError } from '@trpc/server';
+
+export const spendRouter = router({
+  /**
+   * Calculate total spending for current user on a specific wishlist owner
+   */
+  getSpendingByWishlistOwner: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!currentUser) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Get the wishlist to find the owner
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlistOwner = wishlist.owner;
+      const groupId = (wishlist.event as { group?: { id: string } } | undefined)?.group?.id;
+
+      // Find all dibs by current user on items in wishlists owned by this person
+      const allWishlistsByOwner = await ctx.em.find(Wishlist, { owner: wishlistOwner });
+      const wishlistIds = allWishlistsByOwner.map((wl) => wl.id);
+
+      // Get all items from these wishlists
+      const items = await ctx.em.find(
+        Item,
+        { wishlist: { id: { $in: wishlistIds } } },
+        { populate: ['dibs', 'dibs.user', 'wishlist'] }
+      );
+
+      // Filter items where current user has called dibs
+      const dibbedItems = items.filter((item) => {
+        const dibsArray = Array.from(item.dibs.getItems());
+        return dibsArray.some((dib) => dib.user.id === currentUser.id);
+      });
+
+      // Calculate total spent
+      let totalSpent = 0;
+      let itemsClaimed = 0;
+
+      for (const item of dibbedItems) {
+        if (item.price) {
+          const quantity = item.quantity || 1;
+          totalSpent += item.price * quantity;
+          itemsClaimed++;
+        } else {
+          // Items without prices still count as claimed but don't add to spending
+          itemsClaimed++;
+        }
+      }
+
+      // Determine spend limit (priority: group per-member > group default > user personal > null)
+      let spendLimit: number | null = null;
+
+      if (groupId) {
+        const group = await ctx.em.findOne(Group, { id: groupId });
+        if (group?.settings?.spendLimitsEnabled) {
+          // Check per-member limit first
+          if (group.settings.perMemberLimits?.[wishlistOwner.id]) {
+            spendLimit = group.settings.perMemberLimits[wishlistOwner.id];
+          } else if (group.settings.defaultSpendLimit) {
+            spendLimit = group.settings.defaultSpendLimit;
+          }
+        }
+      }
+
+      // Fall back to user's personal limit if no group limit
+      if (spendLimit === null && currentUser.spendLimits?.[wishlistOwner.id]) {
+        const userLimit = currentUser.spendLimits[wishlistOwner.id];
+        if (userLimit.enabled) {
+          spendLimit = userLimit.limit;
+        }
+      }
+
+      return {
+        totalSpent,
+        spendLimit,
+        itemsClaimed,
+        wishlistOwnerId: wishlistOwner.id,
+        wishlistOwnerName: wishlistOwner.displayName,
+        hasLimit: spendLimit !== null,
+      };
+    }),
+
+  /**
+   * Get spending overview for all people the current user is shopping for
+   */
+  getMySpendingOverview: protectedProcedure.query(async ({ ctx }) => {
+    const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!currentUser) throw new TRPCError({ code: 'NOT_FOUND' });
+
+    // Find all dibs by current user
+    const allDibs = await ctx.em.find(
+      Dib,
+      { user: currentUser },
+      { populate: ['item', 'item.wishlist', 'item.wishlist.owner'] }
+    );
+
+    // Group by wishlist owner
+    const spendingByOwner: {
+      [ownerId: string]: {
+        ownerId: string;
+        ownerName: string;
+        totalSpent: number;
+        itemsClaimed: number;
+        spendLimit: number | null;
+      };
+    } = {};
+
+    for (const dib of allDibs) {
+      const item = dib.item as { price?: number; quantity?: number; wishlist: { owner: { id: string; displayName: string } } };
+      const wishlist = item.wishlist;
+      const owner = wishlist.owner;
+
+      if (!spendingByOwner[owner.id]) {
+        spendingByOwner[owner.id] = {
+          ownerId: owner.id,
+          ownerName: owner.displayName,
+          totalSpent: 0,
+          itemsClaimed: 0,
+          spendLimit: null,
+        };
+      }
+
+      if (item.price) {
+        const quantity = item.quantity || 1;
+        spendingByOwner[owner.id].totalSpent += item.price * quantity;
+      }
+      spendingByOwner[owner.id].itemsClaimed++;
+    }
+
+    // Add spend limits from user settings
+    if (currentUser.spendLimits) {
+      for (const [ownerId, limitConfig] of Object.entries(currentUser.spendLimits)) {
+        if (spendingByOwner[ownerId] && limitConfig.enabled) {
+          spendingByOwner[ownerId].spendLimit = limitConfig.limit;
+        }
+      }
+    }
+
+    return Object.values(spendingByOwner);
+  }),
+});

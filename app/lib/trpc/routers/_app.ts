@@ -1,0 +1,28 @@
+import { router } from '../init';
+import { userRouter } from './user';
+import { groupRouter } from './group';
+import { eventRouter } from './event';
+import { wishlistRouter } from './wishlist';
+import { itemRouter } from './item';
+import { dibRouter } from './dib';
+import { commentRouter } from './comment';
+import { reactionRouter } from './reaction';
+import { notificationRouter } from './notification';
+import { onboardingRouter } from './onboarding';
+import { spendRouter } from './spend';
+
+export const appRouter = router({
+  user: userRouter,
+  group: groupRouter,
+  event: eventRouter,
+  wishlist: wishlistRouter,
+  item: itemRouter,
+  dib: dibRouter,
+  comment: commentRouter,
+  reaction: reactionRouter,
+  notification: notificationRouter,
+  onboarding: onboardingRouter,
+  spend: spendRouter,
+});
+
+export type AppRouter = typeof appRouter;
