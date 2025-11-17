@@ -137,10 +137,6 @@ export default function GroupsPage() {
               <Button onClick={() => setShowCreateDialog(true)}>+ Create Group</Button>
             </div>
           }
-          breadcrumbs={[
-            { label: 'Home', href: '/dashboard' },
-            { label: 'Groups' },
-          ]}
         />
 
         {isLoading ? (
@@ -166,7 +162,16 @@ export default function GroupsPage() {
             {groups.map(({ group, role, isSuperAdmin, stats }) => (
               <Card
                 key={group.id}
-                className="group transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+                className="group cursor-pointer transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+                onClick={() => router.push(`/groups/${group.id}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    router.push(`/groups/${group.id}`);
+                  }
+                }}
               >
                 <CardContent className="p-4">
                   <div className="flex items-center gap-4">
@@ -207,27 +212,29 @@ export default function GroupsPage() {
                         </div>
                       </Tooltip>
 
-                      <Tooltip label="Total events">
+                      <Tooltip label="Active upcoming events">
                         <div className="flex items-center gap-1.5 text-sm">
                           <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                          <span className="font-semibold text-foreground">{stats.eventCount}</span>
+                          <span className="font-semibold text-foreground">{stats.activeEventCount}</span>
                           <span className="text-muted-foreground whitespace-nowrap">
-                            {stats.eventCount === 1 ? 'event' : 'events'}
+                            {stats.activeEventCount === 1 ? 'event' : 'events'}
                           </span>
                         </div>
                       </Tooltip>
 
-                      <Tooltip label="Active upcoming events">
+                      <Tooltip label="Wishlists in active events">
                         <div className="flex items-center gap-1.5 text-sm">
                           <List className="h-4 w-4 text-accent flex-shrink-0" />
-                          <span className="font-semibold text-accent">{stats.activeListCount}</span>
-                          <span className="text-muted-foreground whitespace-nowrap">active</span>
+                          <span className="font-semibold text-accent">{stats.listCount}</span>
+                          <span className="text-muted-foreground whitespace-nowrap">
+                            {stats.listCount === 1 ? 'list' : 'lists'}
+                          </span>
                         </div>
                       </Tooltip>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-2 flex-shrink-0">
+                    <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                       <Button
                         variant="outline"
                         size="sm"
@@ -240,7 +247,7 @@ export default function GroupsPage() {
                       {/* Dropdown Menu */}
                       <Menu position="bottom-end" shadow="md">
                         <Menu.Target>
-                          <button className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-background hover:bg-muted transition-colors">
+                          <button className="inline-flex h-9 w-9 items-center justify-center rounded-md border-2 border-border bg-transparent hover:bg-muted hover:border-primary/30 text-sm font-semibold whitespace-nowrap tracking-wide ring-offset-background transition-all duration-150 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none flex-shrink-0">
                             <MoreVertical className="h-4 w-4 text-muted-foreground" />
                           </button>
                         </Menu.Target>
@@ -315,13 +322,13 @@ export default function GroupsPage() {
                     </div>
                     <div className="flex flex-col items-center">
                       <Calendar className="h-4 w-4 text-muted-foreground mb-1" />
-                      <span className="font-semibold text-foreground">{stats.eventCount}</span>
+                      <span className="font-semibold text-foreground">{stats.activeEventCount}</span>
                       <span className="text-muted-foreground">events</span>
                     </div>
                     <div className="flex flex-col items-center">
                       <List className="h-4 w-4 text-accent mb-1" />
-                      <span className="font-semibold text-accent">{stats.activeListCount}</span>
-                      <span className="text-muted-foreground">active</span>
+                      <span className="font-semibold text-accent">{stats.listCount}</span>
+                      <span className="text-muted-foreground">lists</span>
                     </div>
                   </div>
                 </CardContent>

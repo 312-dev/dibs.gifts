@@ -250,18 +250,5 @@ nav {
   position: relative;
   transition: all 0.15s ease-out;
   font-weight: 600;
-  font-size: 1.125rem;
   letter-spacing: 0.5px;
-  transform: translateY(-4px);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
-}
-
-.dib-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
-}
-
-.dib-button:active {
-  transform: translateY(0);
-  box-shadow: 0 0 0 rgba(0, 0, 0, 0.2);
 }

@@ -16,7 +16,7 @@ import {
   Empty,
   Skeleton,
 } from '@/shared/ui';
-import { Modal, Stack, Group, Text, Select, Menu, Breadcrumbs, Anchor, Loader } from '@mantine/core';
+import { Modal, Stack, Group, Text, Select, Menu } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
@@ -636,14 +636,6 @@ export default function WishlistDetailPage() {
     return (
       <AppLayout user={session.user}>
         <div className="mx-auto max-w-4xl">
-          {/* Breadcrumb skeleton */}
-          <div className="mb-4 flex items-center gap-2">
-            <Skeleton className="h-4 w-[60px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[80px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[120px]" />
-          </div>
           {/* Header skeleton */}
           <div className="mb-8">
             <div className="mb-4 flex items-start justify-between">
@@ -826,43 +818,6 @@ export default function WishlistDetailPage() {
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-4xl">
-        {/* Breadcrumbs */}
-        <Breadcrumbs className="mb-4">
-          <Anchor component={Link} href="/dashboard">
-            Home
-          </Anchor>
-          {wishlist.event && (
-            <Anchor component={Link} href="/groups">
-              Groups
-            </Anchor>
-          )}
-          {wishlist.event && (
-            <Anchor component={Link} href={`/groups/${eventWithGroup?.group?.id || ''}`}>
-              {eventWithGroup?.group?.name || 'Group'}
-            </Anchor>
-          )}
-          {wishlist.event && (
-            <Anchor component={Link} href={`/events/${wishlist.event.id}`}>
-              {wishlist.event.name}
-            </Anchor>
-          )}
-          {wishlist.event && (
-            <Text component="span" c="dimmed">
-              {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
-            </Text>
-          )}
-          {!wishlist.event && (
-            <Anchor component={Link} href="/wishlists">
-              Wishlists
-            </Anchor>
-          )}
-          {!wishlist.event && (
-            <Text component="span" c="dimmed">
-              {wishlist.name}
-            </Text>
-          )}
-        </Breadcrumbs>
-
         {/* Wishlist Header */}
         <div className="mb-8">
           <div className="mb-4 flex items-start justify-between">
@@ -1065,29 +1020,33 @@ export default function WishlistDetailPage() {
                                       <Menu.Target>
                                         <Button
                                           variant="outline"
-                                          size="sm"
-                                          className="h-9 w-9 p-0 flex items-center justify-center"
+                                          size="icon"
+                                          className="h-9 w-9 !p-0 [&_.mantine-Button-label]:!gap-0 [&_.mantine-Button-inner]:!justify-center [&_.mantine-Button-label]:!justify-center"
                                           title="Item actions"
                                         >
-                                          <MoreVertical className="h-5 w-5" />
+                                          <MoreVertical className="h-4 w-4" />
                                         </Button>
                                       </Menu.Target>
                                       <Menu.Dropdown className="min-w-[150px]">
                                         <Menu.Item
                                           onClick={() => handleOpenEditDialog(item)}
-                                          className="text-sm flex items-center gap-2"
+                                          className="[&>div]:flex [&>div]:items-center [&>div]:gap-2"
                                         >
-                                          <Pencil className="h-4 w-4 flex-shrink-0" />
-                                          Edit
+                                          <div className="flex items-center gap-2">
+                                            <Pencil className="h-4 w-4 flex-shrink-0" />
+                                            <span>Edit</span>
+                                          </div>
                                         </Menu.Item>
                                         <Menu.Divider />
                                         <Menu.Item
                                           onClick={() => handleOpenDeleteDialog(item)}
                                           color="red"
-                                          className="text-sm flex items-center gap-2"
+                                          className="[&>div]:flex [&>div]:items-center [&>div]:gap-2"
                                         >
-                                          <Trash2 className="h-4 w-4 flex-shrink-0" />
-                                          Delete
+                                          <div className="flex items-center gap-2">
+                                            <Trash2 className="h-4 w-4 flex-shrink-0" />
+                                            <span>Delete</span>
+                                          </div>
                                         </Menu.Item>
                                       </Menu.Dropdown>
                                     </Menu>

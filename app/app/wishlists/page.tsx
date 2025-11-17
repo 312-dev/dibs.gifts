@@ -141,10 +141,6 @@ export default function WishlistsPage() {
           title="My Wishlists"
           description="Create and manage your wishlists"
           action={<Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>}
-          breadcrumbs={[
-            { label: 'Home', href: '/dashboard' },
-            { label: 'Wishlists' },
-          ]}
         />
 
         {/* Tabs for Upcoming vs Past */}

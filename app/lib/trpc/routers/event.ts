@@ -3,7 +3,7 @@ import { router, protectedProcedure } from '../init';
 import { Event, EventMembershipMode } from '../../../entities/event/Event.entity';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
-import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { TRPCError } from '@trpc/server';
@@ -77,7 +77,7 @@ export const eventRouter = router({
               Wishlist,
               {
                 event: { id: event.id },
-                status: 'ACTIVE'
+                status: WishlistStatus.ACTIVE
               },
               { populate: ['owner'] }
             );
@@ -96,7 +96,7 @@ export const eventRouter = router({
             const itemCount = await ctx.em.count(Item, {
               wishlist: {
                 event: { id: event.id },
-                status: 'ACTIVE'
+                status: WishlistStatus.ACTIVE
               }
             });
 

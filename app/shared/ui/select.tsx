@@ -6,7 +6,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
 export interface SelectProps extends Omit<MantineSelectProps, 'data'> {
-  data: Array<{ value: string; label: string }>;
+  data: Array<{ value: string; label: string; disabled?: boolean }>;
 }
 
 export const Select = React.forwardRef<HTMLInputElement, SelectProps>(

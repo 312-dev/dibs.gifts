@@ -1,6 +1,6 @@
 import type { User } from "@/entities/user/User.entity";
 import type { GroupMembership } from "@/entities/group/GroupMembership.entity";
-import { getAvatarUrl } from "./avatar";
+import { getAvatarUrl, type AvatarStyle } from "./avatar";
 
 /**
  * Get the effective display name for a user in a specific group context.
@@ -49,7 +49,7 @@ export function getEffectiveAvatarUrl(
   user: {
     customAvatarUrl?: string | null;
     generatedAvatarUrl?: string | null;
-    avatarStyle?: string;
+    avatarStyle?: AvatarStyle;
     avatarSeed?: string | null;
     id: string;
     profileColor?: string | null;
@@ -77,7 +77,7 @@ export function getEffectiveUserDisplay(
   user: User & {
     customAvatarUrl?: string | null;
     generatedAvatarUrl?: string | null;
-    avatarStyle?: string;
+    avatarStyle?: AvatarStyle;
     avatarSeed?: string | null;
     profileColor?: string | null;
   },

@@ -22,8 +22,6 @@ import {
   Group as MantineGroup,
   Text,
   Stack,
-  Breadcrumbs,
-  Anchor,
   Avatar,
 } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
@@ -386,16 +384,6 @@ export default function GroupSettingsPage() {
     return (
       <AppLayout user={session.user}>
         <div className="mx-auto max-w-4xl">
-          {/* Breadcrumb skeleton */}
-          <div className="mb-4 flex items-center gap-2">
-            <Skeleton className="h-4 w-[60px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[80px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[120px]" />
-            <span className="text-muted-foreground">/</span>
-            <Skeleton className="h-4 w-[80px]" />
-          </div>
           {/* Header skeleton */}
           <div className="mb-8">
             <Skeleton className="mb-2 h-10 w-[250px]" />
@@ -448,20 +436,6 @@ export default function GroupSettingsPage() {
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-4xl">
-        {/* Breadcrumbs */}
-        <Breadcrumbs className="mb-4">
-          <Anchor component={Link} href="/dashboard">
-            Home
-          </Anchor>
-          <Anchor component={Link} href="/groups">
-            Groups
-          </Anchor>
-          <Anchor component={Link} href={`/groups/${groupId}`}>
-            {group.name}
-          </Anchor>
-          <span>Settings</span>
-        </Breadcrumbs>
-
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-start justify-between">
@@ -748,9 +722,8 @@ export default function GroupSettingsPage() {
               ) : members && members.length > 0 ? (
                 <div className="space-y-3">
                   {members.map((member) => {
-                    const displayName =
-                      member.perGroupDisplayName || member.user.displayName || 'Unknown User';
-                    const displayAvatar = member.perGroupAvatarUrl || member.user.avatarUrl;
+                    const displayName = member.user.displayName || 'Unknown User';
+                    const displayAvatar = member.user.avatarUrl;
 
                     return (
                       <div
@@ -764,13 +737,6 @@ export default function GroupSettingsPage() {
                           <div className="flex items-center gap-2">
                             <p className="font-medium truncate">
                               {displayName}
-                              {isAdmin &&
-                                member.perGroupDisplayName &&
-                                member.perGroupDisplayName !== member.user.displayName && (
-                                  <span className="text-muted-foreground ml-2 font-normal">
-                                    ({member.user.displayName})
-                                  </span>
-                                )}
                             </p>
                             {member.isSuperAdmin && (
                               <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">

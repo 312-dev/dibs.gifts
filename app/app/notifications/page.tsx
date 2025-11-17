@@ -8,7 +8,7 @@ import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications as mantineNotifications } from '@mantine/notifications';
-import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BoxOpen } from 'lucide-react';
+import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen } from 'lucide-react';
 
 export default function NotificationsPage() {
   const { data: session } = useSession({
@@ -89,7 +89,7 @@ export default function NotificationsPage() {
       case 'EVENT_STARTING':
         return <Gift className="h-5 w-5 text-primary" />;
       default:
-        return <BoxOpen className="h-5 w-5 text-muted-foreground" />;
+        return <BookOpen className="h-5 w-5 text-muted-foreground" />;
     }
   };
 
@@ -119,10 +119,6 @@ export default function NotificationsPage() {
               </Button>
             ) : undefined
           }
-          breadcrumbs={[
-            { label: 'Home', href: '/dashboard' },
-            { label: 'Notifications' },
-          ]}
         />
 
         {isLoading ? (

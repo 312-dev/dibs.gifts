@@ -137,6 +137,7 @@ export function InviteMembersDialog({
                     <div
                       className="group relative cursor-pointer font-mono text-3xl font-bold tracking-widest transition-colors hover:text-primary"
                       onClick={async () => {
+                        if (!codeInvite.code) return;
                         await navigator.clipboard.writeText(codeInvite.code);
                         notifications.show({
                           title: 'Copied!',

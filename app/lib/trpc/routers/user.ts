@@ -173,6 +173,8 @@ export const userRouter = router({
 
   getShippingAddress: protectedProcedure.query(async ({ ctx }) => {
     const email = ctx.user.email;
+    if (!email) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Email not found' });
+
     let user = await ctx.em.findOne(User, { email });
 
     if (!user) {

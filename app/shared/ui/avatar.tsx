@@ -18,15 +18,13 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
         src={src || undefined}
         alt={alt}
         unstyled
-        className={cn('relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full', className)}
+        className={cn(
+          'relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-border shadow-sm',
+          className
+        )}
         classNames={{
           placeholder: cn('flex h-full w-full items-center justify-center rounded-full bg-muted'),
           image: cn('aspect-square h-full w-full'),
-        }}
-        style={{
-          border: '2px solid #343a40',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-          outline: 'none',
         }}
         {...props}
       >

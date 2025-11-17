@@ -17,7 +17,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const variantClasses = {
       default: 'bg-primary text-primary-foreground border-2 border-primary transform -translate-y-1 hover:bg-primary/90 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
       destructive: 'bg-destructive text-destructive-foreground border-2 border-destructive transform -translate-y-1 hover:bg-destructive/90 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
-      outline: 'border-2 border-border bg-transparent hover:bg-muted hover:border-primary/30',
+      outline: 'border-2 border-border bg-transparent transform -translate-y-1 hover:bg-muted hover:border-primary/30 hover:-translate-y-0.5 active:translate-y-0',
       secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
       ghost: 'hover:bg-accent hover:text-accent-foreground',
       link: 'text-primary underline-offset-4 hover:underline',
@@ -25,7 +25,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const sizeClasses = {
       default: 'h-10 px-4 py-2',
-      sm: 'h-9 rounded-md px-3 text-sm',
+      sm: 'h-9 rounded-md px-3 py-1 text-sm',
       lg: 'h-11 rounded-md px-8',
       icon: 'h-10 w-10',
     };

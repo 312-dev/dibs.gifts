@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Card as MantineCard, CardProps as MantineCardProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-export type CardComponentProps = MantineCardProps;
+export type CardComponentProps = MantineCardProps & React.HTMLAttributes<HTMLDivElement>;
 
 export const Card = React.forwardRef<HTMLDivElement, CardComponentProps>(
   ({ className, ...props }, ref) => (
@@ -39,7 +39,7 @@ export const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('text-muted-foreground text-sm', className)} {...props} />
+  <p ref={ref} className={cn('font-sans text-muted-foreground text-sm', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 

@@ -62,6 +62,14 @@ export function DateRangePicker({
     }
   };
 
+  const handleDatePickerChange = (val: any) => {
+    if (isRangeMode) {
+      onRangeChange?.(val as [Date | null, Date | null]);
+    } else {
+      onChange?.(val as Date | null);
+    }
+  };
+
   const handleClear = () => {
     if (isRangeMode) {
       onRangeChange?.([null, null]);
@@ -71,16 +79,21 @@ export function DateRangePicker({
   };
 
   const getDisplayValue = () => {
-    if (isRangeMode) {
-      const [start, end] = rangeValue || [null, null];
-      if (start && end) {
-        return `${format(start, valueFormat)} - ${format(end, valueFormat)}`;
-      } else if (start) {
-        return format(start, valueFormat);
+    try {
+      if (isRangeMode) {
+        const [start, end] = rangeValue || [null, null];
+        if (start && end) {
+          return `${format(start, valueFormat)} - ${format(end, valueFormat)}`;
+        } else if (start) {
+          return format(start, valueFormat);
+        }
+        return '';
+      } else {
+        return value ? format(value, valueFormat) : '';
       }
+    } catch (error) {
+      console.error('Date formatting error:', error);
       return '';
-    } else {
-      return value ? format(value, valueFormat) : '';
     }
   };
 
@@ -119,16 +132,18 @@ export function DateRangePicker({
       </Popover.Target>
       <Popover.Dropdown className="bg-background border-input p-0">
         <div className="space-y-3 p-4 border-b border-border">
-          <Checkbox
-            checked={isRangeMode}
-            onCheckedChange={handleRangeModeChange}
-            label={rangeLabel}
-          />
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Checkbox
+              checked={isRangeMode}
+              onCheckedChange={handleRangeModeChange}
+            />
+            <span className="text-sm">{rangeLabel}</span>
+          </label>
         </div>
         <DatePicker
           type={isRangeMode ? 'range' : 'default'}
           value={isRangeMode ? rangeValue : value}
-          onChange={isRangeMode ? onRangeChange : onChange}
+          onChange={handleDatePickerChange}
           classNames={{
             calendarHeader: 'bg-background',
             calendarHeaderControl: 'text-foreground hover:bg-muted',

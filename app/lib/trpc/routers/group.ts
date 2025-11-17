@@ -1301,12 +1301,10 @@ export const groupRouter = router({
       if (!membership) throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can remove group banner' });
 
       // Remove banner URLs
-      group.bannerUrl = null;
-      group.bannerOriginalUrl = null;
-      group.bannerPosition = null;
+      group.bannerUrl = undefined;
+      group.bannerOriginalUrl = undefined;
+      group.bannerPosition = undefined;
       group.bannerHeightPercent = 100; // Reset to default
-      group.unsplashPhotoId = null;
-      group.unsplashPhotographer = null;
 
       await ctx.em.persistAndFlush(group);
 
