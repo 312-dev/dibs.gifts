@@ -121,8 +121,8 @@ export const eventRouter = router({
         groupId: z.string(),
         name: z.string(),
         description: z.string().optional(),
-        startDate: z.date(),
-        endDate: z.date().optional(),
+        startDate: z.coerce.date(),
+        endDate: z.coerce.date().optional(),
         membershipMode: z.enum(['ALL_MEMBERS', 'SELECTED_USERS']),
         selectedUserIds: z.array(z.string()).optional(),
       })
@@ -182,8 +182,8 @@ export const eventRouter = router({
         id: z.string(),
         name: z.string().optional(),
         description: z.string().optional(),
-        startDate: z.date().optional(),
-        endDate: z.date().optional(),
+        startDate: z.coerce.date().optional(),
+        endDate: z.coerce.date().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
