@@ -21,6 +21,9 @@ export class Event {
   @Property({ nullable: true })
   description?: string;
 
+  @Property({ nullable: true })
+  icon?: string; // Emoji icon for the event
+
   @Property({ type: 'date' })
   startDate!: Date;
 

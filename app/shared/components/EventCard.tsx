@@ -1,11 +1,14 @@
 'use client';
 
 import { Card, CardContent, Button, AvatarStack, Text } from '@/shared/ui';
+import { AnimatedCountdown } from './AnimatedCountdown';
 import Link from 'next/link';
+import { Gift, List, Users, Clock } from 'lucide-react';
 
 interface EventCardProps {
   id: string;
   name: string;
+  icon?: string;
   startDate: Date;
   endDate?: Date | null;
   groupName: string;
@@ -50,6 +53,7 @@ function formatEventTime(date: Date): string {
 export function EventCard({
   id,
   name,
+  icon,
   startDate,
   endDate,
   groupName,
@@ -77,7 +81,7 @@ export function EventCard({
                   {day}
                 </div>
                 <div className="text-xs font-medium">
-                  in {daysUntil} day{daysUntil !== 1 ? 's' : ''}
+                  <AnimatedCountdown targetDate={eventDate} />
                 </div>
               </div>
             </div>
@@ -85,25 +89,38 @@ export function EventCard({
             {/* Event Details */}
             <div className="flex-1 min-w-0 flex flex-col gap-2">
               {/* Title */}
-              <h3 className="text-2xl font-bold text-foreground leading-tight">
+              <h3 className="text-2xl font-bold text-foreground leading-tight flex items-center gap-2">
+                {icon && <span className="text-3xl">{icon}</span>}
                 {name}
               </h3>
 
               {/* Date, Time & People Count */}
               <div className="flex items-center gap-2 text-muted-foreground">
+                <Clock className="h-4 w-4 flex-shrink-0" />
                 <Text size="md">
-                  {formatEventDate(eventDate)} · {formatEventTime(eventDate)} · ↓ {members?.length || 0} {members?.length === 1 ? 'person' : 'people'}
+                  {formatEventDate(eventDate)} · {formatEventTime(eventDate)}
+                </Text>
+                <Users className="h-4 w-4 flex-shrink-0 ml-2" />
+                <Text size="md">
+                  {members?.length || 0} {members?.length === 1 ? 'person' : 'people'}
                 </Text>
               </div>
 
-              {/* Members & Wishes Count */}
-              <div className="flex items-center gap-3">
+              {/* Members & Wishes/Lists Count */}
+              <div className="flex items-center gap-4">
                 {members && members.length > 0 && (
                   <AvatarStack members={members} maxVisible={4} size="sm" />
                 )}
-                <Text size="sm" className="text-muted-foreground">
-                  {wishCount} {wishCount === 1 ? 'wish' : 'wishes'}
-                </Text>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <Gift className="h-4 w-4 flex-shrink-0" />
+                    <span>{wishCount} {wishCount === 1 ? 'wish' : 'wishes'}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <List className="h-4 w-4 flex-shrink-0" />
+                    <span>{listCount} {listCount === 1 ? 'list' : 'lists'}</span>
+                  </div>
+                </div>
               </div>
             </div>
 

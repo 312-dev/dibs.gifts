@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Flame, Clock } from 'lucide-react';
 
 interface AnimatedCountdownProps {
   targetDate: Date;
@@ -50,17 +51,17 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
 
   if (months === 0 && days === 0 && hours === 0 && minutes === 0 && seconds === 0 && !isPast) {
     return (
-      <p className={`text-xs font-semibold opacity-80 ${className}`}>
-        🔥 Today!
-      </p>
+      <span className={`text-xs font-semibold opacity-80 inline-flex items-center gap-1 ${className}`}>
+        <Flame className="h-3 w-3" /> Today!
+      </span>
     );
   }
 
   if (isPast && days > 0) {
     return (
-      <p className={`text-xs font-semibold opacity-80 ${className}`}>
-        Happened {days} {days === 1 ? 'day' : 'days'} ago
-      </p>
+      <span className={`text-xs font-semibold opacity-80 inline-flex items-center gap-1 ${className}`}>
+        <Clock className="h-3 w-3" /> {days} {days === 1 ? 'day' : 'days'} ago
+      </span>
     );
   }
 
@@ -85,8 +86,8 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
   const countdownText = parts.join(', ');
 
   return (
-    <p className={`text-xs font-semibold opacity-80 ${className}`}>
+    <span className={`text-xs font-semibold opacity-80 ${className}`}>
       {countdownText}
-    </p>
+    </span>
   );
 }

@@ -22,7 +22,6 @@ module.exports = {
       fontFamily: {
         sans: ['var(--font-nunito)', 'sans-serif'],
         heading: ['var(--font-poppins)', 'sans-serif'],
-        playful: ['var(--font-caveat)', 'cursive'],
       },
       colors: {
         border: 'var(--border)',

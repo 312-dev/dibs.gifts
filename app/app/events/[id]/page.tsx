@@ -1,6 +1,7 @@
 'use client';
 
 import { AppLayout } from '@/shared/components/AppLayout';
+import { EmojiPicker } from '@/shared/components/EmojiPicker';
 import {
   Card,
   CardHeader,
@@ -59,6 +60,7 @@ export default function EventDetailPage() {
   const [showManageWishlistsDialog, setShowManageWishlistsDialog] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
+  const [editIcon, setEditIcon] = useState('');
   const [editStartDate, setEditStartDate] = useState('');
   const [editEndDate, setEditEndDate] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
@@ -76,6 +78,7 @@ export default function EventDetailPage() {
         id: eventId,
         name: editName,
         description: editDescription || undefined,
+        icon: editIcon || undefined,
         startDate: new Date(editStartDate),
         endDate: editEndDate ? new Date(editEndDate) : undefined,
       });
@@ -109,6 +112,7 @@ export default function EventDetailPage() {
     if (event) {
       setEditName(event.name);
       setEditDescription(event.description || '');
+      setEditIcon(event.icon || '');
       setEditStartDate(new Date(event.startDate).toISOString().split('T')[0]);
       setEditEndDate(event.endDate ? new Date(event.endDate).toISOString().split('T')[0] : '');
       setShowEditDialog(true);
@@ -228,7 +232,10 @@ export default function EventDetailPage() {
         <div className="mb-8">
           <div className="mb-4 flex items-start justify-between">
             <div className="flex-1">
-              <h1 className="mb-2 text-4xl font-bold">{event.name}</h1>
+              <h1 className="mb-2 text-4xl font-bold flex items-center gap-3">
+                {event.icon && <span className="text-5xl">{event.icon}</span>}
+                {event.name}
+              </h1>
               {event.description && (
                 <p className="text-foreground mb-2">{event.description}</p>
               )}
@@ -386,6 +393,14 @@ export default function EventDetailPage() {
                 onChange={(e) => setEditDescription(e.target.value)}
                 placeholder="Add details about the event..."
                 rows={3}
+              />
+            </div>
+            <div>
+              <Label>Event Icon (Optional)</Label>
+              <EmojiPicker
+                value={editIcon}
+                onChange={setEditIcon}
+                placeholder="Choose an emoji icon"
               />
             </div>
             <div>

@@ -121,6 +121,7 @@ export const eventRouter = router({
         groupId: z.string(),
         name: z.string(),
         description: z.string().optional(),
+        icon: z.string().optional(),
         startDate: z.coerce.date(),
         endDate: z.coerce.date().optional(),
         membershipMode: z.enum(['ALL_MEMBERS', 'SELECTED_USERS']),
@@ -142,6 +143,7 @@ export const eventRouter = router({
 
       const event = new Event(group, input.name, input.startDate);
       if (input.description) event.description = input.description;
+      if (input.icon) event.icon = input.icon;
       if (input.endDate) event.endDate = input.endDate;
       event.membershipMode = input.membershipMode as EventMembershipMode;
 
@@ -182,6 +184,7 @@ export const eventRouter = router({
         id: z.string(),
         name: z.string().optional(),
         description: z.string().optional(),
+        icon: z.string().optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
       })
@@ -192,6 +195,7 @@ export const eventRouter = router({
 
       if (input.name) event.name = input.name;
       if (input.description !== undefined) event.description = input.description;
+      if (input.icon !== undefined) event.icon = input.icon;
       if (input.startDate) event.startDate = input.startDate;
       if (input.endDate !== undefined) event.endDate = input.endDate;
 

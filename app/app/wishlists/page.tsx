@@ -210,7 +210,7 @@ export default function WishlistsPage() {
           </div>
         ) : wishlists && wishlists.length > 0 ? (
           displayedWishlists.length > 0 ? (
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             {displayedWishlists.map((wishlist) => {
               const group = (wishlist.event as { group?: { id: string; name: string; avatarUrl?: string } })?.group;
               const event = wishlist.event as { id: string; name: string; startDate: Date } | undefined;
@@ -266,91 +266,95 @@ export default function WishlistsPage() {
               const config = typeConfig[wishlist.type as keyof typeof typeConfig];
 
               return (
-                <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block">
-                  <Card className="p-0 overflow-hidden flex flex-col md:flex-row hover:shadow-xl transition-all duration-300 cursor-pointer">
-                    {/* Left section - Calendar and Title */}
-                    <div className={`${config.bg} border-b md:border-b-0 md:border-r ${config.border} px-6 py-4 flex items-center gap-4 md:w-[40rem]`}>
-                      {calendarData && (
-                        <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
-                          <div className={`text-3xl font-black leading-none ${config.text}`}>
-                            {calendarData.day}
+                <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block w-full">
+                  <Card className="p-0 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer">
+                    <div className="flex flex-col sm:flex-row items-stretch">
+                      {/* Left section - Calendar and Title */}
+                      <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:basis-1/2`}>
+                        {calendarData && (
+                          <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                            <div className={`text-3xl font-black leading-none ${config.text}`}>
+                              {calendarData.day}
+                            </div>
+                            <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                              {calendarData.month} '{calendarData.year}
+                            </div>
                           </div>
-                          <div className="text-xs font-semibold text-muted-foreground leading-tight">
-                            {calendarData.month} '{calendarData.year}
+                        )}
+                        <div className="flex-1 min-w-0 sm:flex-shrink">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-2xl">{config.icon}</span>
+                            <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
+                              {wishlist.event ? wishlist.event.name : wishlist.name}
+                            </h3>
                           </div>
+                          {eventDateToUse && (
+                            <AnimatedCountdown
+                              targetDate={eventDateToUse}
+                              className={`text-xs font-semibold ${config.text}`}
+                            />
+                          )}
                         </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-2xl">{config.icon}</span>
-                          <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
-                            {wishlist.event ? wishlist.event.name : wishlist.name}
-                          </h3>
-                        </div>
-                        {eventDateToUse && (
-                          <AnimatedCountdown
-                            targetDate={eventDateToUse}
-                            className={`text-xs font-semibold ${config.text}`}
-                          />
+                      </div>
+
+                      {/* Middle section - Owner/Group info */}
+                      <div className="flex-1 border-b sm:border-b-0 sm:border-r border-border/50 px-6 py-4 flex items-center gap-3">
+                        {wishlist.event && group ? (
+                          <div
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              router.push(`/groups/${group.id}`);
+                            }}
+                            className="flex items-center gap-3 w-full hover:opacity-80 transition-opacity cursor-pointer"
+                          >
+                            <Avatar
+                              src={avatarSrc}
+                              alt={avatarAlt}
+                              fallback={avatarFallback}
+                              className="h-10 w-10 flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                                Group
+                              </div>
+                              <p className="text-sm font-bold text-foreground truncate">
+                                {group.name}
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3 w-full">
+                            <Avatar
+                              src={avatarSrc}
+                              alt={avatarAlt}
+                              fallback={avatarFallback}
+                              className="h-10 w-10 flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                                Personal
+                              </div>
+                              <p className="text-sm font-bold text-foreground truncate">
+                                Your wishlist
+                              </p>
+                            </div>
+                          </div>
                         )}
                       </div>
-                    </div>
 
-                    {/* Middle section - Owner/Group info */}
-                    {wishlist.event && group ? (
-                      <div
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          router.push(`/groups/${group.id}`);
-                        }}
-                        className="flex-1 px-6 py-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer"
-                      >
-                        <Avatar
-                          src={avatarSrc}
-                          alt={avatarAlt}
-                          fallback={avatarFallback}
-                          className="h-10 w-10 flex-shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
-                            Group
+                      {/* Right section - Items count and CTA */}
+                      <div className="flex items-center gap-4 px-6 py-4 sm:flex-shrink-0">
+                        <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
+                          <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
+                          <div className="text-xs font-semibold text-muted-foreground">
+                            {itemCount === 1 ? 'item' : 'items'}
                           </div>
-                          <p className="text-sm font-bold text-foreground truncate">
-                            {group.name}
-                          </p>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="flex-1 px-6 py-4 flex items-center gap-3">
-                        <Avatar
-                          src={avatarSrc}
-                          alt={avatarAlt}
-                          fallback={avatarFallback}
-                          className="h-10 w-10 flex-shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
-                            Personal
-                          </div>
-                          <p className="text-sm font-bold text-foreground truncate">
-                            Your wishlist
-                          </p>
+                        <div className="flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
+                          View
+                          <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                      </div>
-                    )}
-
-                    {/* Right section - Items count and CTA */}
-                    <div className="flex items-center gap-4 px-6 py-4 border-t md:border-t-0 md:border-l border-border/50">
-                      <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
-                        <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
-                        <div className="text-xs font-semibold text-muted-foreground">
-                          {itemCount === 1 ? 'item' : 'items'}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
-                        View
-                        <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
                       </div>
                     </div>
                   </Card>

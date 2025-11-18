@@ -7,6 +7,8 @@ import { BannerInlineEditor } from '@/shared/components/BannerInlineEditor';
 import { BannerSelector } from '@/shared/components/BannerSelector';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { EventCard } from '@/shared/components/EventCard';
+import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
+import { EmojiPicker } from '@/shared/components/EmojiPicker';
 import {
   Card,
   CardContent,
@@ -24,6 +26,7 @@ import {
   Tabs,
   Radio,
   Checkbox,
+  Tooltip,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -31,7 +34,7 @@ import { redirect, useParams } from 'next/navigation';
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { notifications } from '@mantine/notifications';
-import { Calendar, Gift, Gamepad2, UserPlus, Settings, Users, Zap, Share2 } from 'lucide-react';
+import { Calendar, Gift, Gamepad2, UserPlus, Settings, Users, Zap, Share2, Crown, Star, Sparkles, PartyPopper, Flame, Clock, List } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 interface EventWithStats {
@@ -78,6 +81,7 @@ export default function GroupDetailPage() {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [newEventName, setNewEventName] = useState('');
   const [newEventDescription, setNewEventDescription] = useState('');
+  const [newEventIcon, setNewEventIcon] = useState('');
   const [newEventStartDate, setNewEventStartDate] = useState<Date | undefined>(undefined);
   const [newEventEndDate, setNewEventEndDate] = useState<Date | undefined>(undefined);
   const [eventMembershipMode, setEventMembershipMode] = useState<'ALL_MEMBERS' | 'SELECTED_USERS'>('ALL_MEMBERS');
@@ -231,6 +235,7 @@ export default function GroupDetailPage() {
         groupId,
         name: newEventName,
         description: newEventDescription || undefined,
+        icon: newEventIcon || undefined,
         startDate: newEventStartDate,
         endDate: newEventEndDate,
         membershipMode: eventMembershipMode,
@@ -239,6 +244,7 @@ export default function GroupDetailPage() {
       setShowCreateEventDialog(false);
       setNewEventName('');
       setNewEventDescription('');
+      setNewEventIcon('');
       setNewEventStartDate(undefined);
       setNewEventEndDate(undefined);
       setEventMembershipMode('ALL_MEMBERS');
@@ -324,11 +330,11 @@ export default function GroupDetailPage() {
           {/* Group Avatar - Centered at bottom edge of banner */}
           <div className="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2">
             {group.avatarUrl && (
-              <div className="ring-background h-32 w-32 rounded-full border-4 border-solid shadow-xl ring-4 md:h-40 md:w-40">
+              <div className="h-32 w-32 rounded-full shadow-xl ring-4 ring-background md:h-40 md:w-40">
                 <Avatar
                   src={group.avatarUrl}
                   alt={group.name}
-                  className="h-full w-full"
+                  className="h-full w-full !border-0 rounded-full object-cover"
                   fallback={group.name.charAt(0)}
                 />
               </div>
@@ -362,18 +368,16 @@ export default function GroupDetailPage() {
               variant="outline"
               onClick={() => setShowInviteDialog(true)}
               size="sm"
-              className="gap-1.5"
+              leftSection={<UserPlus className="h-4 w-4" />}
             >
-              <UserPlus className="h-4 w-4" />
               <span className="text-xs sm:text-sm">Invite</span>
             </Button>
             <Link href={`/groups/${groupId}/settings`}>
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1.5"
+                leftSection={<Settings className="h-4 w-4" />}
               >
-                <Settings className="h-4 w-4" />
                 <span className="text-xs sm:text-sm">Settings</span>
               </Button>
             </Link>
@@ -404,18 +408,17 @@ export default function GroupDetailPage() {
             </div>
 
             {membersLoading ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {[...Array(6)].map((_, i) => (
                   <div key={i} className="flex flex-col items-center gap-2">
-                    <Skeleton className="h-24 w-24 rounded-full" />
+                    <Skeleton className="h-[100px] w-[100px] rounded-full" />
                     <Skeleton className="h-3 w-16" />
                   </div>
                 ))}
               </div>
             ) : members && members.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {members.map((member, index) => {
-                  const roleEmoji = member.isSuperAdmin ? '👑' : member.role === 'ADMIN' ? '⭐' : '✨';
                   const colors = [
                     'bg-accent/10 border-accent/30',
                     'bg-primary/10 border-primary/30',
@@ -424,25 +427,47 @@ export default function GroupDetailPage() {
                   ];
                   const colorClass = colors[index % colors.length];
 
+                  const getRoleIcon = () => {
+                    if (member.isSuperAdmin) {
+                      return (
+                        <Tooltip label="Group Owner" withArrow position="right">
+                          <Crown className="h-5 w-5 text-yellow-600" />
+                        </Tooltip>
+                      );
+                    } else if (member.role === 'ADMIN') {
+                      return (
+                        <Tooltip label="Group Admin" withArrow position="right">
+                          <Star className="h-5 w-5 text-blue-600" />
+                        </Tooltip>
+                      );
+                    } else {
+                      return (
+                        <Tooltip label="Group Member" withArrow position="right">
+                          <Sparkles className="h-5 w-5 text-purple-600" />
+                        </Tooltip>
+                      );
+                    }
+                  };
+
                   return (
                     <Link key={member.id} href={`/profile/${member.user.id}`}>
                       <Card className={`border ${colorClass} transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}>
-                        <CardContent className="flex flex-col items-center p-2">
-                          <div className="relative mb-2">
+                        <CardContent className="flex flex-col items-center p-3">
+                          <div className="relative mb-3">
                             <Avatar
                               src={member.user.avatarUrl || undefined}
                               alt={member.user.displayName}
                               fallback={member.user.displayName?.charAt(0) || '?'}
-                              className="h-24 w-24"
+                              size="xxl"
                             />
-                            <div className="absolute -bottom-2 -right-2 bg-background border-2 border-border rounded-full p-1 text-sm shadow-md">
-                              {roleEmoji}
+                            <div className="absolute -bottom-2 -right-2 bg-background border-2 border-border rounded-full p-1.5 shadow-md">
+                              {getRoleIcon()}
                             </div>
                           </div>
-                          <p className="text-center font-bold text-xs leading-tight text-foreground line-clamp-2">
+                          <p className="text-center font-bold text-sm leading-tight text-foreground line-clamp-2">
                             {member.user.displayName}
                           </p>
-                          <div className="mt-1 text-center">
+                          <div className="mt-2 text-center">
                             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide line-clamp-1">
                               {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
                             </p>
@@ -588,7 +613,11 @@ export default function GroupDetailPage() {
                           <div className="bg-accent/10 border-b border-accent/30 px-6 py-4 space-y-0">
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-2">
-                                <span className="text-2xl">🎉</span>
+                                {event.icon ? (
+                                  <span className="text-2xl flex-shrink-0">{event.icon}</span>
+                                ) : (
+                                  <PartyPopper className="h-6 w-6 text-accent flex-shrink-0" />
+                                )}
                                 <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
                                   {event.name}
                                 </h3>
@@ -602,8 +631,20 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="text-xs font-semibold text-accent mt-2">
-                              {daysUntil === 0 ? '🎊 Today!' : daysUntil === 1 ? '⏰ Tomorrow!' : `📅 In ${daysUntil} days`}
+                            <div className="text-xs font-semibold text-accent mt-2 inline-flex items-center gap-1">
+                              {daysUntil === 0 ? (
+                                <>
+                                  <Flame className="h-3 w-3" /> Today!
+                                </>
+                              ) : daysUntil === 1 ? (
+                                <>
+                                  <Clock className="h-3 w-3" /> Tomorrow!
+                                </>
+                              ) : (
+                                <>
+                                  <Calendar className="h-3 w-3" /> In {daysUntil} days
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -612,13 +653,19 @@ export default function GroupDetailPage() {
                             {/* Wishlist and member counts */}
                             <div className="flex gap-3">
                               <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
+                                <div className="flex items-center justify-center gap-1 mb-1">
+                                  <List className="h-4 w-4 text-accent" />
+                                  <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
+                                </div>
                                 <div className="text-xs font-semibold text-muted-foreground">
                                   {event.listCount === 1 ? 'list' : 'lists'}
                                 </div>
                               </div>
                               <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
+                                <div className="flex items-center justify-center gap-1 mb-1">
+                                  <Gift className="h-4 w-4 text-accent" />
+                                  <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
+                                </div>
                                 <div className="text-xs font-semibold text-muted-foreground">
                                   {event.wishCount === 1 ? 'wish' : 'wishes'}
                                 </div>
@@ -663,7 +710,11 @@ export default function GroupDetailPage() {
                           <div className="bg-muted/10 border-b border-muted/30 px-6 py-4 space-y-0">
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-2">
-                                <span className="text-2xl opacity-60">🎉</span>
+                                {event.icon ? (
+                                  <span className="text-2xl flex-shrink-0 opacity-60">{event.icon}</span>
+                                ) : (
+                                  <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60 flex-shrink-0" />
+                                )}
                                 <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
                                   {event.name}
                                 </h3>
@@ -677,8 +728,8 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">
-                              ✨ Past event
+                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70 inline-flex items-center gap-1">
+                              <Sparkles className="h-3 w-3" /> Past event
                             </div>
                           </div>
 
@@ -687,13 +738,19 @@ export default function GroupDetailPage() {
                             {/* Wishlist and member counts */}
                             <div className="flex gap-3">
                               <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
-                                <div className="text-2xl font-black text-muted-foreground opacity-60">{event.listCount || 0}</div>
+                                <div className="flex items-center justify-center gap-1 mb-1">
+                                  <List className="h-4 w-4 text-muted-foreground opacity-60" />
+                                  <div className="text-2xl font-black text-muted-foreground opacity-60">{event.listCount || 0}</div>
+                                </div>
                                 <div className="text-xs font-semibold text-muted-foreground/70">
                                   {event.listCount === 1 ? 'list' : 'lists'}
                                 </div>
                               </div>
                               <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
-                                <div className="text-2xl font-black text-muted-foreground opacity-60">{event.wishCount || 0}</div>
+                                <div className="flex items-center justify-center gap-1 mb-1">
+                                  <Gift className="h-4 w-4 text-muted-foreground opacity-60" />
+                                  <div className="text-2xl font-black text-muted-foreground opacity-60">{event.wishCount || 0}</div>
+                                </div>
                                 <div className="text-xs font-semibold text-muted-foreground/70">
                                   {event.wishCount === 1 ? 'wish' : 'wishes'}
                                 </div>
@@ -795,6 +852,7 @@ export default function GroupDetailPage() {
             opened={showCreateEventDialog}
             onClose={() => {
               setShowCreateEventDialog(false);
+              setNewEventIcon('');
               setEventMembershipMode('ALL_MEMBERS');
               setSelectedUserIds([]);
             }}
@@ -822,6 +880,14 @@ export default function GroupDetailPage() {
                   onChange={(e) => setNewEventDescription(e.target.value)}
                   placeholder="Add details about the event..."
                   rows={3}
+                />
+              </div>
+              <div>
+                <Label>Event Icon (Optional)</Label>
+                <EmojiPicker
+                  value={newEventIcon}
+                  onChange={setNewEventIcon}
+                  placeholder="Choose an emoji icon"
                 />
               </div>
               <div>
