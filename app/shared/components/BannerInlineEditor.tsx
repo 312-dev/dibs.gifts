@@ -179,7 +179,7 @@ export function BannerInlineEditor({
         {/* Zoom control */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Text size="sm" fw={500} className="text-foreground">
+            <Text size="sm" weight="medium" className="text-foreground">
               Zoom
             </Text>
             <Text size="xs" className="text-muted-foreground">
@@ -206,7 +206,7 @@ export function BannerInlineEditor({
         {/* Banner height control */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Text size="sm" fw={500} className="text-foreground">
+            <Text size="sm" weight="medium" className="text-foreground">
               Banner Height
             </Text>
             <Text size="xs" className="text-muted-foreground">

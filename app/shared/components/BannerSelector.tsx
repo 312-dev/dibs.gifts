@@ -154,8 +154,8 @@ export function BannerSelector({
                     <div className="absolute bottom-0 left-0 right-0 bg-black/40 p-2">
                       <Text
                         size="xs"
-                        fw={600}
-                        c="white"
+                        weight="semibold"
+                        className="text-white"
                         style={{
                           textShadow: '0 1px 3px rgba(0,0,0,0.8)'
                         }}

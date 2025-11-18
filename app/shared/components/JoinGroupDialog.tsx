@@ -55,7 +55,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
   return (
     <Modal opened={opened} onClose={onClose} title="Join a Group" size="md">
       <Stack gap="md">
-        <Text size="sm" c="dimmed">
+        <Text size="sm" variant="muted">
           Enter the 8-character join code you received to join a group
         </Text>
 
@@ -70,7 +70,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
             maxLength={8}
             autoFocus
           />
-          <Text size="xs" c="dimmed">
+          <Text size="xs" variant="muted">
             Join codes are 8 characters (letters and numbers)
           </Text>
         </Stack>

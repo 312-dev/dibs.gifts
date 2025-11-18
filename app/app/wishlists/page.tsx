@@ -387,7 +387,7 @@ export default function WishlistsPage() {
           title="Create New Wishlist"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Create a wishlist to organize your gift ideas
             </Text>
             <div>

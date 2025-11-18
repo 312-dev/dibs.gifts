@@ -141,7 +141,7 @@ export function AvatarUploadDialog({
               <Button onClick={() => fileInputRef.current?.click()} size="lg">
                 Choose Photo
               </Button>
-              <Text size="sm" c="dimmed">
+              <Text size="sm" variant="muted">
                 PNG, JPG, or WebP (max 5MB)
               </Text>
             </Stack>
@@ -164,7 +164,7 @@ export function AvatarUploadDialog({
 
             {/* Zoom Control */}
             <Stack gap="xs">
-              <Group gap="md" px="xs">
+              <Group gap="md" className="px-2">
                 <ZoomOut className="text-muted-foreground h-4 w-4 flex-shrink-0" />
                 <Slider
                   value={zoom}
@@ -177,7 +177,7 @@ export function AvatarUploadDialog({
                 <ZoomIn className="text-muted-foreground h-4 w-4 flex-shrink-0" />
               </Group>
 
-              <Text size="xs" c="dimmed" ta="center">
+              <Text size="xs" variant="muted" className="text-center">
                 Drag to reposition • Use slider to zoom
               </Text>
             </Stack>

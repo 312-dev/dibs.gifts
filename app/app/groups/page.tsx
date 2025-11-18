@@ -373,7 +373,7 @@ export default function GroupsPage() {
           title="Create New Group"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Create a group to share wishlists with family and friends
             </Text>
             <div>

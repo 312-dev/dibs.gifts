@@ -108,7 +108,7 @@ export function InviteMembersDialog({
       styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
     >
       <Stack gap="md">
-        <Text size="sm" c="dimmed">
+        <Text size="sm" variant="muted">
           Share a join code or invite link to add new members
         </Text>
         {/* Join Code Section */}

@@ -80,7 +80,7 @@ export function BannerRepositionOverlay({
         </div>
 
         <div className="space-y-2">
-          <Text size="sm" fw={500}>
+          <Text size="sm" weight="medium">
             Zoom
           </Text>
           <Slider
@@ -95,7 +95,7 @@ export function BannerRepositionOverlay({
         </div>
 
         <div className="space-y-2">
-          <Text size="sm" fw={500}>
+          <Text size="sm" weight="medium">
             Banner Height
           </Text>
           <Slider

@@ -1200,7 +1200,7 @@ export default function WishlistDetailPage() {
           styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Add an item to your wishlist
             </Text>
 
@@ -1393,7 +1393,7 @@ export default function WishlistDetailPage() {
           title="Add Comment"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Add a comment to discuss this item with other group members. The list owner will not
               be able to see this comment.
             </Text>
@@ -1434,7 +1434,7 @@ export default function WishlistDetailPage() {
           title="Comments"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Group comments about this item
             </Text>
 
@@ -1471,7 +1471,7 @@ export default function WishlistDetailPage() {
           title="Add Reaction"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Choose a reaction for this item
             </Text>
 
@@ -1514,7 +1514,7 @@ export default function WishlistDetailPage() {
           title="Reactions"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Group reactions to this item
             </Text>
 
@@ -1575,7 +1575,7 @@ export default function WishlistDetailPage() {
           styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Update the details of this item
             </Text>
 
@@ -1780,7 +1780,7 @@ export default function WishlistDetailPage() {
           title="Delete Item"
         >
           <Stack gap="md">
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Are you sure you want to delete this item?
             </Text>
 

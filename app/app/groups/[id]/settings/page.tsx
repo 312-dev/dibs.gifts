@@ -889,7 +889,7 @@ export default function GroupSettingsPage() {
           title="Clear Custom Identity?"
         >
           <Stack>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               This will remove your custom display name and avatar for this group. You will revert
               to your global profile.
             </Text>
@@ -912,7 +912,7 @@ export default function GroupSettingsPage() {
           title="Delete Group"
         >
           <Stack>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               This action cannot be undone. Type the group name to confirm deletion.
             </Text>
             <div>
@@ -953,7 +953,7 @@ export default function GroupSettingsPage() {
           title="Leave Group"
         >
           <Stack>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" variant="muted">
               Are you sure you want to leave this group? Type the group name to confirm. Your
               wishlists will be archived and you will need a new invite to rejoin.
             </Text>
