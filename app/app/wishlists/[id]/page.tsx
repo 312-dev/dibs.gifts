@@ -1021,7 +1021,7 @@ export default function WishlistDetailPage() {
                                 <div className="flex items-center gap-2">
                                   {/* Actions menu - only show for own wishlist */}
                                   {isOwnWishlist && (
-                                    <Menu shadow="md" position="bottom-end">
+                                    <Menu shadow="md" position="bottom-end" withinPortal zIndex={300}>
                                       <Menu.Target>
                                         <Button
                                           variant="outline"

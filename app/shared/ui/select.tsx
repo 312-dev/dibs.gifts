@@ -16,7 +16,10 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
         ref={ref}
         data={data}
         unstyled
-        comboboxProps={{ zIndex: 300 }}
+        comboboxProps={{
+          zIndex: 300,
+          withinPortal: true,
+        }}
         classNames={{
           wrapper: cn('w-full', className),
           input: cn(

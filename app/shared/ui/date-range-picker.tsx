@@ -106,7 +106,14 @@ export function DateRangePicker({
   const hasValue = isRangeMode ? (rangeValue?.[0] || rangeValue?.[1]) : value;
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md">
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      position="bottom-start"
+      shadow="md"
+      withinPortal
+      zIndex={300}
+    >
       <Popover.Target>
         <TextInput
           unstyled

@@ -88,6 +88,8 @@ export const BannerDisplay = React.memo(function BannerDisplay({
               position="bottom"
               withArrow
               shadow="md"
+              withinPortal
+              zIndex={300}
             >
               <Menu.Target>
                 <Button

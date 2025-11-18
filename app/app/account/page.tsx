@@ -315,7 +315,7 @@ export default function AccountPage() {
                   <CardTitle>Identity</CardTitle>
                   <CardDescription>Customize how you appear to others</CardDescription>
                 </div>
-                <Menu>
+                <Menu withinPortal zIndex={300}>
                   <Menu.Target>
                     <Button variant="outline">
                       <Eye />
@@ -412,7 +412,7 @@ export default function AccountPage() {
                       className="h-24 w-24 ring-primary/20 ring-4 text-3xl"
                     />
                     {/* Floating Edit Icon */}
-                    <Menu>
+                    <Menu withinPortal zIndex={300}>
                       <Menu.Target>
                         <button className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary absolute -right-2 -bottom-2 rounded-full p-2 shadow-lg transition-all hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none">
                           <Pencil className="h-4 w-4" />

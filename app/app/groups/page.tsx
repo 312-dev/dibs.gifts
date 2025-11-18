@@ -250,7 +250,7 @@ export default function GroupsPage() {
                       </Button>
 
                       {/* Dropdown Menu */}
-                      <Menu position="bottom-end" shadow="md">
+                      <Menu position="bottom-end" shadow="md" withinPortal zIndex={300}>
                         <Menu.Target>
                           <button className="inline-flex h-9 w-9 items-center justify-center rounded-md border-2 border-border bg-transparent hover:bg-muted hover:border-primary/30 text-sm font-semibold whitespace-nowrap tracking-wide ring-offset-background transition-all duration-150 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none flex-shrink-0">
                             <MoreVertical className="h-4 w-4 text-muted-foreground" />
