@@ -4,7 +4,7 @@ import './globals.css';
 import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
 import { ThemeProvider } from '@/lib/theme/ThemeProvider';
-import { MantineProviderWrapper } from '@/lib/providers/MantineProviderWrapper';
+import { ToastProvider } from '@/shared/components/ToastProvider';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -34,7 +34,7 @@ export default function RootLayout({
         <ThemeProvider>
           <SessionProvider>
             <TRPCProvider>
-              <MantineProviderWrapper>{children}</MantineProviderWrapper>
+              <ToastProvider>{children}</ToastProvider>
             </TRPCProvider>
           </SessionProvider>
         </ThemeProvider>
