@@ -26,8 +26,8 @@ import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
-import { notifications } from '@mantine/notifications';
-import { modals } from '@mantine/modals';
+import { notifications } from '@/shared/lib/toast';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { ListChecks, UserPlus, UserMinus } from 'lucide-react';
 
 export default function EventDetailPage() {
@@ -64,6 +64,8 @@ export default function EventDetailPage() {
   const [editEndDate, setEditEndDate] = useState<Date | undefined>();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
+  const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
+
   // Check if current user is admin
   const currentMembership = event ? myMemberships?.find((m: any) => m.group.id === event.group.id) : null;
   const isAdmin = currentMembership?.role === 'ADMIN';
@@ -85,10 +87,15 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Event updated successfully!',
+        color: 'success',
       });
       window.location.reload();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update event' });
+      notifications.show({
+        title: 'Error',
+        message: 'Failed to update event',
+        color: 'error',
+      });
     }
   };
 
@@ -98,10 +105,15 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Event deleted successfully',
+        color: 'success',
       });
       window.location.href = `/groups/${event?.group.id}`;
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to delete event' });
+      notifications.show({
+        title: 'Error',
+        message: 'Failed to delete event',
+        color: 'error',
+      });
     }
   };
 
@@ -151,6 +163,7 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Wishlist added successfully!',
+        color: 'success',
       });
       setSelectedUserId(null);
       refetchWishlists();
@@ -158,16 +171,18 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Error',
         message: error?.message || 'Failed to add wishlist',
+        color: 'error',
       });
     }
   };
 
   const handleRemoveUserWishlist = async (userId: string, userName: string) => {
-    modals.openConfirmModal({
+    openConfirmModal({
       title: 'Remove Wishlist',
-      children: `Remove ${userName}'s wishlist from this event?`,
-      labels: { confirm: 'Remove', cancel: 'Cancel' },
-      confirmProps: { color: 'red' },
+      message: `Remove ${userName}'s wishlist from this event?`,
+      confirmLabel: 'Remove',
+      cancelLabel: 'Cancel',
+      confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
           await removeUserWishlist.mutateAsync({
@@ -177,12 +192,14 @@ export default function EventDetailPage() {
           notifications.show({
             title: 'Success',
             message: 'Wishlist removed successfully',
+            color: 'success',
           });
           refetchWishlists();
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error?.message || 'Failed to remove wishlist',
+            color: 'error',
           });
         }
       },
@@ -583,6 +600,9 @@ export default function EventDetailPage() {
             </div>
           </div>
         </Modal>
+
+        {/* Confirm Modal */}
+        {ConfirmModalComponent}
       </div>
     </AppLayout>
   );
