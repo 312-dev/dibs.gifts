@@ -25,8 +25,8 @@ import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { notifications } from '@mantine/notifications';
-import { modals } from '@mantine/modals';
+import { notifications } from '@/shared/lib/toast';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
   Users,
   Calendar,
@@ -60,6 +60,8 @@ export default function GroupsPage() {
   const [newGroupDescription, setNewGroupDescription] = useState('');
   const [deletingGroupId, setDeletingGroupId] = useState<string | null>(null);
 
+  const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
+
   if (!session?.user) return null;
 
   const handleCreateGroup = async () => {
@@ -75,18 +77,24 @@ export default function GroupsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group created successfully!',
+        color: 'success',
       });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create group' });
+      notifications.show({
+        title: 'Error',
+        message: 'Failed to create group',
+        color: 'error',
+      });
     }
   };
 
   const handleLeaveGroup = async (groupId: string, groupName: string) => {
-    modals.openConfirmModal({
+    openConfirmModal({
       title: 'Leave Group',
-      children: `Are you sure you want to leave "${groupName}"? Your event wishlists will be archived.`,
-      labels: { confirm: 'Leave Group', cancel: 'Cancel' },
-      confirmProps: { color: 'red' },
+      message: `Are you sure you want to leave "${groupName}"? Your event wishlists will be archived.`,
+      confirmLabel: 'Leave Group',
+      cancelLabel: 'Cancel',
+      confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
           await leaveGroup.mutateAsync({ groupId });
@@ -94,11 +102,13 @@ export default function GroupsPage() {
           notifications.show({
             title: 'Left Group',
             message: `You have left ${groupName}`,
+            color: 'success',
           });
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error.message || 'Failed to leave group',
+            color: 'error',
           });
         }
       },
@@ -106,11 +116,12 @@ export default function GroupsPage() {
   };
 
   const handleDeleteGroup = async (groupId: string, groupName: string) => {
-    modals.openConfirmModal({
+    openConfirmModal({
       title: 'Delete Group',
-      children: `Are you sure you want to DELETE "${groupName}"? This action cannot be undone and will remove all members, events, and associated data.`,
-      labels: { confirm: 'Delete Group', cancel: 'Cancel' },
-      confirmProps: { color: 'red' },
+      message: `Are you sure you want to DELETE "${groupName}"? This action cannot be undone and will remove all members, events, and associated data.`,
+      confirmLabel: 'Delete Group',
+      cancelLabel: 'Cancel',
+      confirmVariant: 'destructive',
       onConfirm: async () => {
         setDeletingGroupId(groupId);
         try {
@@ -119,11 +130,13 @@ export default function GroupsPage() {
           notifications.show({
             title: 'Group Deleted',
             message: `"${groupName}" has been permanently deleted`,
+            color: 'success',
           });
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error.message || 'Failed to delete group',
+            color: 'error',
           });
         } finally {
           setDeletingGroupId(null);
@@ -399,6 +412,9 @@ export default function GroupsPage() {
           onClose={() => setShowJoinDialog(false)}
           onSuccess={refetch}
         />
+
+        {/* Confirm Modal */}
+        {ConfirmModalComponent}
       </PageContainer>
     </AppLayout>
   );
