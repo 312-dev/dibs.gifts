@@ -631,20 +631,8 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="text-xs font-semibold text-accent mt-2 inline-flex items-center gap-1">
-                              {daysUntil === 0 ? (
-                                <>
-                                  <Flame className="h-3 w-3" /> Today!
-                                </>
-                              ) : daysUntil === 1 ? (
-                                <>
-                                  <Clock className="h-3 w-3" /> Tomorrow!
-                                </>
-                              ) : (
-                                <>
-                                  <Calendar className="h-3 w-3" /> In {daysUntil} days
-                                </>
-                              )}
+                            <div className="text-xs font-semibold text-accent mt-2">
+                              <AnimatedCountdown targetDate={eventDate} />
                             </div>
                           </div>
 
@@ -728,8 +716,8 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70 inline-flex items-center gap-1">
-                              <Sparkles className="h-3 w-3" /> Past event
+                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">
+                              <AnimatedCountdown targetDate={eventDate} />
                             </div>
                           </div>
 
@@ -865,11 +853,13 @@ export default function GroupDetailPage() {
               </p>
               <div>
                 <Label htmlFor="eventName">Event Name</Label>
-                <Input
-                  id="eventName"
-                  value={newEventName}
-                  onChange={(e) => setNewEventName(e.target.value)}
-                  placeholder="e.g., Christmas 2025"
+                <EmojiPicker
+                  value={newEventIcon}
+                  onChange={setNewEventIcon}
+                  placeholder="🎁"
+                  textValue={newEventName}
+                  onTextChange={setNewEventName}
+                  textPlaceholder="e.g., Christmas 2025"
                 />
               </div>
               <div>
@@ -880,14 +870,6 @@ export default function GroupDetailPage() {
                   onChange={(e) => setNewEventDescription(e.target.value)}
                   placeholder="Add details about the event..."
                   rows={3}
-                />
-              </div>
-              <div>
-                <Label>Event Icon (Optional)</Label>
-                <EmojiPicker
-                  value={newEventIcon}
-                  onChange={setNewEventIcon}
-                  placeholder="Choose an emoji icon"
                 />
               </div>
               <div>

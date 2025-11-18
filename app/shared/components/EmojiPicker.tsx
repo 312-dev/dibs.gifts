@@ -1,46 +1,109 @@
 "use client";
 
 import { useState } from "react";
-import { Popover, Button, Text, Stack } from "@/shared/ui";
-import { cn } from "@/lib/utils/cn";
-
-const DEFAULT_EMOJIS = [
-  // Celebrations & Events
-  "🎉", "🎊", "🎈", "🎁", "🎂", "🎃", "🎄", "🎆", "🎇", "✨",
-  // Hearts & Love
-  "❤️", "💕", "💖", "💗", "💝", "💞", "💓", "💘", "💟", "💌",
-  // Seasonal & Weather
-  "☀️", "🌙", "⭐", "🌟", "🌈", "🌸", "🌺", "🌻", "🌼", "🌷",
-  // Food & Drink
-  "🍰", "🧁", "🍪", "🍕", "🍔", "🍟", "🌮", "🍿", "🍩", "🎂",
-  // Activities & Sports
-  "⚽", "🏀", "🎾", "🏈", "⚾", "🎱", "🎯", "🎮", "🎲", "🎳",
-  // Music & Art
-  "🎵", "🎶", "🎸", "🎹", "🎺", "🎻", "🎭", "🎨", "🎬", "📸",
-  // Travel & Places
-  "✈️", "🚗", "🚢", "🏖️", "🏝️", "🏔️", "🏕️", "🎡", "🎢", "🎠",
-  // Objects
-  "📚", "💻", "📱", "⌚", "🎓", "👑", "💎", "🔔", "🕯️", "🎀",
-  // Symbols
-  "🔥", "💫", "⚡", "💥", "💯", "🌟", "🎯", "🏆", "🥇", "🎖️",
-];
+import { Popover, Text, Input } from "@/shared/ui";
+import { ActionIcon, useMantineColorScheme } from "@mantine/core";
+import EmojiPickerLib, { EmojiClickData, Theme } from "emoji-picker-react";
+import { X } from "lucide-react";
 
 interface EmojiPickerProps {
   value?: string;
   onChange: (emoji: string) => void;
   placeholder?: string;
+  textValue?: string;
+  onTextChange?: (text: string) => void;
+  textPlaceholder?: string;
 }
 
-export function EmojiPicker({ value, onChange, placeholder = "Select emoji" }: EmojiPickerProps) {
+export function EmojiPicker({
+  value,
+  onChange,
+  placeholder = "Select emoji",
+  textValue,
+  onTextChange,
+  textPlaceholder = "Enter name",
+}: EmojiPickerProps) {
   const [opened, setOpened] = useState(false);
+  const { colorScheme } = useMantineColorScheme();
 
+  const handleEmojiClick = (emojiData: EmojiClickData) => {
+    onChange(emojiData.emoji);
+    setOpened(false);
+  };
+
+  // Determine theme based on color scheme
+  const emojiTheme = colorScheme === 'dark' ? Theme.DARK : Theme.LIGHT;
+
+  // If used with text input (split input mode)
+  if (onTextChange !== undefined) {
+    return (
+      <div className="relative flex items-center gap-0">
+        {/* Emoji selector button as a prefix */}
+        <Popover opened={opened} onChange={setOpened} position="bottom-start" width="auto">
+          <Popover.Target>
+            <button
+              type="button"
+              onClick={() => setOpened((o) => !o)}
+              className="flex h-10 items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-input bg-background px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 min-w-[60px]"
+            >
+              {value ? (
+                <span className="text-2xl leading-none">{value}</span>
+              ) : (
+                <Text size="sm" className="text-muted-foreground font-normal">
+                  {placeholder}
+                </Text>
+              )}
+            </button>
+          </Popover.Target>
+
+          <Popover.Dropdown className="p-0">
+            <EmojiPickerLib
+              onEmojiClick={handleEmojiClick}
+              theme={emojiTheme}
+              searchDisabled={false}
+              height={350}
+              width={320}
+            />
+            {value && (
+              <div className="border-t border-border px-4 py-3 flex justify-center">
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => {
+                    onChange("");
+                    setOpened(false);
+                  }}
+                  title="Clear emoji"
+                >
+                  <X className="h-4 w-4" />
+                </ActionIcon>
+              </div>
+            )}
+          </Popover.Dropdown>
+        </Popover>
+
+        {/* Text input */}
+        <Input
+          value={textValue}
+          onChange={(e) => onTextChange(e.target.value)}
+          placeholder={textPlaceholder}
+          classNames={{
+            wrapper: "flex-1",
+            input: "rounded-l-none rounded-r-md border-l-0 h-10",
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Original standalone mode (for backward compatibility)
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" width={320}>
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" width="auto">
       <Popover.Target>
-        <Button
-          variant="outline"
+        <button
+          type="button"
           onClick={() => setOpened((o) => !o)}
-          className="h-10 min-w-[120px] justify-start font-normal"
+          className="flex h-10 w-full items-center justify-start rounded-md border border-input bg-background px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           {value ? (
             <span className="flex items-center gap-2">
@@ -50,54 +113,36 @@ export function EmojiPicker({ value, onChange, placeholder = "Select emoji" }: E
               </Text>
             </span>
           ) : (
-            <Text size="sm" className="text-muted-foreground">
+            <Text size="sm" className="text-muted-foreground font-normal">
               {placeholder}
             </Text>
           )}
-        </Button>
+        </button>
       </Popover.Target>
 
-      <Popover.Dropdown className="p-4">
-        <Stack gap="sm">
-          <Text size="sm" fw={600} className="text-foreground">
-            Choose an emoji
-          </Text>
-
-          <div className="grid grid-cols-10 gap-1">
-            {DEFAULT_EMOJIS.map((emoji) => (
-              <button
-                key={emoji}
-                onClick={() => {
-                  onChange(emoji);
-                  setOpened(false);
-                }}
-                className={cn(
-                  "flex h-10 w-10 items-center justify-center rounded-md text-xl transition-all",
-                  "hover:bg-muted hover:scale-110",
-                  "active:scale-95",
-                  value === emoji && "bg-primary/15 ring-2 ring-primary"
-                )}
-                type="button"
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-
-          {value && (
-            <Button
+      <Popover.Dropdown className="p-0">
+        <EmojiPickerLib
+          onEmojiClick={handleEmojiClick}
+          theme={emojiTheme}
+          searchDisabled={false}
+          height={350}
+          width={320}
+        />
+        {value && (
+          <div className="border-t border-border px-4 py-3 flex justify-center">
+            <ActionIcon
               variant="subtle"
-              size="sm"
+              color="gray"
               onClick={() => {
                 onChange("");
                 setOpened(false);
               }}
-              className="mt-2"
+              title="Clear emoji"
             >
-              Clear selection
-            </Button>
-          )}
-        </Stack>
+              <X className="h-4 w-4" />
+            </ActionIcon>
+          </div>
+        )}
       </Popover.Dropdown>
     </Popover>
   );
