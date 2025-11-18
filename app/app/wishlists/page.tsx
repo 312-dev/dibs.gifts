@@ -24,7 +24,7 @@ import {
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { redirect } from 'next/navigation';
+import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@mantine/notifications';
@@ -41,6 +41,7 @@ function getDaysUntil(date: Date): number {
 }
 
 export default function WishlistsPage() {
+  const router = useRouter();
   const { data: session } = useSession({
     required: true,
     onUnauthenticated() {
@@ -297,7 +298,14 @@ export default function WishlistsPage() {
 
                     {/* Middle section - Owner/Group info */}
                     {wishlist.event && group ? (
-                      <Link href={`/groups/${group.id}`} className="flex-1 px-6 py-4 flex items-center gap-3 hover:bg-muted/50 transition-colors">
+                      <div
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          router.push(`/groups/${group.id}`);
+                        }}
+                        className="flex-1 px-6 py-4 flex items-center gap-3 hover:bg-muted/50 transition-colors cursor-pointer"
+                      >
                         <Avatar
                           src={avatarSrc}
                           alt={avatarAlt}
@@ -312,7 +320,7 @@ export default function WishlistsPage() {
                             {group.name}
                           </p>
                         </div>
-                      </Link>
+                      </div>
                     ) : (
                       <div className="flex-1 px-6 py-4 flex items-center gap-3">
                         <Avatar
