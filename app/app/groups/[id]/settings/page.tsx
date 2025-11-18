@@ -75,14 +75,14 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member removed successfully',
-        color: 'green',
+        color: 'success',
       });
     },
     onError: (error) => {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to remove member',
-        color: 'red',
+        color: 'error',
       });
     },
   });
@@ -153,7 +153,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group avatar updated successfully!',
-        color: 'green',
+        color: 'success',
       });
     },
     [uploadGroupAvatar, utils, groupId, refetch]
@@ -175,7 +175,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group banner updated successfully!',
-        color: 'green',
+        color: 'success',
       });
     },
     [uploadGroupBanner, utils, groupId, refetch]
@@ -197,7 +197,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group avatar updated successfully!',
-        color: 'green',
+        color: 'success',
       });
     },
     [uploadPerGroupAvatar, utils, groupId, refetchMembership]
@@ -222,11 +222,11 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Settings saved successfully!',
-        color: 'green',
+        color: 'success',
       });
       refetch();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to save settings', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to save settings', color: 'error' });
     }
   };
 
@@ -241,11 +241,11 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group identity updated successfully!',
-        color: 'green',
+        color: 'success',
       });
       refetchMembership();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update identity', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to update identity', color: 'error' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -264,12 +264,12 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Identity cleared successfully!',
-        color: 'green',
+        color: 'success',
       });
       refetchMembership();
       setShowClearIdentityDialog(false);
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to clear identity', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to clear identity', color: 'error' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -280,7 +280,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Deletion cancelled.',
-        color: 'orange',
+        color: 'warning',
       });
       return;
     }
@@ -289,7 +289,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group deleted successfully',
-        color: 'green',
+        color: 'success',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -297,10 +297,10 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: 'Only the Super Admin can delete this group',
-          color: 'red',
+          color: 'error',
         });
       } else {
-        notifications.show({ title: 'Error', message: 'Failed to delete group', color: 'red' });
+        notifications.show({ title: 'Error', message: 'Failed to delete group', color: 'error' });
       }
     }
   };
@@ -310,7 +310,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Action cancelled.',
-        color: 'orange',
+        color: 'warning',
       });
       return;
     }
@@ -319,7 +319,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'You have left the group',
-        color: 'green',
+        color: 'success',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -327,7 +327,7 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to leave group',
-          color: 'red',
+          color: 'error',
         });
       }
     }
@@ -343,7 +343,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member role updated successfully',
-        color: 'green',
+        color: 'success',
       });
       refetchMembers();
     } catch (error) {
@@ -351,7 +351,7 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to update member role',
-          color: 'red',
+          color: 'error',
         });
       }
     }
@@ -521,10 +521,8 @@ export default function GroupSettingsPage() {
                         src={group.avatarUrl}
                         alt={group.name}
                         size="lg"
-                        radius="md"
-                      >
-                        {group.name.charAt(0).toUpperCase()}
-                      </Avatar>
+                        fallback={group.name.charAt(0).toUpperCase()}
+                      />
                     )}
                     <Button
                       type="button"
@@ -659,10 +657,8 @@ export default function GroupSettingsPage() {
                       src={perGroupAvatarUrl || (membership?.user ? getAvatarUrl(membership.user) : undefined)}
                       alt={perGroupDisplayName || membership?.user?.displayName || 'User'}
                       size="lg"
-                      radius="xl"
-                    >
-                      {(perGroupDisplayName || membership?.user?.displayName || 'U').charAt(0).toUpperCase()}
-                    </Avatar>
+                      fallback={(perGroupDisplayName || membership?.user?.displayName || 'U').charAt(0).toUpperCase()}
+                    />
                   )}
                   <Button
                     type="button"
@@ -738,9 +734,12 @@ export default function GroupSettingsPage() {
                         key={member.id}
                         className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
                       >
-                        <Avatar src={displayAvatar || undefined} alt={displayName} size="default" radius="xl">
-                          {displayName.charAt(0).toUpperCase()}
-                        </Avatar>
+                        <Avatar
+                          src={displayAvatar || undefined}
+                          alt={displayName}
+                          size="default"
+                          fallback={displayName.charAt(0).toUpperCase()}
+                        />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <p className="font-medium truncate">
@@ -759,7 +758,7 @@ export default function GroupSettingsPage() {
                           {isSuperAdmin && !member.isSuperAdmin ? (
                             <Select
                               value={member.role}
-                              onChange={(value) => value && handleRoleChange(member.id, value)}
+                              onChange={(e) => handleRoleChange(member.id, e.target.value)}
                               data={[
                                 {
                                   value: 'MEMBER',
@@ -771,8 +770,6 @@ export default function GroupSettingsPage() {
                                 },
                               ]}
                               className="w-32"
-                              placeholder="Select role"
-                              searchable
                               disabled={updateMemberRole.isPending}
                             />
                           ) : (
@@ -893,7 +890,7 @@ export default function GroupSettingsPage() {
               This will remove your custom display name and avatar for this group. You will revert
               to your global profile.
             </Text>
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowClearIdentityDialog(false)}>
                 Cancel
               </Button>
@@ -924,7 +921,7 @@ export default function GroupSettingsPage() {
                 placeholder={group?.name}
               />
             </div>
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowDeleteGroupDialog(false)}>
                 Cancel
               </Button>
@@ -966,7 +963,7 @@ export default function GroupSettingsPage() {
                 placeholder={group?.name}
               />
             </div>
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowLeaveGroupDialog(false)}>
                 Cancel
               </Button>

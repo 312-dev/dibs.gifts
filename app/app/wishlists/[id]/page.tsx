@@ -311,7 +311,7 @@ export default function WishlistDetailPage() {
   // Helper: Fetch metadata from URL for Add Item
   const handleFetchMetadataForNewItem = async () => {
     if (!newItem.url) {
-      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'error' });
       return;
     }
 
@@ -328,17 +328,17 @@ export default function WishlistDetailPage() {
         notifications.show({
           title: 'Success',
           message: 'Fetched item details from URL!',
-          color: 'green',
+          color: 'success',
         });
       } else {
         notifications.show({
           title: 'Error',
           message: 'Could not fetch details from URL',
-          color: 'red',
+          color: 'error',
         });
       }
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'error' });
     } finally {
       setIsFetchingMetadata(false);
     }
@@ -347,7 +347,7 @@ export default function WishlistDetailPage() {
   // Helper: Fetch metadata from URL for Edit Item
   const handleFetchMetadataForEditItem = async () => {
     if (!editItemData.url) {
-      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'error' });
       return;
     }
 
@@ -364,17 +364,17 @@ export default function WishlistDetailPage() {
         notifications.show({
           title: 'Success',
           message: 'Fetched item details from URL!',
-          color: 'green',
+          color: 'success',
         });
       } else {
         notifications.show({
           title: 'Error',
           message: 'Could not fetch details from URL',
-          color: 'red',
+          color: 'error',
         });
       }
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'error' });
     } finally {
       setIsFetchingEditMetadata(false);
     }
@@ -385,9 +385,9 @@ export default function WishlistDetailPage() {
     try {
       const dataUrl = await fileToDataUrl(file);
       setNewItem({ ...newItem, thumbnailUrl: dataUrl });
-      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'green' });
+      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'success' });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'error' });
     }
   };
 
@@ -396,9 +396,9 @@ export default function WishlistDetailPage() {
     try {
       const dataUrl = await fileToDataUrl(file);
       setEditItemData({ ...editItemData, thumbnailUrl: dataUrl });
-      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'green' });
+      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'success' });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'error' });
     }
   };
 
@@ -429,9 +429,9 @@ export default function WishlistDetailPage() {
         color: '',
       });
       refetchItems();
-      notifications.show({ title: 'Success', message: 'Item added successfully!', color: 'green' });
+      notifications.show({ title: 'Success', message: 'Item added successfully!', color: 'success' });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to add item', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to add item', color: 'error' });
     }
   };
 
@@ -473,13 +473,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Item updated successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to update item',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -500,13 +500,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Item deleted successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to delete item',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -518,13 +518,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Dibs called successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to call dibs',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -536,13 +536,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Dibs removed successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to undo dibs',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -562,7 +562,7 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Error',
         message: 'Comments are only available for event wishlists',
-        color: 'red',
+        color: 'error',
       });
       return;
     }
@@ -579,13 +579,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Comment added successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to add comment',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -615,7 +615,7 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to add reaction',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -632,7 +632,7 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to remove reaction',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -791,13 +791,13 @@ export default function WishlistDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Item reordered successfully',
-        color: 'green',
+        color: 'success',
       });
     } catch (error: unknown) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to reorder item',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -1375,7 +1375,7 @@ export default function WishlistDetailPage() {
               </div>
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowAddItemDialog(false)}>
                 Cancel
               </Button>
@@ -1413,7 +1413,7 @@ export default function WishlistDetailPage() {
               </p>
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowCommentDialog(false)}>
                 Cancel
               </Button>
@@ -1458,7 +1458,7 @@ export default function WishlistDetailPage() {
               )}
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button onClick={() => setSelectedItemForViewComments(null)}>Close</Button>
             </Group>
           </Stack>
@@ -1490,7 +1490,7 @@ export default function WishlistDetailPage() {
               ))}
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowReactionPicker(null)}>
                 Cancel
               </Button>
@@ -1560,7 +1560,7 @@ export default function WishlistDetailPage() {
               )}
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button onClick={() => setSelectedItemForViewReactions(null)}>Close</Button>
             </Group>
           </Stack>
@@ -1759,7 +1759,7 @@ export default function WishlistDetailPage() {
               </div>
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowEditItemDialog(false)}>
                 Cancel
               </Button>
@@ -1796,7 +1796,7 @@ export default function WishlistDetailPage() {
               )}
             </div>
 
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
                 Cancel
               </Button>

@@ -395,7 +395,7 @@ export default function GroupsPage() {
                 rows={3}
               />
             </div>
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
                 Cancel
               </Button>

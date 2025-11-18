@@ -431,19 +431,19 @@ export default function GroupDetailPage() {
                   const getRoleIcon = () => {
                     if (member.isSuperAdmin) {
                       return (
-                        <Tooltip label="Group Owner" withArrow position="right">
+                        <Tooltip label="Group Owner" position="right">
                           <Crown className="h-5 w-5 text-warning" />
                         </Tooltip>
                       );
                     } else if (member.role === 'ADMIN') {
                       return (
-                        <Tooltip label="Group Admin" withArrow position="right">
+                        <Tooltip label="Group Admin" position="right">
                           <Star className="h-5 w-5 text-info" />
                         </Tooltip>
                       );
                     } else {
                       return (
-                        <Tooltip label="Group Member" withArrow position="right">
+                        <Tooltip label="Group Member" position="right">
                           <Sparkles className="h-5 w-5 text-accent" />
                         </Tooltip>
                       );
@@ -894,27 +894,31 @@ export default function GroupDetailPage() {
                 <Label>Who should have a wishlist for this event?</Label>
                 <Radio.Group
                   value={eventMembershipMode}
-                  onChange={(value) => setEventMembershipMode(value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
+                  onValueChange={(value) => setEventMembershipMode(value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
                 >
                   <div className="space-y-2">
-                    <Radio
-                      value="ALL_MEMBERS"
-                      label="All group members (current and future)"
-                      description="New members who join later will automatically get a wishlist"
-                      classNames={{
-                        label: 'text-sm font-medium text-foreground',
-                        description: 'text-xs text-muted-foreground',
-                      }}
-                    />
-                    <Radio
-                      value="SELECTED_USERS"
-                      label="Selected members only"
-                      description="You choose which members get wishlists (can add/remove anytime)"
-                      classNames={{
-                        label: 'text-sm font-medium text-foreground',
-                        description: 'text-xs text-muted-foreground',
-                      }}
-                    />
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors">
+                      <Radio
+                        value="ALL_MEMBERS"
+                        checked={eventMembershipMode === 'ALL_MEMBERS'}
+                        onChange={(e) => setEventMembershipMode(e.target.value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
+                      />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-foreground">All group members (current and future)</div>
+                        <div className="text-xs text-muted-foreground">New members who join later will automatically get a wishlist</div>
+                      </div>
+                    </label>
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors">
+                      <Radio
+                        value="SELECTED_USERS"
+                        checked={eventMembershipMode === 'SELECTED_USERS'}
+                        onChange={(e) => setEventMembershipMode(e.target.value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
+                      />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-foreground">Selected members only</div>
+                        <div className="text-xs text-muted-foreground">You choose which members get wishlists (can add/remove anytime)</div>
+                      </div>
+                    </label>
                   </div>
                 </Radio.Group>
               </div>

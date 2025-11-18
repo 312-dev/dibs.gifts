@@ -72,10 +72,10 @@ export default function WishlistsPage() {
       notifications.show({
         title: 'Success',
         message: 'Wishlist created successfully!',
-        color: 'green',
+        color: 'success',
       });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create wishlist', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to create wishlist', color: 'error' });
     }
   };
 
@@ -415,7 +415,7 @@ export default function WishlistsPage() {
                 ]}
               />
             </div>
-            <Group justify="flex-end" mt="md">
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
                 Cancel
               </Button>

@@ -9,8 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'btn-primary btn-3d btn-3d-primary',
-        destructive:
-          'btn-error shadow-[0_4px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)] hover:shadow-[0_6px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)] active:shadow-[0_2px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)] hover:-translate-y-0.5 active:translate-y-0.5',
+        destructive: 'btn-error btn-3d btn-3d-error',
         outline: 'btn-outline',
         secondary: 'btn-secondary',
         ghost: 'btn-ghost',

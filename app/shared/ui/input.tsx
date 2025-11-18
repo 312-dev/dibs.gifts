@@ -42,14 +42,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
 
     if (leftIcon || rightIcon) {
       return (
-        <label className="input input-bordered flex items-center gap-2 w-full">
+        <label
+          className={cn(
+            'input input-bordered flex items-center gap-2 w-full',
+            inputVariants({ inputSize: finalSize, variant }),
+            className
+          )}
+        >
           {leftIcon && <span className="flex-shrink-0">{leftIcon}</span>}
-          <input
-            type={type}
-            className={cn('grow', className)}
-            ref={ref}
-            {...props}
-          />
+          <input type={type} className="grow bg-transparent" ref={ref} {...props} />
           {rightIcon && <span className="flex-shrink-0">{rightIcon}</span>}
         </label>
       );
