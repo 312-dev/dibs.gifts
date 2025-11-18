@@ -18,9 +18,6 @@ import {
   Checkbox,
   Skeleton,
   Modal,
-  Stack,
-  Group,
-  Text,
   Menu,
   Tooltip,
 } from '@/shared/ui';
@@ -740,19 +737,19 @@ export default function AccountPage() {
         onClose={() => setShowRemoveAvatarDialog(false)}
         title="Remove Custom Avatar?"
       >
-        <Stack>
-          <Text size="sm" c="dimmed">
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
             You will revert to a generated avatar based on your selected style.
-          </Text>
-          <Group justify="flex-end" mt="md">
+          </p>
+          <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowRemoveAvatarDialog(false)}>
               Cancel
             </Button>
-            <Button color="red" onClick={handleRemoveAvatar}>
+            <Button variant="destructive" onClick={handleRemoveAvatar}>
               Remove
             </Button>
-          </Group>
-        </Stack>
+          </div>
+        </div>
       </Modal>
     </AppLayout>
   );
