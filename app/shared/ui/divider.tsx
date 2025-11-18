@@ -1,24 +1,44 @@
-'use client';
-
 import * as React from 'react';
-import { Divider as MantineDivider, DividerProps as MantineDividerProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-export interface DividerProps extends Omit<MantineDividerProps, 'orientation'> {
+export interface DividerProps extends React.HTMLAttributes<HTMLDivElement> {
   orientation?: 'horizontal' | 'vertical';
-  decorative?: boolean;
+  label?: React.ReactNode;
+  labelPosition?: 'left' | 'center' | 'right';
 }
 
+/**
+ * Divider - Separator component
+ * Uses daisyUI divider component with label support
+ */
 export const Divider = React.forwardRef<HTMLDivElement, DividerProps>(
-  ({ className, orientation = 'horizontal', decorative: _decorative = true, ...props }, ref) => {
+  ({ className, orientation = 'horizontal', label, labelPosition = 'center', ...props }, ref) => {
+    if (label) {
+      // daisyUI divider with label
+      return (
+        <div
+          ref={ref}
+          className={cn(
+            'divider',
+            orientation === 'vertical' && 'divider-horizontal',
+            labelPosition === 'left' && 'divider-start',
+            labelPosition === 'right' && 'divider-end',
+            className
+          )}
+          {...props}
+        >
+          {label}
+        </div>
+      );
+    }
+
+    // Simple divider without label
     return (
-      <MantineDivider
+      <div
         ref={ref}
-        orientation={orientation}
-        unstyled
         className={cn(
-          'bg-border shrink-0',
-          orientation === 'horizontal' ? 'h-[1px] w-full' : 'h-full w-[1px]',
+          'divider',
+          orientation === 'vertical' && 'divider-horizontal',
           className
         )}
         {...props}
