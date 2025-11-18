@@ -1,45 +1,33 @@
-'use client';
-
 import * as React from 'react';
-import { Select as MantineSelect, SelectProps as MantineSelectProps } from '@mantine/core';
-import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
-export interface SelectProps extends Omit<MantineSelectProps, 'data'> {
-  data: Array<{ value: string; label: string; disabled?: boolean }>;
+export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+  options?: Array<{ value: string; label: string; disabled?: boolean }>;
+  data?: Array<{ value: string; label: string; disabled?: boolean }>; // Backward compatibility with Mantine API
 }
 
-export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
-  ({ className, data, ...props }, ref) => {
+/**
+ * Select - Dropdown select component
+ * Pure daisyUI implementation with Tailwind utilities
+ * Supports both 'options' and 'data' props for backward compatibility
+ */
+export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
+  ({ className, options, data, children, ...props }, ref) => {
+    // Support both 'options' and 'data' props (data for backward compatibility with Mantine)
+    const selectOptions = options || data;
+
     return (
-      <MantineSelect
-        ref={ref}
-        data={data}
-        comboboxProps={{
-          zIndex: 300,
-          withinPortal: true,
-        }}
-        classNames={{
-          wrapper: cn('w-full', className),
-          input: cn(
-            'border-input bg-background font-sans',
-            'placeholder:text-muted-foreground',
-            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
-            // Consistent readable font size
-            'text-base'
-          ),
-          dropdown: cn(
-            'bg-popover text-popover-foreground border-border',
-            'font-sans text-base'
-          ),
-          option: cn(
-            'font-sans text-base',
-            'data-[combobox-selected]:bg-accent data-[combobox-selected]:text-accent-foreground'
-          ),
-        }}
-        rightSection={<ChevronDown className="h-4 w-4 opacity-50" />}
-        {...props}
-      />
+      <div className="relative w-full">
+        <select className={cn('select select-bordered w-full', className)} ref={ref} {...props}>
+          {selectOptions
+            ? selectOptions.map((option) => (
+                <option key={option.value} value={option.value} disabled={option.disabled}>
+                  {option.label}
+                </option>
+              ))
+            : children}
+        </select>
+      </div>
     );
   }
 );

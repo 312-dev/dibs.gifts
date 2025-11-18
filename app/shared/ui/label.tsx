@@ -3,18 +3,13 @@ import { cn } from '@/lib/utils/cn';
 
 export type LabelProps = React.LabelHTMLAttributes<HTMLLabelElement>;
 
+/**
+ * Label - Form label component
+ * Pure daisyUI implementation - compatible with daisyUI label classes
+ */
 export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
   ({ className, ...props }, ref) => {
-    return (
-      <label
-        ref={ref}
-        className={cn(
-          'text-sm leading-none font-bold text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
-          className
-        )}
-        {...props}
-      />
-    );
+    return <label ref={ref} className={cn('label', className)} {...props} />;
   }
 );
 

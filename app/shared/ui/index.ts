@@ -11,6 +11,7 @@ export { Divider as Separator } from './divider';
 export { Empty } from './empty';
 export { FileButton } from './file-button';
 export { FloatingSaveIndicator } from './floating-save-indicator';
+export { FormField } from './form-field';
 export { Group } from './group';
 export { Image } from './image';
 export { Input } from './input';

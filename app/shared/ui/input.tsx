@@ -1,42 +1,48 @@
 import * as React from 'react';
-import {
-  TextInput as MantineTextInput,
-  TextInputProps as MantineTextInputProps,
-} from '@mantine/core';
+import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
 
-export interface InputProps extends Omit<MantineTextInputProps, 'size'> {
-  size?: 'default' | 'sm' | 'lg';
+const inputVariants = cva('input input-bordered w-full', {
+  variants: {
+    inputSize: {
+      sm: 'input-sm text-sm',
+      default: 'input-md text-base',
+      lg: 'input-lg text-lg',
+      md: 'input-md text-base', // Mantine compatibility
+    },
+    variant: {
+      default: '',
+      error: 'input-error',
+      success: 'input-success',
+    },
+  },
+  defaultVariants: {
+    inputSize: 'default',
+    variant: 'default',
+  },
+});
+
+export interface InputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>,
+    VariantProps<typeof inputVariants> {
+  size?: 'default' | 'sm' | 'lg' | 'md'; // Backward compatibility with Mantine
 }
 
+/**
+ * Input - Text input component
+ * Pure daisyUI implementation with Tailwind utilities
+ * Supports both inputSize and size props for backward compatibility
+ */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, size = 'default', ...props }, ref) => {
-    // Map custom sizes to Mantine sizes
-    const sizeMap: Record<NonNullable<InputProps['size']>, MantineTextInputProps['size']> = {
-      default: 'md',
-      sm: 'sm',
-      lg: 'lg',
-    };
+  ({ className, inputSize, size, variant, type, ...props }, ref) => {
+    // Support both inputSize (new) and size (Mantine compatibility)
+    const finalSize = inputSize || size || 'default';
 
     return (
-      <MantineTextInput
+      <input
+        type={type}
+        className={cn(inputVariants({ inputSize: finalSize, variant }), className)}
         ref={ref}
-        size={sizeMap[size]}
-        classNames={{
-          wrapper: cn('w-full', className),
-          input: cn(
-            'border-input bg-background font-sans',
-            'placeholder:text-muted-foreground',
-            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
-            // Consistent readable font sizes
-            size === 'sm' && 'text-sm',
-            size === 'default' && 'text-base',
-            size === 'lg' && 'text-lg'
-          ),
-          section: cn('text-muted-foreground pointer-events-none'),
-        }}
-        leftSectionPointerEvents="none"
-        rightSectionPointerEvents="none"
         {...props}
       />
     );
