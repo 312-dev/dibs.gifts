@@ -18,7 +18,6 @@ import {
   Skeleton,
   DateRangePicker,
   Modal,
-  Group,
   Select,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
@@ -342,10 +341,9 @@ export default function EventDetailPage() {
                         <Avatar
                           src={wishlist.ownerEffectiveAvatarUrl}
                           alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
+                          fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
                           className="h-16 w-16"
-                        >
-                          {(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
-                        </Avatar>
+                        />
 
                         {/* User Name */}
                         <div className="text-center">
@@ -459,14 +457,14 @@ export default function EventDetailPage() {
           </div>
 
           {/* Action Buttons */}
-          <Group justify="flex-end" gap="md" mt="lg">
+          <div className="mt-6 flex justify-end gap-3">
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>
               Cancel
             </Button>
             <Button onClick={handleEditEvent} disabled={!editName.trim() || !editStartDate}>
               Save Changes
             </Button>
-          </Group>
+          </div>
         </Modal>
 
         {/* Delete Event Modal */}
@@ -479,14 +477,14 @@ export default function EventDetailPage() {
             This will delete the event. Associated wishlists will be archived for 3 days before
             permanent deletion.
           </p>
-          <Group justify="flex-end" mt="md">
+          <div className="mt-4 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDeleteEvent}>
               Delete
             </Button>
-          </Group>
+          </div>
         </Modal>
 
         {/* Manage Wishlists Modal (Selected Users Mode Only) */}
@@ -552,7 +550,7 @@ export default function EventDetailPage() {
                         <Avatar
                           src={wishlist.ownerEffectiveAvatarUrl}
                           alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName}
-                          size="sm"
+                          fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || '?').charAt(0).toUpperCase()}
                           className="h-8 w-8"
                         />
                         <div>
