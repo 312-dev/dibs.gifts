@@ -116,34 +116,33 @@ export function DateRangePicker({
       zIndex={300}
     >
       <Popover.Target>
-        <TextInput
-          unstyled
-          readOnly
-          placeholder={isRangeMode ? rangePlaceholder : placeholder}
-          value={getDisplayValue()}
-          onClick={() => !disabled && setOpened(true)}
-          disabled={disabled}
-          className={cn(className)}
-          classNames={{
-            input: 'h-10 cursor-pointer border-input bg-background rounded-md border px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            section: 'flex items-center justify-center',
-          }}
-          leftSection={<Calendar className="h-4 w-4 text-muted-foreground" />}
-          rightSection={
-            clearable && hasValue && !disabled ? (
-              <ActionIcon
-                unstyled
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleClear();
-                }}
-                className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </ActionIcon>
-            ) : null
-          }
-        />
+        <div className={cn("relative", className)}>
+          <TextInput
+            readOnly
+            placeholder={isRangeMode ? rangePlaceholder : placeholder}
+            value={getDisplayValue()}
+            onClick={() => !disabled && setOpened(true)}
+            disabled={disabled}
+            classNames={{
+              input: 'h-10 cursor-pointer border-input bg-background rounded-md border text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 pl-10 pr-10',
+            }}
+            leftSection={<Calendar className="h-4 w-4 text-muted-foreground" />}
+            rightSection={
+              clearable && hasValue && !disabled ? (
+                <ActionIcon
+                  unstyled
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleClear();
+                  }}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </ActionIcon>
+              ) : null
+            }
+          />
+        </div>
       </Popover.Target>
       <Popover.Dropdown className="bg-background border-input p-0">
         <div className="space-y-3 p-4 border-b border-border">
