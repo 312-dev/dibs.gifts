@@ -1,9 +1,47 @@
+'use client';
+
 /**
- * FileButton component wrapper
- * Re-exports Mantine FileButton for consistent imports
+ * FileButton component
+ * Button that triggers file input dialog
  */
 
-import { FileButton as MantineFileButton, type FileButtonProps } from '@mantine/core';
+import * as React from 'react';
+import { Button, ButtonProps } from './button';
 
-export const FileButton = MantineFileButton;
-export type { FileButtonProps };
+export interface FileButtonProps extends Omit<ButtonProps, 'onChange'> {
+  onChange: (files: File[]) => void;
+  accept?: string;
+  multiple?: boolean;
+}
+
+export const FileButton = React.forwardRef<HTMLButtonElement, FileButtonProps>(
+  ({ onChange, accept, multiple, children, ...props }, ref) => {
+    const inputRef = React.useRef<HTMLInputElement>(null);
+
+    const handleClick = () => {
+      inputRef.current?.click();
+    };
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(e.target.files || []);
+      onChange(files);
+    };
+
+    return (
+      <>
+        <Button ref={ref} onClick={handleClick} {...props}>
+          {children}
+        </Button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={accept}
+          multiple={multiple}
+          onChange={handleChange}
+          className="hidden"
+        />
+      </>
+    );
+  }
+);
+FileButton.displayName = 'FileButton';

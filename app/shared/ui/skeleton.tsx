@@ -1,26 +1,32 @@
-'use client';
-
 import * as React from 'react';
-import { Skeleton as MantineSkeleton, SkeletonProps as MantineSkeletonProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-export interface SkeletonProps extends Omit<MantineSkeletonProps, 'classNames'> {
-  className?: string;
+export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
+  width?: string | number;
+  height?: string | number;
+  circle?: boolean;
 }
 
 /**
  * Skeleton - Loading placeholder component
- * Wrapper around Mantine Skeleton with Tailwind styling
+ * Built with daisyUI skeleton component
  */
-export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
-  ({ className, ...props }, ref) => (
-    <MantineSkeleton
-      ref={ref}
-      unstyled
-      className={cn('bg-muted animate-pulse rounded-md', className)}
-      {...props}
-    />
-  )
+const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
+  ({ className, width, height, circle, style, ...props }, ref) => {
+    return (
+      <div
+        ref={ref}
+        className={cn('skeleton', circle && 'rounded-full', className)}
+        style={{
+          width: typeof width === 'number' ? `${width}px` : width,
+          height: typeof height === 'number' ? `${height}px` : height,
+          ...style,
+        }}
+        {...props}
+      />
+    );
+  }
 );
-
 Skeleton.displayName = 'Skeleton';
+
+export { Skeleton };

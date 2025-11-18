@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Avatar } from './avatar';
 import { cn } from '@/lib/utils';
-import { Tooltip } from '@mantine/core';
+import { Tooltip } from './tooltip';
 
 interface Member {
   id: string;

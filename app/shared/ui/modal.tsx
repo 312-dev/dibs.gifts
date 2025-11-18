@@ -1,43 +1,62 @@
 'use client';
 
 import * as React from 'react';
-import { Modal as MantineModal, ModalProps as MantineModalProps } from '@mantine/core';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
-export interface ModalProps extends Omit<MantineModalProps, 'opened'> {
+export interface ModalProps {
   opened: boolean;
   onClose: () => void;
   title?: React.ReactNode;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  centered?: boolean;
   children: React.ReactNode;
+  className?: string;
 }
 
+const sizeMap = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-xl',
+};
+
 export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
-  ({ className, title, children, ...props }, _ref) => {
+  ({ opened, onClose, title, size = 'md', centered = true, children, className }, ref) => {
+    React.useEffect(() => {
+      if (opened) {
+        document.body.style.overflow = 'hidden';
+      } else {
+        document.body.style.overflow = '';
+      }
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }, [opened]);
+
+    if (!opened) return null;
+
     return (
-      <MantineModal
-        centered
-        padding="lg"
-        radius="md"
-        withCloseButton
-        classNames={{
-          overlay: cn('bg-overlay/80'),
-          content: cn('bg-background border shadow-lg', className),
-          header: cn('flex flex-col space-y-1.5'),
-          title: cn('font-heading text-xl font-semibold leading-none tracking-tight'),
-          close: cn(
-            'opacity-70 transition-opacity',
-            'hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2'
-          ),
-        }}
-        title={title}
-        closeButtonProps={{
-          icon: <X className="h-4 w-4" />,
-        }}
-        {...props}
-      >
-        {children}
-      </MantineModal>
+      <div className="modal modal-open">
+        <div ref={ref} className={cn('modal-box', sizeMap[size], className)}>
+          {title && (
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold font-heading">{title}</h3>
+              <button
+                onClick={onClose}
+                className="btn btn-sm btn-circle btn-ghost"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+          {children}
+        </div>
+        <div className="modal-backdrop" onClick={onClose}>
+          <button>close</button>
+        </div>
+      </div>
     );
   }
 );

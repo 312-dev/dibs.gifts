@@ -1,13 +1,84 @@
-"use client";
+'use client';
 
-import { Tabs as MantineTabs } from '@mantine/core';
+import * as React from 'react';
+import { cn } from '@/lib/utils/cn';
 
 /**
  * Tabs - Tab navigation component
- * Re-export of Mantine Tabs
- * Note: Styling is handled through Mantine's theme system
+ * Built with daisyUI tabs component
  */
-export const Tabs = MantineTabs;
-export const TabsList = MantineTabs.List;
-export const TabsTab = MantineTabs.Tab;
-export const TabsPanel = MantineTabs.Panel;
+
+interface TabsContextValue {
+  value: string;
+  onValueChange: (value: string) => void;
+}
+
+const TabsContext = React.createContext<TabsContextValue | undefined>(undefined);
+
+export interface TabsProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const Tabs: React.FC<TabsProps> = ({ value, onValueChange, children, className }) => {
+  return (
+    <TabsContext.Provider value={{ value, onValueChange }}>
+      <div className={cn('w-full', className)}>{children}</div>
+    </TabsContext.Provider>
+  );
+};
+
+export const TabsList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('tabs tabs-boxed', className)} role="tablist" {...props} />
+  )
+);
+TabsList.displayName = 'TabsList';
+
+export interface TabsTabProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  value: string;
+}
+
+export const TabsTab = React.forwardRef<HTMLButtonElement, TabsTabProps>(
+  ({ value, className, children, ...props }, ref) => {
+    const context = React.useContext(TabsContext);
+    if (!context) throw new Error('TabsTab must be used within Tabs');
+
+    const isActive = context.value === value;
+
+    return (
+      <button
+        ref={ref}
+        role="tab"
+        className={cn('tab', isActive && 'tab-active', className)}
+        onClick={() => context.onValueChange(value)}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+TabsTab.displayName = 'TabsTab';
+
+export interface TabsPanelProps extends React.HTMLAttributes<HTMLDivElement> {
+  value: string;
+}
+
+export const TabsPanel = React.forwardRef<HTMLDivElement, TabsPanelProps>(
+  ({ value, className, children, ...props }, ref) => {
+    const context = React.useContext(TabsContext);
+    if (!context) throw new Error('TabsPanel must be used within Tabs');
+
+    if (context.value !== value) return null;
+
+    return (
+      <div ref={ref} role="tabpanel" className={cn('pt-4', className)} {...props}>
+        {children}
+      </div>
+    );
+  }
+);
+TabsPanel.displayName = 'TabsPanel';

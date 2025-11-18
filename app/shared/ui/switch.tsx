@@ -1,9 +1,33 @@
 /**
- * Switch component wrapper
- * Re-exports Mantine Switch for consistent imports
+ * Switch component
+ * Built with daisyUI toggle component
  */
 
-import { Switch as MantineSwitch, type SwitchProps } from '@mantine/core';
+import * as React from 'react';
+import { cn } from '@/lib/utils/cn';
 
-export const Switch = MantineSwitch;
-export type { SwitchProps };
+export interface SwitchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
+  onCheckedChange?: (checked: boolean) => void;
+}
+
+const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
+  ({ className, onCheckedChange, onChange, ...props }, ref) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange?.(e);
+      onCheckedChange?.(e.target.checked);
+    };
+
+    return (
+      <input
+        type="checkbox"
+        className={cn('toggle toggle-primary', className)}
+        ref={ref}
+        onChange={handleChange}
+        {...props}
+      />
+    );
+  }
+);
+Switch.displayName = 'Switch';
+
+export { Switch };

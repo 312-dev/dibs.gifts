@@ -1,19 +1,12 @@
 import * as React from 'react';
-import { Card as MantineCard, CardProps as MantineCardProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-export type CardComponentProps = MantineCardProps & React.HTMLAttributes<HTMLDivElement>;
-
-export const Card = React.forwardRef<HTMLDivElement, CardComponentProps>(
+export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <MantineCard
+    <div
       ref={ref}
-      padding="lg"
-      radius="md"
-      withBorder
       className={cn(
-        'bg-card text-card-foreground border-border transition-transform transition-shadow duration-200',
-        'hover:-translate-y-0.5 hover:shadow-md',
+        'card bg-base-100 shadow-sm transition-transform duration-200 ease-out hover:-translate-y-1',
         className
       )}
       {...props}
@@ -24,37 +17,34 @@ Card.displayName = 'Card';
 
 export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('relative z-10 flex flex-col space-y-1.5 p-6', className)} {...props} />
+    <div ref={ref} className={cn('card-body pb-0', className)} {...props} />
   )
 );
 CardHeader.displayName = 'CardHeader';
 
-export const CardTitle = React.forwardRef<
-  HTMLHeadingElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3 ref={ref} className={cn('font-heading text-xl font-semibold tracking-tight leading-none', className)} {...props} />
-));
+export const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
+  ({ className, ...props }, ref) => (
+    <h3 ref={ref} className={cn('card-title font-heading', className)} {...props} />
+  )
+);
 CardTitle.displayName = 'CardTitle';
 
 export const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('font-sans text-muted-foreground text-sm', className)} {...props} />
+  <p ref={ref} className={cn('text-base-content/60 text-sm', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 
 export const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('relative z-10 p-6 pt-0', className)} {...props} />
-  )
+  ({ className, ...props }, ref) => <div ref={ref} className={cn('card-body', className)} {...props} />
 );
 CardContent.displayName = 'CardContent';
 
 export const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('relative z-10 flex items-center p-6 pt-0', className)} {...props} />
+    <div ref={ref} className={cn('card-actions justify-end', className)} {...props} />
   )
 );
 CardFooter.displayName = 'CardFooter';
