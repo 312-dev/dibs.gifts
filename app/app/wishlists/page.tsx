@@ -265,7 +265,7 @@ export default function WishlistsPage() {
                 <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block">
                   <Card className="p-0 overflow-hidden flex flex-col md:flex-row hover:shadow-xl transition-all duration-300 cursor-pointer">
                     {/* Left section - Calendar and Title */}
-                    <div className={`${config.bg} border-b md:border-b-0 md:border-r ${config.border} px-6 py-4 flex items-center gap-4 md:min-w-[280px]`}>
+                    <div className={`${config.bg} border-b md:border-b-0 md:border-r ${config.border} px-6 py-4 flex items-center gap-4 md:w-[40rem]`}>
                       {calendarData && (
                         <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
                           <div className={`text-3xl font-black leading-none ${config.text}`}>
@@ -293,22 +293,41 @@ export default function WishlistsPage() {
                     </div>
 
                     {/* Middle section - Owner/Group info */}
-                    <div className="flex-1 px-6 py-4 flex items-center gap-3">
-                      <Avatar
-                        src={avatarSrc}
-                        alt={avatarAlt}
-                        fallback={avatarFallback}
-                        className="h-10 w-10 flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
-                          {wishlist.event ? 'Group' : 'Personal'}
+                    {wishlist.event && group ? (
+                      <Link href={`/groups/${group.id}`} className="flex-1 px-6 py-4 flex items-center gap-3 hover:bg-muted/50 transition-colors">
+                        <Avatar
+                          src={avatarSrc}
+                          alt={avatarAlt}
+                          fallback={avatarFallback}
+                          className="h-10 w-10 flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                            Group
+                          </div>
+                          <p className="text-sm font-bold text-foreground truncate">
+                            {group.name}
+                          </p>
                         </div>
-                        <p className="text-sm font-bold text-foreground truncate">
-                          {wishlist.event ? group?.name : 'Your wishlist'}
-                        </p>
+                      </Link>
+                    ) : (
+                      <div className="flex-1 px-6 py-4 flex items-center gap-3">
+                        <Avatar
+                          src={avatarSrc}
+                          alt={avatarAlt}
+                          fallback={avatarFallback}
+                          className="h-10 w-10 flex-shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                            Personal
+                          </div>
+                          <p className="text-sm font-bold text-foreground truncate">
+                            Your wishlist
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Right section - Items count and CTA */}
                     <div className="flex items-center gap-4 px-6 py-4 border-t md:border-t-0 md:border-l border-border/50">

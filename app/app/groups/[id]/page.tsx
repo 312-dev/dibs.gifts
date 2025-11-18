@@ -20,9 +20,9 @@ import {
   Skeleton,
   Avatar,
   Badge,
+  DateRangePicker,
 } from '@/shared/ui';
 import { Tabs, Anchor, Radio, Checkbox } from '@mantine/core';
-import { DatePickerInput } from '@mantine/dates';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
@@ -823,19 +823,19 @@ export default function GroupDetailPage() {
                 />
               </div>
               <div>
-                <Label>Start Date</Label>
-                <DatePickerInput
-                  value={newEventStartDate}
-                  onChange={(date: any) => setNewEventStartDate(date || undefined)}
-                  placeholder="Select start date"
-                />
-              </div>
-              <div>
-                <Label>End Date (Optional)</Label>
-                <DatePickerInput
-                  value={newEventEndDate}
-                  onChange={(date: any) => setNewEventEndDate(date || undefined)}
-                  placeholder="Select end date"
+                <Label>Event Date</Label>
+                <DateRangePicker
+                  value={newEventStartDate || null}
+                  rangeValue={[newEventStartDate || null, newEventEndDate || null]}
+                  onChange={(date) => setNewEventStartDate(date || undefined)}
+                  onRangeChange={([start, end]) => {
+                    setNewEventStartDate(start || undefined);
+                    setNewEventEndDate(end || undefined);
+                  }}
+                  placeholder="Select event date"
+                  rangePlaceholder="Select event date range"
+                  rangeLabel="Multi-day event"
+                  defaultRangeMode={false}
                 />
               </div>
 

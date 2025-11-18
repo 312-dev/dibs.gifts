@@ -1335,6 +1335,7 @@ export default function WishlistDetailPage() {
                         { value: 'MEDIUM', label: 'Medium' },
                         { value: 'HIGH', label: 'High' },
                       ]}
+                      comboboxProps={{ withinPortal: false }}
                     />
                   </div>
                   <div>
@@ -1718,6 +1719,7 @@ export default function WishlistDetailPage() {
                         { value: 'MEDIUM', label: 'Medium' },
                         { value: 'HIGH', label: 'High' },
                       ]}
+                      comboboxProps={{ withinPortal: false }}
                     />
                   </div>
                   <div>

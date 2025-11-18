@@ -270,7 +270,6 @@ export default function ProfilePage() {
                     id="group-preview"
                     value={selectedGroupId || 'public'}
                     onChange={handleGroupChange}
-                    className="pr-10"
                     data={[
                       {
                         value: 'public',

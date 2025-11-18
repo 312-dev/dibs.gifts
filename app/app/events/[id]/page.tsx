@@ -15,6 +15,7 @@ import {
   AvatarStack,
   Empty,
   Skeleton,
+  DateRangePicker,
 } from '@/shared/ui';
 import { Modal, Group as MantineGroup, Text, Select } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
@@ -377,21 +378,22 @@ export default function EventDetailPage() {
               />
             </div>
             <div>
-              <Label htmlFor="editStartDate">Start Date</Label>
-              <Input
-                id="editStartDate"
-                type="date"
-                value={editStartDate}
-                onChange={(e) => setEditStartDate(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="editEndDate">End Date (Optional)</Label>
-              <Input
-                id="editEndDate"
-                type="date"
-                value={editEndDate}
-                onChange={(e) => setEditEndDate(e.target.value)}
+              <Label htmlFor="editEventDate">Event Date</Label>
+              <DateRangePicker
+                value={editStartDate ? new Date(editStartDate) : null}
+                rangeValue={[
+                  editStartDate ? new Date(editStartDate) : null,
+                  editEndDate ? new Date(editEndDate) : null
+                ]}
+                onChange={(date) => setEditStartDate(date ? date.toISOString().split('T')[0] : '')}
+                onRangeChange={([start, end]) => {
+                  setEditStartDate(start ? start.toISOString().split('T')[0] : '');
+                  setEditEndDate(end ? end.toISOString().split('T')[0] : '');
+                }}
+                placeholder="Select event date"
+                rangePlaceholder="Select event date range"
+                rangeLabel="Multi-day event"
+                defaultRangeMode={false}
               />
             </div>
           </div>

@@ -17,6 +17,7 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
         data={data}
         unstyled
         classNames={{
+          wrapper: cn('w-full', className),
           input: cn(
             'flex h-10 w-full items-center justify-between whitespace-nowrap rounded-xl border-2 border-primary/30',
             'bg-primary/5 px-4 py-2.5',
@@ -28,11 +29,10 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
             'hover:border-primary/50 hover:scale-[1.02] hover:-translate-y-0.5',
             'focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 dark:focus:ring-offset-0',
             'active:scale-[0.98]',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            className
+            'disabled:cursor-not-allowed disabled:opacity-50'
           ),
           dropdown: cn(
-            'z-50 min-w-[8rem] overflow-hidden rounded-xl border-2 border-primary/30',
+            'z-[60] min-w-[8rem] overflow-hidden rounded-xl border-2 border-primary/30',
             'bg-popover text-popover-foreground',
             'shadow-[0_8px_32px_rgba(0,0,0,0.15)]',
             'dark:shadow-[0_8px_32px_rgba(0,0,0,0.5)]',

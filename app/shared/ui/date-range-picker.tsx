@@ -47,7 +47,7 @@ export function DateRangePicker({
   className,
   rangeLabel = "Select date range",
   defaultRangeMode = false,
-  valueFormat = "MMMM D, YYYY",
+  valueFormat = "MMM d, yyyy",
 }: DateRangePickerProps) {
   const [isRangeMode, setIsRangeMode] = useState(defaultRangeMode);
   const [opened, setOpened] = useState(false);
@@ -83,7 +83,9 @@ export function DateRangePicker({
       if (isRangeMode) {
         const [start, end] = rangeValue || [null, null];
         if (start && end) {
-          return `${format(start, valueFormat)} - ${format(end, valueFormat)}`;
+          // Use shortened format for range mode to fit both dates
+          const shortFormat = 'MMM d';
+          return `${format(start, shortFormat)} - ${format(end, shortFormat)}`;
         } else if (start) {
           // Show single date when only start is selected in range mode
           return format(start, valueFormat);
