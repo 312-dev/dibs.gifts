@@ -4,7 +4,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import Cropper, { Area } from 'react-easy-crop';
 import { Modal, Button, Slider, Stack, Group, Text } from '@/shared/ui';
 import { Upload, ZoomIn, ZoomOut } from 'lucide-react';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 
 interface AvatarUploadDialogProps {
   open: boolean;
@@ -55,7 +55,7 @@ export function AvatarUploadDialog({
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      notifications.show({ title: 'Error', message: 'Please select an image file' });
+      notifications.show({ title: 'Error', message: 'Please select an image file', color: 'red' });
       return;
     }
 
@@ -64,6 +64,7 @@ export function AvatarUploadDialog({
       notifications.show({
         title: 'Error',
         message: 'File size must be less than 5MB',
+        color: 'red',
       });
       return;
     }
@@ -105,6 +106,7 @@ export function AvatarUploadDialog({
       notifications.show({
         title: 'Error',
         message: 'Upload failed. Please try again.',
+        color: 'red',
       });
     } finally {
       setUploading(false);

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Modal, Group, Stack, Text, Input, Button, Label } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { Loader2 } from 'lucide-react';
 
 interface JoinGroupDialogProps {
@@ -18,7 +18,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
 
   const handleJoin = async () => {
     if (!joinCode.trim()) {
-      notifications.show({ title: 'Error', message: 'Please enter a join code' });
+      notifications.show({ title: 'Error', message: 'Please enter a join code', color: 'red' });
       return;
     }
 
@@ -30,6 +30,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
       notifications.show({
         title: 'Success',
         message: `Welcome to ${result.group.name}!`,
+        color: 'green',
       });
       setJoinCode('');
       onClose();
@@ -41,6 +42,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to join group',
+        color: 'red',
       });
     }
   };

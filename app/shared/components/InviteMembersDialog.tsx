@@ -2,7 +2,7 @@
 
 import { Modal, Stack, Text, Divider, Switch, Button, Label, Badge, Input } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { RefreshCw, Loader2, Copy, Link } from 'lucide-react';
 
 interface InviteMembersDialogProps {
@@ -34,7 +34,7 @@ export function InviteMembersDialog({
   const handleGenerateCode = async () => {
     try {
       const result = await generateCode.mutateAsync({ groupId });
-      notifications.show({ title: 'Success', message: 'Join code generated!' });
+      notifications.show({ title: 'Success', message: 'Join code generated!', color: 'green' });
       refetch();
       // Auto-copy the code
       await navigator.clipboard.writeText(result.code);
@@ -42,6 +42,7 @@ export function InviteMembersDialog({
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to generate code',
+        color: 'red',
       });
     }
   };
@@ -52,6 +53,7 @@ export function InviteMembersDialog({
       notifications.show({
         title: 'Success',
         message: 'New join code generated! Old code is now disabled.',
+        color: 'green',
       });
       refetch();
       // Auto-copy the new code
@@ -60,6 +62,7 @@ export function InviteMembersDialog({
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to regenerate code',
+        color: 'red',
       });
     }
   };
@@ -67,7 +70,7 @@ export function InviteMembersDialog({
   const handleGenerateLink = async () => {
     try {
       const result = await generateLink.mutateAsync({ groupId });
-      notifications.show({ title: 'Success', message: 'Invite link generated!' });
+      notifications.show({ title: 'Success', message: 'Invite link generated!', color: 'green' });
       refetch();
       // Auto-copy the link
       await navigator.clipboard.writeText(result.url);
@@ -75,6 +78,7 @@ export function InviteMembersDialog({
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to generate link',
+        color: 'red',
       });
     }
   };
@@ -84,12 +88,13 @@ export function InviteMembersDialog({
   const handleDisableInvite = async (inviteId: string) => {
     try {
       await disableInvite.mutateAsync({ inviteId });
-      notifications.show({ title: 'Success', message: 'Invite disabled' });
+      notifications.show({ title: 'Success', message: 'Invite disabled', color: 'green' });
       refetch();
     } catch (error) {
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to disable invite',
+        color: 'red',
       });
     }
   };
@@ -136,6 +141,7 @@ export function InviteMembersDialog({
                         notifications.show({
                           title: 'Copied!',
                           message: 'Join code copied to clipboard',
+                          color: 'green',
                         });
                       }}
                       title="Click to copy"
@@ -215,6 +221,7 @@ export function InviteMembersDialog({
                     notifications.show({
                       title: 'Copied!',
                       message: 'Invite link copied to clipboard',
+                      color: 'green',
                     });
                   }}
                 >
