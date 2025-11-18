@@ -1,34 +1,72 @@
-"use client";
-
-import { Radio as MantineRadio, RadioProps as MantineRadioProps } from '@mantine/core';
+import * as React from 'react';
 import { cn } from '@/lib/utils/cn';
 
-export interface RadioProps extends MantineRadioProps {
-  className?: string;
+export interface RadioProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  label?: React.ReactNode;
+  size?: 'sm' | 'md' | 'lg';
 }
 
-/**
- * Radio - Radio button component
- * Wrapper around Mantine Radio with custom styling
- */
-const RadioComponent = ({ className, ...props }: RadioProps) => (
-  <MantineRadio
-    color="primary"
-    classNames={{
-      radio: cn(
-        'border-primary cursor-pointer',
-        'focus:ring-2 focus:ring-ring focus:ring-offset-2',
-        className
-      ),
-    }}
-    {...props}
-  />
+const sizeMap = {
+  sm: 'radio-sm',
+  md: 'radio-md',
+  lg: 'radio-lg',
+};
+
+const RadioComponent = React.forwardRef<HTMLInputElement, RadioProps>(
+  ({ className, label, size = 'md', ...props }, ref) => {
+    const radio = (
+      <input
+        ref={ref}
+        type="radio"
+        className={cn('radio radio-primary', sizeMap[size], className)}
+        {...props}
+      />
+    );
+
+    if (label) {
+      return (
+        <label className="flex items-center gap-2 cursor-pointer">
+          {radio}
+          <span className="label-text">{label}</span>
+        </label>
+      );
+    }
+
+    return radio;
+  }
 );
+
+RadioComponent.displayName = 'Radio';
 
 /**
  * RadioGroup - Radio group wrapper
  */
-export const RadioGroup = MantineRadio.Group;
+export interface RadioGroupProps extends React.HTMLAttributes<HTMLDivElement> {
+  orientation?: 'horizontal' | 'vertical';
+  value?: string;
+  onValueChange?: (value: string) => void;
+}
+
+export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
+  ({ className, orientation = 'vertical', children, ...props }, ref) => {
+    return (
+      <div
+        ref={ref}
+        className={cn(
+          'flex gap-3',
+          orientation === 'horizontal' ? 'flex-row' : 'flex-col',
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
+);
+
+RadioGroup.displayName = 'RadioGroup';
 
 /**
  * Export Radio with Group attached
