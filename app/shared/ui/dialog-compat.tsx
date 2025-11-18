@@ -6,7 +6,7 @@
  */
 import React, { createContext, useContext } from 'react';
 import { Modal } from '@mantine/core';
-import { ModalHeader, ModalFooter, ModalTitle, ModalDescription } from './modal-mantine';
+import { ModalHeader, ModalFooter, ModalTitle, ModalDescription } from './modal';
 import { cn } from '@/lib/utils/cn';
 
 // Context to share state between composite components

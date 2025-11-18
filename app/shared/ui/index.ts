@@ -12,6 +12,13 @@ export { Checkbox } from './checkbox';
 export { Divider } from './divider';
 export { Divider as Separator } from './divider'; // Alias for compatibility
 export { Select, type SelectProps } from './select';
+export { Stack, type StackProps } from './stack';
+export { Group, type GroupProps } from './group';
+export { Text, type TextProps } from './text';
+export { Menu, MenuTarget, MenuDropdown, MenuItem, MenuLabel, MenuDivider } from './menu';
+export { Tooltip, type TooltipProps } from './tooltip';
+export { Tabs, TabsList, TabsTab, TabsPanel } from './tabs';
+export { Radio, RadioGroup, type RadioProps } from './radio';
 
 // Modal (replaces Dialog and AlertDialog)
 export {
