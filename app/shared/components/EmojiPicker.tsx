@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Popover, Text, Input } from "@/shared/ui";
-import { ActionIcon, useMantineColorScheme } from "@mantine/core";
+import { useTheme } from "next-themes";
 import EmojiPickerLib, { EmojiClickData, Theme } from "emoji-picker-react";
 import { X } from "lucide-react";
 
@@ -24,15 +24,15 @@ export function EmojiPicker({
   textPlaceholder = "Enter name",
 }: EmojiPickerProps) {
   const [opened, setOpened] = useState(false);
-  const { colorScheme } = useMantineColorScheme();
+  const { resolvedTheme } = useTheme();
 
   const handleEmojiClick = (emojiData: EmojiClickData) => {
     onChange(emojiData.emoji);
     setOpened(false);
   };
 
-  // Determine theme based on color scheme
-  const emojiTheme = colorScheme === 'dark' ? Theme.DARK : Theme.LIGHT;
+  // Determine theme based on resolved theme (accounts for system preference)
+  const emojiTheme = resolvedTheme === 'dark' ? Theme.DARK : Theme.LIGHT;
 
   // If used with text input (split input mode)
   if (onTextChange !== undefined) {
@@ -67,17 +67,17 @@ export function EmojiPicker({
             />
             {value && (
               <div className="border-t border-border px-4 py-3 flex justify-center">
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
+                <button
+                  type="button"
                   onClick={() => {
                     onChange("");
                     setOpened(false);
                   }}
                   title="Clear emoji"
+                  className="inline-flex items-center justify-center rounded-md p-2 hover:bg-muted transition-colors"
                 >
                   <X className="h-4 w-4" />
-                </ActionIcon>
+                </button>
               </div>
             )}
           </Popover.Dropdown>
@@ -135,17 +135,17 @@ export function EmojiPicker({
         />
         {value && (
           <div className="border-t border-border px-4 py-3 flex justify-center">
-            <ActionIcon
-              variant="subtle"
-              color="gray"
+            <button
+              type="button"
               onClick={() => {
                 onChange("");
                 setOpened(false);
               }}
               title="Clear emoji"
+              className="inline-flex items-center justify-center rounded-md p-2 hover:bg-muted transition-colors"
             >
               <X className="h-4 w-4" />
-            </ActionIcon>
+            </button>
           </div>
         )}
       </Popover.Dropdown>
