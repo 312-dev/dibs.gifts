@@ -1,18 +1,21 @@
 'use client';
 
 import * as React from 'react';
-import { Button as MantineButton } from '@mantine/core';
+import { Button as MantineButton, ButtonProps as MantineButtonProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-// Map shadcn variant names to Mantine + Tailwind classes
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+// Extend Mantine's ButtonProps to preserve all Mantine features (leftSection, loading, etc.)
+// while adding our custom variant names and HTML button attributes
+export interface ButtonProps
+  extends Omit<MantineButtonProps, 'variant' | 'size'>,
+    Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, keyof MantineButtonProps> {
   variant?: 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
   size?: 'default' | 'sm' | 'lg' | 'icon';
   asChild?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'default', size = 'default', asChild: _asChild, children, ...props }, ref) => {
+  ({ className, variant = 'default', size = 'default', asChild: _asChild, ...props }, ref) => {
     // Map variant to Tailwind classes (Mantine will be unstyled/minimal)
     const variantClasses = {
       default: 'bg-primary text-primary-foreground border-2 border-primary transform -translate-y-1 hover:bg-primary/90 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
@@ -34,7 +37,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <MantineButton
         ref={ref}
         unstyled
-        component="button"
         className={cn(
           'dib-button inline-flex flex-row items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap tracking-wide',
           'ring-offset-background transition-all duration-150',
@@ -48,9 +50,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           className
         )}
         {...props}
-      >
-        {children}
-      </MantineButton>
+      />
     );
   }
 );
