@@ -3,55 +3,19 @@
 @import '@mantine/dates/styles.css';
 @import '@mantine/notifications/styles.css';
 
-:root {
-  /* Cool Blue Light Mode - High Contrast, Vibrant */
-  --background: oklch(0.96 0.008 250);
-  --background-solid: oklch(0.96 0.008 250);
-  --foreground: oklch(0.15 0.08 260);
-  --card: oklch(0.99 0 0);
-  --card-foreground: oklch(0.15 0.08 260);
-  --popover: oklch(0.99 0 0);
-  --popover-foreground: oklch(0.15 0.08 260);
-  /* Vibrant warm coral */
-  --primary: oklch(0.58 0.19 15);
-  --primary-foreground: oklch(0.99 0 0);
-  /* Rich purple */
-  --secondary: oklch(0.61 0.15 280);
-  --secondary-foreground: oklch(0.99 0 0);
-  --muted: oklch(0.87 0.02 250);
-  --muted-foreground: oklch(0.42 0.05 250);
-  /* Vibrant blue (instead of green) */
-  --accent: oklch(0.63 0.15 260);
-  --accent-foreground: oklch(0.99 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.88 0.01 250);
-  --input: oklch(0.88 0.01 250);
-  --ring: oklch(0.60 0.17 15);
-  --radius: 1rem;
-  /* Vibrant colors for charts */
-  --chart-1: oklch(0.60 0.17 15);
-  --chart-2: oklch(0.63 0.13 280);
-  --chart-3: oklch(0.65 0.13 260);
-  --chart-4: oklch(0.66 0.14 50);
-  --chart-5: oklch(0.62 0.13 200);
-  --overlay: oklch(0.2 0.02 30);
+/* Tailwind v4 theme configuration - fonts and other design tokens */
+@theme {
+  /* Font families - reference CSS variables set by Next.js font loader */
+  --font-family-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-family-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 
-  /* Semantic colors for consistent theming */
-  --success: oklch(0.66 0.13 150);
-  --success-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.68 0.14 60);
-  --warning-foreground: oklch(0.22 0.03 30);
-  --danger: var(--destructive);
-  --info: oklch(0.63 0.13 280);
-  --info-foreground: oklch(0.99 0 0);
-}
+  /* Radius tokens */
+  --radius-sm: calc(1rem - 4px);
+  --radius-md: calc(1rem - 2px);
+  --radius-lg: 1rem;
+  --radius-xl: calc(1rem + 4px);
 
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Custom color tokens for Tailwind utilities */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -83,6 +47,52 @@
   --color-danger: var(--danger);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+}
+
+/* CSS custom properties for colors and design tokens */
+:root {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  /* Cool Blue Light Mode - High Contrast, Vibrant */
+  --background: oklch(0.96 0.008 250);
+  --background-solid: oklch(0.96 0.008 250);
+  --foreground: oklch(0.15 0.08 260);
+  --card: oklch(0.99 0 0);
+  --card-foreground: oklch(0.15 0.08 260);
+  --popover: oklch(0.99 0 0);
+  --popover-foreground: oklch(0.15 0.08 260);
+  /* Vibrant warm coral */
+  --primary: oklch(0.58 0.19 15);
+  --primary-foreground: oklch(0.99 0 0);
+  /* Rich purple */
+  --secondary: oklch(0.61 0.15 280);
+  --secondary-foreground: oklch(0.99 0 0);
+  --muted: oklch(0.87 0.02 250);
+  --muted-foreground: oklch(0.42 0.05 250);
+  /* Vibrant blue (instead of green) */
+  --accent: oklch(0.63 0.15 260);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.88 0.01 250);
+  --input: oklch(0.88 0.01 250);
+  --ring: oklch(0.6 0.17 15);
+  --radius: 1rem;
+  /* Vibrant colors for charts */
+  --chart-1: oklch(0.6 0.17 15);
+  --chart-2: oklch(0.63 0.13 280);
+  --chart-3: oklch(0.65 0.13 260);
+  --chart-4: oklch(0.66 0.14 50);
+  --chart-5: oklch(0.62 0.13 200);
+  --overlay: oklch(0.2 0.02 30);
+
+  /* Semantic colors for consistent theming */
+  --success: oklch(0.66 0.13 150);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.68 0.14 60);
+  --warning-foreground: oklch(0.22 0.03 30);
+  --danger: var(--destructive);
+  --info: oklch(0.63 0.13 280);
+  --info-foreground: oklch(0.99 0 0);
 }
 
 .dark {
@@ -151,11 +161,10 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-nunito), sans-serif;
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   font-size: 1.25rem; /* 20px - larger for accessibility */
   line-height: 1.6;
 }
-
 
 h1,
 h2,
@@ -164,7 +173,7 @@ h4,
 h5,
 h6,
 .font-heading {
-  font-family: var(--font-poppins), sans-serif;
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -177,7 +186,7 @@ p {
 
 /* Mantine overrides for typography */
 .mantine-Card-root {
-  font-family: var(--font-nunito), sans-serif;
+  font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   box-shadow: none !important;
   transition: transform 0.2s ease-out;
 }
@@ -187,7 +196,7 @@ p {
 }
 
 .mantine-Button-root {
-  font-family: var(--font-poppins), sans-serif;
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
   box-shadow: none !important;
 }
