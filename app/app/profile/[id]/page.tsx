@@ -17,7 +17,7 @@ import {
   Modal,
   Tooltip,
 } from '@/shared/ui';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -25,7 +25,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { useMemo, useState, useCallback } from 'react';
 import { useTheme } from 'next-themes';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 import {
   getThemeAwareProfileColor,

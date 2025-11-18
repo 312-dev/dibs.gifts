@@ -35,7 +35,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Eye, Users, Globe } from 'lucide-react';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 
 export default function AccountPage() {
   const router = useRouter();

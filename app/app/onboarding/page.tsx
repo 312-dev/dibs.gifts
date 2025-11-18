@@ -9,7 +9,7 @@ import { WelcomeStep } from './components/WelcomeStep';
 import { ProfileSetupStep } from './components/ProfileSetupStep';
 import { ShippingAddressStep } from './components/ShippingAddressStep';
 import { CompletionStep } from './components/CompletionStep';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 
 type OnboardingStep = 'welcome' | 'profile' | 'shipping' | 'completion';
 
