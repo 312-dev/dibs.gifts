@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { Button } from '@/shared/ui';
-import { ActionIcon } from '@mantine/core';
+import { ActionIcon, Popover } from '@mantine/core';
 import { cn } from '@/lib/utils';
 import { Bell, LogOut, User } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
@@ -79,45 +79,50 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
           <div className="flex items-center gap-3">
             {/* Notifications dropdown */}
-            <div className="relative">
-              <ActionIcon
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
-                variant="subtle"
-                radius="xl"
-                size="lg"
-                className={cn('relative transition-colors text-muted-foreground hover:text-foreground', notificationsOpen && 'text-foreground')}
-              >
-                <Bell className="h-5 w-5" />
-                {/* Notification badge */}
-                <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
-              </ActionIcon>
-
-              {notificationsOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setNotificationsOpen(false)} />
-                  <div className="bg-card absolute right-0 z-50 mt-2 w-80 rounded-lg border shadow-lg">
-                    <div className="border-b p-4">
-                      <h3 className="text-lg font-semibold">Notifications</h3>
-                    </div>
-                    <div className="max-h-96 overflow-y-auto">
-                      <div className="text-muted-foreground p-8 text-center">
-                        <Bell className="mx-auto mb-3 h-12 w-12 opacity-50" />
-                        <p>No new notifications</p>
-                      </div>
-                    </div>
-                    <div className="bg-muted/30 border-t p-3">
-                      <Link
-                        href="/notifications"
-                        className="text-primary block text-center text-sm font-medium hover:underline"
-                        onClick={() => setNotificationsOpen(false)}
-                      >
-                        View all notifications
-                      </Link>
-                    </div>
+            <Popover
+              position="bottom-end"
+              shadow="lg"
+              withinPortal
+              opened={notificationsOpen}
+              onChange={setNotificationsOpen}
+            >
+              <Popover.Target>
+                <ActionIcon
+                  onClick={() => setNotificationsOpen(!notificationsOpen)}
+                  variant="subtle"
+                  radius="xl"
+                  size="lg"
+                  className={cn('relative transition-colors text-muted-foreground hover:text-foreground', notificationsOpen && 'text-foreground')}
+                  aria-label="Notifications"
+                  aria-haspopup="true"
+                  aria-expanded={notificationsOpen}
+                >
+                  <Bell className="h-5 w-5" />
+                  {/* Notification badge */}
+                  <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                </ActionIcon>
+              </Popover.Target>
+              <Popover.Dropdown className="p-0 w-80 bg-card border rounded-lg">
+                <div className="border-b p-4">
+                  <h3 className="text-lg font-semibold">Notifications</h3>
+                </div>
+                <div className="max-h-96 overflow-y-auto">
+                  <div className="text-muted-foreground p-8 text-center">
+                    <Bell className="mx-auto mb-3 h-12 w-12 opacity-50" />
+                    <p>No new notifications</p>
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+                <div className="bg-muted/30 border-t p-3">
+                  <Link
+                    href="/notifications"
+                    className="text-primary block text-center text-sm font-medium hover:underline"
+                    onClick={() => setNotificationsOpen(false)}
+                  >
+                    View all notifications
+                  </Link>
+                </div>
+              </Popover.Dropdown>
+            </Popover>
 
             <ActionIcon
               onClick={() => signOut({ callbackUrl: '/auth/signin' })}
