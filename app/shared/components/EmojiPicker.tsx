@@ -90,7 +90,7 @@ export function EmojiPicker({
           placeholder={textPlaceholder}
           className="flex-1"
           classNames={{
-            wrapper: "!m-0 !mb-0 h-full flex items-stretch",
+            wrapper: "!m-0 !mb-0 h-full flex items-stretch flex-1",
             input: "!rounded-l-none rounded-r-md !border-l-0 h-full !min-h-0",
           }}
         />
