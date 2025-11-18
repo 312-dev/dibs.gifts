@@ -11,7 +11,7 @@ export interface RadioProps extends MantineRadioProps {
  * Radio - Radio button component
  * Wrapper around Mantine Radio with Tailwind styling
  */
-export const Radio = ({ className, ...props }: RadioProps) => (
+const RadioComponent = ({ className, ...props }: RadioProps) => (
   <MantineRadio
     unstyled
     classNames={{
@@ -33,3 +33,10 @@ export const Radio = ({ className, ...props }: RadioProps) => (
  * RadioGroup - Radio group wrapper
  */
 export const RadioGroup = MantineRadio.Group;
+
+/**
+ * Export Radio with Group attached
+ */
+export const Radio = Object.assign(RadioComponent, {
+  Group: RadioGroup,
+});

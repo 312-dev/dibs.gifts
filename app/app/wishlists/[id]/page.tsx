@@ -15,8 +15,13 @@ import {
   Checkbox,
   Empty,
   Skeleton,
+  Modal,
+  Stack,
+  Group,
+  Text,
+  Select,
+  Menu,
 } from '@/shared/ui';
-import { Modal, Stack, Group, Text, Select, Menu } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';

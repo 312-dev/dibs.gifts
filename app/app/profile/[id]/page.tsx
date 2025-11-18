@@ -14,8 +14,9 @@ import {
   Empty,
   Skeleton,
   Select,
+  Modal,
+  Tooltip,
 } from '@/shared/ui';
-import { Modal, Tooltip } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';

@@ -21,8 +21,11 @@ import {
   Avatar,
   Badge,
   DateRangePicker,
+  Tabs,
+  Radio,
+  Checkbox,
 } from '@/shared/ui';
-import { Tabs, Anchor, Radio, Checkbox } from '@mantine/core';
+import { Anchor } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';

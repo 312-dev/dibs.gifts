@@ -17,8 +17,14 @@ import {
   FloatingSaveIndicator,
   Checkbox,
   Skeleton,
+  Modal,
+  Stack,
+  Group,
+  Text,
+  Select,
+  Menu,
+  Tooltip,
 } from '@/shared/ui';
-import { Modal, Stack, Group, Text, Select, Menu, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';

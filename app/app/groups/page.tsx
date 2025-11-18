@@ -14,8 +14,13 @@ import {
   Badge,
   Skeleton,
   Avatar,
+  Modal,
+  Stack,
+  Group,
+  Text,
+  Menu,
+  Tooltip,
 } from '@/shared/ui';
-import { Modal, Stack, Group, Text, Menu, Tooltip } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';

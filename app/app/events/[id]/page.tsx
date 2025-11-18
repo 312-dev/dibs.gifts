@@ -16,8 +16,11 @@ import {
   Empty,
   Skeleton,
   DateRangePicker,
+  Modal,
+  Group,
+  Text,
+  Select,
 } from '@/shared/ui';
-import { Modal, Group as MantineGroup, Text, Select } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
@@ -397,14 +400,14 @@ export default function EventDetailPage() {
               />
             </div>
           </div>
-          <MantineGroup justify="flex-end" mt="md">
+          <Group justify="flex-end" mt="md">
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>
               Cancel
             </Button>
             <Button onClick={handleEditEvent} disabled={!editName.trim() || !editStartDate}>
               Save Changes
             </Button>
-          </MantineGroup>
+          </Group>
         </Modal>
 
         {/* Delete Event Modal */}
@@ -417,14 +420,14 @@ export default function EventDetailPage() {
             This will delete the event. Associated wishlists will be archived for 3 days before
             permanent deletion.
           </p>
-          <MantineGroup justify="flex-end" mt="md">
+          <Group justify="flex-end" mt="md">
             <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDeleteEvent}>
               Delete
             </Button>
-          </MantineGroup>
+          </Group>
         </Modal>
 
         {/* Manage Wishlists Modal (Selected Users Mode Only) */}

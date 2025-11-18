@@ -17,8 +17,11 @@ import {
   Skeleton,
   Avatar,
   Select,
+  Modal,
+  Stack,
+  Group,
+  Text,
 } from '@/shared/ui';
-import { Modal, Stack, Group, Text as MantineText } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
@@ -372,9 +375,9 @@ export default function WishlistsPage() {
           title="Create New Wishlist"
         >
           <Stack gap="md">
-            <MantineText size="sm" c="dimmed">
+            <Text size="sm" c="dimmed">
               Create a wishlist to organize your gift ideas
-            </MantineText>
+            </Text>
             <div>
               <Label htmlFor="wishlistName">Wishlist Name</Label>
               <Input

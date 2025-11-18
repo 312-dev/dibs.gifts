@@ -10,10 +10,11 @@ export interface CheckboxProps
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  label?: React.ReactNode;
 }
 
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
-  ({ className, checked, onCheckedChange, onChange, size: _size, ...props }, ref) => {
+  ({ className, checked, onCheckedChange, onChange, size: _size, label, ...props }, ref) => {
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       if (onChange) {
         onChange(event);
@@ -28,6 +29,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         ref={ref}
         checked={checked}
         onChange={handleChange}
+        label={label}
         classNames={{
           root: 'flex items-center',
           input: cn(
