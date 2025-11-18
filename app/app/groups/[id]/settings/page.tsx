@@ -30,6 +30,7 @@ import { redirect, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { notifications } from '@mantine/notifications';
+import { modals } from '@mantine/modals';
 import { UserPlus, Shield, User as UserIcon, Upload, Trash2 } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
@@ -356,10 +357,15 @@ export default function GroupSettingsPage() {
   };
 
   const handleRemoveMember = async (userId: string, memberName: string) => {
-    if (!confirm(`Are you sure you want to remove ${memberName} from this group?`)) {
-      return;
-    }
-    await removeMember.mutateAsync({ groupId, userId });
+    modals.openConfirmModal({
+      title: 'Remove Member',
+      children: `Are you sure you want to remove ${memberName} from this group?`,
+      labels: { confirm: 'Remove', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        await removeMember.mutateAsync({ groupId, userId });
+      },
+    });
   };
 
   // Check if current user can remove a specific member

@@ -3,21 +3,41 @@
 import { MantineProvider, createTheme } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
+import { DatesProvider } from '@mantine/dates';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
-import '@mantine/core/styles.css';
-import '@mantine/notifications/styles.css';
-import '@mantine/dates/styles.css';
 
-// Use Mantine's default theme with minimal overrides
-// Styling is handled by Tailwind via unstyled components + className
+// Theme configuration that inherits CSS variables from globals.css
+// This ensures Mantine components use our brand colors and design tokens
 const theme = createTheme({
-  primaryColor: 'gray',
-  primaryShade: 8,
-  defaultRadius: 'md',
-  fontFamily: 'inherit',
+  primaryColor: 'primary',
+  defaultRadius: 'lg', // Maps to --radius: 1rem
+  fontFamily: 'var(--font-nunito), sans-serif',
   headings: {
-    fontFamily: 'inherit',
+    fontFamily: 'var(--font-poppins), sans-serif',
+  },
+  colors: {
+    // Define custom color palette that maps to CSS variables
+    // Mantine will use these for color variants (e.g., primary.0 through primary.9)
+    primary: [
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+      'var(--primary)',
+    ],
+  },
+  other: {
+    // Store semantic colors for easy access in components
+    success: 'var(--success)',
+    warning: 'var(--warning)',
+    danger: 'var(--danger)',
+    info: 'var(--info)',
   },
 });
 
@@ -43,8 +63,10 @@ export function MantineProviderWrapper({ children }: { children: React.ReactNode
   return (
     <MantineProvider theme={theme} forceColorScheme={mounted ? colorScheme : 'light'}>
       <ModalsProvider>
-        <Notifications position="top-right" />
-        {children}
+        <DatesProvider settings={{ locale: 'en' }}>
+          <Notifications position="top-right" />
+          {children}
+        </DatesProvider>
       </ModalsProvider>
     </MantineProvider>
   );

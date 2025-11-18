@@ -27,6 +27,7 @@ import { redirect, useParams } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@mantine/notifications';
+import { modals } from '@mantine/modals';
 import { ListChecks, UserPlus, UserMinus } from 'lucide-react';
 
 export default function EventDetailPage() {
@@ -138,25 +139,32 @@ export default function EventDetailPage() {
   };
 
   const handleRemoveUserWishlist = async (userId: string, userName: string) => {
-    if (!confirm(`Remove ${userName}'s wishlist from this event?`)) return;
-    try {
-      await removeUserWishlist.mutateAsync({
-        eventId,
-        userId,
-      });
-      notifications.show({
-        title: 'Success',
-        message: 'Wishlist removed successfully',
-        color: 'green',
-      });
-      refetchWishlists();
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: error?.message || 'Failed to remove wishlist',
-        color: 'red'
-      });
-    }
+    modals.openConfirmModal({
+      title: 'Remove Wishlist',
+      children: `Remove ${userName}'s wishlist from this event?`,
+      labels: { confirm: 'Remove', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        try {
+          await removeUserWishlist.mutateAsync({
+            eventId,
+            userId,
+          });
+          notifications.show({
+            title: 'Success',
+            message: 'Wishlist removed successfully',
+            color: 'green',
+          });
+          refetchWishlists();
+        } catch (error: any) {
+          notifications.show({
+            title: 'Error',
+            message: error?.message || 'Failed to remove wishlist',
+            color: 'red'
+          });
+        }
+      },
+    });
   };
 
   if (eventLoading) {

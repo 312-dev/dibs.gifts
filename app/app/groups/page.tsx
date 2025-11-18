@@ -26,6 +26,7 @@ import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
+import { modals } from '@mantine/modals';
 import {
   Users,
   Calendar,
@@ -82,50 +83,58 @@ export default function GroupsPage() {
   };
 
   const handleLeaveGroup = async (groupId: string, groupName: string) => {
-    if (!confirm(`Are you sure you want to leave "${groupName}"? Your event wishlists will be archived.`)) {
-      return;
-    }
-
-    try {
-      await leaveGroup.mutateAsync({ groupId });
-      refetch();
-      notifications.show({
-        title: 'Left Group',
-        message: `You have left ${groupName}`,
-        color: 'blue',
-      });
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to leave group',
-        color: 'red'
-      });
-    }
+    modals.openConfirmModal({
+      title: 'Leave Group',
+      children: `Are you sure you want to leave "${groupName}"? Your event wishlists will be archived.`,
+      labels: { confirm: 'Leave Group', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        try {
+          await leaveGroup.mutateAsync({ groupId });
+          refetch();
+          notifications.show({
+            title: 'Left Group',
+            message: `You have left ${groupName}`,
+            color: 'blue',
+          });
+        } catch (error: any) {
+          notifications.show({
+            title: 'Error',
+            message: error.message || 'Failed to leave group',
+            color: 'red'
+          });
+        }
+      },
+    });
   };
 
   const handleDeleteGroup = async (groupId: string, groupName: string) => {
-    if (!confirm(`Are you sure you want to DELETE "${groupName}"? This action cannot be undone and will remove all members, events, and associated data.`)) {
-      return;
-    }
-
-    setDeletingGroupId(groupId);
-    try {
-      await deleteGroup.mutateAsync({ id: groupId });
-      refetch();
-      notifications.show({
-        title: 'Group Deleted',
-        message: `"${groupName}" has been permanently deleted`,
-        color: 'blue',
-      });
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to delete group',
-        color: 'red'
-      });
-    } finally {
-      setDeletingGroupId(null);
-    }
+    modals.openConfirmModal({
+      title: 'Delete Group',
+      children: `Are you sure you want to DELETE "${groupName}"? This action cannot be undone and will remove all members, events, and associated data.`,
+      labels: { confirm: 'Delete Group', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: async () => {
+        setDeletingGroupId(groupId);
+        try {
+          await deleteGroup.mutateAsync({ id: groupId });
+          refetch();
+          notifications.show({
+            title: 'Group Deleted',
+            message: `"${groupName}" has been permanently deleted`,
+            color: 'blue',
+          });
+        } catch (error: any) {
+          notifications.show({
+            title: 'Error',
+            message: error.message || 'Failed to delete group',
+            color: 'red'
+          });
+        } finally {
+          setDeletingGroupId(null);
+        }
+      },
+    });
   };
 
   return (
