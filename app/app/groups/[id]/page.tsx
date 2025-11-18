@@ -891,7 +891,7 @@ export default function GroupDetailPage() {
                               <Avatar
                                 src={member.user.avatarUrl}
                                 alt={member.user.displayName}
-                                size={24}
+                                size="sm"
                                 className="h-6 w-6"
                               />
                               <span className="text-sm text-foreground">

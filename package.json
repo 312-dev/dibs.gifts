@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1"
+  }
+}

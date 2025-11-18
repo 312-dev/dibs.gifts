@@ -11,37 +11,25 @@ export interface InputProps extends Omit<MantineTextInputProps, 'size'> {
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, size = 'default', ...props }, ref) => {
-    const sizeClasses = {
-      default: 'h-10',
-      sm: 'h-9 text-sm',
-      lg: 'h-11',
+    // Map custom sizes to Mantine sizes
+    const sizeMap: Record<NonNullable<InputProps['size']>, MantineTextInputProps['size']> = {
+      default: 'md',
+      sm: 'sm',
+      lg: 'lg',
     };
 
     return (
       <MantineTextInput
         ref={ref}
-        unstyled
+        size={sizeMap[size]}
         classNames={{
           wrapper: cn('w-full', className),
           input: cn(
-            'flex w-full rounded-md border border-input bg-background py-2',
-            props.leftSection ? 'pl-10' : 'pl-3',
-            props.rightSection ? 'pr-10' : 'pr-3',
-            'text-base ring-offset-background font-sans',
-            'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
+            'border-input bg-background font-sans',
             'placeholder:text-muted-foreground',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            'md:text-sm',
-            sizeClasses[size]
+            'focus:ring-2 focus:ring-ring focus:ring-offset-2'
           ),
-          section: cn(
-            'text-muted-foreground',
-            'absolute top-0 bottom-0',
-            'flex items-center justify-center',
-            'w-10 h-full',
-            'pointer-events-none'
-          ),
+          section: cn('text-muted-foreground pointer-events-none'),
         }}
         leftSectionPointerEvents="none"
         rightSectionPointerEvents="none"

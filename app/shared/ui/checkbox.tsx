@@ -30,18 +30,13 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         checked={checked}
         onChange={handleChange}
         label={label}
+        color="primary"
         classNames={{
-          root: 'flex items-center',
           input: cn(
-            'h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-input bg-background',
-            'ring-offset-background transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            'checked:border-primary checked:bg-primary checked:text-primary-foreground',
+            'border-input bg-background cursor-pointer',
+            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
             className
           ),
-          icon: 'text-current pointer-events-none',
-          inner: 'relative flex items-center justify-center',
         }}
         icon={({ className }) => <Check className={cn('h-3 w-3', className)} />}
         {...props}

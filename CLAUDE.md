@@ -29,6 +29,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 Use [BrowserMCP](https://github.com/browsermcp/mcp) for all UI verification. Assume the server and extension are already connected for the active tab.
 
 **After every UI change:**
+0. **Check server:** Verify dev server is running (`lsof -ti:3000`). If not, launch from `app/` folder: `cd app && npm run dev`.
 1. Navigate: `browsermcp.navigate({ url: "...", viewport: { width: 1920, height: 1080 } })`.
 2. Exercise flows: `browsermcp.click` + `browsermcp.type`, then grab proof via `browsermcp.screenshot`.
 3. Check logs: `browsermcp.console()` must be clean (0 errors, 0 warnings).

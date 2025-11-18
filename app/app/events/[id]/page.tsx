@@ -501,7 +501,7 @@ export default function EventDetailPage() {
                         <Avatar
                           src={wishlist.ownerEffectiveAvatarUrl}
                           alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName}
-                          size={32}
+                          size="sm"
                           className="h-8 w-8"
                         />
                         <div>

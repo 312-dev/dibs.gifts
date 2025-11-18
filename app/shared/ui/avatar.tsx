@@ -4,27 +4,31 @@ import * as React from 'react';
 import { Avatar as MantineAvatar, AvatarProps as MantineAvatarProps } from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
-export interface AvatarProps extends MantineAvatarProps {
+export interface AvatarProps extends Omit<MantineAvatarProps, 'size'> {
   src?: string | null;
   alt?: string;
   fallback?: React.ReactNode;
+  size?: 'default' | 'sm' | 'lg';
 }
 
 export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
-  ({ className, src, alt, fallback, ...props }, ref) => {
+  ({ className, size = 'default', src, alt, fallback, ...props }, ref) => {
+    // Map custom sizes to Mantine sizes
+    const sizeMap: Record<NonNullable<AvatarProps['size']>, MantineAvatarProps['size']> = {
+      default: 'md',
+      sm: 'sm',
+      lg: 'lg',
+    };
+
     return (
       <MantineAvatar
         ref={ref}
         src={src || undefined}
         alt={alt}
-        unstyled
-        className={cn(
-          'relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 border-border shadow-sm',
-          className
-        )}
+        size={sizeMap[size]}
+        className={cn('border-2 border-border shadow-sm', className)}
         classNames={{
-          placeholder: cn('flex h-full w-full items-center justify-center rounded-full bg-muted'),
-          image: cn('aspect-square h-full w-full'),
+          placeholder: cn('bg-muted'),
         }}
         {...props}
       >

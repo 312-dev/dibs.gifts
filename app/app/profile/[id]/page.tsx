@@ -368,7 +368,7 @@ export default function ProfilePage() {
                     <Avatar
                       src={avatarUrl}
                       alt={profile.displayName}
-                      size="xl"
+                      size="lg"
                       fallback={profile.displayName[0]}
                       className="h-full w-full"
                     />

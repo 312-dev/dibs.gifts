@@ -9,21 +9,17 @@ export interface RadioProps extends MantineRadioProps {
 
 /**
  * Radio - Radio button component
- * Wrapper around Mantine Radio with Tailwind styling
+ * Wrapper around Mantine Radio with custom styling
  */
 const RadioComponent = ({ className, ...props }: RadioProps) => (
   <MantineRadio
-    unstyled
+    color="primary"
     classNames={{
-      root: cn('flex items-center gap-2', className),
       radio: cn(
-        'h-4 w-4 rounded-full border border-primary text-primary',
-        'ring-offset-background',
-        'hover:border-primary/80',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        'disabled:cursor-not-allowed disabled:opacity-50'
+        'border-primary cursor-pointer',
+        'focus:ring-2 focus:ring-ring focus:ring-offset-2',
+        className
       ),
-      label: cn('text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'),
     }}
     {...props}
   />

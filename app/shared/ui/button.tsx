@@ -1,7 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { Button as MantineButton, ButtonProps as MantineButtonProps } from '@mantine/core';
+import { Slot } from '@radix-ui/react-slot';
+import {
+  Button as MantineButton,
+  ButtonProps as MantineButtonProps,
+  MantineColor,
+} from '@mantine/core';
 import { cn } from '@/lib/utils/cn';
 
 // Extend Mantine's ButtonProps to preserve all Mantine features (leftSection, loading, etc.)
@@ -15,38 +20,65 @@ export interface ButtonProps
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant = 'default', size = 'default', asChild: _asChild, ...props }, ref) => {
-    // Map variant to Tailwind classes (Mantine will be unstyled/minimal)
-    const variantClasses = {
-      default: 'bg-primary text-primary-foreground border-2 border-primary transform -translate-y-1 hover:bg-primary/90 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
-      destructive: 'bg-destructive text-destructive-foreground border-2 border-destructive transform -translate-y-1 hover:bg-destructive/90 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
-      outline: 'border-2 border-border bg-transparent transform -translate-y-1 hover:bg-muted hover:border-primary/30 hover:-translate-y-0.5 active:translate-y-0',
-      secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-      ghost: 'hover:bg-accent hover:text-accent-foreground',
-      link: 'text-primary underline-offset-4 hover:underline',
+  ({ className, variant = 'default', size = 'default', asChild = false, ...props }, ref) => {
+    const Comp = asChild ? Slot : 'button';
+
+    // Map custom variants to Mantine variants + color
+    const variantConfig: Record<
+      NonNullable<ButtonProps['variant']>,
+      { variant: MantineButtonProps['variant']; color?: MantineColor; className?: string }
+    > = {
+      default: {
+        variant: 'filled',
+        className:
+          'border-2 border-primary shadow-[0_4px_0_0_oklch(var(--primary))] transform -translate-y-1 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
+      },
+      destructive: {
+        variant: 'filled',
+        color: 'red',
+        className:
+          'border-2 border-red-600 shadow-[0_4px_0_0_rgb(220_38_38)] transform -translate-y-1 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none',
+      },
+      outline: {
+        variant: 'outline',
+        className:
+          'border-2 transform -translate-y-1 hover:bg-muted hover:border-primary/30 hover:-translate-y-0.5 active:translate-y-0',
+      },
+      secondary: {
+        variant: 'light',
+        className: 'bg-secondary hover:bg-secondary/80',
+      },
+      ghost: {
+        variant: 'subtle',
+      },
+      link: {
+        variant: 'subtle',
+        className: 'text-primary underline-offset-4 hover:underline hover:bg-transparent',
+      },
     };
 
-    const sizeClasses = {
-      default: 'h-10 px-4 py-2',
-      sm: 'h-9 rounded-md px-3 py-1 text-sm',
-      lg: 'h-11 rounded-md px-8',
-      icon: 'h-10 w-10',
+    // Map custom sizes to Mantine sizes
+    const sizeMap: Record<NonNullable<ButtonProps['size']>, MantineButtonProps['size']> = {
+      default: 'md',
+      sm: 'sm',
+      lg: 'lg',
+      icon: 'md',
     };
+
+    const config = variantConfig[variant];
 
     return (
       <MantineButton
         ref={ref}
-        unstyled
+        component={Comp}
+        variant={config.variant}
+        color={config.color}
+        size={sizeMap[size]}
         className={cn(
-          'dib-button inline-flex flex-row items-center justify-center gap-2 rounded-lg text-sm font-semibold whitespace-nowrap tracking-wide',
-          'ring-offset-background transition-all duration-150',
-          'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
-          'disabled:pointer-events-none disabled:opacity-50',
-          '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
-          '[&_.mantine-Button-inner]:flex [&_.mantine-Button-inner]:w-full',
-          '[&_.mantine-Button-label]:flex [&_.mantine-Button-label]:items-center [&_.mantine-Button-label]:gap-2',
-          variantClasses[variant],
-          sizeClasses[size],
+          'font-semibold tracking-wide transition-all duration-150',
+          'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2',
+          size === 'icon' && 'w-10',
+          config.className,
           className
         )}
         {...props}

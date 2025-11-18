@@ -8,22 +8,44 @@ export interface BadgeProps extends Omit<MantineBadgeProps, 'variant'> {
 
 export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, variant = 'default', children, ...props }, ref) => {
-    const variantClasses = {
-      default: 'bg-primary/15 text-primary border-primary/30',
-      secondary: 'bg-secondary/15 text-secondary-foreground border-secondary/30',
-      destructive: 'bg-destructive/15 text-destructive border-destructive/30',
-      outline: 'text-foreground border-border bg-transparent',
-      success: 'bg-success/15 text-success border-success/30',
+    // Map custom variants to Mantine variant + color
+    const variantConfig: Record<
+      NonNullable<BadgeProps['variant']>,
+      { variant: MantineBadgeProps['variant']; color?: string; className?: string }
+    > = {
+      default: {
+        variant: 'light',
+        color: 'primary',
+      },
+      secondary: {
+        variant: 'light',
+        className: 'bg-secondary/15 text-secondary-foreground border-secondary/30',
+      },
+      destructive: {
+        variant: 'light',
+        color: 'red',
+      },
+      outline: {
+        variant: 'outline',
+        className: 'text-foreground border-border',
+      },
+      success: {
+        variant: 'light',
+        color: 'green',
+      },
     };
+
+    const config = variantConfig[variant];
 
     return (
       <MantineBadge
         ref={ref}
-        unstyled
+        variant={config.variant}
+        color={config.color}
         className={cn(
-          'inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider transition-colors',
-          'focus:ring-ring focus:ring-2 focus:ring-offset-2 focus:outline-none',
-          variantClasses[variant],
+          'font-bold uppercase tracking-wider border',
+          'focus:ring-ring focus:ring-2 focus:ring-offset-2',
+          config.className,
           className
         )}
         {...props}

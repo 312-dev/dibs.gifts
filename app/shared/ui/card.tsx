@@ -8,9 +8,11 @@ export const Card = React.forwardRef<HTMLDivElement, CardComponentProps>(
   ({ className, ...props }, ref) => (
     <MantineCard
       ref={ref}
-      unstyled
+      padding="lg"
+      radius="md"
+      withBorder
       className={cn(
-        'relative overflow-hidden bg-card text-card-foreground rounded-lg border border-border transition-all duration-200',
+        'bg-card text-card-foreground border-border transition-all duration-200',
         'hover:-translate-y-0.5 hover:shadow-md',
         className
       )}

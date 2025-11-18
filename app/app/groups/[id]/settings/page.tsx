@@ -734,7 +734,7 @@ export default function GroupSettingsPage() {
                         key={member.id}
                         className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
                       >
-                        <Avatar src={displayAvatar || undefined} alt={displayName} size="md" radius="xl">
+                        <Avatar src={displayAvatar || undefined} alt={displayName} size="default" radius="xl">
                           {displayName.charAt(0).toUpperCase()}
                         </Avatar>
                         <div className="flex-1 min-w-0">
