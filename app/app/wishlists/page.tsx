@@ -27,7 +27,7 @@ import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper } from 'lucide-react';
 
 function getDaysUntil(date: Date): number {
@@ -72,9 +72,10 @@ export default function WishlistsPage() {
       notifications.show({
         title: 'Success',
         message: 'Wishlist created successfully!',
+        color: 'green',
       });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create wishlist' });
+      notifications.show({ title: 'Error', message: 'Failed to create wishlist', color: 'red' });
     }
   };
 
