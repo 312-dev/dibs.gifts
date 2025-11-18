@@ -29,9 +29,16 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 **After every UI change:**
 1. Navigate: `chrome_navigate({ url: "...", width: 1920, height: 1080 })`
 2. Test: click, fill, screenshot
-3. Check console: `chrome_console({ level: "error" })` (goal: zero errors)
+3. Check console: `chrome_console()` (goal: zero errors)
 4. Test mobile: Navigate with `width: 375, height: 667`
 5. **If login required:** STOP, wait for user to authenticate
+
+**UI Component Checklist:**
+- ✅ All components use Mantine (check imports)
+- ✅ Use `@/shared/ui` wrappers for themed components (Button, Card, Input)
+- ✅ Use direct `@mantine/core` for layout primitives (Grid, Center, Flex)
+- ✅ Confirm modals use `modals.openConfirmModal()` (never `window.confirm`)
+- ✅ Mobile responsive (test at 375px width)
 
 ---
 
