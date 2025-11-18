@@ -4,37 +4,143 @@ import * as React from 'react';
 import { cn } from '@/lib/utils/cn';
 
 /**
- * Menu - Dropdown menu component
- * Built with daisyUI menu component
+ * Menu - Dropdown menu component with Mantine-compatible API
+ * Built with daisyUI dropdown component
  */
-export const Menu = React.forwardRef<HTMLUListElement, React.HTMLAttributes<HTMLUListElement>>(
-  ({ className, ...props }, ref) => (
-    <ul ref={ref} className={cn('menu bg-base-100 rounded-box', className)} {...props} />
-  )
-);
-Menu.displayName = 'Menu';
 
-export const MenuItem = React.forwardRef<HTMLLIElement, React.HTMLAttributes<HTMLLIElement>>(
-  ({ className, ...props }, ref) => <li ref={ref} className={className} {...props} />
-);
-MenuItem.displayName = 'MenuItem';
+interface MenuContextType {
+  opened: boolean;
+  close: () => void;
+}
 
-export const MenuLabel = React.forwardRef<
-  HTMLLIElement,
-  React.HTMLAttributes<HTMLLIElement>
->(({ className, children, ...props }, ref) => (
-  <li ref={ref} className={cn('menu-title', className)} {...props}>
-    <span>{children}</span>
-  </li>
-));
-MenuLabel.displayName = 'MenuLabel';
+const MenuContext = React.createContext<MenuContextType | null>(null);
 
-export const MenuDivider = () => <li><hr /></li>;
-MenuDivider.displayName = 'MenuDivider';
+interface MenuProps {
+  children: React.ReactNode;
+  position?: 'bottom-start' | 'bottom-end' | 'bottom' | 'top-start' | 'top-end' | 'top' | 'left' | 'right';
+  shadow?: string;
+  withinPortal?: boolean;
+  zIndex?: number;
+}
 
-// For compatibility with old API structure
-export const MenuTarget = ({ children }: { children: React.ReactNode }) => <>{children}</>;
-MenuTarget.displayName = 'MenuTarget';
+function MenuRoot({ children, position = 'bottom-end' }: MenuProps) {
+  const [opened, setOpened] = React.useState(false);
 
-export const MenuDropdown = Menu;
-MenuDropdown.displayName = 'MenuDropdown';
+  const close = React.useCallback(() => {
+    setOpened(false);
+  }, []);
+
+  const positionClasses = {
+    'bottom-start': 'dropdown-bottom dropdown-start',
+    'bottom-end': 'dropdown-bottom dropdown-end',
+    'bottom': 'dropdown-bottom',
+    'top-start': 'dropdown-top dropdown-start',
+    'top-end': 'dropdown-top dropdown-end',
+    'top': 'dropdown-top',
+    'left': 'dropdown-left',
+    'right': 'dropdown-right',
+  };
+
+  return (
+    <MenuContext.Provider value={{ opened, close }}>
+      <div className={cn('dropdown', positionClasses[position])}>
+        {children}
+      </div>
+    </MenuContext.Provider>
+  );
+}
+
+function MenuTarget({ children }: { children: React.ReactElement }) {
+  return (
+    <div tabIndex={0} role="button">
+      {children}
+    </div>
+  );
+}
+
+function MenuDropdown({ children }: { children: React.ReactNode }) {
+  const context = React.useContext(MenuContext);
+
+  return (
+    <ul
+      tabIndex={-1}
+      className="dropdown-content menu bg-base-100 rounded-box z-[1000] w-52 p-2 shadow-lg border border-border"
+    >
+      {children}
+    </ul>
+  );
+}
+
+interface MenuItemProps extends React.HTMLAttributes<HTMLLIElement> {
+  leftSection?: React.ReactNode;
+  rightSection?: React.ReactNode;
+  color?: string;
+  disabled?: boolean;
+}
+
+function MenuItem({
+  children,
+  leftSection,
+  rightSection,
+  color,
+  disabled,
+  onClick,
+  className,
+  ...props
+}: MenuItemProps) {
+  const context = React.useContext(MenuContext);
+
+  const handleClick = (e: React.MouseEvent<HTMLLIElement>) => {
+    if (disabled) return;
+    onClick?.(e);
+    context?.close();
+  };
+
+  const colorClasses = color === 'red' ? 'text-error hover:bg-error/10' : '';
+  const disabledClasses = disabled ? 'opacity-50 cursor-not-allowed' : '';
+
+  return (
+    <li className={className} {...props}>
+      <a
+        onClick={handleClick as any}
+        className={cn(
+          'flex items-center gap-2',
+          colorClasses,
+          disabledClasses
+        )}
+      >
+        {leftSection && <span className="flex-shrink-0">{leftSection}</span>}
+        <span className="flex-1">{children}</span>
+        {rightSection && <span className="flex-shrink-0">{rightSection}</span>}
+      </a>
+    </li>
+  );
+}
+
+function MenuDivider() {
+  return (
+    <li>
+      <hr className="my-1" />
+    </li>
+  );
+}
+
+function MenuLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <li className={cn('menu-title', className)}>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+// Main export with compound components
+export const Menu = Object.assign(MenuRoot, {
+  Target: MenuTarget,
+  Dropdown: MenuDropdown,
+  Item: MenuItem,
+  Divider: MenuDivider,
+  Label: MenuLabel,
+});
+
+// Named exports for flexibility
+export { MenuTarget, MenuDropdown, MenuItem, MenuDivider, MenuLabel };
