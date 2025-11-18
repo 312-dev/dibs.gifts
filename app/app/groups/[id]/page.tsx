@@ -40,6 +40,7 @@ import { formatDistanceToNow } from 'date-fns';
 interface EventWithStats {
   id: string;
   name: string;
+  icon?: string | null;
   startDate: Date;
   endDate?: Date | null;
   listCount?: number;
@@ -421,19 +422,19 @@ export default function GroupDetailPage() {
                     if (member.isSuperAdmin) {
                       return (
                         <Tooltip label="Group Owner" withArrow position="right">
-                          <Crown className="h-5 w-5 text-yellow-600" />
+                          <Crown className="h-5 w-5 text-warning" />
                         </Tooltip>
                       );
                     } else if (member.role === 'ADMIN') {
                       return (
                         <Tooltip label="Group Admin" withArrow position="right">
-                          <Star className="h-5 w-5 text-blue-600" />
+                          <Star className="h-5 w-5 text-info" />
                         </Tooltip>
                       );
                     } else {
                       return (
                         <Tooltip label="Group Member" withArrow position="right">
-                          <Sparkles className="h-5 w-5 text-purple-600" />
+                          <Sparkles className="h-5 w-5 text-accent" />
                         </Tooltip>
                       );
                     }

@@ -62,13 +62,13 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   {item.label}
                   <span
                     className={cn(
-                      'absolute bottom-0 left-0 h-0.5 bg-primary transition-all duration-300',
+                      'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
                       pathname === item.href
                         ? 'w-full'
                         : 'w-0 group-hover:w-full'
                     )}
                     style={{
-                      animation: pathname === item.href ? 'underline-draw 0.3s ease-out forwards' : 'none'
+                      animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
                     }}
                   />
                 </Link>
@@ -167,13 +167,13 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               {item.label}
               <span
                 className={cn(
-                  'absolute bottom-0 left-0 h-0.5 bg-primary transition-all duration-300',
+                  'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
                   pathname === item.href
                     ? 'w-full'
                     : 'w-0 group-hover:w-full'
                 )}
                 style={{
-                  animation: pathname === item.href ? 'underline-draw 0.3s ease-out forwards' : 'none'
+                  animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
                 }}
               />
             </Link>

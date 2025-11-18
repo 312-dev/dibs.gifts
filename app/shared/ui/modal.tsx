@@ -24,7 +24,7 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
           overlay: cn('bg-overlay/80'),
           content: cn('bg-background border shadow-lg', className),
           header: cn('flex flex-col space-y-1.5'),
-          title: cn('text-lg font-semibold leading-none tracking-tight'),
+          title: cn('font-heading text-xl font-semibold leading-none tracking-tight'),
           close: cn(
             'opacity-70 transition-opacity',
             'hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2'
@@ -58,7 +58,7 @@ export const ModalFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDi
 ModalFooter.displayName = 'ModalFooter';
 
 export const ModalTitle = ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h2 className={cn('text-lg leading-none font-semibold tracking-tight', className)} {...props} />
+  <h2 className={cn('font-heading text-xl font-semibold leading-none tracking-tight', className)} {...props} />
 );
 ModalTitle.displayName = 'ModalTitle';
 
@@ -66,6 +66,6 @@ export const ModalDescription = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) => (
-  <p className={cn('text-muted-foreground text-sm', className)} {...props} />
+  <p className={cn('font-sans text-sm text-muted-foreground', className)} {...props} />
 );
 ModalDescription.displayName = 'ModalDescription';

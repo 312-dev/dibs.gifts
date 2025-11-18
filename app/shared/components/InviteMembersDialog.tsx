@@ -109,7 +109,7 @@ export function InviteMembersDialog({
         {/* Join Code Section */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">Join Code</h3>
+            <h3 className="font-heading text-lg font-semibold">Join Code</h3>
             <Switch
               checked={!!(codeInvite?.isActive)}
               onChange={async (event) => {
@@ -181,7 +181,7 @@ export function InviteMembersDialog({
         {/* Invite Link Section */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">Invite Link</h3>
+            <h3 className="font-heading text-lg font-semibold">Invite Link</h3>
             <Switch
               checked={!!(linkInvite?.isActive)}
               onChange={async (event) => {

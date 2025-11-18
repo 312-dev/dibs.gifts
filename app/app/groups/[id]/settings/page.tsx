@@ -269,7 +269,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Deletion cancelled.',
-        color: 'yellow',
       });
       return;
     }
@@ -297,7 +296,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Action cancelled.',
-        color: 'yellow',
       });
       return;
     }

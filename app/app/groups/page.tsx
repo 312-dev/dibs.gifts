@@ -94,13 +94,11 @@ export default function GroupsPage() {
           notifications.show({
             title: 'Left Group',
             message: `You have left ${groupName}`,
-            color: 'blue',
           });
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error.message || 'Failed to leave group',
-            color: 'red'
           });
         }
       },
@@ -121,13 +119,11 @@ export default function GroupsPage() {
           notifications.show({
             title: 'Group Deleted',
             message: `"${groupName}" has been permanently deleted`,
-            color: 'blue',
           });
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error.message || 'Failed to delete group',
-            color: 'red'
           });
         } finally {
           setDeletingGroupId(null);
@@ -260,7 +256,7 @@ export default function GroupsPage() {
                       {/* Dropdown Menu */}
                       <Menu position="bottom-end" shadow="md" withinPortal zIndex={300}>
                         <Menu.Target>
-                          <button className="inline-flex h-9 w-9 items-center justify-center rounded-md border-2 border-border bg-transparent hover:bg-muted hover:border-primary/30 text-sm font-semibold whitespace-nowrap tracking-wide ring-offset-background transition-all duration-150 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none flex-shrink-0">
+                          <button className="inline-flex h-9 w-9 items-center justify-center rounded-md border-2 border-border bg-transparent hover:bg-muted hover:border-primary/30 text-sm font-semibold whitespace-nowrap tracking-wide ring-offset-background transition-colors duration-150 focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none flex-shrink-0">
                             <MoreVertical className="h-4 w-4 text-muted-foreground" />
                           </button>
                         </Menu.Target>

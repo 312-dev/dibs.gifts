@@ -12,6 +12,7 @@
     "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
     "typecheck": "tsc --noEmit",
     "validate": "npm run format:check && npm run lint && npm run typecheck",
+    "modal:audit": "node -e \"console.log('See ../docs/modal-typography-plan.md for the current modal + typography checklist.');\"",
     "db:init": "tsx scripts/init-db.ts",
     "mikro-orm": "mikro-orm",
     "migration:create": "mikro-orm migration:create",
