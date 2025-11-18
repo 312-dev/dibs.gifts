@@ -24,14 +24,16 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
           input: cn(
             'border-input bg-background font-sans',
             'placeholder:text-muted-foreground',
-            'focus:ring-2 focus:ring-ring focus:ring-offset-2'
+            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            // Consistent readable font size
+            'text-base'
           ),
           dropdown: cn(
             'bg-popover text-popover-foreground border-border',
-            'font-sans'
+            'font-sans text-base'
           ),
           option: cn(
-            'font-sans',
+            'font-sans text-base',
             'data-[combobox-selected]:bg-accent data-[combobox-selected]:text-accent-foreground'
           ),
         }}

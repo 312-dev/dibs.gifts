@@ -124,7 +124,7 @@ export function DateRangePicker({
             onClick={() => !disabled && setOpened(true)}
             disabled={disabled}
             classNames={{
-              input: 'h-10 cursor-pointer border-input bg-background rounded-md border text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 pl-10 pr-10',
+              input: 'h-10 cursor-pointer border-input bg-background rounded-md border text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 pl-10 pr-10',
             }}
             leftSection={<Calendar className="h-4 w-4 text-muted-foreground" />}
             rightSection={

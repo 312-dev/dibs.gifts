@@ -15,7 +15,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           input: cn(
             'border-input bg-background font-sans',
             'placeholder:text-muted-foreground',
-            'focus:ring-2 focus:ring-ring focus:ring-offset-2'
+            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            // Consistent readable font size
+            'text-base'
           ),
         }}
         {...props}

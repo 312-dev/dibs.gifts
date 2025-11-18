@@ -27,7 +27,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           input: cn(
             'border-input bg-background font-sans',
             'placeholder:text-muted-foreground',
-            'focus:ring-2 focus:ring-ring focus:ring-offset-2'
+            'focus:ring-2 focus:ring-ring focus:ring-offset-2',
+            // Consistent readable font sizes
+            size === 'sm' && 'text-sm',
+            size === 'default' && 'text-base',
+            size === 'lg' && 'text-lg'
           ),
           section: cn('text-muted-foreground pointer-events-none'),
         }}
