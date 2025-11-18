@@ -1,7 +1,6 @@
 'use client';
 
-import { Card, CardContent, Button, AvatarStack } from '@/shared/ui';
-import { Text } from '@mantine/core';
+import { Card, CardContent, Button, AvatarStack, Text } from '@/shared/ui';
 import Link from 'next/link';
 
 interface EventCardProps {

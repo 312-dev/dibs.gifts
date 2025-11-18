@@ -16,14 +16,12 @@ import {
   Checkbox,
   Skeleton,
   Select,
-} from '@/shared/ui';
-import {
   Modal,
-  Group as MantineGroup,
+  Group,
   Text,
   Stack,
   Avatar,
-} from '@mantine/core';
+} from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
@@ -891,12 +889,12 @@ export default function GroupSettingsPage() {
               This will remove your custom display name and avatar for this group. You will revert
               to your global profile.
             </Text>
-            <MantineGroup justify="flex-end" mt="md">
+            <Group justify="flex-end" mt="md">
               <Button variant="outline" onClick={() => setShowClearIdentityDialog(false)}>
                 Cancel
               </Button>
               <Button onClick={handleClearIdentity}>Clear Identity</Button>
-            </MantineGroup>
+            </Group>
           </Stack>
         </Modal>
 
@@ -922,7 +920,7 @@ export default function GroupSettingsPage() {
                 placeholder={group?.name}
               />
             </div>
-            <MantineGroup justify="flex-end" mt="md">
+            <Group justify="flex-end" mt="md">
               <Button variant="outline" onClick={() => setShowDeleteGroupDialog(false)}>
                 Cancel
               </Button>
@@ -937,7 +935,7 @@ export default function GroupSettingsPage() {
               >
                 Delete
               </Button>
-            </MantineGroup>
+            </Group>
           </Stack>
         </Modal>
 
@@ -964,7 +962,7 @@ export default function GroupSettingsPage() {
                 placeholder={group?.name}
               />
             </div>
-            <MantineGroup justify="flex-end" mt="md">
+            <Group justify="flex-end" mt="md">
               <Button variant="outline" onClick={() => setShowLeaveGroupDialog(false)}>
                 Cancel
               </Button>
@@ -979,7 +977,7 @@ export default function GroupSettingsPage() {
               >
                 Leave Group
               </Button>
-            </MantineGroup>
+            </Group>
           </Stack>
         </Modal>
 

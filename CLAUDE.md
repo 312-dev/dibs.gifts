@@ -24,14 +24,17 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 ---
 
-## Chrome MCP Validation
+## BrowserMCP Validation
+
+Use [BrowserMCP](https://github.com/browsermcp/mcp) for all UI verification. Assume the server and extension are already connected for the active tab.
 
 **After every UI change:**
-1. Navigate: `chrome_navigate({ url: "...", width: 1920, height: 1080 })`
-2. Test: click, fill, screenshot
-3. Check console: `chrome_console()` (goal: zero errors)
-4. Test mobile: Navigate with `width: 375, height: 667`
-5. **If login required:** STOP, wait for user to authenticate
+1. Navigate: `browsermcp.navigate({ url: "...", viewport: { width: 1920, height: 1080 } })`.
+2. Exercise flows: `browsermcp.click` + `browsermcp.type`, then grab proof via `browsermcp.screenshot`.
+3. Check logs: `browsermcp.console()` must be clean (0 errors, 0 warnings).
+4. Mobile pass: repeat navigation with `viewport: { width: 375, height: 667 }`.
+5. **If login required:** stop and request the user to authenticate.
+6. Tooling sanity test (when behavior seems off): `browsermcp.run({ prompt: "Go to google.com and search for 'Browser MCP'" })`.
 
 **UI Component Checklist:**
 - ✅ All components use Mantine (check imports)

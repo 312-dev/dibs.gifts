@@ -1,3 +1,6 @@
+import '@mantine/core/styles.css';
+import '@mantine/dates/styles.css';
+import '@mantine/notifications/styles.css';
 import type { Metadata } from 'next';
 import { Nunito, Poppins, Caveat } from 'next/font/google';
 import './globals.css';

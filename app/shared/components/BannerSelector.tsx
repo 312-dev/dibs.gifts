@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useCallback, useRef } from 'react';
-import { Modal, Tabs, Button, Stack, Image, FileButton, Text, Loader } from '@/shared/ui';
-import { Grid, Center, TextInput } from '@mantine/core';
+import { Modal, Tabs, Button, Stack, Image, FileButton, Text, Loader, Input, ActionIcon } from '@/shared/ui';
+import { Grid, Center } from '@mantine/core';
 import { Search, Upload, Image as ImageIcon } from 'lucide-react';
 import { createApi } from 'unsplash-js';
 import { Basic } from 'unsplash-js/dist/methods/photos/types';
@@ -112,20 +112,23 @@ export function BannerSelector({
 
         <Tabs.Panel value="unsplash" pt="md">
           <Stack gap="md">
-            <TextInput
+            <Input
               placeholder="Search for banners (e.g., mountains, ocean, abstract)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.currentTarget.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
               rightSection={
-                <Button
-                  size="sm"
-                  onClick={handleSearch}
-                  loading={isSearching}
-                  variant="ghost"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
+                isSearching ? (
+                  <Loader size="xs" />
+                ) : (
+                  <ActionIcon
+                    unstyled
+                    onClick={handleSearch}
+                    className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                  >
+                    <Search className="h-4 w-4" />
+                  </ActionIcon>
+                )
               }
             />
 

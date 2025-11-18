@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Modal, Group, Stack, Text } from '@mantine/core';
-import { Input, Button, Label } from '@/shared/ui';
+import { Modal, Group, Stack, Text, Input, Button, Label } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@mantine/notifications';
 import { Loader2 } from 'lucide-react';
