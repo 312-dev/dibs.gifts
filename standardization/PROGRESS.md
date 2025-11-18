@@ -54,38 +54,72 @@
 - Commit: `1667592`
 - Tag: `[bugfix]`
 
+### Phase 3: Core Infrastructure Components (Nov 18, 2024)
+
+**Created Infrastructure:**
+1. `shared/lib/toast.tsx` - Toast notification wrapper
+   - Wraps react-hot-toast with Mantine-compatible API
+   - `notifications.show()` function
+   - Supports color mapping: red→error, green→success
+   - Auto-close timing support
+
+2. `shared/hooks/useDisclosure.tsx` - Boolean state management hook
+   - Replaces `@mantine/hooks.useDisclosure`
+   - Returns `[opened, { open, close, toggle }]`
+   - Used for modal/drawer state management
+
+3. `shared/hooks/useConfirmModal.tsx` - Confirmation dialog hook
+   - Replaces `@mantine/modals.openConfirmModal`
+   - Returns `{ ConfirmModalComponent, openConfirmModal, closeConfirmModal }`
+   - Component must be rendered in JSX
+
+4. `shared/ui/confirm-modal.tsx` - Confirmation modal component
+   - Built with daisyUI modal
+   - Supports destructive/default variants
+   - Loading states and async actions
+
+**Migrated Pages (4 pages):**
+- `app/notifications/page.tsx` ✅ Full migration
+- `app/onboarding/page.tsx` ✅ Toast only
+- `app/account/page.tsx` ⚠️ Toast only (DateInput still uses Mantine)
+- `app/profile/[id]/page.tsx` ✅ Toast + useDisclosure
+
+**Git Commits:**
+- Commit: `bfed133` - Notifications page + toast utility
+- Commit: `498862e` - Simple pages + useDisclosure hook
+- Commit: `a99c150` - ConfirmModal infrastructure
+
 ---
 
 ## Remaining Work 🚧
 
-### Files Still Using Mantine Imports (17 files):
+### Files Still Using Mantine Imports (13 files):
 
-**Page Components (10 files):**
-1. `app/profile/[id]/page.tsx` - Uses `useDisclosure`, `notifications`
-2. `app/account/page.tsx` - Uses `DateInput`, `notifications`
-3. `app/notifications/page.tsx` - Uses `notifications`
-4. `app/events/[id]/page.tsx` - Uses `notifications`, `modals`
-5. `app/groups/[id]/page.tsx` - Uses `notifications`, `modals`
-6. `app/groups/[id]/settings/page.tsx` - Uses `notifications`, `modals`
-7. `app/groups/page.tsx` - Uses `notifications`, `modals`
-8. `app/onboarding/page.tsx` - Uses `notifications`
-9. `app/wishlists/[id]/page.tsx` - Uses `notifications`, `modals`
-10. `app/wishlists/page.tsx` - Uses `notifications`, `modals`
+**Page Components with modals (6 files):**
+1. `app/events/[id]/page.tsx` - Uses `notifications`, `modals`
+2. `app/groups/[id]/page.tsx` - Uses `notifications`, `modals`
+3. `app/groups/[id]/settings/page.tsx` - Uses `notifications`, `modals`
+4. `app/groups/page.tsx` - Uses `notifications`, `modals`
+5. `app/wishlists/[id]/page.tsx` - Uses `notifications`, `modals`
+6. `app/wishlists/page.tsx` - Uses `notifications`, `modals`
 
-**Shared Components (5 files):**
-11. `shared/components/InviteMembersDialog.tsx`
-12. `shared/components/BannerSelector.tsx` - Uses `Grid`, `Center` from @mantine/core
-13. `shared/components/JoinGroupDialog.tsx`
-14. `shared/components/AvatarUploadDialog.tsx`
+**Page with DateInput (1 file):**
+7. `app/account/page.tsx` - Still uses `DateInput` from @mantine/dates
 
-**UI Components (3 files):**
-15. `shared/ui/date-range-picker.tsx` - Uses `DatePicker` from @mantine/dates, `TextInput` from @mantine/core
-16. `shared/ui/input-mantine.tsx` - Legacy file (should be removed)
-17. `shared/ui/textarea-mantine.tsx` - Legacy file (should be removed)
+**Shared Components (4 files):**
+8. `shared/components/InviteMembersDialog.tsx`
+9. `shared/components/BannerSelector.tsx` - Uses `Grid`, `Center` from @mantine/core
+10. `shared/components/JoinGroupDialog.tsx`
+11. `shared/components/AvatarUploadDialog.tsx`
+
+**UI Components (1 file):**
+12. `shared/ui/date-range-picker.tsx` - Uses `DatePicker` from @mantine/dates, `TextInput` from @mantine/core
 
 **Infrastructure (2 files - can be removed after migration):**
-18. `lib/providers/MantineProviderWrapper.tsx`
-19. `lib/theme/theme.ts`
+13. `lib/providers/MantineProviderWrapper.tsx`
+14. `lib/theme/theme.ts`
+
+**Note:** Legacy files `shared/ui/input-mantine.tsx` and `shared/ui/textarea-mantine.tsx` were recreated during git operations and should be removed.
 
 ### Specific Tasks Remaining:
 
@@ -205,9 +239,17 @@ After completing all migrations:
 - Mantine dependencies are temporarily reinstalled to keep the app functional
 - Toast wrapper provides backward-compatible API
 - useConfirmModal hook requires component to be rendered in JSX
-- groups/page.tsx serves as a complete example of the migration pattern
+- useDisclosure hook provides same API as Mantine version
+- All infrastructure is in place for remaining page migrations
 
 ---
 
 **Last Updated:** November 18, 2024
-**Status:** Phase 1 Complete, ~60% remaining
+**Status:** Phases 1-3 Complete (~70% done)
+
+**Progress Summary:**
+- ✅ Fixed pre-existing Popover component bug
+- ✅ Created 4 infrastructure files (toast, useDisclosure, useConfirmModal, ConfirmModal)
+- ✅ Migrated 4 pages (notifications, onboarding, account, profile)
+- ⏳ Remaining: 6 pages with modals, 4 shared components, 1 date picker, infrastructure cleanup
+- 📊 Files reduced: 19 → 13 still using Mantine imports
