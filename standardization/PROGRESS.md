@@ -41,30 +41,51 @@
 - Commit: `984f2d2`
 - Tag: `[standardization]`
 
+### Phase 2: Popover Component Fix (Nov 18, 2024)
+
+**Fixed Popover Component:**
+- Rewrote `shared/ui/popover.tsx` to support Mantine compound component API
+- Added `Popover.Target` and `Popover.Dropdown` sub-components
+- Implemented controlled/uncontrolled state management with PopoverContext
+- Fixed "Element type is invalid" error in Navigation component
+- All pages now load correctly
+
+**Git Commit:**
+- Commit: `1667592`
+- Tag: `[bugfix]`
+
 ---
 
 ## Remaining Work 🚧
 
-### Files Still Using Mantine Imports (11 files):
+### Files Still Using Mantine Imports (17 files):
 
-**Page Components:**
-1. `app/profile/[id]/page.tsx`
-2. `app/account/page.tsx`
-3. `app/notifications/page.tsx`
+**Page Components (10 files):**
+1. `app/profile/[id]/page.tsx` - Uses `useDisclosure`, `notifications`
+2. `app/account/page.tsx` - Uses `DateInput`, `notifications`
+3. `app/notifications/page.tsx` - Uses `notifications`
+4. `app/events/[id]/page.tsx` - Uses `notifications`, `modals`
+5. `app/groups/[id]/page.tsx` - Uses `notifications`, `modals`
+6. `app/groups/[id]/settings/page.tsx` - Uses `notifications`, `modals`
+7. `app/groups/page.tsx` - Uses `notifications`, `modals`
+8. `app/onboarding/page.tsx` - Uses `notifications`
+9. `app/wishlists/[id]/page.tsx` - Uses `notifications`, `modals`
+10. `app/wishlists/page.tsx` - Uses `notifications`, `modals`
 
-**Shared Components:**
-4. `shared/components/InviteMembersDialog.tsx`
-5. `shared/components/BannerSelector.tsx` - Uses `Grid`, `Center` from @mantine/core
-6. `shared/components/JoinGroupDialog.tsx`
-7. `shared/components/AvatarUploadDialog.tsx`
-8. `shared/components/EmojiPicker.tsx`
+**Shared Components (5 files):**
+11. `shared/components/InviteMembersDialog.tsx`
+12. `shared/components/BannerSelector.tsx` - Uses `Grid`, `Center` from @mantine/core
+13. `shared/components/JoinGroupDialog.tsx`
+14. `shared/components/AvatarUploadDialog.tsx`
 
-**UI Components:**
-9. `shared/ui/date-range-picker.tsx` - Uses `DatePicker` from @mantine/dates, `TextInput` from @mantine/core
+**UI Components (3 files):**
+15. `shared/ui/date-range-picker.tsx` - Uses `DatePicker` from @mantine/dates, `TextInput` from @mantine/core
+16. `shared/ui/input-mantine.tsx` - Legacy file (should be removed)
+17. `shared/ui/textarea-mantine.tsx` - Legacy file (should be removed)
 
-**Infrastructure:**
-10. `lib/providers/MantineProviderWrapper.tsx`
-11. `lib/theme/theme.ts`
+**Infrastructure (2 files - can be removed after migration):**
+18. `lib/providers/MantineProviderWrapper.tsx`
+19. `lib/theme/theme.ts`
 
 ### Specific Tasks Remaining:
 
