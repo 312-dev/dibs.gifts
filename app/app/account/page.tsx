@@ -21,7 +21,6 @@ import {
   Stack,
   Group,
   Text,
-  Select,
   Menu,
   Tooltip,
 } from '@/shared/ui';
@@ -472,24 +471,22 @@ export default function AccountPage() {
                           Avatar Style
                         </Label>
                         <div className="flex items-center gap-2">
-                          <Select
+                          <select
                             id="avatarStyle"
                             value={avatarStyle}
-                            onChange={(value) => {
-                              if (value) {
-                                setAvatarStyle(value as typeof avatarStyle);
-                                setIsRegeneratingAvatar(true);
-                              }
+                            onChange={(e) => {
+                              const value = e.target.value as typeof avatarStyle;
+                              setAvatarStyle(value);
+                              setIsRegeneratingAvatar(true);
                             }}
                             disabled={isRegeneratingAvatar}
-                            className="max-w-xs flex-1"
-                            data={[
-                              { value: 'thumbs', label: 'Thumbs (Geometric)' },
-                              { value: 'avataaars', label: 'Avataaars (Cartoon)' },
-                              { value: 'bottts', label: 'Bottts (Robots)' },
-                              { value: 'lorelei', label: 'Lorelei (Illustrated)' },
-                            ]}
-                          />
+                            className="select h-10 max-w-xs flex-1"
+                          >
+                            <option value="thumbs">Thumbs (Geometric)</option>
+                            <option value="avataaars">Avataaars (Cartoon)</option>
+                            <option value="bottts">Bottts (Robots)</option>
+                            <option value="lorelei">Lorelei (Illustrated)</option>
+                          </select>
                           <Button
                             variant="outline"
                             size="sm"
