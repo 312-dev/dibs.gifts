@@ -27,8 +27,8 @@ import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { notifications } from '@mantine/notifications';
-import { modals } from '@mantine/modals';
+import { notifications } from '@/shared/lib/toast';
+import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { UserPlus, Shield, User as UserIcon, Upload, Trash2 } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
@@ -42,6 +42,9 @@ export default function GroupSettingsPage() {
       redirect('/auth/signin');
     },
   });
+
+  // Confirm modal hook
+  const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
 
   const {
     data: group,
@@ -72,12 +75,14 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member removed successfully',
+        color: 'green',
       });
     },
     onError: (error) => {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to remove member',
+        color: 'red',
       });
     },
   });
@@ -148,6 +153,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group avatar updated successfully!',
+        color: 'green',
       });
     },
     [uploadGroupAvatar, utils, groupId, refetch]
@@ -169,6 +175,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group banner updated successfully!',
+        color: 'green',
       });
     },
     [uploadGroupBanner, utils, groupId, refetch]
@@ -190,6 +197,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group avatar updated successfully!',
+        color: 'green',
       });
     },
     [uploadPerGroupAvatar, utils, groupId, refetchMembership]
@@ -214,10 +222,11 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Settings saved successfully!',
+        color: 'green',
       });
       refetch();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to save settings' });
+      notifications.show({ title: 'Error', message: 'Failed to save settings', color: 'red' });
     }
   };
 
@@ -232,10 +241,11 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group identity updated successfully!',
+        color: 'green',
       });
       refetchMembership();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update identity' });
+      notifications.show({ title: 'Error', message: 'Failed to update identity', color: 'red' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -254,11 +264,12 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Identity cleared successfully!',
+        color: 'green',
       });
       refetchMembership();
       setShowClearIdentityDialog(false);
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to clear identity' });
+      notifications.show({ title: 'Error', message: 'Failed to clear identity', color: 'red' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -269,6 +280,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Deletion cancelled.',
+        color: 'orange',
       });
       return;
     }
@@ -277,6 +289,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group deleted successfully',
+        color: 'green',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -284,9 +297,10 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: 'Only the Super Admin can delete this group',
+          color: 'red',
         });
       } else {
-        notifications.show({ title: 'Error', message: 'Failed to delete group' });
+        notifications.show({ title: 'Error', message: 'Failed to delete group', color: 'red' });
       }
     }
   };
@@ -296,6 +310,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Warning',
         message: 'Group name did not match. Action cancelled.',
+        color: 'orange',
       });
       return;
     }
@@ -304,6 +319,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'You have left the group',
+        color: 'green',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -311,6 +327,7 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to leave group',
+          color: 'red',
         });
       }
     }
@@ -326,6 +343,7 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member role updated successfully',
+        color: 'green',
       });
       refetchMembers();
     } catch (error) {
@@ -333,17 +351,19 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to update member role',
+          color: 'red',
         });
       }
     }
   };
 
   const handleRemoveMember = async (userId: string, memberName: string) => {
-    modals.openConfirmModal({
+    openConfirmModal({
       title: 'Remove Member',
-      children: `Are you sure you want to remove ${memberName} from this group?`,
-      labels: { confirm: 'Remove', cancel: 'Cancel' },
-      confirmProps: { color: 'red' },
+      message: `Are you sure you want to remove ${memberName} from this group?`,
+      confirmLabel: 'Remove',
+      cancelLabel: 'Cancel',
+      confirmVariant: 'destructive',
       onConfirm: async () => {
         await removeMember.mutateAsync({ groupId, userId });
       },
@@ -991,6 +1011,9 @@ export default function GroupSettingsPage() {
           type="avatar"
           title="Upload Your Group Avatar"
         />
+
+        {/* Confirm Modal Component */}
+        <ConfirmModalComponent />
       </div>
     </AppLayout>
   );
