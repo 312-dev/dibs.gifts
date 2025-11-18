@@ -24,7 +24,7 @@ export function FloatingSaveIndicator({
         'fixed right-6 bottom-6 z-50',
         'flex items-center gap-2 rounded-full px-4 py-2.5',
         'bg-background/95 border shadow-lg backdrop-blur-sm',
-        'transition-all duration-300 ease-out',
+        'transition-colors transition-shadow duration-300 ease-out',
         'animate-fade-in-up',
         className
       )}

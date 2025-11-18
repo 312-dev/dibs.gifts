@@ -72,14 +72,12 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member removed successfully',
-        color: 'green',
       });
     },
     onError: (error) => {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to remove member',
-        color: 'red',
       });
     },
   });
@@ -150,7 +148,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group avatar updated successfully!',
-        color: 'green',
       });
     },
     [uploadGroupAvatar, utils, groupId, refetch]
@@ -172,7 +169,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group banner updated successfully!',
-        color: 'green',
       });
     },
     [uploadGroupBanner, utils, groupId, refetch]
@@ -194,7 +190,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group avatar updated successfully!',
-        color: 'green',
       });
     },
     [uploadPerGroupAvatar, utils, groupId, refetchMembership]
@@ -219,11 +214,10 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Settings saved successfully!',
-        color: 'green',
       });
       refetch();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to save settings', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to save settings' });
     }
   };
 
@@ -238,11 +232,10 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Your group identity updated successfully!',
-        color: 'green',
       });
       refetchMembership();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update identity', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to update identity' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -261,12 +254,11 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Identity cleared successfully!',
-        color: 'green',
       });
       refetchMembership();
       setShowClearIdentityDialog(false);
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to clear identity', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to clear identity' });
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -286,7 +278,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group deleted successfully',
-        color: 'green',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -294,10 +285,9 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: 'Only the Super Admin can delete this group',
-          color: 'red',
         });
       } else {
-        notifications.show({ title: 'Error', message: 'Failed to delete group', color: 'red' });
+        notifications.show({ title: 'Error', message: 'Failed to delete group' });
       }
     }
   };
@@ -316,7 +306,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'You have left the group',
-        color: 'green',
       });
       window.location.href = '/groups';
     } catch (error) {
@@ -324,7 +313,6 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to leave group',
-          color: 'red',
         });
       }
     }
@@ -340,7 +328,6 @@ export default function GroupSettingsPage() {
       notifications.show({
         title: 'Success',
         message: 'Member role updated successfully',
-        color: 'green',
       });
       refetchMembers();
     } catch (error) {
@@ -348,7 +335,6 @@ export default function GroupSettingsPage() {
         notifications.show({
           title: 'Error',
           message: error.message || 'Failed to update member role',
-          color: 'red',
         });
       }
     }

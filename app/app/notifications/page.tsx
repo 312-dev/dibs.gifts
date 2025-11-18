@@ -148,7 +148,7 @@ export default function NotificationsPage() {
               return (
                 <Card
                   key={notification.id}
-                  className={`overflow-hidden border-l-4 transition-all ${
+                  className={`overflow-hidden border-l-4 transition-colors ${
                     notification.isRead
                       ? 'border-l-border bg-card'
                       : 'border-l-primary bg-primary/5 border-primary/20'

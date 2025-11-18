@@ -25,7 +25,7 @@ export function ProfileIcon() {
       variant="subtle"
       radius="xl"
       size="lg"
-      className="transition-all text-muted-foreground hover:text-foreground"
+      className="transition-colors text-muted-foreground hover:text-foreground"
     >
       <User className="h-5 w-5" />
     </ActionIcon>

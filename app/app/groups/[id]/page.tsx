@@ -8,7 +8,7 @@ import { BannerSelector } from '@/shared/components/BannerSelector';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { EventCard } from '@/shared/components/EventCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { EmojiPicker } from '@/shared/components/EmojiPicker';
+import { EventNameInput } from '@/shared/components/EventNameInput';
 import {
   Card,
   CardContent,
@@ -108,7 +108,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner position updated',
-        color: 'green',
       });
       setIsRepositioning(false);
     },
@@ -116,7 +115,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to update banner position',
-        color: 'red',
       });
     },
   });
@@ -127,7 +125,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner updated successfully',
-        color: 'green',
       });
       setShowBannerSelector(false);
     },
@@ -135,7 +132,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to update banner',
-        color: 'red',
       });
     },
   });
@@ -146,7 +142,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner uploaded successfully',
-        color: 'green',
       });
       setShowCustomUpload(false);
     },
@@ -154,7 +149,6 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to upload banner',
-        color: 'red',
       });
     },
   });
@@ -165,14 +159,12 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner removed successfully',
-        color: 'green',
       });
     },
     onError: (error) => {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to remove banner',
-        color: 'red',
       });
     },
   });
@@ -253,13 +245,11 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Event created successfully!',
-        color: 'green',
       });
     } catch (error: any) {
       notifications.show({
         title: 'Error',
         message: error?.message || 'Failed to create event',
-        color: 'red'
       });
     }
   };
@@ -451,7 +441,7 @@ export default function GroupDetailPage() {
 
                   return (
                     <Link key={member.id} href={`/profile/${member.user.id}`}>
-                      <Card className={`border ${colorClass} transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}>
+                      <Card className={`border ${colorClass} transition-shadow transition-transform duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}>
                         <CardContent className="flex flex-col items-center p-3">
                           <div className="relative mb-3">
                             <Avatar
@@ -608,7 +598,7 @@ export default function GroupDetailPage() {
 
                     return (
                       <Link key={event.id} href={`/events/${event.id}`}>
-                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
                           {/* Header with accent background */}
                           <div className="bg-accent/10 border-b border-accent/30 px-6 py-4 space-y-0">
                             <div className="flex items-start justify-between gap-3">
@@ -693,7 +683,7 @@ export default function GroupDetailPage() {
 
                     return (
                       <Link key={event.id} href={`/events/${event.id}`}>
-                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-muted/20 border-muted/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-muted/20 border-muted/30 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
                           {/* Header with muted background */}
                           <div className="bg-muted/10 border-b border-muted/30 px-6 py-4 space-y-0">
                             <div className="flex items-start justify-between gap-3">
@@ -788,7 +778,7 @@ export default function GroupDetailPage() {
               <div className="mt-6 space-y-3">
                 {activity.map((item, idx) => (
                   <div key={item.id} className="group relative">
-                    <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-all duration-300 hover:shadow-md hover:border-border">
+                    <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-shadow transition-colors duration-300 hover:shadow-md hover:border-border">
                       {/* Timeline connector */}
                       {idx < activity.length - 1 && (
                         <div className="absolute left-8 top-16 h-3 w-0.5 bg-gradient-to-b from-accent/50 to-transparent" />
@@ -851,15 +841,15 @@ export default function GroupDetailPage() {
               <p className="mb-4 text-sm text-muted-foreground">
                 Create an event like &quot;Christmas 2025&quot; or &quot;Secret Santa&quot;
               </p>
-              <div>
-                <Label htmlFor="eventName">Event Name</Label>
-                <EmojiPicker
-                  value={newEventIcon}
-                  onChange={setNewEventIcon}
-                  placeholder="🎁"
-                  textValue={newEventName}
-                  onTextChange={setNewEventName}
-                  textPlaceholder="e.g., Christmas 2025"
+              <div className="space-y-2">
+                <Label className="font-medium text-foreground">Event Name</Label>
+                <EventNameInput
+                  eventName={newEventName}
+                  onEventNameChange={setNewEventName}
+                  eventIcon={newEventIcon}
+                  onEventIconChange={setNewEventIcon}
+                  placeholder="e.g., Christmas 2025"
+                  id="eventName"
                 />
               </div>
               <div>

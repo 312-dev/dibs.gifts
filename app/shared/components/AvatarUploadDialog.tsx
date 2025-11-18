@@ -55,7 +55,7 @@ export function AvatarUploadDialog({
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      notifications.show({ title: 'Error', message: 'Please select an image file', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Please select an image file' });
       return;
     }
 
@@ -64,7 +64,6 @@ export function AvatarUploadDialog({
       notifications.show({
         title: 'Error',
         message: 'File size must be less than 5MB',
-        color: 'red',
       });
       return;
     }
@@ -106,7 +105,6 @@ export function AvatarUploadDialog({
       notifications.show({
         title: 'Error',
         message: 'Upload failed. Please try again.',
-        color: 'red',
       });
     } finally {
       setUploading(false);

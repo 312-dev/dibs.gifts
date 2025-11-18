@@ -55,12 +55,16 @@ export async function sendMagicLinkEmail(email: string, magicLink: string) {
     <head>
       <style>
         body {
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+          font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
           line-height: 1.6;
           color: #333;
           max-width: 600px;
           margin: 0 auto;
           padding: 20px;
+        }
+        h2 {
+          font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+          font-weight: 600;
         }
         .button {
           display: inline-block;
@@ -70,6 +74,7 @@ export async function sendMagicLinkEmail(email: string, magicLink: string) {
           text-decoration: none;
           border-radius: 6px;
           margin: 20px 0;
+          font-weight: 600;
         }
         .footer {
           margin-top: 40px;

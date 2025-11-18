@@ -141,7 +141,7 @@ export function BannerSelector({
                 {photos.map((photo) => (
                   <Grid.Col key={photo.id} span={{ base: 12, sm: 6, md: 4 }}>
                     <div
-                      className="relative cursor-pointer overflow-hidden rounded-lg border-2 border-transparent transition-all hover:border-primary"
+                      className="relative cursor-pointer overflow-hidden rounded-lg border-2 border-transparent transition-colors hover:border-primary"
                       onClick={() => handleSelectPhoto(photo)}
                       style={{
                         opacity: isSelecting && selectedPhoto?.id === photo.id ? 0.5 : 1,

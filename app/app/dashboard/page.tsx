@@ -39,7 +39,7 @@ export default async function DashboardPage() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* My Wishlists */}
-          <Card className="group relative overflow-hidden border-l-4 border-primary transition-all duration-200 bg-gradient-to-br from-primary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-primary transition-transform transition-shadow duration-200 bg-gradient-to-br from-primary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full -mr-8 -mt-8" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
@@ -58,7 +58,7 @@ export default async function DashboardPage() {
           </Card>
 
           {/* My Groups */}
-          <Card className="group relative overflow-hidden border-l-4 border-secondary transition-all duration-200 bg-gradient-to-br from-secondary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-secondary transition-transform transition-shadow duration-200 bg-gradient-to-br from-secondary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute top-0 right-0 w-24 h-24 bg-secondary/5 rounded-full -mr-8 -mt-8" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
@@ -77,7 +77,7 @@ export default async function DashboardPage() {
           </Card>
 
           {/* Profile Settings */}
-          <Card className="group relative overflow-hidden border-l-4 border-accent transition-all duration-200 bg-gradient-to-br from-accent/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-accent transition-transform transition-shadow duration-200 bg-gradient-to-br from-accent/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full -mr-8 -mt-8" />
             <CardHeader className="relative z-10">
               <div className="mb-4">

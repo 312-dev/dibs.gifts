@@ -18,7 +18,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
 
   const handleJoin = async () => {
     if (!joinCode.trim()) {
-      notifications.show({ title: 'Error', message: 'Please enter a join code', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Please enter a join code' });
       return;
     }
 
@@ -30,7 +30,6 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
       notifications.show({
         title: 'Success',
         message: `Welcome to ${result.group.name}!`,
-        color: 'green',
       });
       setJoinCode('');
       onClose();
@@ -42,7 +41,6 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
       notifications.show({
         title: 'Error',
         message: error instanceof Error ? error.message : 'Failed to join group',
-        color: 'red',
       });
     }
   };
@@ -66,7 +64,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
             value={joinCode}
             onChange={(e) => handleInputChange(e.target.value)}
             placeholder="ABC12XYZ"
-            className="text-center font-mono text-2xl tracking-widest uppercase"
+            className="text-center font-heading text-2xl tracking-widest uppercase"
             maxLength={8}
             autoFocus
           />

@@ -1,7 +1,7 @@
 'use client';
 
 import { AppLayout } from '@/shared/components/AppLayout';
-import { EmojiPicker } from '@/shared/components/EmojiPicker';
+import { EventNameInput } from '@/shared/components/EventNameInput';
 import {
   Card,
   CardHeader,
@@ -71,25 +71,24 @@ export default function EventDetailPage() {
   if (!session?.user) return null;
 
   const handleEditEvent = async () => {
-    if (!event) return;
+    if (!event || !editStartDate) return;
     try {
       await updateEvent.mutateAsync({
         id: eventId,
         name: editName,
         description: editDescription || undefined,
         icon: editIcon || undefined,
-        startDate: new Date(editStartDate),
-        endDate: editEndDate ? new Date(editEndDate) : undefined,
+        startDate: editStartDate,
+        endDate: editEndDate || undefined,
       });
       setShowEditDialog(false);
       notifications.show({
         title: 'Success',
         message: 'Event updated successfully!',
-        color: 'green',
       });
       window.location.reload();
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update event', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to update event' });
     }
   };
 
@@ -99,11 +98,10 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Event deleted successfully',
-        color: 'green',
       });
       window.location.href = `/groups/${event?.group.id}`;
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to delete event', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to delete event' });
     }
   };
 
@@ -153,7 +151,6 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Wishlist added successfully!',
-        color: 'green',
       });
       setSelectedUserId(null);
       refetchWishlists();
@@ -161,7 +158,6 @@ export default function EventDetailPage() {
       notifications.show({
         title: 'Error',
         message: error?.message || 'Failed to add wishlist',
-        color: 'red'
       });
     }
   };
@@ -181,14 +177,12 @@ export default function EventDetailPage() {
           notifications.show({
             title: 'Success',
             message: 'Wishlist removed successfully',
-            color: 'green',
           });
           refetchWishlists();
         } catch (error: any) {
           notifications.show({
             title: 'Error',
             message: error?.message || 'Failed to remove wishlist',
-            color: 'red'
           });
         }
       },
@@ -401,22 +395,16 @@ export default function EventDetailPage() {
         <Modal opened={showEditDialog} onClose={() => setShowEditDialog(false)} title="Edit Event" size="lg">
           <div className="space-y-4">
             {/* Event Name with Icon */}
-            <div>
-              <Label htmlFor="editEventName">Event Name</Label>
-              <div className="flex gap-2">
-                <EmojiPicker
-                  value={editIcon}
-                  onChange={setEditIcon}
-                  placeholder="🎁"
-                />
-                <Input
-                  id="editEventName"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="e.g., Christmas 2025"
-                  className="flex-1"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label className="font-medium text-foreground">Event Name</Label>
+              <EventNameInput
+                eventName={editName}
+                onEventNameChange={setEditName}
+                eventIcon={editIcon}
+                onEventIconChange={setEditIcon}
+                placeholder="e.g., Christmas 2025"
+                id="editEventName"
+              />
             </div>
 
             {/* Description */}

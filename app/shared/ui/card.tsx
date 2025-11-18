@@ -12,7 +12,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardComponentProps>(
       radius="md"
       withBorder
       className={cn(
-        'bg-card text-card-foreground border-border transition-all duration-200',
+        'bg-card text-card-foreground border-border transition-transform transition-shadow duration-200',
         'hover:-translate-y-0.5 hover:shadow-md',
         className
       )}

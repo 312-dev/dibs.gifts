@@ -15,7 +15,7 @@ export function SaveIndicator({ status, error, className }: SaveIndicatorProps) 
   return (
     <div
       className={cn(
-        'animate-fade-in flex items-center gap-2 text-sm transition-all duration-200',
+        'animate-fade-in flex items-center gap-2 text-sm transition-colors duration-200',
         className
       )}
     >

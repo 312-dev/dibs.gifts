@@ -4,6 +4,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ItemPriority } from '@/entities/item/Item.entity';
 import { cn } from '@/lib/utils';
+import { priorityTheme } from '@/shared/lib/priorityTheme';
 
 interface PrioritizedItem {
   id: string;
@@ -18,35 +19,8 @@ interface PriorityRegionProps {
   showRegionBorders: boolean;
 }
 
-export const priorityConfig = {
-  HIGH: {
-    label: 'HIGH PRIORITY',
-    color: 'red',
-    bgColor: 'bg-red-50',
-    borderColor: 'border-red-300',
-    badgeColor: 'bg-red-100 text-red-800',
-    textColor: 'text-red-700',
-    hoverBg: 'bg-red-100/50',
-  },
-  MEDIUM: {
-    label: 'MEDIUM PRIORITY',
-    color: 'orange',
-    bgColor: 'bg-orange-50',
-    borderColor: 'border-orange-300',
-    badgeColor: 'bg-orange-100 text-orange-800',
-    textColor: 'text-orange-700',
-    hoverBg: 'bg-orange-100/50',
-  },
-  LOW: {
-    label: 'LOW PRIORITY',
-    color: 'blue',
-    bgColor: 'bg-blue-50',
-    borderColor: 'border-blue-300',
-    badgeColor: 'bg-blue-100 text-blue-800',
-    textColor: 'text-blue-700',
-    hoverBg: 'bg-blue-100/50',
-  },
-};
+// Legacy export for backward compatibility
+export const priorityConfig = priorityTheme;
 
 export function PriorityRegion({
   priority,
@@ -55,7 +29,7 @@ export function PriorityRegion({
   isDragging,
   showRegionBorders: _showRegionBorders,
 }: PriorityRegionProps) {
-  const config = priorityConfig[priority];
+  const config = priorityTheme[priority];
   const { setNodeRef, isOver } = useDroppable({
     id: `priority-${priority}`,
     data: {
@@ -79,8 +53,8 @@ export function PriorityRegion({
         <div className="mb-2 inline-block">
           <div
             className={cn(
-              'rounded-full px-3 py-1 text-xs font-medium tracking-wide',
-              config.badgeColor
+              'rounded-full px-3 py-1 text-xs font-bold tracking-wide border',
+              config.badge
             )}
           >
             {config.label}
@@ -97,20 +71,19 @@ export function PriorityRegion({
     <div
       ref={setNodeRef}
       className={cn(
-        'rounded-lg border-2 transition-all duration-200',
-        config.borderColor,
-        config.bgColor,
+        'rounded-lg border-2 transition-colors duration-200',
+        config.region,
         // Enhanced hover highlighting
-        isOver && isDragging && [config.hoverBg, 'border-4', 'scale-[1.02]', 'shadow-lg']
+        isOver && isDragging && [config.hover, 'border-4', 'scale-[1.02]', 'shadow-lg']
       )}
     >
       {/* Region Header */}
       <div
         className={cn(
           'border-b-2 px-4 py-2',
-          config.borderColor,
-          config.textColor,
-          'text-xs font-medium tracking-wider'
+          config.region.split(' ').find(c => c.startsWith('border-')),
+          config.text,
+          'text-xs font-bold tracking-wider'
         )}
       >
         {config.label}
@@ -123,8 +96,8 @@ export function PriorityRegion({
             <div className="flex h-full items-center justify-center">
               <div
                 className={cn(
-                  'text-center text-sm transition-all duration-200',
-                  isOver ? 'font-medium text-gray-700' : 'text-gray-400'
+                  'text-center text-sm transition-colors duration-200',
+                  isOver ? 'font-semibold text-foreground' : 'text-muted-foreground'
                 )}
               >
                 Drop here to set {priority.toLowerCase()} priority

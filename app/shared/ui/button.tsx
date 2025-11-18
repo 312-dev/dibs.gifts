@@ -75,7 +75,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         color={config.color}
         size={sizeMap[size]}
         className={cn(
-          'font-semibold tracking-wide transition-all duration-150',
+          'font-semibold tracking-wide transition-[colors,transform,shadow] duration-150 ease-out',
           'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2',
           size === 'icon' && 'w-10',
           config.className,

@@ -63,7 +63,6 @@ export default function OnboardingPage() {
       notifications.show({
         title: 'Error',
         message: 'Failed to complete onboarding. Please try again.',
-        color: 'red',
       });
     },
   });

@@ -175,7 +175,6 @@ export default function AccountPage() {
       notifications.show({
         title: 'Error',
         message: `Please wait ${remainingSeconds} more second${remainingSeconds > 1 ? 's' : ''} before regenerating again.`,
-        color: 'red',
       });
       return;
     }
@@ -414,7 +413,7 @@ export default function AccountPage() {
                     {/* Floating Edit Icon */}
                     <Menu withinPortal zIndex={300}>
                       <Menu.Target>
-                        <button className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary absolute -right-2 -bottom-2 rounded-full p-2 shadow-lg transition-all hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none">
+                        <button className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary absolute -right-2 -bottom-2 rounded-full p-2 shadow-lg transition-colors transition-transform hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none">
                           <Pencil className="h-4 w-4" />
                         </button>
                       </Menu.Target>

@@ -123,7 +123,6 @@ export default function ProfilePage() {
       notifications.show({
         title: 'Success',
         message: 'Banner position updated',
-        color: 'green',
       });
       setIsRepositioning(false);
     },
@@ -131,7 +130,6 @@ export default function ProfilePage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to update banner position',
-        color: 'red',
       });
     },
   });

@@ -63,7 +63,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
             </div>
             <div className="bg-muted h-3 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full transition-all duration-500 ease-out"
+                className="h-full rounded-full transition-all duration-300 ease-out"
                 style={{
                   width: `${Math.min(percentage, 100)}%`,
                   backgroundColor: zone.color,
@@ -123,13 +123,13 @@ export const SpendOMeter = React.memo(function SpendOMeter({
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={offset}
-                className="transition-all duration-700 ease-out"
+                className="transition-all duration-300 ease-out"
               />
 
               {/* Needle */}
               <g
                 transform={`translate(${size / 2}, ${size / 2})`}
-                className="transition-transform duration-700 ease-out"
+                className="transition-transform duration-300 ease-out"
                 style={{ transformOrigin: 'center' }}
               >
                 <line

@@ -62,7 +62,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
     <div ref={setNodeRef} style={style} className="relative">
       <Card
         className={cn(
-          'transition-all duration-200',
+          'transition-transform transition-shadow transition-colors duration-200',
           // Priority-colored border for HIGH/MEDIUM when there are mixed priorities
           priorityStyle && ['border-2', priorityStyle.borderColor],
           // Dragging state

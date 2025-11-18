@@ -73,7 +73,7 @@ export function EventCard({
           <div className="flex gap-6 items-center">
             {/* Calendar Badge */}
             <div className="flex-shrink-0">
-              <div className="flex flex-col items-center justify-center w-28 h-28 rounded-2xl bg-warning text-warning-foreground shadow-sm">
+              <div className="flex flex-col items-center justify-center w-28 h-28 rounded-lg bg-warning text-warning-foreground shadow-sm">
                 <div className="text-xs font-bold uppercase tracking-wide">
                   {month}
                 </div>

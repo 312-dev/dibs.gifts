@@ -75,10 +75,9 @@ export default function GroupsPage() {
       notifications.show({
         title: 'Success',
         message: 'Group created successfully!',
-        color: 'green',
       });
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create group', color: 'red' });
+      notifications.show({ title: 'Error', message: 'Failed to create group' });
     }
   };
 
@@ -176,7 +175,7 @@ export default function GroupsPage() {
             {groups.map(({ group, role, isSuperAdmin, stats }) => (
               <Card
                 key={group.id}
-                className="group cursor-pointer transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+                className="group cursor-pointer transition-shadow transition-transform duration-200 hover:shadow-lg hover:-translate-y-0.5"
                 onClick={() => router.push(`/groups/${group.id}`)}
                 role="button"
                 tabIndex={0}
