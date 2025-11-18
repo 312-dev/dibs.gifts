@@ -1,59 +1,37 @@
 import * as React from 'react';
-import { Badge as MantineBadge, BadgeProps as MantineBadgeProps } from '@mantine/core';
+import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
 
-export interface BadgeProps extends Omit<MantineBadgeProps, 'variant'> {
-  variant?: 'default' | 'secondary' | 'destructive' | 'outline' | 'success';
+const badgeVariants = cva('badge font-bold uppercase', {
+  variants: {
+    variant: {
+      default: 'badge-neutral',
+      secondary: 'badge-secondary',
+      destructive: 'badge-error',
+      outline: 'badge-outline',
+      success: 'badge-success',
+      primary: 'badge-primary',
+      warning: 'badge-warning',
+      info: 'badge-info',
+    },
+    size: {
+      default: 'badge-md',
+      sm: 'badge-sm',
+      lg: 'badge-lg',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+    size: 'default',
+  },
+});
+
+export interface BadgeProps
+  extends React.HTMLAttributes<HTMLDivElement>,
+    VariantProps<typeof badgeVariants> {}
+
+function Badge({ className, variant, size, ...props }: BadgeProps) {
+  return <div className={cn(badgeVariants({ variant, size }), className)} {...props} />;
 }
 
-export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
-  ({ className, variant = 'default', children, ...props }, ref) => {
-    // Map custom variants to Mantine variant + color
-    const variantConfig: Record<
-      NonNullable<BadgeProps['variant']>,
-      { variant: MantineBadgeProps['variant']; color?: string; className?: string }
-    > = {
-      default: {
-        variant: 'light',
-        color: 'primary',
-      },
-      secondary: {
-        variant: 'light',
-        className: 'bg-secondary/15 text-secondary-foreground border-secondary/30',
-      },
-      destructive: {
-        variant: 'light',
-        color: 'red',
-      },
-      outline: {
-        variant: 'outline',
-        className: 'text-foreground border-border',
-      },
-      success: {
-        variant: 'light',
-        color: 'green',
-      },
-    };
-
-    const config = variantConfig[variant];
-
-    return (
-      <MantineBadge
-        ref={ref}
-        variant={config.variant}
-        color={config.color}
-        className={cn(
-          'font-bold uppercase tracking-wider border',
-          'focus:ring-ring focus:ring-2 focus:ring-offset-2',
-          config.className,
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </MantineBadge>
-    );
-  }
-);
-
-Badge.displayName = 'Badge';
+export { Badge, badgeVariants };
