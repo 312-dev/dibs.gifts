@@ -252,3 +252,32 @@ nav {
   font-weight: 600;
   letter-spacing: 0.5px;
 }
+
+/* Emoji Picker Styling - Match Mantine theme */
+.EmojiPickerReact {
+  /* Remove default border that causes double border */
+  border: none !important;
+  background-color: var(--popover) !important;
+}
+
+.EmojiPickerReact .epr-search-container input {
+  /* Match Mantine input styling */
+  font-family: var(--mantine-font-family) !important;
+  font-size: 0.875rem !important;
+  background-color: var(--background) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--mantine-radius-default) !important; /* Match Mantine default radius */
+  color: var(--foreground) !important;
+  padding: 0.5rem 0.75rem 0.5rem 2.25rem !important; /* Left padding for search icon */
+}
+
+.EmojiPickerReact .epr-search-container input::placeholder {
+  color: var(--muted-foreground) !important;
+  font-family: var(--mantine-font-family) !important;
+}
+
+.EmojiPickerReact .epr-search-container input:focus {
+  outline: none !important;
+  border-color: var(--ring) !important;
+  box-shadow: 0 0 0 2px oklch(from var(--ring) l c h / 0.1) !important;
+}

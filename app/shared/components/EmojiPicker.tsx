@@ -37,14 +37,14 @@ export function EmojiPicker({
   // If used with text input (split input mode)
   if (onTextChange !== undefined) {
     return (
-      <div className="relative flex items-center gap-0">
+      <div className="relative flex items-center gap-0 h-10 w-full">
         {/* Emoji selector button as a prefix */}
         <Popover opened={opened} onChange={setOpened} position="bottom-start" width="auto">
           <Popover.Target>
             <button
               type="button"
               onClick={() => setOpened((o) => !o)}
-              className="flex h-10 items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-input bg-background px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 min-w-[60px]"
+              className="flex items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-input bg-background px-3 hover:bg-accent/50 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 min-w-[60px] h-full self-stretch"
             >
               {value ? (
                 <span className="text-2xl leading-none">{value}</span>
@@ -63,6 +63,7 @@ export function EmojiPicker({
               searchDisabled={false}
               height={350}
               width={320}
+              previewConfig={{ showPreview: false }}
             />
             {value && (
               <div className="border-t border-border px-4 py-3 flex justify-center">
@@ -83,15 +84,18 @@ export function EmojiPicker({
         </Popover>
 
         {/* Text input */}
-        <Input
-          value={textValue}
-          onChange={(e) => onTextChange(e.target.value)}
-          placeholder={textPlaceholder}
-          classNames={{
-            wrapper: "flex-1",
-            input: "rounded-l-none rounded-r-md border-l-0 h-10",
-          }}
-        />
+        <div className="flex-1">
+          <Input
+            value={textValue}
+            onChange={(e) => onTextChange(e.target.value)}
+            placeholder={textPlaceholder}
+            classNames={{
+              root: "h-full",
+              wrapper: "!m-0 !mb-0 h-full flex items-stretch",
+              input: "!rounded-l-none rounded-r-md !border-l-0 h-full !min-h-0",
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -127,6 +131,7 @@ export function EmojiPicker({
           searchDisabled={false}
           height={350}
           width={320}
+          previewConfig={{ showPreview: false }}
         />
         {value && (
           <div className="border-t border-border px-4 py-3 flex justify-center">
