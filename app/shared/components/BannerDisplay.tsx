@@ -83,19 +83,13 @@ export const BannerDisplay = React.memo(function BannerDisplay({
         >
           {hasCustomHandlers && bannerUrl ? (
             <Menu
-              opened={menuOpened}
-              onChange={setMenuOpened}
               position="bottom"
-              withArrow
-              shadow="md"
-              withinPortal
-              zIndex={300}
             >
               <Menu.Target>
                 <Button
                   variant="default"
                   size="default"
-                  leftSection={<Edit3 className="h-4 w-4" />}
+                  leftIcon={<Edit3 className="h-4 w-4" />}
                   className="shadow-lg pointer-events-auto"
                 >
                   Edit Banner
@@ -143,7 +137,7 @@ export const BannerDisplay = React.memo(function BannerDisplay({
             <Button
               variant="default"
               size="default"
-              leftSection={<Edit3 className="h-4 w-4" />}
+              leftIcon={<Edit3 className="h-4 w-4" />}
               className="shadow-lg pointer-events-auto"
               onClick={onEditClick}
             >

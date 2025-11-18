@@ -99,24 +99,24 @@ export function BannerSelector({
       size="xl"
       centered
     >
-      <Tabs value={activeTab} onChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <Tabs.List>
-          <Tabs.Tab value="unsplash" leftSection={<ImageIcon className="h-4 w-4" />}>
+          <Tabs.Tab value="unsplash" leftIcon={<ImageIcon className="h-4 w-4" />}>
             Unsplash
           </Tabs.Tab>
-          <Tabs.Tab value="upload" leftSection={<Upload className="h-4 w-4" />}>
+          <Tabs.Tab value="upload" leftIcon={<Upload className="h-4 w-4" />}>
             Upload
           </Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="unsplash" pt="md">
+        <Tabs.Panel value="unsplash" className="pt-4">
           <Stack gap="md">
             <Input
               placeholder="Search for banners (e.g., mountains, ocean, abstract)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.currentTarget.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              rightSection={
+              rightIcon={
                 isSearching ? (
                   <Loader size="xs" />
                 ) : (
@@ -184,8 +184,8 @@ export function BannerSelector({
           </Stack>
         </Tabs.Panel>
 
-        <Tabs.Panel value="upload" pt="md">
-          <Stack gap="md" align="center" py="xl">
+        <Tabs.Panel value="upload" className="pt-4">
+          <Stack gap="md" align="center" className="py-8">
             <Upload className="h-16 w-16 text-muted-foreground" />
             <Text size="sm" className="text-muted-foreground">
               Upload your own banner image
@@ -195,7 +195,7 @@ export function BannerSelector({
               accept="image/png,image/jpeg,image/jpg,image/webp"
             >
               {(props) => (
-                <Button {...props} leftSection={<Upload className="h-4 w-4" />}>
+                <Button {...props} leftIcon={<Upload className="h-4 w-4" />}>
                   Choose File
                 </Button>
               )}

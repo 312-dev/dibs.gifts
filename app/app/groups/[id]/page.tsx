@@ -369,7 +369,7 @@ export default function GroupDetailPage() {
               variant="outline"
               onClick={() => setShowInviteDialog(true)}
               size="sm"
-              leftSection={<UserPlus className="h-4 w-4" />}
+              leftIcon={<UserPlus className="h-4 w-4" />}
             >
               <span className="text-xs sm:text-sm">Invite</span>
             </Button>
@@ -377,7 +377,7 @@ export default function GroupDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                leftSection={<Settings className="h-4 w-4" />}
+                leftIcon={<Settings className="h-4 w-4" />}
               >
                 <span className="text-xs sm:text-sm">Settings</span>
               </Button>

@@ -26,6 +26,8 @@ export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>,
     VariantProps<typeof inputVariants> {
   size?: 'default' | 'sm' | 'lg' | 'md'; // Backward compatibility with Mantine
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 /**
@@ -34,9 +36,24 @@ export interface InputProps
  * Supports both inputSize and size props for backward compatibility
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, inputSize, size, variant, type, ...props }, ref) => {
+  ({ className, inputSize, size, variant, type, leftIcon, rightIcon, ...props }, ref) => {
     // Support both inputSize (new) and size (Mantine compatibility)
     const finalSize = inputSize || size || 'default';
+
+    if (leftIcon || rightIcon) {
+      return (
+        <label className="input input-bordered flex items-center gap-2 w-full">
+          {leftIcon && <span className="flex-shrink-0">{leftIcon}</span>}
+          <input
+            type={type}
+            className={cn('grow', className)}
+            ref={ref}
+            {...props}
+          />
+          {rightIcon && <span className="flex-shrink-0">{rightIcon}</span>}
+        </label>
+      );
+    }
 
     return (
       <input

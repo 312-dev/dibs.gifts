@@ -39,10 +39,12 @@ TabsList.displayName = 'TabsList';
 
 export interface TabsTabProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   value: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 export const TabsTab = React.forwardRef<HTMLButtonElement, TabsTabProps>(
-  ({ value, className, children, ...props }, ref) => {
+  ({ value, className, children, leftIcon, rightIcon, ...props }, ref) => {
     const context = React.useContext(TabsContext);
     if (!context) throw new Error('TabsTab must be used within Tabs');
 
@@ -56,7 +58,9 @@ export const TabsTab = React.forwardRef<HTMLButtonElement, TabsTabProps>(
         onClick={() => context.onValueChange(value)}
         {...props}
       >
+        {leftIcon && <span className="inline-flex items-center mr-2">{leftIcon}</span>}
         {children}
+        {rightIcon && <span className="inline-flex items-center ml-2">{rightIcon}</span>}
       </button>
     );
   }
@@ -82,3 +86,8 @@ export const TabsPanel = React.forwardRef<HTMLDivElement, TabsPanelProps>(
   }
 );
 TabsPanel.displayName = 'TabsPanel';
+
+// Compound component pattern for backwards compatibility
+Tabs.List = TabsList;
+Tabs.Tab = TabsTab;
+Tabs.Panel = TabsPanel;

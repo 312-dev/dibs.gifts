@@ -209,7 +209,7 @@ export function InviteMembersDialog({
                     value={linkInvite.url}
                     readOnly
                     onClick={(e) => e.currentTarget.select()}
-                    leftSection={<Link className="h-4 w-4" />}
+                    leftIcon={<Link className="h-4 w-4" />}
                   />
                 </div>
                 <Button

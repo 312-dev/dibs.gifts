@@ -242,7 +242,7 @@ export function BannerInlineEditor({
             variant="outline"
             onClick={onCancel}
             disabled={isSaving}
-            leftSection={<X className="h-4 w-4" />}
+            leftIcon={<X className="h-4 w-4" />}
             className="w-full sm:w-auto"
           >
             Cancel
@@ -251,7 +251,7 @@ export function BannerInlineEditor({
             onClick={handleSave}
             loading={isSaving}
             className="bg-primary text-primary-foreground hover:bg-primary/90 w-full sm:w-auto"
-            leftSection={!isSaving ? <Check className="h-4 w-4" /> : undefined}
+            leftIcon={!isSaving ? <Check className="h-4 w-4" /> : undefined}
           >
             Save Changes
           </Button>
