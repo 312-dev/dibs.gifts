@@ -2,7 +2,6 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import { Modal, Tabs, Button, Stack, Image, FileButton, Text, Loader, Input, ActionIcon } from '@/shared/ui';
-import { Grid, Center } from '@mantine/core';
 import { Search, Upload, Image as ImageIcon } from 'lucide-react';
 import { createApi } from 'unsplash-js';
 import { Basic } from 'unsplash-js/dist/methods/photos/types';
@@ -133,55 +132,54 @@ export function BannerSelector({
             />
 
             {isSearching ? (
-              <Center py="xl">
+              <div className="flex items-center justify-center py-12">
                 <Loader size="md" />
-              </Center>
+              </div>
             ) : photos.length > 0 ? (
-              <Grid gutter="md">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                 {photos.map((photo) => (
-                  <Grid.Col key={photo.id} span={{ base: 12, sm: 6, md: 4 }}>
-                    <div
-                      className="relative cursor-pointer overflow-hidden rounded-lg border-2 border-transparent transition-colors hover:border-primary"
-                      onClick={() => handleSelectPhoto(photo)}
-                      style={{
-                        opacity: isSelecting && selectedPhoto?.id === photo.id ? 0.5 : 1,
-                      }}
-                    >
-                      <Image
-                        src={photo.urls.small}
-                        alt={photo.alt_description || 'Unsplash photo'}
-                        className="aspect-[3/1] object-cover"
-                      />
-                      <div className="absolute bottom-0 left-0 right-0 bg-black/40 p-2">
-                        <Text
-                          size="xs"
-                          fw={600}
-                          c="white"
-                          style={{
-                            textShadow: '0 1px 3px rgba(0,0,0,0.8)'
-                          }}
-                        >
-                          Photo by {photo.user.name}
-                        </Text>
-                      </div>
-                      {isSelecting && selectedPhoto?.id === photo.id && (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <Loader size="sm" color="white" />
-                        </div>
-                      )}
+                  <div
+                    key={photo.id}
+                    className="relative cursor-pointer overflow-hidden rounded-lg border-2 border-transparent transition-colors hover:border-primary"
+                    onClick={() => handleSelectPhoto(photo)}
+                    style={{
+                      opacity: isSelecting && selectedPhoto?.id === photo.id ? 0.5 : 1,
+                    }}
+                  >
+                    <Image
+                      src={photo.urls.small}
+                      alt={photo.alt_description || 'Unsplash photo'}
+                      className="aspect-[3/1] object-cover"
+                    />
+                    <div className="absolute bottom-0 left-0 right-0 bg-black/40 p-2">
+                      <Text
+                        size="xs"
+                        fw={600}
+                        c="white"
+                        style={{
+                          textShadow: '0 1px 3px rgba(0,0,0,0.8)'
+                        }}
+                      >
+                        Photo by {photo.user.name}
+                      </Text>
                     </div>
-                  </Grid.Col>
+                    {isSelecting && selectedPhoto?.id === photo.id && (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <Loader size="sm" color="white" />
+                      </div>
+                    )}
+                  </div>
                 ))}
-              </Grid>
+              </div>
             ) : (
-              <Center py="xl">
+              <div className="flex items-center justify-center py-12">
                 <Stack align="center" gap="xs">
                   <Search className="h-12 w-12 text-muted-foreground" />
                   <Text size="sm" className="text-muted-foreground">
                     Search for beautiful banner images
                   </Text>
                 </Stack>
-              </Center>
+              </div>
             )}
           </Stack>
         </Tabs.Panel>
