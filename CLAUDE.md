@@ -30,19 +30,18 @@ Use [BrowserMCP](https://github.com/browsermcp/mcp) for all UI verification. Ass
 
 **After every UI change:**
 0. **Check server:** Verify dev server is running (`lsof -ti:3000`). If not, launch from `app/` folder: `cd app && npm run dev`.
-1. Navigate: `browsermcp.navigate({ url: "...", viewport: { width: 1920, height: 1080 } })`.
+1. **Navigate once:** If user hasn't manually navigated to the relevant page in Chrome, use `browsermcp.navigate({ url: "..." })`. Otherwise, skip navigation—`npm run dev` hot-reloads automatically.
 2. Exercise flows: `browsermcp.click` + `browsermcp.type`, then grab proof via `browsermcp.screenshot`.
 3. Check logs: `browsermcp.console()` must be clean (0 errors, 0 warnings).
-4. Mobile pass: repeat navigation with `viewport: { width: 375, height: 667 }`.
-5. **If login required:** stop and request the user to authenticate.
-6. Tooling sanity test (when behavior seems off): `browsermcp.run({ prompt: "Go to google.com and search for 'Browser MCP'" })`.
+4. **If login required:** stop and request the user to authenticate.
+5. Tooling sanity test (when behavior seems off): `browsermcp.run({ prompt: "Go to google.com and search for 'Browser MCP'" })`.
 
 **UI Component Checklist:**
 - ✅ All components use Mantine (check imports)
 - ✅ Use `@/shared/ui` wrappers for themed components (Button, Card, Input)
 - ✅ Use direct `@mantine/core` for layout primitives (Grid, Center, Flex)
 - ✅ Confirm modals use `modals.openConfirmModal()` (never `window.confirm`)
-- ✅ Mobile responsive (test at 375px width)
+- ✅ Mobile responsive (verify with Flexbox/responsive classes, no manual viewport testing needed)
 
 ---
 

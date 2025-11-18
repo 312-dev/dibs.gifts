@@ -84,16 +84,18 @@ export function EmojiPicker({
         </Popover>
 
         {/* Text input */}
-        <Input
-          value={textValue}
-          onChange={(e) => onTextChange(e.target.value)}
-          placeholder={textPlaceholder}
-          className="flex-1"
-          classNames={{
-            wrapper: "!m-0 !mb-0 h-full flex items-stretch flex-1",
-            input: "!rounded-l-none rounded-r-md !border-l-0 h-full !min-h-0",
-          }}
-        />
+        <div className="flex-1 min-w-0">
+          <Input
+            value={textValue}
+            onChange={(e) => onTextChange(e.target.value)}
+            placeholder={textPlaceholder}
+            classNames={{
+              root: "h-full",
+              wrapper: "!m-0 !mb-0 h-full flex items-stretch",
+              input: "!rounded-l-none rounded-r-md !border-l-0 h-full !min-h-0",
+            }}
+          />
+        </div>
       </div>
     );
   }
