@@ -86,9 +86,12 @@ export default function AccountPage() {
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName || '');
-      // Use birthDate string directly for HTML5 date input (YYYY-MM-DD format)
+      // Convert birthDate to YYYY-MM-DD format for HTML5 date input
       if (user.birthDate) {
-        setBirthDate(user.birthDate);
+        const date = typeof user.birthDate === 'string'
+          ? new Date(user.birthDate)
+          : user.birthDate;
+        setBirthDate(date.toISOString().split('T')[0]);
       }
       setProfileColor(user.profileColor || '#3b82f6');
       setBannerImageUrl(user.bannerImageUrl || '');
