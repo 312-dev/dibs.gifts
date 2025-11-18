@@ -33,7 +33,7 @@ import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
-import { notifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { Calendar, Gift, Gamepad2, UserPlus, Settings, Users, Zap, Share2, Crown, Star, Sparkles, PartyPopper, Flame, Clock, List } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -109,6 +109,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner position updated',
+        color: 'success',
       });
       setIsRepositioning(false);
     },
@@ -116,6 +117,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to update banner position',
+        color: 'error',
       });
     },
   });
@@ -126,6 +128,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner updated successfully',
+        color: 'success',
       });
       setShowBannerSelector(false);
     },
@@ -133,6 +136,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to update banner',
+        color: 'error',
       });
     },
   });
@@ -143,6 +147,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner uploaded successfully',
+        color: 'success',
       });
       setShowCustomUpload(false);
     },
@@ -150,6 +155,7 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to upload banner',
+        color: 'error',
       });
     },
   });
@@ -160,12 +166,14 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Banner removed successfully',
+        color: 'success',
       });
     },
     onError: (error) => {
       notifications.show({
         title: 'Error',
         message: error.message || 'Failed to remove banner',
+        color: 'error',
       });
     },
   });
@@ -246,11 +254,13 @@ export default function GroupDetailPage() {
       notifications.show({
         title: 'Success',
         message: 'Event created successfully!',
+        color: 'success',
       });
     } catch (error: any) {
       notifications.show({
         title: 'Error',
         message: error?.message || 'Failed to create event',
+        color: 'error',
       });
     }
   };
