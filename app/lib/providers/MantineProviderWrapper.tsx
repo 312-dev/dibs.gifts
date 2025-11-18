@@ -1,6 +1,7 @@
 'use client';
 
 import { MantineProvider, createTheme } from '@mantine/core';
+import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
@@ -23,6 +24,9 @@ const theme = createTheme({
 export function MantineProviderWrapper({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [colorScheme, setColorScheme] = useState<'light' | 'dark'>(
+    resolvedTheme === 'dark' ? 'dark' : 'light'
+  );
 
   // Use useEffect to detect client-side mounting
   // This pattern is acceptable for preventing hydration mismatches
@@ -30,15 +34,18 @@ export function MantineProviderWrapper({ children }: { children: React.ReactNode
     setMounted(true);
   }, []);
 
-  // Wait for theme to be resolved to avoid hydration mismatch
-  if (!mounted) {
-    return null;
-  }
+  useEffect(() => {
+    setColorScheme(resolvedTheme === 'dark' ? 'dark' : 'light');
+  }, [resolvedTheme]);
 
+  // Always render MantineProvider to ensure portals work correctly
+  // Use 'light' as default until theme is resolved to prevent hydration mismatch
   return (
-    <MantineProvider theme={theme} forceColorScheme={resolvedTheme === 'dark' ? 'dark' : 'light'}>
-      <Notifications position="top-right" />
-      {children}
+    <MantineProvider theme={theme} forceColorScheme={mounted ? colorScheme : 'light'}>
+      <ModalsProvider>
+        <Notifications position="top-right" />
+        {children}
+      </ModalsProvider>
     </MantineProvider>
   );
 }
