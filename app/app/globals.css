@@ -1,27 +1,40 @@
 @import 'tailwindcss';
 @plugin 'daisyui';
 
-/* Tailwind v4 theme configuration - fonts and other design tokens */
-@theme {
-  /* Font families - reference CSS variables set by Next.js font loader */
-  --font-family-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
-  --font-family-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+@layer base, components, utilities;
 
-  /* Radius tokens */
-  --radius-sm: calc(1rem - 4px);
-  --radius-md: calc(1rem - 2px);
-  --radius-lg: 1rem;
-  --radius-xl: calc(1rem + 4px);
+@layer components {
+  /* Emoji Picker Styling - Match daisyUI theme */
+  .EmojiPickerReact {
+    border: none;
+    background-color: oklch(var(--b1));
+  }
+
+  .EmojiPickerReact .epr-search-container input {
+    font-family: var(--font-nunito);
+    font-size: 0.875rem;
+    background-color: oklch(var(--b2));
+    border: 1px solid oklch(var(--b3));
+    border-radius: var(--radius-md);
+    color: oklch(var(--bc));
+    padding: 0.5rem 0.75rem 0.5rem 2.25rem;
+  }
+
+  .EmojiPickerReact .epr-search-container input::placeholder {
+    color: oklch(var(--bc) / 0.5);
+  }
+
+  .EmojiPickerReact .epr-search-container input:focus {
+    outline: none;
+    border-color: oklch(var(--p));
+    box-shadow: 0 0 0 2px oklch(var(--p) / 0.1);
+  }
 }
 
 /* CSS custom properties for fonts */
 :root {
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   --radius: 1rem;
-}
-
-* {
-  border-color: hsl(var(--b3) / 1);
 }
 
 body {
@@ -106,32 +119,16 @@ p {
   box-shadow: 0 2px 0 0 oklch(from oklch(var(--p)) calc(l - 0.1) c h);
 }
 
-.btn-3d-error {
-  @apply shadow-[0_4px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)] hover:shadow-[0_6px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)] active:shadow-[0_2px_0_0_oklch(from_oklch(var(--er))_calc(l_-_0.1)_c_h)];
+.btn-3d-destructive {
+  box-shadow: 0 4px 0 0 oklch(from oklch(var(--er)) calc(l - 0.1) c h);
 }
 
-/* Emoji Picker Styling - Match daisyUI theme */
-.EmojiPickerReact {
-  border: none !important;
-  background-color: oklch(var(--b1)) !important;
+.btn-3d-destructive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 0 oklch(from oklch(var(--er)) calc(l - 0.1) c h);
 }
 
-.EmojiPickerReact .epr-search-container input {
-  font-family: var(--font-nunito) !important;
-  font-size: 0.875rem !important;
-  background-color: oklch(var(--b2)) !important;
-  border: 1px solid oklch(var(--b3)) !important;
-  border-radius: var(--radius-md) !important;
-  color: oklch(var(--bc)) !important;
-  padding: 0.5rem 0.75rem 0.5rem 2.25rem !important;
-}
-
-.EmojiPickerReact .epr-search-container input::placeholder {
-  color: oklch(var(--bc) / 0.5) !important;
-}
-
-.EmojiPickerReact .epr-search-container input:focus {
-  outline: none !important;
-  border-color: oklch(var(--p)) !important;
-  box-shadow: 0 0 0 2px oklch(var(--p) / 0.1) !important;
+.btn-3d-destructive:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 0 oklch(from oklch(var(--er)) calc(l - 0.1) c h);
 }

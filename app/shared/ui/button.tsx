@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: 'btn-primary btn-3d btn-3d-primary',
-        destructive: 'btn-error btn-3d btn-3d-error',
+        destructive: 'btn-error btn-3d btn-3d-destructive',
         outline: 'btn-outline',
         secondary: 'btn-secondary',
         ghost: 'btn-ghost',
