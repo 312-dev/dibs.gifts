@@ -111,7 +111,7 @@ export default function EventDetailPage() {
     if (event) {
       setEditName(event.name);
       setEditDescription(event.description || '');
-      setEditIcon(event.icon || '');
+      setEditIcon(event.icon || '🎁');
       setEditStartDate(new Date(event.startDate).toISOString().split('T')[0]);
       setEditEndDate(event.endDate ? new Date(event.endDate).toISOString().split('T')[0] : '');
       setShowEditDialog(true);
@@ -375,15 +375,23 @@ export default function EventDetailPage() {
         {/* Edit Event Modal */}
         <Modal opened={showEditDialog} onClose={() => setShowEditDialog(false)} title="Edit Event" size="lg">
           <div className="space-y-4">
-            {/* Event Name */}
+            {/* Event Name with Icon */}
             <div>
               <Label htmlFor="editEventName">Event Name</Label>
-              <Input
-                id="editEventName"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                placeholder="e.g., Christmas 2025"
-              />
+              <div className="flex gap-2">
+                <EmojiPicker
+                  value={editIcon}
+                  onChange={setEditIcon}
+                  placeholder="🎁"
+                />
+                <Input
+                  id="editEventName"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="e.g., Christmas 2025"
+                  className="flex-1"
+                />
+              </div>
             </div>
 
             {/* Description */}
@@ -395,19 +403,6 @@ export default function EventDetailPage() {
                 onChange={(e) => setEditDescription(e.target.value)}
                 placeholder="Add details about the event..."
                 rows={3}
-              />
-              <p className="text-muted-foreground mt-2 text-sm">
-                Optional
-              </p>
-            </div>
-
-            {/* Event Icon */}
-            <div>
-              <Label>Event Icon</Label>
-              <EmojiPicker
-                value={editIcon}
-                onChange={setEditIcon}
-                placeholder="Choose an emoji icon"
               />
               <p className="text-muted-foreground mt-2 text-sm">
                 Optional
