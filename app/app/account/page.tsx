@@ -334,11 +334,7 @@ export default function AccountPage() {
                     >
                       View as Group Member
                     </Menu.Item>
-                    <Tooltip
-                      label="Enable public profile first"
-                      disabled={isProfilePublic}
-                      position="right"
-                    >
+                    {isProfilePublic ? (
                       <Menu.Item
                         onClick={() => router.push(`/profile/${user?.id}?mode=public`)}
                         disabled={!isProfilePublic}
@@ -346,7 +342,20 @@ export default function AccountPage() {
                       >
                         View as Public
                       </Menu.Item>
-                    </Tooltip>
+                    ) : (
+                      <Tooltip
+                        label="Enable public profile first"
+                        position="right"
+                      >
+                        <Menu.Item
+                          onClick={() => router.push(`/profile/${user?.id}?mode=public`)}
+                          disabled={!isProfilePublic}
+                          leftSection={<Globe className="h-4 w-4" />}
+                        >
+                          View as Public
+                        </Menu.Item>
+                      </Tooltip>
+                    )}
                   </Menu.Dropdown>
                 </Menu>
               </div>
