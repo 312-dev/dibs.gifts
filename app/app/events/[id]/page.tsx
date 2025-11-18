@@ -60,8 +60,8 @@ export default function EventDetailPage() {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editIcon, setEditIcon] = useState('');
-  const [editStartDate, setEditStartDate] = useState('');
-  const [editEndDate, setEditEndDate] = useState('');
+  const [editStartDate, setEditStartDate] = useState<Date | undefined>();
+  const [editEndDate, setEditEndDate] = useState<Date | undefined>();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   // Check if current user is admin
@@ -107,13 +107,38 @@ export default function EventDetailPage() {
     }
   };
 
+  // Normalize date to avoid timezone issues
+  // Extract year/month/day using UTC methods and create new Date in local timezone
+  const normalizeDate = (date: Date | null | undefined): Date | undefined => {
+    if (!date) return undefined;
+    // Ensure we have a proper Date object
+    const dateObj = date instanceof Date ? date : new Date(date);
+    if (isNaN(dateObj.getTime())) return undefined;
+
+    // Use UTC methods to extract date components to avoid timezone shifts
+    const year = dateObj.getUTCFullYear();
+    const month = dateObj.getUTCMonth();
+    const day = dateObj.getUTCDate();
+    return new Date(year, month, day, 12, 0, 0, 0);
+  };
+
   const openEditDialog = () => {
     if (event) {
       setEditName(event.name);
       setEditDescription(event.description || '');
       setEditIcon(event.icon || '🎁');
-      setEditStartDate(new Date(event.startDate).toISOString().split('T')[0]);
-      setEditEndDate(event.endDate ? new Date(event.endDate).toISOString().split('T')[0] : '');
+      // For dates from database, parse as local date at noon to avoid timezone issues
+      const startDate = new Date(event.startDate);
+      startDate.setHours(12, 0, 0, 0);
+      setEditStartDate(startDate);
+
+      if (event.endDate) {
+        const endDate = new Date(event.endDate);
+        endDate.setHours(12, 0, 0, 0);
+        setEditEndDate(endDate);
+      } else {
+        setEditEndDate(undefined);
+      }
       setShowEditDialog(true);
     }
   };
@@ -413,15 +438,12 @@ export default function EventDetailPage() {
             <div>
               <Label htmlFor="editEventDate">Event Date</Label>
               <DateRangePicker
-                value={editStartDate ? new Date(editStartDate) : null}
-                rangeValue={[
-                  editStartDate ? new Date(editStartDate) : null,
-                  editEndDate ? new Date(editEndDate) : null
-                ]}
-                onChange={(date) => setEditStartDate(date ? date.toISOString().split('T')[0] : '')}
+                value={editStartDate || null}
+                rangeValue={[editStartDate || null, editEndDate || null]}
+                onChange={(date) => setEditStartDate(normalizeDate(date))}
                 onRangeChange={([start, end]) => {
-                  setEditStartDate(start ? start.toISOString().split('T')[0] : '');
-                  setEditEndDate(end ? end.toISOString().split('T')[0] : '');
+                  setEditStartDate(normalizeDate(start));
+                  setEditEndDate(normalizeDate(end));
                 }}
                 placeholder="Select event date"
                 rangePlaceholder="Select event date range"
