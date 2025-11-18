@@ -19,7 +19,6 @@ import {
   DateRangePicker,
   Modal,
   Group,
-  Text,
   Select,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
@@ -374,8 +373,9 @@ export default function EventDetailPage() {
         </div>
 
         {/* Edit Event Modal */}
-        <Modal opened={showEditDialog} onClose={() => setShowEditDialog(false)} title="Edit Event">
+        <Modal opened={showEditDialog} onClose={() => setShowEditDialog(false)} title="Edit Event" size="lg">
           <div className="space-y-4">
+            {/* Event Name */}
             <div>
               <Label htmlFor="editEventName">Event Name</Label>
               <Input
@@ -385,8 +385,10 @@ export default function EventDetailPage() {
                 placeholder="e.g., Christmas 2025"
               />
             </div>
+
+            {/* Description */}
             <div>
-              <Label htmlFor="editEventDescription">Description (Optional)</Label>
+              <Label htmlFor="editEventDescription">Description</Label>
               <Textarea
                 id="editEventDescription"
                 value={editDescription}
@@ -394,15 +396,25 @@ export default function EventDetailPage() {
                 placeholder="Add details about the event..."
                 rows={3}
               />
+              <p className="text-muted-foreground mt-2 text-sm">
+                Optional
+              </p>
             </div>
+
+            {/* Event Icon */}
             <div>
-              <Label>Event Icon (Optional)</Label>
+              <Label>Event Icon</Label>
               <EmojiPicker
                 value={editIcon}
                 onChange={setEditIcon}
                 placeholder="Choose an emoji icon"
               />
+              <p className="text-muted-foreground mt-2 text-sm">
+                Optional
+              </p>
             </div>
+
+            {/* Event Date */}
             <div>
               <Label htmlFor="editEventDate">Event Date</Label>
               <DateRangePicker
@@ -423,7 +435,9 @@ export default function EventDetailPage() {
               />
             </div>
           </div>
-          <Group justify="flex-end" mt="md">
+
+          {/* Action Buttons */}
+          <Group justify="flex-end" gap="md" mt="lg">
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>
               Cancel
             </Button>
