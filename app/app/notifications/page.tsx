@@ -7,7 +7,7 @@ import { Card, CardContent, Button, Badge, Skeleton } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
-import { notifications as mantineNotifications } from '@mantine/notifications';
+import { notifications } from '@/shared/lib/toast';
 import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen } from 'lucide-react';
 
 export default function NotificationsPage() {
@@ -18,7 +18,7 @@ export default function NotificationsPage() {
     },
   });
 
-  const { data: notifications, isLoading, refetch } = trpc.notification.list.useQuery();
+  const { data: notificationsList, isLoading, refetch } = trpc.notification.list.useQuery();
   const markAsRead = trpc.notification.markAsRead.useMutation();
   const markAllAsRead = trpc.notification.markAllAsRead.useMutation();
 
@@ -29,10 +29,10 @@ export default function NotificationsPage() {
       await markAsRead.mutateAsync({ id });
       refetch();
     } catch {
-      mantineNotifications.show({
+      notifications.show({
         title: 'Error',
         message: 'Failed to mark as read',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -41,16 +41,16 @@ export default function NotificationsPage() {
     try {
       await markAllAsRead.mutateAsync();
       refetch();
-      mantineNotifications.show({
+      notifications.show({
         title: 'Success',
         message: 'All notifications marked as read!',
-        color: 'green',
+        color: 'success',
       });
     } catch {
-      mantineNotifications.show({
+      notifications.show({
         title: 'Error',
         message: 'Failed to mark all as read',
-        color: 'red',
+        color: 'error',
       });
     }
   };
@@ -113,7 +113,7 @@ export default function NotificationsPage() {
           title="Notifications"
           description="Stay updated on your wishlists and groups"
           action={
-            notifications && notifications.some((n) => !n.isRead) ? (
+            notificationsList && notificationsList.some((n) => !n.isRead) ? (
               <Button onClick={handleMarkAllAsRead} variant="outline">
                 Mark All as Read
               </Button>
@@ -140,9 +140,9 @@ export default function NotificationsPage() {
               </Card>
             ))}
           </div>
-        ) : notifications && notifications.length > 0 ? (
+        ) : notificationsList && notificationsList.length > 0 ? (
           <div className="space-y-3">
-            {notifications.map((notification) => {
+            {notificationsList.map((notification) => {
               const notificationType = (notification as any).type || 'DEFAULT';
               const priority = (notification as any).priority || 'MEDIUM';
               return (
