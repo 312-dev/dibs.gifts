@@ -25,7 +25,6 @@ import {
   Menu,
   Tooltip,
 } from '@/shared/ui';
-import { DateInput } from '@mantine/dates';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { trpc } from '@/lib/trpc/client';
@@ -58,7 +57,7 @@ export default function AccountPage() {
   const regenerateAvatar = trpc.user.regenerateAvatar.useMutation();
 
   const [displayName, setDisplayName] = useState('');
-  const [birthDate, setBirthDate] = useState<Date | null>(null);
+  const [birthDate, setBirthDate] = useState<string>(''); // Changed to string for HTML5 date input
   const [profileColor, setProfileColor] = useState('#3b82f6');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [giftPreferences, setGiftPreferences] = useState('');
@@ -87,9 +86,9 @@ export default function AccountPage() {
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName || '');
-      // Convert birthDate string to Date object for DateInput
+      // Use birthDate string directly for HTML5 date input (YYYY-MM-DD format)
       if (user.birthDate) {
-        setBirthDate(new Date(user.birthDate));
+        setBirthDate(user.birthDate);
       }
       setProfileColor(user.profileColor || '#3b82f6');
       setBannerImageUrl(user.bannerImageUrl || '');
@@ -120,12 +119,8 @@ export default function AccountPage() {
 
   const saveProfile = useCallback(
     async (data: typeof profileData) => {
-      // Convert Date to ISO string for API
-      const apiData = {
-        ...data,
-        birthDate: data.birthDate ? data.birthDate.toISOString().split('T')[0] : '',
-      };
-      await updateProfile.mutateAsync(apiData);
+      // birthDate is already in YYYY-MM-DD format from HTML5 date input
+      await updateProfile.mutateAsync(data);
       await utils.user.me.invalidate();
     },
     [updateProfile, utils]
@@ -366,16 +361,12 @@ export default function AccountPage() {
 
               <div>
                 <Label htmlFor="birthDate">Birthday</Label>
-                <DateInput
+                <input
                   id="birthDate"
+                  type="date"
                   value={birthDate}
-                  onChange={(value) => setBirthDate(value as Date | null)}
-                  placeholder="Pick a date"
-                  valueFormat="MMMM D, YYYY"
-                  clearable
-                  classNames={{
-                    input: 'h-10 border-input bg-background',
-                  }}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="input h-10 w-full"
                 />
                 <p className="text-muted-foreground mt-2 text-xs">
                   Your birthday is used to create your Birthday wishlist and celebrate with groups
