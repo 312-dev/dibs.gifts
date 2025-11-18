@@ -31,3 +31,11 @@ The application's development server can be started from the `app/` directory.
 *   **URL:** The server typically runs on `http://localhost:3000`.
 
 You may need to ensure this server is running to validate your changes, especially for page-level work.
+
+## 4. Updating Rules
+
+Everytime MCP or rules are adjusted, they're adjusted in `.rulesync/rules/*`. Then the following command is run:
+
+```bash
+npx rulesync generate --targets copilot,cursor,claudecode --features "*"
+```

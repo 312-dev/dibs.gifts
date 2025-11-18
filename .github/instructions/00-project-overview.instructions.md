@@ -1,3 +1,6 @@
+---
+description: ''
+---
 # 00: Project Overview
 
 This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack.

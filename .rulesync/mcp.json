@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "browsermcp": {
+      "command": "npx",
+      "args": [
+        "@browsermcp/mcp@latest"
+      ]
+    },
+    "daisyui-blueprint": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "daisyui-blueprint@latest"
+      ],
+      "env": {
+        "LICENSE": "XNTHQ-MRT2X-INRUF-MJBWM-ZM0GK",
+        "EMAIL": "gray@grayada.ms"
+      }
+    }
+  }
+}

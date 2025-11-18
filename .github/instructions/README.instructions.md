@@ -1,3 +1,6 @@
+---
+description: ''
+---
 # LLM Collaboration Guidelines
 
 Welcome, AI assistant! This directory contains all the necessary instructions and guidelines for contributing to the Adams Family Wishlist project.
