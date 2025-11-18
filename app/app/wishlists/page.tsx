@@ -389,7 +389,11 @@ export default function WishlistsPage() {
               <Select
                 id="wishlistType"
                 value={newWishlistType}
-                onChange={(value) => setNewWishlistType(value as 'BIRTHDAY' | 'CUSTOM' | 'EVENT')}
+                onChange={(value) => {
+                  if (value && (value === 'BIRTHDAY' || value === 'CUSTOM' || value === 'EVENT')) {
+                    setNewWishlistType(value);
+                  }
+                }}
                 data={[
                   { value: 'CUSTOM', label: 'Custom' },
                   { value: 'BIRTHDAY', label: 'Birthday' },

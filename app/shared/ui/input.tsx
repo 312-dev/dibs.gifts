@@ -22,19 +22,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         ref={ref}
         unstyled
         classNames={{
-          wrapper: cn('relative'),
+          wrapper: cn('w-full', className),
           input: cn(
             'flex w-full rounded-md border border-input bg-background py-2',
             props.leftSection ? 'pl-10' : 'pl-3',
             props.rightSection ? 'pr-10' : 'pr-3',
-            'text-base ring-offset-background',
+            'text-base ring-offset-background font-sans',
             'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
             'placeholder:text-muted-foreground',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'md:text-sm',
-            sizeClasses[size],
-            className
+            sizeClasses[size]
           ),
           section: cn(
             'text-muted-foreground',
