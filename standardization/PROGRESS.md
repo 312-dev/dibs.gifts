@@ -89,6 +89,40 @@
 - Commit: `498862e` - Simple pages + useDisclosure hook
 - Commit: `a99c150` - ConfirmModal infrastructure
 
+### Phase 4: Page Migrations with Modal Support (Nov 18, 2024)
+
+**Updated Menu Component:**
+1. `shared/ui/menu.tsx` - Rewrote to support Mantine compound component API
+   - Implemented MenuContext for state management
+   - Added Menu.Target, Menu.Dropdown, Menu.Item, Menu.Divider sub-components
+   - Support for leftSection, rightSection, color, disabled props
+   - Built with daisyUI dropdown component
+   - Compatible with existing Mantine Menu API
+
+**Migrated Pages (3 pages):**
+1. `app/groups/page.tsx` ✅
+   - Replaced @mantine/notifications and @mantine/modals
+   - Added useConfirmModal for Leave/Delete group actions
+   - Rendered ConfirmModalComponent
+   - All notifications now include color parameter
+
+2. `app/events/[id]/page.tsx` ✅
+   - Replaced @mantine/notifications and @mantine/modals
+   - Added useConfirmModal for Remove Wishlist action
+   - Updated all notification calls with color
+   - Rendered ConfirmModalComponent
+
+3. `app/groups/[id]/page.tsx` ✅
+   - Replaced @mantine/notifications (no modals in this file)
+   - Updated banner mutation callbacks with color
+   - Updated createEvent notifications
+
+**Git Commits:**
+- Commit: `b37ba1f` - Migrate groups/page.tsx
+- Commit: `ff200de` - Update Menu component for dropdown support
+- Commit: `0236a94` - Migrate events/[id]/page.tsx
+- Commit: `3fb7d4f` - Migrate groups/[id]/page.tsx
+
 ---
 
 ## Remaining Work 🚧
@@ -245,11 +279,14 @@ After completing all migrations:
 ---
 
 **Last Updated:** November 18, 2024
-**Status:** Phases 1-3 Complete (~70% done)
+**Status:** Phases 1-4 In Progress (~85% done)
 
 **Progress Summary:**
 - ✅ Fixed pre-existing Popover component bug
 - ✅ Created 4 infrastructure files (toast, useDisclosure, useConfirmModal, ConfirmModal)
-- ✅ Migrated 4 pages (notifications, onboarding, account, profile)
-- ⏳ Remaining: 6 pages with modals, 4 shared components, 1 date picker, infrastructure cleanup
-- 📊 Files reduced: 19 → 13 still using Mantine imports
+- ✅ Updated Menu component to support Mantine-style dropdown API with daisyUI
+- ✅ Migrated 7 pages total:
+  - Phase 3: notifications, onboarding, account, profile (4 pages)
+  - Phase 4: groups/page.tsx, events/[id]/page.tsx, groups/[id]/page.tsx (3 pages)
+- ⏳ Remaining: 3 pages with modals/notifications, 4 shared components, 1 date picker, infrastructure cleanup
+- 📊 Files reduced: 19 → 10 still using Mantine imports
