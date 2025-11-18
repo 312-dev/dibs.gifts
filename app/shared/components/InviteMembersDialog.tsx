@@ -1,7 +1,6 @@
 'use client';
 
-import { Modal, Stack, Text, Divider, Switch } from '@mantine/core';
-import { Button, Label, Badge, Input } from '@/shared/ui';
+import { Modal, Stack, Text, Divider, Switch, Button, Label, Badge, Input } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@mantine/notifications';
 import { RefreshCw, Loader2, Copy, Link } from 'lucide-react';

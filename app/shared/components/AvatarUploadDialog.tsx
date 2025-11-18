@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useRef } from 'react';
 import Cropper, { Area } from 'react-easy-crop';
-import { Modal, Button, Slider, Stack, Group, Text } from '@mantine/core';
+import { Modal, Button, Slider, Stack, Group, Text } from '@/shared/ui';
 import { Upload, ZoomIn, ZoomOut } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
 

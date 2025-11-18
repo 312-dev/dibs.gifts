@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
 import { trpc } from '@/lib/trpc/client';
-import { Progress } from '@mantine/core';
+import { Progress } from '@/shared/ui';
 import { WelcomeStep } from './components/WelcomeStep';
 import { ProfileSetupStep } from './components/ProfileSetupStep';
 import { ShippingAddressStep } from './components/ShippingAddressStep';

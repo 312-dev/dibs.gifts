@@ -19,6 +19,14 @@ export { Menu, MenuTarget, MenuDropdown, MenuItem, MenuLabel, MenuDivider } from
 export { Tooltip, type TooltipProps } from './tooltip';
 export { Tabs, TabsList, TabsTab, TabsPanel } from './tabs';
 export { Radio, RadioGroup, type RadioProps } from './radio';
+export { Popover, type PopoverProps, type PopoverTargetProps, type PopoverDropdownProps } from './popover';
+export { ActionIcon, type ActionIconProps } from './action-icon';
+export { Slider, type SliderProps } from './slider';
+export { Progress, type ProgressProps } from './progress';
+export { Switch, type SwitchProps } from './switch';
+export { FileButton, type FileButtonProps } from './file-button';
+export { Loader, type LoaderProps } from './loader';
+export { Image, type ImageProps } from './image';
 
 // Modal (replaces Dialog and AlertDialog)
 export {

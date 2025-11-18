@@ -1,7 +1,7 @@
 'use client';
 
 import { Gift, Users, User } from 'lucide-react';
-import { ActionIcon } from '@mantine/core';
+import { ActionIcon } from '@/shared/ui';
 
 export function WishlistIcon() {
   return (

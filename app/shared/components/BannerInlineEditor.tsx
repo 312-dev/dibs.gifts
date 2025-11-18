@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { Button, Slider, Stack, Text } from '@mantine/core';
+import { Button, Slider, Stack, Text } from '@/shared/ui';
 import { Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -239,7 +239,7 @@ export function BannerInlineEditor({
         {/* Action buttons */}
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2 border-t border-border">
           <Button
-            variant="subtle"
+            variant="outline"
             onClick={onCancel}
             disabled={isSaving}
             leftSection={<X className="h-4 w-4" />}

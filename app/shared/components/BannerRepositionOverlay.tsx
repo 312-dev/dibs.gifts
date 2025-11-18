@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from 'react';
-import { Modal, Button, Stack, Text, Slider } from '@mantine/core';
+import { Modal, Button, Stack, Text, Slider } from '@/shared/ui';
 import Cropper, { Area } from 'react-easy-crop';
 
 interface BannerRepositionOverlayProps {
@@ -119,7 +119,7 @@ export function BannerRepositionOverlay({
 
         <div className="flex justify-end gap-2">
           <Button
-            variant="subtle"
+            variant="outline"
             onClick={onCancel}
             disabled={isSaving}
           >

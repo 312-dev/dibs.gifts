@@ -25,7 +25,6 @@ import {
   Radio,
   Checkbox,
 } from '@/shared/ui';
-import { Anchor } from '@mantine/core';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';

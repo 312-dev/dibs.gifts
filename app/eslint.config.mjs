@@ -32,6 +32,35 @@ const eslintConfig = defineConfig([
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'prefer-const': 'warn',
       'no-var': 'error',
+
+      // UI component imports - enforce using @/shared/ui wrappers
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@mantine/core',
+              message:
+                'Import Mantine components via "@/shared/ui" wrappers. Exception: Grid, Center, Flex for inline layouts.',
+              allowTypeImports: true,
+            },
+          ],
+          patterns: [
+            {
+              group: ['@mantine/core/*'],
+              message: 'Import Mantine components via "@/shared/ui" wrappers.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Allow @mantine/core in shared/ui wrapper files and DatePicker usage
+  {
+    files: ['shared/ui/**/*.{ts,tsx}', '**/date-range-picker.tsx', '**/BannerSelector.tsx'],
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
 

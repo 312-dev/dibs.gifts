@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ActionIcon, Tooltip, Menu, Button } from '@mantine/core';
+import { ActionIcon, Tooltip, Menu, Button } from '@/shared/ui';
 import { Edit3, ImagePlus, Move, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -93,8 +93,8 @@ export const BannerDisplay = React.memo(function BannerDisplay({
             >
               <Menu.Target>
                 <Button
-                  variant="filled"
-                  size="md"
+                  variant="default"
+                  size="default"
                   leftSection={<Edit3 className="h-4 w-4" />}
                   className="shadow-lg pointer-events-auto"
                 >
@@ -141,8 +141,8 @@ export const BannerDisplay = React.memo(function BannerDisplay({
             </Menu>
           ) : (
             <Button
-              variant="filled"
-              size="md"
+              variant="default"
+              size="default"
               leftSection={<Edit3 className="h-4 w-4" />}
               className="shadow-lg pointer-events-auto"
               onClick={onEditClick}

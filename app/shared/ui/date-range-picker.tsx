@@ -1,7 +1,8 @@
 "use client";
 
 import { DatePicker } from '@mantine/dates';
-import { Popover, TextInput, ActionIcon } from '@mantine/core';
+import { Popover, ActionIcon } from '@/shared/ui';
+import { TextInput } from '@mantine/core';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
