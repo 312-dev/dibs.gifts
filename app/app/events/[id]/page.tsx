@@ -18,7 +18,6 @@ import {
   Skeleton,
   DateRangePicker,
   Modal,
-  Select,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -505,27 +504,25 @@ export default function EventDetailPage() {
                 Select a group member to create a wishlist for this event
               </p>
               <div className="flex gap-2">
-                <Select
-                  placeholder="Select a member"
-                  value={selectedUserId}
-                  onChange={setSelectedUserId}
-                  data={
-                    event && 'members' in event && event.members
-                      ? event.members
-                          .filter((member: any) => {
-                            // Filter out members who already have wishlists
-                            return !wishlists?.some((w: any) => w.owner.id === member.id);
-                          })
-                          .map((member: any) => ({
-                            value: member.id,
-                            label: member.perGroupDisplayName || member.displayName,
-                          }))
-                      : []
-                  }
-                  className="flex-1"
-                  searchable
-                  clearable
-                />
+                <select
+                  className="select flex-1"
+                  value={selectedUserId || ''}
+                  onChange={(e) => setSelectedUserId(e.target.value || null)}
+                >
+                  <option value="">Select a member</option>
+                  {event && 'members' in event && event.members
+                    ? event.members
+                        .filter((member: any) => {
+                          // Filter out members who already have wishlists
+                          return !wishlists?.some((w: any) => w.owner.id === member.id);
+                        })
+                        .map((member: any) => (
+                          <option key={member.id} value={member.id}>
+                            {member.perGroupDisplayName || member.displayName}
+                          </option>
+                        ))
+                    : null}
+                </select>
                 <Button
                   onClick={handleAddUserWishlist}
                   disabled={!selectedUserId || addUserWishlist.isPending}
