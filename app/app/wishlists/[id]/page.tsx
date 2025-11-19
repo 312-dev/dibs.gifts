@@ -21,6 +21,7 @@ import {
   Text,
   Select,
   Menu,
+  Avatar,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -825,16 +826,25 @@ export default function WishlistDetailPage() {
       <div className="mx-auto max-w-4xl">
         {/* Wishlist Header */}
         <div className="mb-8">
-          <div className="mb-4 flex items-start justify-between">
-            <div>
-              <h1 className="mb-2 text-4xl font-bold">
-                {wishlist.event
-                  ? `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}'s List`
-                  : wishlist.name}
-              </h1>
-              <p className="text-muted-foreground">
-                {wishlist.event ? `Event: ${wishlist.event.name}` : 'Personal wishlist'}
-              </p>
+          <div className="mb-4 flex items-start justify-between gap-6">
+            <div className="flex items-start gap-4">
+              <Avatar
+                src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.avatarUrl}
+                alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
+                fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
+                size="xl"
+                className="flex-shrink-0"
+              />
+              <div>
+                <h1 className="mb-2 text-4xl font-bold">
+                  {wishlist.event
+                    ? `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}'s List`
+                    : wishlist.name}
+                </h1>
+                <p className="text-muted-foreground">
+                  {wishlist.event ? `Event: ${wishlist.event.name}` : 'Personal wishlist'}
+                </p>
+              </div>
             </div>
             {isOwnWishlist && (
               <div className="flex gap-2">

@@ -313,7 +313,8 @@ export default function WishlistsPage() {
                               src={avatarSrc}
                               alt={avatarAlt}
                               fallback={avatarFallback}
-                              className="h-10 w-10 flex-shrink-0"
+                              size="default"
+                              className="flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
                               <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
@@ -330,7 +331,8 @@ export default function WishlistsPage() {
                               src={avatarSrc}
                               alt={avatarAlt}
                               fallback={avatarFallback}
-                              className="h-10 w-10 flex-shrink-0"
+                              size="default"
+                              className="flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
                               <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">

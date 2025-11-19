@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface TickerNumberProps {
   value: number;
@@ -10,12 +10,17 @@ interface TickerNumberProps {
 export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
   const prevValueRef = useRef(value);
   const [animatingIndices, setAnimatingIndices] = useState<Set<number>>(new Set());
+  const formatDigits = useCallback(
+    (input: number) => input.toString().padStart(maxDigits, '0'),
+    [maxDigits]
+  );
+  const [previousDigits, setPreviousDigits] = useState(() => formatDigits(value).split(''));
 
   useEffect(() => {
     const prevValue = prevValueRef.current;
     if (value !== prevValue) {
-      const prevDigits = prevValue.toString().padStart(maxDigits, '0');
-      const currentDigits = value.toString().padStart(maxDigits, '0');
+      const prevDigits = formatDigits(prevValue);
+      const currentDigits = formatDigits(value);
 
       const indices = new Set<number>();
       for (let i = 0; i < maxDigits; i++) {
@@ -25,6 +30,7 @@ export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
       }
 
       setAnimatingIndices(indices);
+      setPreviousDigits(prevDigits.split(''));
       prevValueRef.current = value;
 
       const timer = setTimeout(() => {
@@ -33,16 +39,19 @@ export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
 
       return () => clearTimeout(timer);
     }
-  }, [value, maxDigits]);
+  }, [value, maxDigits, formatDigits]);
 
-  const currentDigits = value.toString().padStart(maxDigits, '0').split('');
-  const prevDigits = prevValueRef.current.toString().padStart(maxDigits, '0').split('');
+  useEffect(() => {
+    setPreviousDigits(formatDigits(prevValueRef.current).split(''));
+  }, [formatDigits]);
+
+  const currentDigits = formatDigits(value).split('');
 
   return (
     <>
       <span className="inline-flex overflow-visible">
         {currentDigits.map((digit, index) => {
-          const prevDigit = prevDigits[index];
+          const prevDigit = previousDigits[index];
           const isAnimating = animatingIndices.has(index);
 
           return (

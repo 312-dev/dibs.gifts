@@ -6,7 +6,6 @@ Before adding a new task, please also review `/VIOLATIONS.md` for any outstandin
 
 ## High Priority
 - [ ] Complete the creation of the LLM instruction documents.
-- [ ] Remove remaining Mantine usage so the UI relies solely on Tailwind + daisyUI.
 
 ## Medium Priority
 - [ ] ...

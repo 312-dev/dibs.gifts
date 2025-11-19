@@ -90,7 +90,7 @@ export const Popover: PopoverComponent = ({
   );
 };
 
-Popover.Target = ({ children }) => {
+const PopoverTargetComponent: React.FC<PopoverTargetProps> = ({ children }) => {
   const { opened, setOpened } = React.useContext(PopoverContext);
 
   const handleClick = React.useCallback(() => {
@@ -102,7 +102,7 @@ Popover.Target = ({ children }) => {
   });
 };
 
-Popover.Dropdown = ({ children, className }) => {
+const PopoverDropdownComponent: React.FC<PopoverDropdownProps> = ({ children, className }) => {
   return (
     <div
       tabIndex={0}
@@ -116,4 +116,5 @@ Popover.Dropdown = ({ children, className }) => {
   );
 };
 
-export type { PopoverProps, PopoverTargetProps, PopoverDropdownProps };
+Popover.Target = PopoverTargetComponent;
+Popover.Dropdown = PopoverDropdownComponent;

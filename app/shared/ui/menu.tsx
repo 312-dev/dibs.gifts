@@ -74,6 +74,7 @@ interface MenuItemProps extends React.HTMLAttributes<HTMLLIElement> {
   rightSection?: React.ReactNode;
   color?: string;
   disabled?: boolean;
+  onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
 function MenuItem({
@@ -88,9 +89,9 @@ function MenuItem({
 }: MenuItemProps) {
   const context = React.useContext(MenuContext);
 
-  const handleClick = (e: React.MouseEvent<HTMLLIElement>) => {
+  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (disabled) return;
-    onClick?.(e);
+    onClick?.(event);
     context?.close();
   };
 
@@ -100,7 +101,7 @@ function MenuItem({
   return (
     <li className={className} {...props}>
       <a
-        onClick={handleClick as any}
+        onClick={handleClick}
         className={cn(
           'flex items-center gap-2',
           colorClasses,
