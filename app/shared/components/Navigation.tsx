@@ -33,7 +33,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     <nav className="bg-base-200 sticky top-0 z-40 border-b shadow-sm">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-6 md:gap-12">
             {/* Mobile Menu */}
             <div className="md:hidden">
               <Menu position="bottom-start" shadow="lg" withinPortal>
@@ -68,7 +68,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             {/* Logo */}
             <Link
               href="/dashboard"
-              className="transition-colors hover:opacity-80"
+              className="transition-colors hover:opacity-80 shrink-0"
             >
               <span className="text-2xl font-black">
                 <span className="text-primary">dib</span>
