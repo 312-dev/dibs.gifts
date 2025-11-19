@@ -7,7 +7,9 @@ import { signOut } from 'next-auth/react';
 import { Button, ActionIcon, Popover, Menu } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { Bell, LogOut, User, Menu as MenuIcon } from 'lucide-react';
+import { DashboardIcon, WishlistIcon, GroupIcon, ProfileIcon } from './CardIcons';
 import { trpc } from '@/lib/trpc/client';
+import { LogoWithCursor } from './LogoWithCursor';
 
 interface NavigationProps {
   user: {
@@ -23,16 +25,16 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/wishlists', label: 'Wishlists' },
-    { href: '/groups', label: 'Groups' },
-    { href: '/account', label: 'Profile' },
+    { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
+    { href: '/wishlists', label: 'Wishlists', icon: WishlistIcon },
+    { href: '/groups', label: 'Groups', icon: GroupIcon },
+    { href: '/account', label: 'Profile', icon: ProfileIcon },
   ];
 
   return (
     <nav className="bg-base-200 sticky top-0 z-40 border-b shadow-sm">
       <div className="container mx-auto px-4">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-20 items-center justify-between">
           <div className="flex items-center gap-6 md:gap-12">
             {/* Mobile Menu */}
             <div className="md:hidden">
@@ -50,63 +52,64 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 <Menu.Dropdown>
                   {navItems
                     .filter((item) => item.label !== 'Profile')
-                    .map((item) => (
-                      <Menu.Item
-                        key={item.href}
-                        onClick={() => router.push(item.href)}
-                        className={cn(
-                          pathname === item.href ? 'bg-primary/10 text-primary' : '',
-                        )}
-                      >
-                        {item.label}
-                      </Menu.Item>
-                    ))}
+                    .map((item) => {
+                      const IconComponent = item.icon;
+                      return (
+                        <Menu.Item
+                          key={item.href}
+                          onClick={() => router.push(item.href)}
+                          className={cn(
+                            pathname === item.href ? 'bg-primary/10 text-primary' : '',
+                          )}
+                        >
+                          <div className="flex items-center gap-3">
+                            <IconComponent className="h-4 w-4" />
+                            <span>{item.label}</span>
+                          </div>
+                        </Menu.Item>
+                      );
+                    })}
                 </Menu.Dropdown>
               </Menu>
             </div>
 
             {/* Logo */}
-            <Link
-              href="/dashboard"
-              className="transition-colors hover:opacity-80 shrink-0"
-            >
-              <span className="text-2xl font-black">
-                <span className="text-primary">dib</span>
-                <span className="text-foreground">.</span>
-                <span className="text-accent">gifts</span>
-              </span>
-            </Link>
+            <LogoWithCursor />
 
             {/* Desktop Navigation */}
             <div className="hidden gap-8 md:flex">
-              {navItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'text-sm font-bold transition-colors relative group font-sans',
-                    pathname === item.href
-                      ? 'text-primary'
-                      : 'dark:text-white/70 dark:hover:text-white'
-                  )}
-                  style={{
-                    color: pathname === item.href ? undefined : 'var(--card-foreground)',
-                  }}
-                >
-                  {item.label}
-                  <span
+              {navItems.map((item) => {
+                const IconComponent = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
                     className={cn(
-                      'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
+                      'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
                       pathname === item.href
-                        ? 'w-full'
-                        : 'w-0 group-hover:w-full'
+                        ? 'text-primary'
+                        : 'dark:text-white/70 dark:hover:text-white'
                     )}
                     style={{
-                      animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
+                      color: pathname === item.href ? undefined : 'var(--card-foreground)',
                     }}
-                  />
-                </Link>
-              ))}
+                  >
+                    <IconComponent className="h-4 w-4" />
+                    {item.label}
+                    <span
+                      className={cn(
+                        'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
+                        pathname === item.href
+                          ? 'w-full'
+                          : 'w-0 group-hover:w-full'
+                      )}
+                      style={{
+                        animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
+                      }}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

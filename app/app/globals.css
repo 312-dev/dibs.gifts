@@ -130,6 +130,10 @@ p {
 }
 
 @layer utilities {
+  .animate-cursor-click {
+    animation: cursor-click 0.6s ease-in-out infinite;
+  }
+
   .text-xs {
     font-size: var(--text-size-helper);
     line-height: 1.45;
@@ -181,6 +185,16 @@ p {
   }
 }
 
+/* 8-bit cursor click animation */
+@keyframes cursor-click {
+  0%, 100% {
+    transform: translateY(-0.75rem) translateX(-0.25rem) scale(1);
+  }
+  50% {
+    transform: translateY(0.25rem) translateX(-0.25rem) scale(0.95);
+  }
+}
+
 /* Subtle animations for soft playful feel */
 @keyframes slide-up {
   from {
@@ -203,7 +217,8 @@ p {
 }
 
 @keyframes card-float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0) translateX(0);
   }
   25% {
