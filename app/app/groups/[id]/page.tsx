@@ -22,7 +22,6 @@ import {
   Skeleton,
   Avatar,
   Badge,
-  DateRangePicker,
   Tabs,
   Radio,
   Checkbox,
@@ -874,20 +873,34 @@ export default function GroupDetailPage() {
                 />
               </div>
               <div>
-                <Label>Event Date</Label>
-                <DateRangePicker
-                  value={newEventStartDate || null}
-                  rangeValue={[newEventStartDate || null, newEventEndDate || null]}
-                  onChange={(date) => setNewEventStartDate(date || undefined)}
-                  onRangeChange={([start, end]) => {
-                    setNewEventStartDate(start || undefined);
-                    setNewEventEndDate(end || undefined);
+                <Label htmlFor="eventStartDate">Start Date</Label>
+                <Input
+                  type="date"
+                  id="eventStartDate"
+                  value={newEventStartDate ? newEventStartDate.toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
+                    setNewEventStartDate(date);
                   }}
-                  placeholder="Select event date"
-                  rangePlaceholder="Select event date range"
-                  rangeLabel="Multi-day event"
-                  defaultRangeMode={false}
+                  className="w-full"
                 />
+              </div>
+              <div>
+                <Label htmlFor="eventEndDate">End Date (Optional)</Label>
+                <Input
+                  type="date"
+                  id="eventEndDate"
+                  value={newEventEndDate ? newEventEndDate.toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
+                    setNewEventEndDate(date);
+                  }}
+                  min={newEventStartDate ? newEventStartDate.toISOString().split('T')[0] : undefined}
+                  className="w-full"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Leave blank for single-day events
+                </p>
               </div>
 
               <div className="space-y-3 pt-2">

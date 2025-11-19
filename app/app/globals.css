@@ -29,6 +29,27 @@
     border-color: oklch(var(--p));
     box-shadow: 0 0 0 2px oklch(var(--p) / 0.1);
   }
+
+  /* React Day Picker Custom Styling */
+  .rdp-custom .rdp-nav button svg {
+    color: oklch(var(--bc));
+    opacity: 0.6;
+  }
+
+  .rdp-custom .rdp-nav button:hover svg {
+    opacity: 1;
+  }
+
+  .rdp-custom .rdp-month_grid {
+    max-width: fit-content;
+  }
+
+  .rdp-custom .rdp-weekdays,
+  .rdp-custom .rdp-week {
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+  }
 }
 
 /* CSS custom properties for fonts */

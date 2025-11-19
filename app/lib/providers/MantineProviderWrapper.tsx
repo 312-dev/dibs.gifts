@@ -3,7 +3,6 @@
 import { MantineProvider, CSSVariablesResolver } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
-import { DatesProvider } from '@mantine/dates';
 import { useTheme } from '@/lib/utils/theme';
 import { useEffect, useState } from 'react';
 import { theme } from '../theme/theme';
@@ -60,10 +59,8 @@ export function MantineProviderWrapper({ children }: { children: React.ReactNode
       cssVariablesResolver={resolver}
     >
       <ModalsProvider>
-        <DatesProvider settings={{ locale: 'en' }}>
-          <Notifications position="top-right" />
-          {children}
-        </DatesProvider>
+        <Notifications position="top-right" />
+        {children}
       </ModalsProvider>
     </MantineProvider>
   );

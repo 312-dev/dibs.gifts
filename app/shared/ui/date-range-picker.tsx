@@ -2,9 +2,7 @@
 
 import { DayPicker, DateRange } from 'react-day-picker';
 import 'react-day-picker/style.css';
-import { Popover, ActionIcon, Input } from '@/shared/ui';
-import { Checkbox } from '@/shared/ui/checkbox';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Calendar, X } from 'lucide-react';
 import { format } from 'date-fns';
@@ -34,6 +32,8 @@ export interface DateRangePickerProps {
   defaultRangeMode?: boolean;
   /** Value format for display */
   valueFormat?: string;
+  /** Whether to show the range mode toggle */
+  enableRangeMode?: boolean;
 }
 
 export function DateRangePicker({
@@ -49,11 +49,36 @@ export function DateRangePicker({
   rangeLabel = "Select date range",
   defaultRangeMode = false,
   valueFormat = "MMM d, yyyy",
+  enableRangeMode = true,
 }: DateRangePickerProps) {
-  const [isRangeMode, setIsRangeMode] = useState(defaultRangeMode);
+  const [isRangeMode, setIsRangeMode] = useState(defaultRangeMode && enableRangeMode);
   const [opened, setOpened] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(event.target as Node)
+      ) {
+        setOpened(false);
+      }
+    }
+
+    if (opened) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [opened]);
 
   const handleRangeModeChange = (checked: boolean) => {
+    if (!enableRangeMode) return;
     setIsRangeMode(checked);
     // Clear values when switching modes
     if (checked) {
@@ -71,6 +96,8 @@ export function DateRangePicker({
     } else {
       // Handle single date selection
       onChange?.(selected as Date || null);
+      // Close dropdown after single date selection
+      setOpened(false);
     }
   };
 
@@ -122,88 +149,101 @@ export function DateRangePicker({
     }
   };
 
+  // Get the default month to display (current selection or today)
+  const getDefaultMonth = () => {
+    if (isRangeMode) {
+      const [start] = rangeValue || [null, null];
+      return start || value || new Date();
+    } else {
+      return value || new Date();
+    }
+  };
+
   return (
-    <Popover
-      opened={opened}
-      onChange={setOpened}
-      position="bottom-start"
-      shadow="md"
-      withinPortal
-      zIndex={300}
-    >
-      <Popover.Target>
-        <div className={cn("relative w-full", className)}>
-          <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
+    <div className={cn("relative w-full", className)}>
+      {/* Input trigger */}
+      <div ref={triggerRef} className="relative">
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
+          <Calendar className="h-4 w-4 opacity-60" />
+        </div>
+        <input
+          type="text"
+          readOnly
+          placeholder={isRangeMode ? rangePlaceholder : placeholder}
+          value={getDisplayValue()}
+          onClick={() => !disabled && setOpened(!opened)}
+          disabled={disabled}
+          className={cn(
+            "input input-bordered w-full h-10 cursor-pointer pl-10 pr-10",
+            disabled && "input-disabled cursor-not-allowed"
+          )}
+        />
+        {clearable && hasValue && !disabled && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleClear();
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-10 opacity-60 hover:opacity-100 transition-opacity"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Dropdown */}
+      {opened && (
+        <div
+          ref={dropdownRef}
+          className="absolute top-full left-0 mt-2 z-1000 bg-base-100 border border-base-300 rounded-lg shadow-lg"
+        >
+          {enableRangeMode && (
+            <div className="p-4 border-b border-base-200">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isRangeMode}
+                  onChange={(e) => handleRangeModeChange(e.target.checked)}
+                  className="checkbox checkbox-sm"
+                />
+                <span className="text-sm">{rangeLabel}</span>
+              </label>
             </div>
-            <Input
-              readOnly
-              placeholder={isRangeMode ? rangePlaceholder : placeholder}
-              value={getDisplayValue()}
-              onClick={() => !disabled && setOpened(true)}
-              disabled={disabled}
-              className="h-10 cursor-pointer pl-10 pr-10"
+          )}
+          <div className="p-3">
+            <DayPicker
+              mode={isRangeMode ? 'range' : 'single'}
+              selected={getPickerValue()}
+              onSelect={handleDatePickerChange}
+              defaultMonth={getDefaultMonth()}
+              showOutsideDays={true}
+              classNames={{
+                root: 'rdp-custom',
+                months: 'flex flex-col sm:flex-row gap-4',
+                month: 'space-y-3 w-fit',
+                month_caption: 'flex justify-center pt-1 relative items-center mb-3 px-10',
+                caption_label: 'text-sm font-medium',
+                nav: 'space-x-1 flex items-center',
+                button_previous: 'absolute left-0 h-7 w-7 bg-transparent p-0 text-base-content opacity-60 hover:opacity-100 inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
+                button_next: 'absolute right-0 h-7 w-7 bg-transparent p-0 text-base-content opacity-60 hover:opacity-100 inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
+                month_grid: 'w-full border-collapse space-y-1',
+                weekdays: 'flex justify-between',
+                weekday: 'opacity-60 rounded-md w-8 font-normal text-[0.8rem] text-center',
+                week: 'flex w-full justify-between mt-1',
+                day: 'h-8 w-8 text-center text-sm p-0 relative hover:bg-base-200 rounded-md inline-flex items-center justify-center font-normal cursor-pointer',
+                day_button: 'h-8 w-8 p-0 font-normal',
+                selected: 'bg-primary text-primary-content hover:bg-primary hover:text-primary-content focus:bg-primary focus:text-primary-content',
+                today: 'bg-base-200',
+                outside: 'opacity-50',
+                disabled: 'opacity-30 cursor-not-allowed',
+                range_middle: 'bg-base-200',
+                hidden: 'invisible',
+              }}
             />
-            {clearable && hasValue && !disabled && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 z-10">
-                <ActionIcon
-                  unstyled
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleClear();
-                  }}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </ActionIcon>
-              </div>
-            )}
           </div>
         </div>
-      </Popover.Target>
-      <Popover.Dropdown className="bg-background border-input p-0 shadow-lg rounded-lg">
-        <div className="space-y-3 p-4 border-b border-border">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <Checkbox
-              checked={isRangeMode}
-              onCheckedChange={handleRangeModeChange}
-            />
-            <span className="text-sm">{rangeLabel}</span>
-          </label>
-        </div>
-        <div className="p-4">
-          <DayPicker
-            mode={isRangeMode ? 'range' : 'single'}
-            selected={getPickerValue()}
-            onSelect={handleDatePickerChange}
-            className="rdp-custom"
-            classNames={{
-              root: 'text-foreground',
-              months: 'flex flex-col sm:flex-row gap-4',
-              month: 'space-y-4',
-              caption: 'flex justify-center pt-1 relative items-center',
-              caption_label: 'text-sm font-medium',
-              nav: 'space-x-1 flex items-center',
-              nav_button: 'h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 inline-flex items-center justify-center rounded-md hover:bg-muted',
-              nav_button_previous: 'absolute left-1',
-              nav_button_next: 'absolute right-1',
-              table: 'w-full border-collapse space-y-1',
-              head_row: 'flex',
-              head_cell: 'text-muted-foreground rounded-md w-9 font-normal text-[0.8rem]',
-              row: 'flex w-full mt-2',
-              cell: 'text-center text-sm p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20',
-              day: 'h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-muted rounded-md inline-flex items-center justify-center',
-              day_selected: 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground',
-              day_today: 'bg-accent text-accent-foreground',
-              day_outside: 'text-muted-foreground opacity-50',
-              day_disabled: 'text-muted-foreground opacity-50',
-              day_range_middle: 'aria-selected:bg-accent aria-selected:text-accent-foreground',
-              day_hidden: 'invisible',
-            }}
-          />
-        </div>
-      </Popover.Dropdown>
-    </Popover>
+      )}
+    </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   Modal,
   Menu,
   Tooltip,
+  DatePicker,
 } from '@/shared/ui';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
@@ -53,7 +54,7 @@ export default function AccountPage() {
   const regenerateAvatar = trpc.user.regenerateAvatar.useMutation();
 
   const [displayName, setDisplayName] = useState('');
-  const [birthDate, setBirthDate] = useState<string>(''); // Changed to string for HTML5 date input
+  const [birthDate, setBirthDate] = useState<Date | undefined>(undefined);
   const [profileColor, setProfileColor] = useState('#3b82f6');
   const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [giftPreferences, setGiftPreferences] = useState('');
@@ -82,12 +83,12 @@ export default function AccountPage() {
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName || '');
-      // Convert birthDate to YYYY-MM-DD format for HTML5 date input
+      // Convert birthDate to Date object
       if (user.birthDate) {
         const date = typeof user.birthDate === 'string'
           ? new Date(user.birthDate)
           : user.birthDate;
-        setBirthDate(date.toISOString().split('T')[0]);
+        setBirthDate(date);
       }
       setProfileColor(user.profileColor || '#3b82f6');
       setBannerImageUrl(user.bannerImageUrl || '');
@@ -118,8 +119,10 @@ export default function AccountPage() {
 
   const saveProfile = useCallback(
     async (data: typeof profileData) => {
-      // birthDate is already in YYYY-MM-DD format from HTML5 date input
-      await updateProfile.mutateAsync(data);
+      await updateProfile.mutateAsync({
+        ...data,
+        birthDate: data.birthDate ? new Date(data.birthDate) : undefined,
+      });
       await utils.user.me.invalidate();
     },
     [updateProfile, utils]
@@ -369,12 +372,10 @@ export default function AccountPage() {
 
               <div>
                 <Label htmlFor="birthDate">Birthday</Label>
-                <input
-                  id="birthDate"
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="input h-10 w-full"
+                <DatePicker
+                  value={birthDate || null}
+                  onChange={(date) => setBirthDate(date || undefined)}
+                  placeholder="Pick your birthday"
                 />
                 <p className="text-muted-foreground mt-2 text-xs">
                   Your birthday is used to create your Birthday wishlist and celebrate with groups

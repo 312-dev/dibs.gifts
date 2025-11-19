@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
+import { DatePicker } from '@/shared/ui/date-picker';
 
 // Generate a pleasant random primary color
 function generateRandomPrimaryColor(): string {
@@ -35,7 +36,9 @@ interface ProfileSetupStepProps {
 
 export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSetupStepProps) {
   const [displayName, setDisplayName] = useState(initialData.displayName);
-  const [birthDate, setBirthDate] = useState(initialData.birthDate);
+  const [birthDate, setBirthDate] = useState<Date | undefined>(
+    initialData.birthDate ? new Date(initialData.birthDate) : undefined
+  );
   const [profileColor, setProfileColor] = useState(
     initialData.profileColor || generateRandomPrimaryColor()
   );
@@ -62,7 +65,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
     onComplete({
       displayName,
-      birthDate,
+      birthDate: birthDate ? birthDate.toISOString().split('T')[0] : '',
       profileColor,
       giftPreferences,
       allowOfflistIdeas: initialData.allowOfflistIdeas,
@@ -95,16 +98,14 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
         <div className="space-y-2">
           <Label htmlFor="birthDate">Birth Date *</Label>
-          <Input
-            id="birthDate"
-            type="date"
-            value={birthDate}
-            onChange={(e) => {
-              setBirthDate(e.target.value);
+          <DatePicker
+            value={birthDate || null}
+            onChange={(date) => {
+              setBirthDate(date || undefined);
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });
             }}
             className={errors.birthDate ? 'border-destructive' : ''}
-            required
+            placeholder="Pick your birthday"
           />
           {errors.birthDate && <p className="text-destructive text-sm">{errors.birthDate}</p>}
           <p className="text-muted-foreground text-xs">
