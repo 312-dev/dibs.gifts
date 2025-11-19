@@ -377,7 +377,7 @@ export default function AccountPage() {
                   onChange={(date) => setBirthDate(date || undefined)}
                   placeholder="Pick your birthday"
                 />
-                <p className="text-muted-foreground mt-2 text-xs">
+                <p className="text-helper text-muted-foreground mt-2">
                   Your birthday is used to create your Birthday wishlist and celebrate with groups
                 </p>
               </div>
@@ -457,7 +457,7 @@ export default function AccountPage() {
                           ? 'Custom uploaded photo'
                           : `Generated avatar (${avatarStyle} style)`}
                       </p>
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-helper text-muted-foreground">
                         {user?.customAvatarUrl
                           ? 'Your profile uses a custom photo you uploaded. Click the edit button to change or re-crop it.'
                           : 'Your profile uses an auto-generated avatar based on your style preference'}
@@ -502,13 +502,13 @@ export default function AccountPage() {
                           </Button>
                         </div>
                         {isRegeneratingAvatar && (
-                          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+                          <p className="text-helper text-muted-foreground flex items-center gap-2">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             Generating new avatar...
                           </p>
                         )}
                         {!isRegeneratingAvatar && (
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-helper text-muted-foreground">
                             Choose a style for your auto-generated avatar
                           </p>
                         )}
@@ -552,7 +552,7 @@ export default function AccountPage() {
                     </Button>
                   )}
                 </div>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-helper text-muted-foreground">
                   {bannerImageUrl
                     ? 'Custom banner image is displayed on your profile'
                     : 'No banner set (profile will use a solid color)'}

@@ -41,7 +41,7 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
         <div ref={ref} className={cn('modal-box', sizeMap[size], className)}>
           {title && (
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold font-heading">{title}</h3>
+              <h3 className="font-heading text-xl font-bold leading-tight">{title}</h3>
               <button
                 onClick={onClose}
                 className="btn btn-sm btn-circle btn-ghost"
@@ -77,7 +77,10 @@ export const ModalFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDi
 ModalFooter.displayName = 'ModalFooter';
 
 export const ModalTitle = ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h2 className={cn('font-heading text-xl font-semibold leading-none tracking-tight', className)} {...props} />
+  <h2
+    className={cn('font-heading text-xl font-semibold leading-tight tracking-tight', className)}
+    {...props}
+  />
 );
 ModalTitle.displayName = 'ModalTitle';
 
@@ -85,6 +88,6 @@ export const ModalDescription = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) => (
-  <p className={cn('font-sans text-sm text-muted-foreground', className)} {...props} />
+  <p className={cn('text-sm text-muted-foreground leading-relaxed', className)} {...props} />
 );
 ModalDescription.displayName = 'ModalDescription';

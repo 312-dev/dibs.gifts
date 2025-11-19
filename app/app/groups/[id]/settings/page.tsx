@@ -448,7 +448,7 @@ export default function GroupSettingsPage() {
         <div className="mb-8">
           <div className="flex items-start justify-between">
             <div>
-              <h1 className="mb-2 text-4xl font-bold">
+              <h1 className="heading-1 mb-2 font-heading font-bold">
                 {isAdmin ? 'Group Settings' : 'My Group Identity'}
               </h1>
               <p className="text-muted-foreground">
@@ -499,7 +499,7 @@ export default function GroupSettingsPage() {
                     placeholder="A brief description of your group (supports Markdown)"
                     rows={4}
                   />
-                  <p className="text-muted-foreground mt-1 text-xs">Supports Markdown formatting</p>
+                  <p className="text-helper text-muted-foreground mt-1">Supports Markdown formatting</p>
                 </div>
               </CardContent>
             </Card>

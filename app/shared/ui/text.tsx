@@ -9,7 +9,7 @@ export interface TextProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const sizeMap = {
-  xs: 'text-xs',
+  xs: 'text-helper',
   sm: 'text-sm',
   md: 'text-base',
   lg: 'text-lg',
