@@ -17,6 +17,16 @@
         "LICENSE": "XNTHQ-MRT2X-INRUF-MJBWM-ZM0GK",
         "EMAIL": "gray@grayada.ms"
       }
+    },
+    "rulesync-mcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "rulesync",
+        "mcp"
+      ],
+      "env": {}
     }
   }
 }

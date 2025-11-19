@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { Button, ActionIcon, Popover } from '@/shared/ui';
+import { Button, ActionIcon, Popover, Menu } from '@/shared/ui';
 import { cn } from '@/lib/utils';
-import { Bell, LogOut, User } from 'lucide-react';
+import { Bell, LogOut, User, Menu as MenuIcon } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 
 interface NavigationProps {
@@ -19,8 +19,8 @@ interface NavigationProps {
 
 export const Navigation = React.memo(function Navigation({ user }: NavigationProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard' },
@@ -33,7 +33,39 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     <nav className="bg-card sticky top-0 z-40 border-b shadow-sm">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-4">
+            {/* Mobile Menu */}
+            <div className="md:hidden">
+              <Menu position="bottom-start" shadow="lg" withinPortal>
+                <Menu.Target>
+                  <ActionIcon
+                    variant="ghost"
+                    size="lg"
+                    className="text-muted-foreground hover:text-foreground transition-colors rounded-full"
+                    aria-label="Open navigation menu"
+                  >
+                    <MenuIcon className="h-5 w-5" />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  {navItems
+                    .filter((item) => item.label !== 'Profile')
+                    .map((item) => (
+                      <Menu.Item
+                        key={item.href}
+                        onClick={() => router.push(item.href)}
+                        className={cn(
+                          pathname === item.href ? 'bg-primary/10 text-primary' : '',
+                        )}
+                      >
+                        {item.label}
+                      </Menu.Item>
+                    ))}
+                </Menu.Dropdown>
+              </Menu>
+            </div>
+
+            {/* Logo */}
             <Link
               href="/dashboard"
               className="transition-colors hover:opacity-80"
@@ -44,6 +76,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 <span className="text-accent">gifts</span>
               </span>
             </Link>
+
+            {/* Desktop Navigation */}
             <div className="hidden gap-8 md:flex">
               {navItems.map((item) => (
                 <Link
@@ -88,10 +122,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               <Popover.Target>
                 <ActionIcon
                   onClick={() => setNotificationsOpen(!notificationsOpen)}
-                  variant="subtle"
-                  radius="xl"
+                  variant="ghost"
                   size="lg"
-                  className={cn('relative transition-colors text-muted-foreground hover:text-foreground', notificationsOpen && 'text-foreground')}
+                  className={cn('relative transition-colors text-muted-foreground hover:text-foreground rounded-full', notificationsOpen && 'text-foreground')}
                   aria-label="Notifications"
                   aria-haspopup="true"
                   aria-expanded={notificationsOpen}
@@ -125,10 +158,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
             <ActionIcon
               onClick={() => signOut({ callbackUrl: '/auth/signin' })}
-              variant="subtle"
-              radius="xl"
+              variant="ghost"
               size="lg"
-              className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors"
+              className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors rounded-full"
               title="Sign Out"
             >
               <LogOut className="h-5 w-5" />
@@ -136,48 +168,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
             <Link href="/account">
               <ActionIcon
-                variant="subtle"
-                radius="xl"
+                variant="ghost"
                 size="lg"
-                className="text-muted-foreground hover:text-foreground transition-colors"
+                className="text-muted-foreground hover:text-foreground transition-colors rounded-full"
                 title="Profile"
               >
                 <User className="h-5 w-5" />
               </ActionIcon>
             </Link>
           </div>
-        </div>
-
-        {/* Mobile navigation */}
-        <div className="flex gap-6 overflow-x-auto pb-3 md:hidden">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'text-sm font-bold transition-colors relative group whitespace-nowrap font-sans',
-                pathname === item.href
-                  ? 'text-primary'
-                  : 'dark:text-white/70 dark:hover:text-white'
-              )}
-              style={{
-                color: pathname === item.href ? undefined : 'var(--card-foreground)',
-              }}
-            >
-              {item.label}
-              <span
-                className={cn(
-                  'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
-                  pathname === item.href
-                    ? 'w-full'
-                    : 'w-0 group-hover:w-full'
-                )}
-                style={{
-                  animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
-                }}
-              />
-            </Link>
-          ))}
         </div>
       </div>
     </nav>
