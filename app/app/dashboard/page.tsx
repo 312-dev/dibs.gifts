@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
+import { DibsChecklist } from '@/shared/components/DibsChecklist';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
@@ -94,6 +95,11 @@ export default async function DashboardPage() {
               </Link>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Dibs Checklist Widget */}
+        <div className="mt-8">
+          <DibsChecklist />
         </div>
       </PageContainer>
     </AppLayout>

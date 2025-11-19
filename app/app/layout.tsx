@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Nunito, Poppins } from 'next/font/google';
+import { Nunito, Poppins, Caveat } from 'next/font/google';
 import './globals.css';
 import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
@@ -15,6 +15,12 @@ const poppins = Poppins({
   subsets: ['latin'],
   weight: ['700', '800', '900'],
   variable: '--font-poppins',
+});
+
+const caveat = Caveat({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-caveat',
 });
 
 export const metadata: Metadata = {
@@ -53,7 +59,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${nunito.variable} ${poppins.variable} font-sans antialiased`}>
+      <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased`}>
         <SessionProvider>
           <TRPCProvider>
             <ToastProvider>{children}</ToastProvider>
