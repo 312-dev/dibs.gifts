@@ -94,6 +94,14 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           if (mikroUser) {
             session.user.id = mikroUser.id; // Use the MikroORM UUID
             session.user.email = mikroUser.email;
+            session.user.name = mikroUser.displayName;
+            // Add avatar-related fields for consistent avatar rendering
+            session.user.image = mikroUser.customAvatarUrl || mikroUser.generatedAvatarUrl || null;
+            session.user.customAvatarUrl = mikroUser.customAvatarUrl;
+            session.user.generatedAvatarUrl = mikroUser.generatedAvatarUrl;
+            session.user.avatarStyle = mikroUser.avatarStyle;
+            session.user.avatarSeed = mikroUser.avatarSeed;
+            session.user.profileColor = mikroUser.profileColor;
           }
         } catch (error) {
           console.error('Error fetching MikroORM user in session callback:', error);
@@ -130,6 +138,12 @@ export async function auth() {
         id: devUser.id,
         email: devUser.email,
         name: devUser.displayName,
+        image: devUser.customAvatarUrl || devUser.generatedAvatarUrl || null,
+        customAvatarUrl: devUser.customAvatarUrl,
+        generatedAvatarUrl: devUser.generatedAvatarUrl,
+        avatarStyle: devUser.avatarStyle,
+        avatarSeed: devUser.avatarSeed,
+        profileColor: devUser.profileColor,
       },
       expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     };

@@ -4,18 +4,25 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { Button, ActionIcon, Popover, Menu } from '@/shared/ui';
+import { Button, ActionIcon, Popover, Menu, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { Bell, LogOut, User, Menu as MenuIcon } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon, ProfileIcon } from './CardIcons';
 import { trpc } from '@/lib/trpc/client';
 import { LogoWithCursor } from './LogoWithCursor';
+import { getAvatarUrl } from '@/lib/utils/avatar';
 
 interface NavigationProps {
   user: {
+    id: string;
     name?: string | null;
     email?: string | null;
     image?: string | null;
+    customAvatarUrl?: string | null;
+    generatedAvatarUrl?: string | null;
+    avatarStyle?: 'thumbs' | 'avataaars' | 'bottts' | 'lorelei';
+    avatarSeed?: string | null;
+    profileColor?: string | null;
   };
 }
 
@@ -23,6 +30,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const pathname = usePathname();
   const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  // Get consistent avatar URL using the same utility as account page
+  const avatarUrl = getAvatarUrl(user);
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
@@ -123,19 +133,20 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               onChange={setNotificationsOpen}
             >
               <Popover.Target>
-                <ActionIcon
-                  onClick={() => setNotificationsOpen(!notificationsOpen)}
-                  variant="ghost"
-                  size="lg"
-                  className={cn('relative transition-colors text-muted-foreground hover:text-foreground rounded-full', notificationsOpen && 'text-foreground')}
-                  aria-label="Notifications"
-                  aria-haspopup="true"
-                  aria-expanded={notificationsOpen}
-                >
-                  <Bell className="h-5 w-5" />
-                  {/* Notification badge */}
-                  <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
-                </ActionIcon>
+                <Tooltip label="Notifications" position="bottom">
+                  <ActionIcon
+                    variant="ghost"
+                    size="lg"
+                    className={cn('relative transition-colors text-muted-foreground hover:text-foreground rounded-full', notificationsOpen && 'text-foreground')}
+                    aria-label="Notifications"
+                    aria-haspopup="true"
+                    aria-expanded={notificationsOpen}
+                  >
+                    <Bell className="h-5 w-5" />
+                    {/* Notification badge */}
+                    <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                  </ActionIcon>
+                </Tooltip>
               </Popover.Target>
               <Popover.Dropdown className="p-0 w-80 bg-base-200 border rounded-lg">
                 <div className="border-b p-4">
@@ -159,25 +170,29 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               </Popover.Dropdown>
             </Popover>
 
-            <ActionIcon
-              onClick={() => signOut({ callbackUrl: '/auth/signin' })}
-              variant="ghost"
-              size="lg"
-              className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors rounded-full"
-              title="Sign Out"
-            >
-              <LogOut className="h-5 w-5" />
-            </ActionIcon>
-
-            <Link href="/account">
+            <Tooltip label="Sign Out" position="bottom">
               <ActionIcon
+                onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 variant="ghost"
                 size="lg"
-                className="text-muted-foreground hover:text-foreground transition-colors rounded-full"
-                title="Profile"
+                className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors rounded-full"
+                aria-label="Sign Out"
               >
-                <User className="h-5 w-5" />
+                <LogOut className="h-5 w-5" />
               </ActionIcon>
+            </Tooltip>
+
+            <Link href="/account">
+              <Tooltip label="Profile" position="bottom">
+                <div className="cursor-pointer transition-opacity hover:opacity-80">
+                  <Avatar
+                    src={avatarUrl}
+                    alt={user.name || 'Profile'}
+                    fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
+                    size="sm"
+                  />
+                </div>
+              </Tooltip>
             </Link>
           </div>
         </div>
