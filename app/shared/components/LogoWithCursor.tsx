@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
+import { CanvasConfettiEffect } from './CanvasConfettiEffect';
 
 const EightBitCursor = () => (
   <svg
@@ -15,19 +16,77 @@ const EightBitCursor = () => (
 );
 
 export const LogoWithCursor = () => {
+  const [isHovering, setIsHovering] = useState(false);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const timeoutRef = useRef<NodeJS.Timeout>();
+
+  const handleMouseEnter = () => {
+    setIsHovering(true);
+    if (buttonRef.current) {
+      const buttonBounds = buttonRef.current.getBoundingClientRect();
+
+      // At the click moment (96% of 0.8s animation = 768ms),
+      // the cursor is at translateY(0.38rem) and translateX(0) from its starting position
+      // Starting position is right: -8px, bottom: 2px (in rem, that's approximately -0.5rem, 0.125rem)
+      // Click position is approximately right: -8px, bottom: -2.375rem (0.38rem down from 2px)
+
+      // Calculate the cursor tip position at click moment
+      const cursorStartX = buttonBounds.right - 8;
+      const cursorStartY = buttonBounds.bottom - 2;
+
+      // At click, cursor has moved down 0.38rem (6.08px)
+      const cursorClickX = cursorStartX;
+      const cursorClickY = cursorStartY + 6;
+
+      // Create a DOMRect-like object for the cursor tip position
+      const cursorRect = new DOMRect(cursorClickX, cursorClickY, 1, 1);
+      setButtonRect(cursorRect);
+    }
+
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+
+    timeoutRef.current = setTimeout(() => {
+      setShowConfetti(true);
+      setTimeout(() => setShowConfetti(false), 3500);
+    }, 740);
+  };
+
+  const handleMouseLeave = () => {
+    setIsHovering(false);
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+  };
+
   return (
     <Link
       href="/dashboard"
-      className="transition-colors hover:opacity-80 shrink-0"
+      className="shrink-0"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
+      {showConfetti && <CanvasConfettiEffect variant="confetti-multi" duration={3000} buttonRect={buttonRect || undefined} />}
+
       <div className="inline-flex items-center gap-0.5 group">
         {/* Dib button */}
-        <div className="relative bg-primary text-primary-content px-2 py-0.5 rounded-sm font-black text-2xl transition-all duration-150 ease-out group-hover:shadow-lg group-hover:-translate-y-0.5">
+        <div
+          ref={buttonRef}
+          className={`relative bg-primary text-primary-content px-2 py-0.5 rounded-sm font-black text-2xl ${isHovering ? 'shadow-lg animate-button-press' : ''}`}
+        >
           dib
           {/* 8-bit Cursor */}
-          <div className="absolute group-hover:animate-cursor-click z-10" style={{ right: '-8px', bottom: '-10px' }}>
-            <EightBitCursor />
-          </div>
+          {isHovering && (
+            <div
+              className="absolute z-10 animate-cursor-click"
+              style={{ right: '-8px', bottom: '2px' }}
+            >
+              <EightBitCursor />
+            </div>
+          )}
         </div>
 
         {/* Gifts text */}

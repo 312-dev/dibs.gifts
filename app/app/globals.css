@@ -74,6 +74,12 @@ body {
   line-height: 1.65;
 }
 
+@media (prefers-color-scheme: light) {
+  :root {
+    background-color: oklch(96% 0.08 240);
+  }
+}
+
 h1,
 h2,
 h3,
@@ -131,7 +137,11 @@ p {
 
 @layer utilities {
   .animate-cursor-click {
-    animation: cursor-click 0.6s ease-in-out infinite;
+    animation: cursor-click 0.8s ease-in-out forwards;
+  }
+
+  .animate-button-press {
+    animation: button-press 0.8s ease-in-out forwards;
   }
 
   .text-xs {
@@ -185,13 +195,106 @@ p {
   }
 }
 
-/* 8-bit cursor click animation */
+/* 8-bit cursor dance and click animation - smooth clockwise circle starting at 6 o'clock */
 @keyframes cursor-click {
-  0%, 100% {
-    transform: translateY(-0.75rem) translateX(-0.25rem) scale(1);
+  /* Starting position: 6 o'clock (bottom) */
+  0% {
+    transform: translateY(0.5rem) translateX(0) scale(1);
+  }
+  /* Smooth clockwise motion with many keyframes for fluidity */
+  5% {
+    transform: translateY(0.48rem) translateX(0.16rem) scale(1);
+  }
+  10% {
+    transform: translateY(0.43rem) translateX(0.32rem) scale(1);
+  }
+  15% {
+    transform: translateY(0.35rem) translateX(0.45rem) scale(1);
+  }
+  20% {
+    transform: translateY(0.24rem) translateX(0.56rem) scale(1);
+  }
+  25% {
+    transform: translateY(0.1rem) translateX(0.63rem) scale(1);
+  }
+  30% {
+    transform: translateY(-0.06rem) translateX(0.66rem) scale(1);
+  }
+  35% {
+    transform: translateY(-0.22rem) translateX(0.63rem) scale(1);
+  }
+  40% {
+    transform: translateY(-0.36rem) translateX(0.56rem) scale(1);
+  }
+  45% {
+    transform: translateY(-0.48rem) translateX(0.45rem) scale(1);
   }
   50% {
-    transform: translateY(0.25rem) translateX(-0.25rem) scale(0.95);
+    transform: translateY(-0.56rem) translateX(0.32rem) scale(1);
+  }
+  55% {
+    transform: translateY(-0.61rem) translateX(0.16rem) scale(1);
+  }
+  60% {
+    transform: translateY(-0.61rem) translateX(-0.01rem) scale(1);
+  }
+  65% {
+    transform: translateY(-0.56rem) translateX(-0.18rem) scale(1);
+  }
+  70% {
+    transform: translateY(-0.48rem) translateX(-0.34rem) scale(1);
+  }
+  75% {
+    transform: translateY(-0.36rem) translateX(-0.48rem) scale(1);
+  }
+  80% {
+    transform: translateY(-0.22rem) translateX(-0.59rem) scale(1);
+  }
+  83% {
+    transform: translateY(-0.06rem) translateX(-0.66rem) scale(1);
+  }
+  86% {
+    transform: translateY(0.12rem) translateX(-0.63rem) scale(1);
+  }
+  /* Gracefully return to starting position - extended for smoothness */
+  88% {
+    transform: translateY(0.28rem) translateX(-0.52rem) scale(1);
+  }
+  90% {
+    transform: translateY(0.4rem) translateX(-0.3rem) scale(1);
+  }
+  92% {
+    transform: translateY(0.48rem) translateX(-0.08rem) scale(1);
+  }
+  94% {
+    transform: translateY(0.5rem) translateX(0) scale(1);
+  }
+  /* Click effect - smooth downward press with scale */
+  96% {
+    transform: translateY(0.38rem) translateX(0) scale(0.92);
+  }
+  98% {
+    transform: translateY(0.45rem) translateX(0) scale(0.96);
+  }
+  /* Return to original position */
+  100% {
+    transform: translateY(0.5rem) translateX(0) scale(1);
+  }
+}
+
+/* Button press animation - synchronized with cursor click */
+@keyframes button-press {
+  0% {
+    transform: translateY(0);
+  }
+  93% {
+    transform: translateY(0);
+  }
+  96% {
+    transform: translateY(0.15rem);
+  }
+  100% {
+    transform: translateY(0);
   }
 }
 

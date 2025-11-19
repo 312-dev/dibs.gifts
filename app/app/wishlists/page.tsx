@@ -290,7 +290,7 @@ export default function WishlistsPage() {
                               </h3>
                             </div>
                             {eventDateToUse && (
-                              <div className={`text-xs font-semibold ${config.text}`}>
+                              <div className="text-xs font-semibold text-foreground">
                                 <AnimatedCountdown targetDate={eventDateToUse} />
                               </div>
                             )}

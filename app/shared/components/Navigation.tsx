@@ -98,7 +98,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     {item.label}
                     <span
                       className={cn(
-                        'absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-300',
+                        'absolute -bottom-2 left-0 h-0.5 bg-primary transition-[width] duration-300',
                         pathname === item.href
                           ? 'w-full'
                           : 'w-0 group-hover:w-full'

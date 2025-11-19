@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
+import { ConfettiTestButton } from '@/shared/components/ConfettiTestButton';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
@@ -35,6 +36,12 @@ export default async function DashboardPage() {
             Welcome back, {firstName}!
           </h1>
           <p className="text-lg text-muted-foreground">{session.user?.email}</p>
+
+          {/* Confetti Test Section */}
+          <div className="mt-6">
+            <p className="mb-3 text-sm font-medium text-muted-foreground">Test Confetti Effects:</p>
+            <ConfettiTestButton />
+          </div>
         </header>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
