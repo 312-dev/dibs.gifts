@@ -22,6 +22,8 @@ import {
   Select,
   Menu,
   Avatar,
+  Switch,
+  Tabs,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -41,6 +43,9 @@ import {
   Heart,
   PartyPopper,
   MessageCircleQuestion,
+  ArrowUpDown,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   DndContext,
@@ -867,28 +872,58 @@ export default function WishlistDetailPage() {
           )}
 
           {/* Filters and Sorting */}
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <Label htmlFor="sortBy">Sort by:</Label>
-              <Select
-                id="sortBy"
+          <div className="mt-12 mb-4 space-y-4">
+            {/* Sort Options */}
+            <div className="space-y-2 border-l-4 border-primary pl-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <ArrowUpDown className="h-4 w-4 text-primary" />
+                <span>Sort by</span>
+              </div>
+              <Tabs
                 value={sortBy}
-                onChange={(value) => setSortBy(value as 'priority' | 'price-low' | 'price-high')}
-                className="mt-1"
-                data={[
-                  { value: 'priority', label: 'Priority' },
-                  { value: 'price-low', label: 'Price: Low to High' },
-                  { value: 'price-high', label: 'Price: High to Low' },
-                ]}
-              />
+                onValueChange={(value) =>
+                  setSortBy(value as 'priority' | 'price-low' | 'price-high')
+                }
+              >
+                <Tabs.List className="relative w-full rounded-lg border border-border bg-base-100 p-1 flex">
+                  {/* Sliding background indicator */}
+                  <div
+                    className="absolute top-1 bottom-1 rounded-md bg-primary shadow-sm transition-all duration-300 ease-out"
+                    style={{
+                      width: 'calc(33.333% - 0.375rem)',
+                      left: `calc(${sortBy === 'priority' ? 0 : sortBy === 'price-low' ? 33.333 : 66.666}% + 0.25rem)`,
+                    }}
+                  />
+                  <Tabs.Tab value="priority" className="flex-1 text-sm transition-colors relative z-10">
+                    <span className={sortBy === 'priority' ? 'text-primary-content' : ''}>Priority</span>
+                  </Tabs.Tab>
+                  <Tabs.Tab value="price-low" className="flex-1 text-sm transition-colors relative z-10">
+                    <span className={sortBy === 'price-low' ? 'text-primary-content' : ''}>Price ↑</span>
+                  </Tabs.Tab>
+                  <Tabs.Tab value="price-high" className="flex-1 text-sm transition-colors relative z-10">
+                    <span className={sortBy === 'price-high' ? 'text-primary-content' : ''}>Price ↓</span>
+                  </Tabs.Tab>
+                </Tabs.List>
+              </Tabs>
             </div>
-            <div className="mt-6 flex items-center gap-2">
-              <Checkbox
+
+            {/* Hide Claimed Items Toggle */}
+            <div className="flex items-center justify-between border-l-4 border-accent pl-4">
+              <div className="flex items-center gap-2">
+                {hideClaimedItems ? (
+                  <EyeOff className="h-4 w-4 text-accent" />
+                ) : (
+                  <Eye className="h-4 w-4 text-accent" />
+                )}
+                <span className="text-sm font-semibold">
+                  {hideClaimedItems ? 'Hiding claimed items' : 'Showing all items'}
+                </span>
+              </div>
+              <Switch
                 id="hideClaimedItems"
                 checked={hideClaimedItems}
-                onCheckedChange={(checked) => setHideClaimedItems(checked === true)}
+                onCheckedChange={setHideClaimedItems}
               />
-              <Label htmlFor="hideClaimedItems">Hide claimed items</Label>
             </div>
           </div>
         </div>
