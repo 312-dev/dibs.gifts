@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "**IMPERATIVE:** You must confirm that you have access to and have loaded the required \"MCPs\" (Model Context Protocols, or tool instructions) before beginning any task."
 ---
 # 04: Tool & "MCP" Instructions
 

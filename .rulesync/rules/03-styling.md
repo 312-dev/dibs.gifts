@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document provides guidelines for styling components and pages in the Adams Family Wishlist project."
 ---
 # 03: Styling Guidelines
 

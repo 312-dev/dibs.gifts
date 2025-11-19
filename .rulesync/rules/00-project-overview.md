@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack."
 ---
 # 00: Project Overview
 

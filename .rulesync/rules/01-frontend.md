@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document outlines the best practices and conventions for frontend development in this project."
 ---
 # 01: Frontend Guidelines
 

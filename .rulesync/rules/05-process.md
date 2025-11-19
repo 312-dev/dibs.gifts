@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document outlines the required process for making changes to the project. Adhering to this process is mandatory for all contributions."
 ---
 # 05: Contribution Process
 

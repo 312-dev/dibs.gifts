@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document provides the standards for creating and maintaining documentation within the project."
 ---
 # 06: Documentation Guidelines
 

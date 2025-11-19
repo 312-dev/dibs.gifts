@@ -2,6 +2,7 @@
 targets:
   - '*'
 root: false
+description: "This document outlines the best practices for backend development, focusing on the API layer (tRPC) and the database layer (MikroORM)."
 ---
 # 02: Backend Guidelines
 
