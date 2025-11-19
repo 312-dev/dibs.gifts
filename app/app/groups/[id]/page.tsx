@@ -569,7 +569,7 @@ export default function GroupDetailPage() {
             )}
 
             {eventsLoading ? (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {[...Array(3)].map((_, i) => (
                   <Card key={i}>
                     <CardHeader>
@@ -587,7 +587,7 @@ export default function GroupDetailPage() {
               </div>
             ) : activeTab === 'upcoming' || !activeTab ? (
               upcomingEvents.length > 0 ? (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
                     const eventDate = new Date(event.startDate);
                     const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
@@ -610,17 +610,22 @@ export default function GroupDetailPage() {
                       <Link key={event.id} href={`/events/${event.id}`}>
                         <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
                           {/* Header with accent background */}
-                          <div className="bg-accent/10 border-b border-accent/30 px-6 py-4 space-y-0">
+                          <div className="bg-accent/10 border-b border-accent/30 px-6 py-4">
                             <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-2">
-                                {event.icon ? (
-                                  <span className="text-2xl flex-shrink-0">{event.icon}</span>
-                                ) : (
-                                  <PartyPopper className="h-6 w-6 text-accent flex-shrink-0" />
-                                )}
-                                <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
-                                  {event.name}
-                                </h3>
+                              <div className="flex flex-col gap-2 flex-1">
+                                <div className="flex items-center gap-2">
+                                  {event.icon ? (
+                                    <span className="text-2xl flex-shrink-0">{event.icon}</span>
+                                  ) : (
+                                    <PartyPopper className="h-6 w-6 text-accent flex-shrink-0" />
+                                  )}
+                                  <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
+                                    {event.name}
+                                  </h3>
+                                </div>
+                                <div className="text-xs font-semibold text-accent">
+                                  <AnimatedCountdown targetDate={eventDate} />
+                                </div>
                               </div>
                               <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
                                 <div className="text-3xl font-black leading-none text-accent">
@@ -630,9 +635,6 @@ export default function GroupDetailPage() {
                                   {month} '{year}
                                 </div>
                               </div>
-                            </div>
-                            <div className="text-xs font-semibold text-accent mt-2">
-                              <AnimatedCountdown targetDate={eventDate} />
                             </div>
                           </div>
 
@@ -684,7 +686,7 @@ export default function GroupDetailPage() {
               )
             ) : (
               pastEvents.length > 0 ? (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   {(showAllEvents ? pastEvents : pastEvents.slice(0, 6)).map((event) => {
                     const eventDate = new Date(event.startDate);
                     const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
@@ -693,19 +695,24 @@ export default function GroupDetailPage() {
 
                     return (
                       <Link key={event.id} href={`/events/${event.id}`}>
-                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-muted/20 border-muted/30 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
-                          {/* Header with muted background */}
-                          <div className="bg-muted/10 border-b border-muted/30 px-6 py-4 space-y-0">
+                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-neutral/20 border-neutral/40 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
+                          {/* Header with neutral background */}
+                          <div className="bg-neutral/10 border-b border-neutral/40 px-6 py-4">
                             <div className="flex items-start justify-between gap-3">
-                              <div className="flex items-center gap-2">
-                                {event.icon ? (
-                                  <span className="text-2xl flex-shrink-0 opacity-60">{event.icon}</span>
-                                ) : (
-                                  <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60 flex-shrink-0" />
-                                )}
-                                <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
-                                  {event.name}
-                                </h3>
+                              <div className="flex flex-col gap-2 flex-1">
+                                <div className="flex items-center gap-2">
+                                  {event.icon ? (
+                                    <span className="text-2xl flex-shrink-0 opacity-60">{event.icon}</span>
+                                  ) : (
+                                    <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60 flex-shrink-0" />
+                                  )}
+                                  <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
+                                    {event.name}
+                                  </h3>
+                                </div>
+                                <div className="text-xs font-semibold text-muted-foreground opacity-70">
+                                  <AnimatedCountdown targetDate={eventDate} />
+                                </div>
                               </div>
                               <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
                                 <div className="text-3xl font-black leading-none text-muted-foreground opacity-60">
@@ -716,30 +723,27 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">
-                              <AnimatedCountdown targetDate={eventDate} />
-                            </div>
                           </div>
 
                           {/* Content section */}
                           <div className="flex-1 px-6 py-4 flex flex-col gap-4">
                             {/* Wishlist and member counts */}
                             <div className="flex gap-3">
-                              <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
+                              <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
                                 <div className="flex items-center justify-center gap-1 mb-1">
-                                  <List className="h-4 w-4 text-muted-foreground opacity-60" />
-                                  <div className="text-2xl font-black text-muted-foreground opacity-60">{event.listCount || 0}</div>
+                                  <List className="h-4 w-4 text-neutral-content opacity-60" />
+                                  <div className="text-2xl font-black text-neutral-content opacity-60">{event.listCount || 0}</div>
                                 </div>
-                                <div className="text-xs font-semibold text-muted-foreground/70">
+                                <div className="text-xs font-semibold text-neutral-content/70">
                                   {event.listCount === 1 ? 'list' : 'lists'}
                                 </div>
                               </div>
-                              <div className="flex-1 rounded-lg bg-muted/20 border border-muted/30 px-4 py-3 text-center">
+                              <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
                                 <div className="flex items-center justify-center gap-1 mb-1">
-                                  <Gift className="h-4 w-4 text-muted-foreground opacity-60" />
-                                  <div className="text-2xl font-black text-muted-foreground opacity-60">{event.wishCount || 0}</div>
+                                  <Gift className="h-4 w-4 text-neutral-content opacity-60" />
+                                  <div className="text-2xl font-black text-neutral-content opacity-60">{event.wishCount || 0}</div>
                                 </div>
-                                <div className="text-xs font-semibold text-muted-foreground/70">
+                                <div className="text-xs font-semibold text-neutral-content/70">
                                   {event.wishCount === 1 ? 'wish' : 'wishes'}
                                 </div>
                               </div>
@@ -747,7 +751,7 @@ export default function GroupDetailPage() {
                           </div>
 
                           {/* CTA Link */}
-                          <div className="px-6 py-4 border-t border-muted/30 inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground w-full transition-colors opacity-70">
+                          <div className="px-6 py-4 border-t border-neutral/40 inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-content hover:text-neutral w-full transition-colors opacity-70">
                             View Event
                             <Gift className="h-4 w-4" />
                           </div>

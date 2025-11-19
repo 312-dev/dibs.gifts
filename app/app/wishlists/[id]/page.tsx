@@ -1026,7 +1026,7 @@ export default function WishlistDetailPage() {
                                         <Button
                                           variant="outline"
                                           size="icon"
-                                          className="h-9 w-9 !p-0 [&_.mantine-Button-label]:!gap-0 [&_.mantine-Button-inner]:!justify-center [&_.mantine-Button-label]:!justify-center"
+                                          className="h-9 w-9 p-0"
                                           title="Item actions"
                                         >
                                           <MoreVertical className="h-4 w-4" />

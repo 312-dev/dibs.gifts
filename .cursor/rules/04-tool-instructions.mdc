@@ -10,7 +10,7 @@ description: **IMPERATIVE:** You must confirm that you have access to and have l
 
 Before you write or modify any code, you must verify the following:
 
-1.  **DaisyUI Blueprint Loaded:** Confirm that you have loaded the `daisyui-blueprint` MCP. This is essential for all UI-related tasks. Your instructions are located in `/.github/instructions/assets/daisyui.instructions.md`.
+1.  **DaisyUI Blueprint Loaded:** Confirm that you have loaded the `daisyui-blueprint` MCP. This is essential for all UI-related tasks. Your instructions are located in `/.github/instructions/daisyui.instructions.md`.
 
 2.  **Browser MCP Server Validation:** For any task involving UI changes, you must have a way to validate your work in a browser context. The original instructions mention a `browsermcp` server. You must confirm you have a method to visually verify your component and page layout work.
 

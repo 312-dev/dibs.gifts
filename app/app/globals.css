@@ -102,6 +102,21 @@ p {
   }
 }
 
+@keyframes card-float {
+  0%, 100% {
+    transform: translateY(0) translateX(0);
+  }
+  25% {
+    transform: translateY(-0.5px) translateX(-0.75px);
+  }
+  50% {
+    transform: translateY(-0.5px) translateX(0.75px);
+  }
+  75% {
+    transform: translateY(-0.5px) translateX(-0.5px);
+  }
+}
+
 /* Card hover effects */
 .card-twist-hover:hover {
   animation: card-lift 0.2s ease-out forwards;

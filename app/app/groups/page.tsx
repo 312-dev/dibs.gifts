@@ -184,7 +184,8 @@ export default function GroupsPage() {
             {groups.map(({ group, role, isSuperAdmin, stats }) => (
               <Card
                 key={group.id}
-                className="group cursor-pointer transition-shadow transition-transform duration-200 hover:shadow-lg hover:-translate-y-0.5"
+                hover={true}
+                className="group cursor-pointer"
                 onClick={() => router.push(`/groups/${group.id}`)}
                 role="button"
                 tabIndex={0}

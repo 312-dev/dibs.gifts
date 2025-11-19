@@ -19,7 +19,7 @@ The project uses a utility-first CSS approach with [Tailwind CSS](https://tailwi
 **DaisyUI is the foundation of our component library.** All UI development must adhere to its principles and leverage its components.
 
 *   **Required Reading:** Before making any UI changes, you **must** reference the official DaisyUI instructions located at:
-    *   **`/.github/instructions/assets/daisyui.instructions.md`**
+    *   **`/.github/instructions/daisyui.instructions.md`**
 
 *   **Component Usage:**
     *   Always prefer using a pre-built DaisyUI component (`btn`, `card`, `modal`, etc.) over building one from scratch with utility classes.

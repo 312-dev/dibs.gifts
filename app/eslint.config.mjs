@@ -32,35 +32,6 @@ const eslintConfig = defineConfig([
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'prefer-const': 'warn',
       'no-var': 'error',
-
-      // UI component imports - enforce using @/shared/ui wrappers
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@mantine/core',
-              message:
-                'Import Mantine components via "@/shared/ui" wrappers. Exception: Grid, Center, Flex for inline layouts.',
-              allowTypeImports: true,
-            },
-          ],
-          patterns: [
-            {
-              group: ['@mantine/core/*'],
-              message: 'Import Mantine components via "@/shared/ui" wrappers.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-
-  // Allow @mantine/core in shared/ui wrapper files and DatePicker usage
-  {
-    files: ['shared/ui/**/*.{ts,tsx}', '**/date-range-picker.tsx', '**/BannerSelector.tsx'],
-    rules: {
-      'no-restricted-imports': 'off',
     },
   },
 
@@ -74,9 +45,9 @@ const eslintConfig = defineConfig([
 
   // Allow mounting state patterns in specific components
   {
-    files: ['**/MantineProviderWrapper.tsx', '**/ThemeToggle.tsx'],
+    files: ['**/ThemeToggle.tsx'],
     rules: {
-      'react-hooks/set-state-in-effect': 'off', // These components use mounting pattern for hydration safety
+      'react-hooks/set-state-in-effect': 'off', // Theme toggle uses mounting pattern for hydration safety
     },
   },
 
