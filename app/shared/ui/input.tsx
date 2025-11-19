@@ -8,7 +8,7 @@ const inputVariants = cva('input input-bordered w-full', {
       sm: 'input-sm text-sm',
       default: 'input-md text-base',
       lg: 'input-lg text-lg',
-      md: 'input-md text-base', // Mantine compatibility
+      md: 'input-md text-base', // Alias for callers that still pass md
     },
     variant: {
       default: '',
@@ -25,7 +25,7 @@ const inputVariants = cva('input input-bordered w-full', {
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'>,
     VariantProps<typeof inputVariants> {
-  size?: 'default' | 'sm' | 'lg' | 'md'; // Backward compatibility with Mantine
+  size?: 'default' | 'sm' | 'lg' | 'md'; // Optional legacy size prop alias
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
 }
@@ -37,7 +37,7 @@ export interface InputProps
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, inputSize, size, variant, type, leftIcon, rightIcon, ...props }, ref) => {
-    // Support both inputSize (new) and size (Mantine compatibility)
+    // Support both inputSize (preferred) and size (legacy alias)
     const finalSize = inputSize || size || 'default';
 
     if (leftIcon || rightIcon) {

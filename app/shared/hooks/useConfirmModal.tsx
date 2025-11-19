@@ -1,6 +1,5 @@
 /**
  * useConfirmModal hook
- * Replacement for @mantine/modals openConfirmModal
  * Provides a programmatic confirmation dialog
  */
 

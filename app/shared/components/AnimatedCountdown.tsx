@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Flame, Clock } from 'lucide-react';
+import { TickerNumber } from './TickerNumber';
 
 interface AnimatedCountdownProps {
   targetDate: Date;
@@ -65,29 +66,51 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
     );
   }
 
-  const parts: string[] = [];
+  const parts: React.ReactNode[] = [];
 
   if (months > 0) {
-    parts.push(`${months} ${months === 1 ? 'month' : 'months'}`);
+    parts.push(
+      <span key="months">
+        <TickerNumber value={months} maxDigits={2} /> {months === 1 ? 'month' : 'months'}
+      </span>
+    );
   }
   if (days > 0) {
-    parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
+    if (parts.length > 0) parts.push(', ');
+    parts.push(
+      <span key="days">
+        <TickerNumber value={days} maxDigits={2} /> {days === 1 ? 'day' : 'days'}
+      </span>
+    );
   }
   if (hours > 0) {
-    parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
+    if (parts.length > 0) parts.push(', ');
+    parts.push(
+      <span key="hours">
+        <TickerNumber value={hours} maxDigits={2} /> {hours === 1 ? 'hour' : 'hours'}
+      </span>
+    );
   }
   if (minutes > 0) {
-    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
+    if (parts.length > 0) parts.push(', ');
+    parts.push(
+      <span key="minutes">
+        <TickerNumber value={minutes} maxDigits={2} /> {minutes === 1 ? 'minute' : 'minutes'}
+      </span>
+    );
   }
   if (seconds >= 0) {
-    parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`);
+    if (parts.length > 0) parts.push(', ');
+    parts.push(
+      <span key="seconds">
+        <TickerNumber value={seconds} maxDigits={2} /> {seconds === 1 ? 'second' : 'seconds'}
+      </span>
+    );
   }
-
-  const countdownText = parts.join(', ');
 
   return (
     <span className={`text-xs font-semibold opacity-80 ${className}`}>
-      {countdownText}
+      {parts}
     </span>
   );
 }

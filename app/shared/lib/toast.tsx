@@ -1,6 +1,6 @@
 /**
  * Toast notification wrapper for react-hot-toast
- * Provides Mantine-compatible API for backward compatibility
+ * Keeps support for the legacy notification API used across the app
  */
 
 'use client';

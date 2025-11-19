@@ -1,6 +1,5 @@
 /**
  * useDisclosure hook
- * Replacement for @mantine/hooks useDisclosure
  * Manages boolean state with open/close/toggle handlers
  */
 

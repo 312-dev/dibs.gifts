@@ -8,7 +8,7 @@ A flexible date picker component with a checkbox inside the popover to toggle be
 - ✅ Date range selection (via checkbox toggle)
 - ✅ **Checkbox inside the date picker popover** (not outside)
 - ✅ Checkbox unchecked by default
-- ✅ Mantine-based (follows project standards)
+- ✅ Built with react-day-picker plus Tailwind + daisyUI primitives
 - ✅ Celebration palette styling
 - ✅ Clearable dates with X icon
 - ✅ Disabled state support
@@ -121,7 +121,7 @@ A demo page is available at `/demo/date-range-picker` to test the component with
 
 ## Implementation Details
 
-- Built with `@mantine/dates` DatePicker and Mantine Popover
+- Built with `react-day-picker` and a custom Tailwind/daisyUI popover
 - Uses custom Checkbox component from `@/shared/ui`
 - Checkbox appears inside the popover, above the calendar
 - Automatically clears values when switching between modes

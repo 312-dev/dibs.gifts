@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils/cn';
 
 export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
   options?: Array<{ value: string; label: string; disabled?: boolean }>;
-  data?: Array<{ value: string; label: string; disabled?: boolean }>; // Backward compatibility with Mantine API
+  data?: Array<{ value: string; label: string; disabled?: boolean }>; // Optional legacy alias for options
 }
 
 /**
@@ -13,7 +13,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
  */
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, options, data, children, ...props }, ref) => {
-    // Support both 'options' and 'data' props (data for backward compatibility with Mantine)
+    // Support both 'options' and 'data' props (data is the legacy alias)
     const selectOptions = options || data;
 
     return (

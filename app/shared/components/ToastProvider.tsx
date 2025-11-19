@@ -6,7 +6,6 @@ import { Toaster } from 'react-hot-toast';
  * ToastProvider - Wrapper for react-hot-toast
  *
  * Provides toast notification functionality across the application.
- * Replaces @mantine/notifications with react-hot-toast.
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (

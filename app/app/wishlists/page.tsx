@@ -282,18 +282,19 @@ export default function WishlistsPage() {
                           </div>
                         )}
                         <div className="flex-1 min-w-0 sm:flex-shrink">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-2xl">{config.icon}</span>
-                            <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
-                              {wishlist.event ? wishlist.event.name : wishlist.name}
-                            </h3>
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="text-2xl">{config.icon}</span>
+                              <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
+                                {wishlist.event ? wishlist.event.name : wishlist.name}
+                              </h3>
+                            </div>
+                            {eventDateToUse && (
+                              <div className={`text-xs font-semibold ${config.text}`}>
+                                <AnimatedCountdown targetDate={eventDateToUse} />
+                              </div>
+                            )}
                           </div>
-                          {eventDateToUse && (
-                            <AnimatedCountdown
-                              targetDate={eventDateToUse}
-                              className={`text-xs font-semibold ${config.text}`}
-                            />
-                          )}
                         </div>
                       </div>
 

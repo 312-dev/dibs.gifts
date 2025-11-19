@@ -35,7 +35,7 @@ The project is a modern full-stack TypeScript application.
 *   **ORM:** [MikroORM](https://mikro-orm.io/) for database access and migrations
 *   **Authentication:** [NextAuth.js](https://next-auth.js.org/)
 *   **UI Components:** [DaisyUI](https://daisyui.com/) on top of [Tailwind CSS](https://tailwindcss.com/)
-*   **UI Library:** Primarily custom components, with some elements from ShadCN UI and Mantine.
+*   **UI Library:** Primarily custom components built with Tailwind CSS and DaisyUI, with occasional ShadCN UI primitives.
 *   **State Management:** React Hooks (`useState`, `useEffect`, `useCallback`) and tRPC's query and mutation hooks.
 
 ## 3. Architecture

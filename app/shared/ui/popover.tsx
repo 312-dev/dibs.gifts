@@ -1,7 +1,7 @@
 /**
  * Popover component wrapper
  * Built with daisyUI dropdown component
- * Supports Mantine-compatible compound component API
+ * Exposes a compound component API
  */
 
 'use client';

@@ -4,8 +4,8 @@ import * as React from 'react';
 import { cn } from '@/lib/utils/cn';
 
 /**
- * Menu - Dropdown menu component with Mantine-compatible API
- * Built with daisyUI dropdown component
+ * Menu - Dropdown menu component with a compound API
+ * Built with daisyUI dropdown primitives
  */
 
 interface MenuContextType {
@@ -59,12 +59,10 @@ function MenuTarget({ children }: { children: React.ReactElement }) {
 }
 
 function MenuDropdown({ children }: { children: React.ReactNode }) {
-  const context = React.useContext(MenuContext);
-
   return (
     <ul
       tabIndex={-1}
-      className="dropdown-content menu bg-base-100 rounded-box z-[1000] w-52 p-2 shadow-lg border border-border"
+      className="dropdown-content menu bg-base-100 rounded-box z-1000 w-52 p-2 shadow-lg border border-border"
     >
       {children}
     </ul>
@@ -109,9 +107,9 @@ function MenuItem({
           disabledClasses
         )}
       >
-        {leftSection && <span className="flex-shrink-0">{leftSection}</span>}
+        {leftSection && <span className="shrink-0">{leftSection}</span>}
         <span className="flex-1">{children}</span>
-        {rightSection && <span className="flex-shrink-0">{rightSection}</span>}
+        {rightSection && <span className="shrink-0">{rightSection}</span>}
       </a>
     </li>
   );
