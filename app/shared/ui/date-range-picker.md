@@ -100,20 +100,20 @@ function MyComponent() {
 
 ## Props
 
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `value` | `Date \| null` | `undefined` | Single date value when range mode is disabled |
-| `rangeValue` | `[Date \| null, Date \| null]` | `undefined` | Date range value when range mode is enabled |
-| `onChange` | `(date: Date \| null) => void` | `undefined` | Callback when single date changes |
-| `onRangeChange` | `(range: [Date \| null, Date \| null]) => void` | `undefined` | Callback when date range changes |
-| `placeholder` | `string` | `"Pick a date"` | Placeholder for single date mode |
-| `rangePlaceholder` | `string` | `"Pick date range"` | Placeholder for range mode |
-| `disabled` | `boolean` | `false` | Whether the field is disabled |
-| `clearable` | `boolean` | `true` | Whether the field is clearable |
-| `className` | `string` | `undefined` | Additional className for the wrapper |
-| `rangeLabel` | `string` | `"Select date range"` | Label for the range checkbox |
-| `defaultRangeMode` | `boolean` | `false` | Whether range mode is enabled by default |
-| `valueFormat` | `string` | `"MMMM D, YYYY"` | Value format for display |
+| Prop               | Type                                            | Default               | Description                                   |
+| ------------------ | ----------------------------------------------- | --------------------- | --------------------------------------------- |
+| `value`            | `Date \| null`                                  | `undefined`           | Single date value when range mode is disabled |
+| `rangeValue`       | `[Date \| null, Date \| null]`                  | `undefined`           | Date range value when range mode is enabled   |
+| `onChange`         | `(date: Date \| null) => void`                  | `undefined`           | Callback when single date changes             |
+| `onRangeChange`    | `(range: [Date \| null, Date \| null]) => void` | `undefined`           | Callback when date range changes              |
+| `placeholder`      | `string`                                        | `"Pick a date"`       | Placeholder for single date mode              |
+| `rangePlaceholder` | `string`                                        | `"Pick date range"`   | Placeholder for range mode                    |
+| `disabled`         | `boolean`                                       | `false`               | Whether the field is disabled                 |
+| `clearable`        | `boolean`                                       | `true`                | Whether the field is clearable                |
+| `className`        | `string`                                        | `undefined`           | Additional className for the wrapper          |
+| `rangeLabel`       | `string`                                        | `"Select date range"` | Label for the range checkbox                  |
+| `defaultRangeMode` | `boolean`                                       | `false`               | Whether range mode is enabled by default      |
+| `valueFormat`      | `string`                                        | `"MMMM D, YYYY"`      | Value format for display                      |
 
 ## Demo
 
