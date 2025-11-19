@@ -1,41 +1,66 @@
 'use client';
 
-import { useTheme } from 'next-themes';
 import { Sun, Moon, Monitor } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { getCurrentTheme, setTheme as applyTheme, listenToSystemThemeChanges, type Theme } from '@/lib/utils/theme';
 
 interface ThemeToggleProps {
-  value?: 'light' | 'dark' | 'system';
-  onChange?: (theme: 'light' | 'dark' | 'system') => void;
+  value?: Theme;
+  onChange?: (theme: Theme) => void;
   className?: string;
 }
 
 export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProps) {
-  const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [currentTheme, setCurrentTheme] = useState<Theme>('system');
 
-  // Use controlled value if provided, otherwise use next-themes state
-  const currentTheme = value || theme || 'system';
-
-  // Sync the next-themes state with the controlled value when it loads
-  useEffect(() => {
-    if (value && theme !== value && mounted) {
-      setTheme(value);
-    }
-  }, [value, theme, setTheme, mounted]);
-
-  // This pattern is acceptable for preventing hydration mismatches
+  // Initialize theme state
   useEffect(() => {
     setMounted(true);
-  }, []);
+    const storedTheme = value || getCurrentTheme();
+    setCurrentTheme(storedTheme);
+  }, [value]);
 
-  const handleThemeChange = (newTheme: 'light' | 'dark' | 'system') => {
+  // Listen to theme changes from other sources
+  useEffect(() => {
+    const handleThemeChange = (e: CustomEvent<{ theme: Theme }>) => {
+      if (!value) {
+        // Only update if uncontrolled
+        setCurrentTheme(e.detail.theme);
+      }
+    };
+
+    window.addEventListener('themechange', handleThemeChange as EventListener);
+    return () => window.removeEventListener('themechange', handleThemeChange as EventListener);
+  }, [value]);
+
+  // Listen to system theme changes
+  useEffect(() => {
+    if (!mounted) return;
+    return listenToSystemThemeChanges(() => {
+      // Force re-render when system theme changes and we're in system mode
+      if (currentTheme === 'system') {
+        setCurrentTheme('system');
+      }
+    });
+  }, [mounted, currentTheme]);
+
+  // Sync controlled value changes
+  useEffect(() => {
+    if (value && mounted) {
+      setCurrentTheme(value);
+      applyTheme(value);
+    }
+  }, [value, mounted]);
+
+  const handleThemeChange = useCallback((newTheme: Theme) => {
     if (onChange) {
       onChange(newTheme);
     } else {
-      setTheme(newTheme);
+      applyTheme(newTheme);
+      setCurrentTheme(newTheme);
     }
-  };
+  }, [onChange]);
 
   // Prevent hydration mismatch
   if (!mounted) {
@@ -63,7 +88,7 @@ export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProp
             <button
               key={option.value}
               onClick={() => handleThemeChange(option.value)}
-              className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors transition-shadow ${
+              className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-all ${
                 isActive
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'

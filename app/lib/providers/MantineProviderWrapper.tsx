@@ -4,7 +4,7 @@ import { MantineProvider, CSSVariablesResolver } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { DatesProvider } from '@mantine/dates';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/lib/utils/theme';
 import { useEffect, useState } from 'react';
 import { theme } from '../theme/theme';
 

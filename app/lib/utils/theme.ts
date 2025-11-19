@@ -1,0 +1,162 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+
+export type Theme = 'light' | 'dark' | 'system';
+
+const STORAGE_KEY = 'theme';
+
+/**
+ * Gets the current system theme preference
+ */
+export function getSystemTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/**
+ * Resolves the actual theme to apply (handles 'system' preference)
+ */
+export function resolveTheme(theme: Theme): 'light' | 'dark' {
+  if (theme === 'system') {
+    return getSystemTheme();
+  }
+  return theme;
+}
+
+/**
+ * Gets the stored theme preference from localStorage
+ */
+export function getStoredTheme(): Theme | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return (localStorage.getItem(STORAGE_KEY) as Theme) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stores the theme preference in localStorage
+ */
+export function setStoredTheme(theme: Theme): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // Ignore localStorage errors
+  }
+}
+
+/**
+ * Applies the theme to the document by setting data-theme attribute
+ */
+export function applyTheme(theme: Theme): void {
+  if (typeof document === 'undefined') return;
+
+  const resolvedTheme = resolveTheme(theme);
+  document.documentElement.setAttribute('data-theme', resolvedTheme);
+
+  // Also set class for compatibility with other libraries (optional)
+  if (resolvedTheme === 'dark') {
+    document.documentElement.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+  }
+}
+
+/**
+ * Gets the current theme preference (from storage or defaults to 'system')
+ */
+export function getCurrentTheme(): Theme {
+  return getStoredTheme() || 'system';
+}
+
+/**
+ * Sets and applies a new theme
+ */
+export function setTheme(theme: Theme): void {
+  setStoredTheme(theme);
+  applyTheme(theme);
+
+  // Dispatch custom event so components can react to theme changes
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('themechange', { detail: { theme } }));
+  }
+}
+
+/**
+ * Listens for system theme changes and applies them if user preference is 'system'
+ */
+export function listenToSystemThemeChanges(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+  const handler = () => {
+    const currentTheme = getCurrentTheme();
+    if (currentTheme === 'system') {
+      applyTheme('system');
+      callback();
+    }
+  };
+
+  // Modern browsers
+  if (mediaQuery.addEventListener) {
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
+  } else {
+    // Fallback for older browsers
+    mediaQuery.addListener(handler);
+    return () => mediaQuery.removeListener(handler);
+  }
+}
+
+/**
+ * React hook for using theme state
+ * Compatible with next-themes API for easy migration
+ */
+export function useTheme() {
+  const [theme, setThemeState] = useState<Theme>('system');
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const currentTheme = getCurrentTheme();
+    setThemeState(currentTheme);
+    setResolvedTheme(resolveTheme(currentTheme));
+
+    // Listen for theme changes
+    const handleThemeChange = (e: CustomEvent<{ theme: Theme }>) => {
+      setThemeState(e.detail.theme);
+      setResolvedTheme(resolveTheme(e.detail.theme));
+    };
+
+    window.addEventListener('themechange', handleThemeChange as EventListener);
+
+    // Listen for system theme changes
+    const cleanup = listenToSystemThemeChanges(() => {
+      const currentTheme = getCurrentTheme();
+      setResolvedTheme(resolveTheme(currentTheme));
+    });
+
+    return () => {
+      window.removeEventListener('themechange', handleThemeChange as EventListener);
+      cleanup();
+    };
+  }, []);
+
+  const setThemeValue = (newTheme: Theme) => {
+    setTheme(newTheme);
+    setThemeState(newTheme);
+    setResolvedTheme(resolveTheme(newTheme));
+  };
+
+  return {
+    theme,
+    setTheme: setThemeValue,
+    resolvedTheme,
+    systemTheme: getSystemTheme(),
+  };
+}

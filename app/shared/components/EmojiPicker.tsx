@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Popover, Text, Input } from "@/shared/ui";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/lib/utils/theme";
 import EmojiPickerLib, { EmojiClickData, Theme } from "emoji-picker-react";
 import { X } from "lucide-react";
 

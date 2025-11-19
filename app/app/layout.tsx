@@ -3,7 +3,6 @@ import { Nunito, Poppins } from 'next/font/google';
 import './globals.css';
 import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
-import { ThemeProvider } from '@/lib/theme/ThemeProvider';
 import { ToastProvider } from '@/shared/components/ToastProvider';
 
 const nunito = Nunito({
@@ -30,14 +29,36 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Prevent flash of unstyled content (FOUC) by applying theme immediately */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var theme = localStorage.getItem('theme') || 'system';
+                  var resolvedTheme = theme;
+
+                  if (theme === 'system') {
+                    resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                  }
+
+                  document.documentElement.setAttribute('data-theme', resolvedTheme);
+                  if (resolvedTheme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
       <body className={`${nunito.variable} ${poppins.variable} font-sans antialiased`}>
-        <ThemeProvider>
-          <SessionProvider>
-            <TRPCProvider>
-              <ToastProvider>{children}</ToastProvider>
-            </TRPCProvider>
-          </SessionProvider>
-        </ThemeProvider>
+        <SessionProvider>
+          <TRPCProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </TRPCProvider>
+        </SessionProvider>
       </body>
     </html>
   );

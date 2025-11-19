@@ -24,7 +24,7 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { useMemo, useState, useCallback } from 'react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/lib/utils/theme';
 import { notifications } from '@/shared/lib/toast';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 import {
