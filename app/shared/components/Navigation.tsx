@@ -30,7 +30,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   ];
 
   return (
-    <nav className="bg-card sticky top-0 z-40 border-b shadow-sm">
+    <nav className="bg-base-100 sticky top-0 z-40 border-b shadow-sm">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
           <div className="flex items-center gap-4">
@@ -134,7 +134,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
                 </ActionIcon>
               </Popover.Target>
-              <Popover.Dropdown className="p-0 w-80 bg-card border rounded-lg">
+              <Popover.Dropdown className="p-0 w-80 bg-base-100 border rounded-lg">
                 <div className="border-b p-4">
                   <h3 className="text-lg font-semibold">Notifications</h3>
                 </div>

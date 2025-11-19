@@ -55,6 +55,7 @@ export const Popover: PopoverComponent = ({
   onChange,
 }) => {
   const [uncontrolledOpened, setUncontrolledOpened] = React.useState(false);
+  const popoverRef = React.useRef<HTMLDivElement>(null);
 
   const opened = controlledOpened !== undefined ? controlledOpened : uncontrolledOpened;
   const setOpened = React.useCallback((newOpened: boolean) => {
@@ -65,9 +66,24 @@ export const Popover: PopoverComponent = ({
     }
   }, [onChange]);
 
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+        setOpened(false);
+      }
+    };
+
+    if (opened) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [opened, setOpened]);
+
   return (
     <PopoverContext.Provider value={{ opened, setOpened }}>
-      <div className={cn('dropdown', positionMap[position], opened && 'dropdown-open')}>
+      <div ref={popoverRef} className={cn('dropdown', positionMap[position], opened && 'dropdown-open')}>
         {children}
       </div>
     </PopoverContext.Provider>
@@ -75,11 +91,11 @@ export const Popover: PopoverComponent = ({
 };
 
 Popover.Target = ({ children }) => {
-  const { setOpened } = React.useContext(PopoverContext);
+  const { opened, setOpened } = React.useContext(PopoverContext);
 
   const handleClick = React.useCallback(() => {
-    setOpened(true);
-  }, [setOpened]);
+    setOpened(!opened);
+  }, [opened, setOpened]);
 
   return React.cloneElement(children, {
     onClick: handleClick,
@@ -91,7 +107,7 @@ Popover.Dropdown = ({ children, className }) => {
     <div
       tabIndex={0}
       className={cn(
-        'dropdown-content z-[50] mt-2 rounded-lg shadow-lg',
+        'dropdown-content z-50 mt-2 rounded-lg shadow-lg',
         className
       )}
     >

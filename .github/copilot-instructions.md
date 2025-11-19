@@ -7,7 +7,7 @@ As this project's AI coding tool, you must follow the additional conventions bel
 This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack.
 
 
-## Before Beginning
+## Before Performing Any Task, Review Guidelines By The Following Means...
 
 Utilize the RuleSync MCP server to list and find relevant rules for reference for next steps.
 
