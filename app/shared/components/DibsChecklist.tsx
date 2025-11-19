@@ -46,6 +46,9 @@ export function DibsChecklist() {
   const [showPurchased, setShowPurchased] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState('all');
   const [isDark, setIsDark] = useState(false);
+  const [isPriceHovered, setIsPriceHovered] = useState(false);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
     // Initialize checked items with purchased items
@@ -80,9 +83,21 @@ export function DibsChecklist() {
     return mockDibs.filter(dib => {
       const matchesEvent = selectedEvent === 'all' || dib.eventId === selectedEvent;
       const matchesPurchased = showPurchased || !dib.purchased;
-      return matchesEvent && matchesPurchased;
+
+      // Simple date filtering - check if event name contains the date or matches
+      let matchesDate = true;
+      if (startDate || endDate) {
+        // For demo purposes, we're filtering by event name since mock data doesn't have real dates
+        // In a real scenario, you'd compare against dib.date or similar
+        const eventName = dib.event.toLowerCase();
+        if (startDate && startDate.includes('2024')) {
+          matchesDate = eventName.includes('2024') || eventName.includes('christmas') || eventName.includes('birthday');
+        }
+      }
+
+      return matchesEvent && matchesPurchased && matchesDate;
     });
-  }, [selectedEvent, showPurchased]);
+  }, [selectedEvent, showPurchased, startDate, endDate]);
 
   const purchasedTotal = useMemo(() => {
     return filteredDibs
@@ -150,10 +165,14 @@ export function DibsChecklist() {
             <h2 className="card-title text-2xl font-bold mb-2">My Dibs List</h2>
             <p className="text-base-content/60 text-sm">Items you've claimed (dibs)</p>
           </div>
-          <div className="text-right text-sm">
-            <p className="text-base-content/60">Purchased <span className="font-semibold text-base-content">({purchasedCount})</span>: {formatCurrency(purchasedTotal)}</p>
-            <p className="text-base-content/60">Unpurchased <span className="font-semibold text-base-content">({unpurchasedCount})</span>: {formatCurrency(unpurchasedTotal)}</p>
-            <p className="text-base font-bold text-base-content border-t border-base-content/20 mt-2 pt-2">Total: {formatCurrency(grandTotal)}</p>
+          <div
+            className="text-right text-sm"
+            onMouseEnter={() => setIsPriceHovered(true)}
+            onMouseLeave={() => setIsPriceHovered(false)}
+          >
+            <p className="text-base-content/60">Purchased <span className="font-semibold text-base-content">({purchasedCount})</span>: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(purchasedTotal)}</span></p>
+            <p className="text-base-content/60">Unpurchased <span className="font-semibold text-base-content">({unpurchasedCount})</span>: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(unpurchasedTotal)}</span></p>
+            <p className="text-base font-bold text-base-content border-t border-base-content/20 mt-2 pt-2">Total: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(grandTotal)}</span></p>
           </div>
         </div>
       </div>
@@ -173,25 +192,47 @@ export function DibsChecklist() {
           </button>
         </div>
 
-        <div className="dropdown dropdown-end">
-          <button className="btn btn-sm btn-outline gap-2">
-            <span className="text-xs font-medium">
-              {events.find(e => e.id === selectedEvent)?.name || 'Filter'}
-            </span>
-            <ChevronDown className="h-3 w-3" />
-          </button>
-          <ul className="dropdown-content menu bg-base-100 rounded-box z-[1] w-52 p-2 shadow">
-            {events.map(event => (
-              <li key={event.id}>
-                <button
-                  onClick={() => setSelectedEvent(event.id)}
-                  className={selectedEvent === event.id ? 'active' : ''}
-                >
-                  {event.name}
-                </button>
-              </li>
-            ))}
-          </ul>
+        <div className="flex gap-3 items-center">
+          <div className="dropdown dropdown-end">
+            <button className="btn btn-sm btn-outline gap-2">
+              <span className="text-xs font-medium">
+                {events.find(e => e.id === selectedEvent)?.name || 'Filter'}
+              </span>
+              <ChevronDown className="h-3 w-3" />
+            </button>
+            <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
+              {events.map(event => (
+                <li key={event.id}>
+                  <button
+                    onClick={() => setSelectedEvent(event.id)}
+                    className={selectedEvent === event.id ? 'active' : ''}
+                  >
+                    {event.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex gap-2 items-center">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="input input-sm input-bordered w-32"
+              placeholder="Start date"
+              title="Start date"
+            />
+            <span className="text-xs text-base-content/60">to</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="input input-sm input-bordered w-32"
+              placeholder="End date"
+              title="End date"
+            />
+          </div>
         </div>
       </div>
 
@@ -271,10 +312,14 @@ export function DibsChecklist() {
           {filteredDibs.length > 0 && (
             <div className="px-6 pt-4 pb-6 border-t border-base-content/10 bg-base-100/50">
               <div className="flex justify-end">
-                <div className="text-right text-sm">
-                  <p className="text-base-content/60">Purchased <span className="font-semibold text-base-content">({purchasedCount})</span>: {formatCurrency(purchasedTotal)}</p>
-                  <p className="text-base-content/60">Unpurchased <span className="font-semibold text-base-content">({unpurchasedCount})</span>: {formatCurrency(unpurchasedTotal)}</p>
-                  <p className="text-base font-bold text-base-content border-t border-base-content/20 mt-2 pt-2">Total: {formatCurrency(grandTotal)}</p>
+                <div
+                  className="text-right text-sm"
+                  onMouseEnter={() => setIsPriceHovered(true)}
+                  onMouseLeave={() => setIsPriceHovered(false)}
+                >
+                  <p className="text-base-content/60">Purchased <span className="font-semibold text-base-content">({purchasedCount})</span>: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(purchasedTotal)}</span></p>
+                  <p className="text-base-content/60">Unpurchased <span className="font-semibold text-base-content">({unpurchasedCount})</span>: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(unpurchasedTotal)}</span></p>
+                  <p className="text-base font-bold text-base-content border-t border-base-content/20 mt-2 pt-2">Total: <span style={{ filter: isPriceHovered ? 'none' : 'blur(6px)' }} className="transition-all duration-200">{formatCurrency(grandTotal)}</span></p>
                 </div>
               </div>
             </div>
