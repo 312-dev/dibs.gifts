@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
 
-const avatarVariants = cva('avatar', {
+const avatarVariants = cva('', {
   variants: {
     size: {
       default: 'w-12 h-12',
@@ -31,26 +31,26 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
     const showFallback = !src || imageError;
 
     return (
-      <div ref={ref} className={cn(avatarVariants({ size }), className)}>
-        <div
-          className={cn(
-            'rounded-full border-2 border-base-300 shadow-sm',
-            avatarVariants({ size })
-          )}
-        >
-          {showFallback ? (
-            <div className="flex h-full w-full items-center justify-center bg-primary text-primary-content font-bold">
-              {fallback || '?'}
-            </div>
-          ) : (
-            <img
-              src={src}
-              alt={alt || 'Avatar'}
-              onError={() => setImageError(true)}
-              className="rounded-full object-cover"
-            />
-          )}
-        </div>
+      <div
+        ref={ref}
+        className={cn(
+          'rounded-full overflow-hidden',
+          avatarVariants({ size }),
+          className
+        )}
+      >
+        {showFallback ? (
+          <div className="flex h-full w-full items-center justify-center bg-primary text-primary-content font-bold rounded-full">
+            {fallback || '?'}
+          </div>
+        ) : (
+          <img
+            src={src}
+            alt={alt || 'Avatar'}
+            onError={() => setImageError(true)}
+            className="h-full w-full rounded-full object-cover"
+          />
+        )}
       </div>
     );
   }

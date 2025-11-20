@@ -425,23 +425,27 @@ export default function GroupDetailPage() {
             </>
           )}
 
-          {/* Overlapping Avatar */}
-          <div className="relative -mt-16 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-start">
-              <div className="ring-8 ring-background rounded-full">
-                <Avatar
-                  src={group.avatarUrl || undefined}
-                  alt={group.name}
-                  fallback={group.name.charAt(0)}
-                  className="h-32 w-32 !border-0 rounded-full"
-                />
+          {/* Overlapping Avatar - positioned to float at midpoint */}
+          <div className="relative -mt-16 mx-auto max-w-6xl z-10">
+            <div className="px-4 sm:px-6 lg:px-8">
+              <div className="flex justify-start">
+                <div className="ring-8 ring-base-100 rounded-full">
+                  <Avatar
+                    src={group.avatarUrl || undefined}
+                    alt={group.name}
+                    fallback={group.name.charAt(0)}
+                    className="h-32 w-32 !border-0 rounded-full"
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </section>
 
-        {/* Header Bar */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 mt-4">
+          {/* Full-width Content Container with Rounded Top Corners */}
+          <div className="relative -mt-16 w-full bg-base-100 rounded-t-3xl shadow-xl pt-20 z-0">
+            <div className="mx-auto max-w-6xl">
+              {/* Header Bar */}
+              <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
             <div className="flex-1">
               <h1 className="text-3xl md:text-4xl font-bold font-heading text-foreground mb-2">
@@ -470,10 +474,13 @@ export default function GroupDetailPage() {
               </Link>
             </div>
           </div>
-        </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Sticky Glass Navigation */}
-        <nav className="sticky top-0 z-40 backdrop-blur-md bg-base-100/80 border-b border-base-300" role="navigation" aria-label="Group navigation">
+        <nav className="sticky top-20 z-30 backdrop-blur-md bg-base-100/80 border-b border-base-300" role="navigation" aria-label="Group navigation">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="tabs tabs-boxed bg-transparent gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
               <button
@@ -523,78 +530,96 @@ export default function GroupDetailPage() {
             <div role="tabpanel" id="overview-panel" aria-labelledby="overview-tab">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Column - Feed */}
-              <div className="lg:col-span-2 space-y-6">
+              <div className="lg:col-span-2 space-y-12">
                 {/* Next Up Hero Card */}
                 {nextEvent ? (
                   <Link href={`/events/${nextEvent.id}`}>
-                    <Card className="overflow-hidden bg-gradient-to-br from-accent/5 via-card to-card border-l-4 border-accent hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
-                      <CardHeader className="bg-accent/10 border-b border-accent/30">
+                    <Card className="overflow-hidden bg-linear-to-br from-accent/10 via-accent/5 to-card border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
+                      <CardHeader className="bg-linear-to-r from-accent/20 to-accent/10 border-b-2 border-accent/40">
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
-                            <CardTitle className="flex items-center gap-2 text-2xl">
-                              {nextEvent.icon && <span className="text-3xl">{nextEvent.icon}</span>}
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/40 mb-2">
+                              <Sparkles className="h-3 w-3 text-accent" />
+                              <span className="text-xs font-bold text-accent uppercase tracking-wide">Coming Up Next</span>
+                            </div>
+                            <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-accent transition-colors">
+                              {nextEvent.icon && <span className="text-3xl md:text-4xl">{nextEvent.icon}</span>}
                               {nextEvent.name}
                             </CardTitle>
-                            <CardDescription className="text-accent font-semibold mt-2">
+                            <CardDescription className="text-accent font-bold mt-3 text-base">
                               <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
                             </CardDescription>
                           </div>
-                          <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
-                            <div className="text-3xl font-black leading-none text-accent">
+                          <div className="flex-shrink-0 rounded-xl bg-background shadow-lg px-4 py-3 text-center border-2 border-accent/50 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
+                            <div className="text-4xl font-black leading-none text-accent">
                               {new Date(nextEvent.startDate).getDate()}
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                            <div className="text-xs font-bold text-accent/80 leading-tight mt-1 uppercase">
                               {new Date(nextEvent.startDate).toLocaleDateString('en-US', { month: 'short' })}
                             </div>
                           </div>
                         </div>
                       </CardHeader>
-                      <CardContent className="pt-6">
-                        <div className="flex gap-3">
-                          <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                            <div className="flex items-center justify-center gap-1 mb-1">
-                              <List className="h-4 w-4 text-accent" />
-                              <div className="text-2xl font-black text-accent">{nextEvent.listCount || 0}</div>
+                      <CardContent className="pt-6 pb-6">
+                        <div className="stats stats-horizontal shadow-md w-full bg-base-100">
+                          <div className="stat p-4">
+                            <div className="stat-figure text-accent">
+                              <List className="h-6 w-6" />
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground">
-                              {nextEvent.listCount === 1 ? 'list' : 'lists'}
-                            </div>
+                            <div className="stat-title text-xs">Wishlists</div>
+                            <div className="stat-value text-3xl text-accent">{nextEvent.listCount || 0}</div>
+                            <div className="stat-desc font-medium">{nextEvent.listCount === 1 ? 'list' : 'lists'} created</div>
                           </div>
-                          <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                            <div className="flex items-center justify-center gap-1 mb-1">
-                              <Gift className="h-4 w-4 text-accent" />
-                              <div className="text-2xl font-black text-accent">{nextEvent.wishCount || 0}</div>
+
+                          <div className="stat p-4">
+                            <div className="stat-figure text-secondary">
+                              <Gift className="h-6 w-6" />
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground">
-                              {nextEvent.wishCount === 1 ? 'wish' : 'wishes'}
-                            </div>
+                            <div className="stat-title text-xs">Wishes</div>
+                            <div className="stat-value text-3xl text-secondary">{nextEvent.wishCount || 0}</div>
+                            <div className="stat-desc font-medium">{nextEvent.wishCount === 1 ? 'wish' : 'wishes'} added</div>
                           </div>
                         </div>
                       </CardContent>
                     </Card>
                   </Link>
                 ) : (
-                  <Empty
-                    icon={Calendar}
-                    title="No upcoming events"
-                    description="Create your first event to start organizing group wishlists."
-                    action={{
-                      label: 'Create Event',
-                      onClick: () => setShowCreateEventDialog(true),
-                    }}
-                  />
+                  <Card className="border-2 border-dashed border-border/50">
+                    <CardContent className="text-center py-16">
+                      <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-base-200 mb-4">
+                        <Calendar className="h-10 w-10 text-base-content/30" />
+                      </div>
+                      <h3 className="text-xl font-bold text-base-content/70 mb-2">No upcoming events</h3>
+                      <p className="text-sm text-base-content/50 mb-6 max-w-md mx-auto">
+                        Create your first event to start organizing group wishlists.
+                      </p>
+                      <Button onClick={() => setShowCreateEventDialog(true)} size="lg" className="gap-2">
+                        <Plus className="h-5 w-5" />
+                        Create Event
+                      </Button>
+                    </CardContent>
+                  </Card>
                 )}
 
                 {/* Activity Timeline */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Zap className="h-5 w-5 text-accent" />
-                      Recent Activity
-                    </CardTitle>
-                    <CardDescription>See what your group has been up to</CardDescription>
+                <Card className="overflow-hidden mt-6">
+                  <CardHeader className="bg-linear-to-br from-accent/5 to-transparent">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <CardTitle className="flex items-center gap-2 text-xl">
+                          <Zap className="h-5 w-5 text-accent" />
+                          Recent Activity
+                        </CardTitle>
+                        <CardDescription className="mt-1">See what your group has been up to</CardDescription>
+                      </div>
+                      {activity && activity.length > 0 && (
+                        <div className="badge badge-accent badge-outline">
+                          {activity.length} {activity.length === 1 ? 'update' : 'updates'}
+                        </div>
+                      )}
+                    </div>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="pt-6">
                     {activityLoading ? (
                       <div className="space-y-4">
                         {[...Array(3)].map((_, i) => (
@@ -608,18 +633,15 @@ export default function GroupDetailPage() {
                         ))}
                       </div>
                     ) : activity && activity.length > 0 ? (
-                      <div className="space-y-3">
+                      <div className="timeline timeline-vertical timeline-compact">
                         {activity.map((item, idx) => (
-                          <div key={item.id} className="group relative">
-                            <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-shadow transition-colors duration-300 hover:shadow-md hover:border-border">
-                              {idx < activity.length - 1 && (
-                                <div className="absolute left-8 top-16 h-3 w-0.5 bg-gradient-to-b from-accent/50 to-transparent" />
-                              )}
+                          <div key={item.id} className="timeline-start timeline-box mb-4 last:mb-0">
+                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-border/50 hover:shadow-md hover:border-accent/30 transition-all duration-200">
                               <Avatar
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
                                 fallback={item.actor?.displayName?.charAt(0) || '?'}
-                                className="h-12 w-12 flex-shrink-0 ring-2 ring-accent/30"
+                                className="h-10 w-10 flex-shrink-0 ring-2 ring-accent/20"
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm leading-relaxed">
@@ -627,20 +649,27 @@ export default function GroupDetailPage() {
                                   <span className="text-muted-foreground"> {item.action} </span>
                                   <span className="font-medium text-accent">{item.target}</span>
                                 </p>
-                                <p className="text-xs text-muted-foreground mt-1.5">
-                                  {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                                </p>
+                                <div className="flex items-center gap-2 mt-1.5">
+                                  <Clock className="h-3 w-3 text-muted-foreground" />
+                                  <p className="text-xs text-muted-foreground">
+                                    {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                                  </p>
+                                </div>
                               </div>
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <Empty
-                        icon={Zap}
-                        title="No recent activity"
-                        description="Activity will appear here as members interact with wishlists."
-                      />
+                      <div className="text-center py-12">
+                        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-base-200 mb-4">
+                          <Zap className="h-8 w-8 text-base-content/30" />
+                        </div>
+                        <p className="text-base font-medium text-base-content/60 mb-2">No recent activity</p>
+                        <p className="text-sm text-base-content/40 max-w-sm mx-auto">
+                          Activity will appear here as members interact with wishlists.
+                        </p>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -648,102 +677,162 @@ export default function GroupDetailPage() {
 
               {/* Right Column - Sidebar */}
               <div className="space-y-6">
+                {/* Quick Stats Widget */}
+                <Card className="bg-gradient-to-br from-primary/5 via-card to-card border-primary/20">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Sparkles className="h-5 w-5 text-primary" />
+                      Quick Stats
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="stats stats-vertical shadow-sm w-full bg-base-100">
+                      <div className="stat p-4">
+                        <div className="stat-figure text-primary">
+                          <Calendar className="h-6 w-6" />
+                        </div>
+                        <div className="stat-title text-xs">Total Events</div>
+                        <div className="stat-value text-2xl text-primary">{events?.length || 0}</div>
+                        <div className="stat-desc">{upcomingEvents.length} upcoming</div>
+                      </div>
+
+                      <div className="stat p-4">
+                        <div className="stat-figure text-secondary">
+                          <Users className="h-6 w-6" />
+                        </div>
+                        <div className="stat-title text-xs">Members</div>
+                        <div className="stat-value text-2xl text-secondary">{members?.length || 0}</div>
+                        <div className="stat-desc">{adminMembers.length} admin{adminMembers.length !== 1 ? 's' : ''}</div>
+                      </div>
+
+                      {group.settings?.enableBirthdays && (
+                        <div className="stat p-4">
+                          <div className="stat-figure text-accent">
+                            <Cake className="h-6 w-6" />
+                          </div>
+                          <div className="stat-title text-xs">Birthdays</div>
+                          <div className="stat-value text-2xl text-accent">{upcomingBirthdays.length}</div>
+                          <div className="stat-desc">in next 30 days</div>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
                 {/* About Widget */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>About</CardTitle>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Users className="h-5 w-5 text-info" />
+                      About
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     {group.description ? (
                       <p className="text-sm text-muted-foreground leading-relaxed">{group.description}</p>
                     ) : (
-                      <Empty
-                        icon={Users}
-                        title="No description yet"
-                        description="Add one to tell members about this group."
-                      />
+                      <div className="text-center py-6">
+                        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
+                          <Users className="h-6 w-6 text-base-content/40" />
+                        </div>
+                        <p className="text-sm font-medium text-base-content/60 mb-1">No description yet</p>
+                        <p className="text-xs text-base-content/40">
+                          {isAdmin ? 'Add one in settings to tell members about this group.' : 'The group description will appear here.'}
+                        </p>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
 
                 {/* Birthdays Widget */}
                 {group.settings?.enableBirthdays && (
-                  <Card>
+                  <Card className="bg-linear-to-br from-warning/5 via-card to-card border-warning/20">
                     <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Cake className="h-5 w-5" />
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Cake className="h-5 w-5 text-warning" />
                         Upcoming Birthdays
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
                       {upcomingBirthdays.length > 0 ? (
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                           {upcomingBirthdays.map(({ member, daysUntil }) => (
                             <Link key={member.id} href={`/profile/${member.user.id}`}>
-                              <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
+                              <div className="flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
                                 <Avatar
                                   src={member.user.avatarUrl || undefined}
                                   alt={member.user.displayName}
                                   fallback={member.user.displayName?.charAt(0) || '?'}
                                   size="sm"
-                                  className="h-10 w-10"
+                                  className="h-10 w-10 ring-2 ring-warning/20"
                                 />
                                 <div className="flex-1 min-w-0">
                                   <p className="font-semibold text-sm text-foreground truncate">
                                     {member.user.displayName}
                                   </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {daysUntil === 0 ? 'Today! 🎉' : daysUntil === 1 ? 'Tomorrow' : `in ${daysUntil} days`}
-                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-0.5">
+                                    {daysUntil === 0 && <span className="text-xs">🎉</span>}
+                                    <p className="text-xs font-medium text-warning">
+                                      {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
                             </Link>
                           ))}
                         </div>
                       ) : (
-                        <Empty
-                          icon={Cake}
-                          title="No upcoming birthdays"
-                          description="No birthdays in the next 30 days."
-                        />
+                        <div className="text-center py-8">
+                          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
+                            <Cake className="h-6 w-6 text-base-content/40" />
+                          </div>
+                          <p className="text-sm font-medium text-base-content/60 mb-1">No upcoming birthdays</p>
+                          <p className="text-xs text-base-content/40">No birthdays in the next 30 days.</p>
+                        </div>
                       )}
                     </CardContent>
                   </Card>
                 )}
 
                 {/* Admins Widget */}
-                <Card>
+                <Card className="bg-linear-to-br from-info/5 via-card to-card border-info/20">
                   <CardHeader>
-                    <CardTitle>Group Admins</CardTitle>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Shield className="h-5 w-5 text-info" />
+                      Group Admins
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     {adminMembers.length > 0 ? (
-                      <div className="space-y-3">
+                      <div className="space-y-2">
                         {adminMembers.map((member) => (
                           <Link key={member.id} href={`/profile/${member.user.id}`}>
-                            <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
-                              <Avatar
-                                src={member.user.avatarUrl || undefined}
-                                alt={member.user.displayName}
-                                fallback={member.user.displayName?.charAt(0) || '?'}
-                                size="sm"
-                                className="h-10 w-10"
-                              />
+                            <div className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300/30 hover:bg-base-200/70 hover:border-info/20 transition-all duration-200 cursor-pointer">
+                              <div className="relative">
+                                <Avatar
+                                  src={member.user.avatarUrl || undefined}
+                                  alt={member.user.displayName}
+                                  fallback={member.user.displayName?.charAt(0) || '?'}
+                                  size="sm"
+                                  className="h-10 w-10 ring-2 ring-info/20"
+                                />
+                                <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5">
+                                  {member.isSuperAdmin ? (
+                                    <Crown className="h-3 w-3 text-warning" />
+                                  ) : (
+                                    <Star className="h-3 w-3 text-info" />
+                                  )}
+                                </div>
+                              </div>
                               <div className="flex-1 min-w-0">
                                 <p className="font-semibold text-sm text-foreground truncate">
                                   {member.user.displayName}
                                 </p>
-                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                <p className="text-xs font-medium flex items-center gap-1">
                                   {member.isSuperAdmin ? (
-                                    <>
-                                      <Crown className="h-3 w-3 text-warning" />
-                                      Owner
-                                    </>
+                                    <span className="text-warning">Owner</span>
                                   ) : (
-                                    <>
-                                      <Star className="h-3 w-3 text-info" />
-                                      Admin
-                                    </>
+                                    <span className="text-info">Admin</span>
                                   )}
                                 </p>
                               </div>
@@ -752,11 +841,13 @@ export default function GroupDetailPage() {
                         ))}
                       </div>
                     ) : (
-                      <Empty
-                        icon={Shield}
-                        title="No admins"
-                        description="This group has no administrators."
-                      />
+                      <div className="text-center py-8">
+                        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
+                          <Shield className="h-6 w-6 text-base-content/40" />
+                        </div>
+                        <p className="text-sm font-medium text-base-content/60 mb-1">No admins</p>
+                        <p className="text-xs text-base-content/40">This group has no administrators.</p>
+                      </div>
                     )}
                   </CardContent>
                 </Card>

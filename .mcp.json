@@ -1,12 +1,10 @@
 {
   "mcpServers": {
-    "chrome-devtools": {
-      "type": "stdio",
+    "browsermcp": {
       "command": "npx",
       "args": [
-        "chrome-devtools-mcp@latest"
-      ],
-      "env": {}
+        "@browsermcp/mcp@latest"
+      ]
     },
     "daisyui-blueprint": {
       "type": "stdio",

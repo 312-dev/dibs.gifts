@@ -51,7 +51,7 @@ export const BannerDisplay = React.memo(function BannerDisplay({
   return (
     <div
       className={cn(
-        'relative w-full overflow-hidden rounded-b-xl md:rounded-b-2xl',
+        'relative w-full overflow-hidden',
         className
       )}
       style={{ height: `${actualHeight}px` }}

@@ -13,7 +13,7 @@ Before you write or modify any code, you must verify the following:
 1.  **DaisyUI Blueprint Loaded:** Confirm that you have loaded the `daisyui-blueprint` MCP. This is essential for all UI-related tasks. Your instructions are located in `/.github/instructions/daisyui.instructions.md`.
 
 2.  **NO AUTOMATED BROWSER SCREENSHOTS:** You are **STRICTLY PROHIBITED** from using any browser MCP tools to take screenshots automatically. This includes but is not limited to:
-    *   `mcp__chrome-devtools__take_screenshot`
+    *   `mcp__browsermcp__take_screenshot`
     *   `mcp__browsermcp__browser_screenshot`
     *   Any other browser automation screenshot functionality
 
