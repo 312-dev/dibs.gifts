@@ -70,6 +70,8 @@ export default function AccountPage() {
   const [recropMode, setRecropMode] = useState(false);
   const [isRegeneratingAvatar, setIsRegeneratingAvatar] = useState(false);
   const [lastRegenerateTime, setLastRegenerateTime] = useState<number>(0);
+  const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
+  const [hasLoadedAddress, setHasLoadedAddress] = useState(false);
 
   const [address, setAddress] = useState({
     street: '',
@@ -81,7 +83,7 @@ export default function AccountPage() {
 
   // Update local state when user data loads
   useEffect(() => {
-    if (user) {
+    if (user && !hasLoadedProfile) {
       setDisplayName(user.displayName || '');
       // Convert birthDate to Date object
       if (user.birthDate) {
@@ -96,14 +98,16 @@ export default function AccountPage() {
       setAvatarStyle(user.avatarStyle || 'thumbs');
       setIsProfilePublic(user.isProfilePublic || false);
       setThemePreference(user.themePreference || 'system');
+      setHasLoadedProfile(true);
     }
-  }, [user]);
+  }, [user, hasLoadedProfile]);
 
   useEffect(() => {
-    if (shippingAddress) {
+    if (shippingAddress && !hasLoadedAddress) {
       setAddress(shippingAddress);
+      setHasLoadedAddress(true);
     }
-  }, [shippingAddress]);
+  }, [shippingAddress, hasLoadedAddress]);
 
   // Auto-save profile data
   const profileData = {
@@ -191,7 +195,7 @@ export default function AccountPage() {
     data: profileData,
     onSave: saveProfile,
     delay: 1000,
-    enabled: !isLoading && !!user,
+    enabled: !isLoading && !!user && hasLoadedProfile,
   });
 
   // Auto-save address data
@@ -206,7 +210,7 @@ export default function AccountPage() {
     data: address,
     onSave: saveAddress,
     delay: 1000,
-    enabled: !isLoading && !!user,
+    enabled: !isLoading && !!user && hasLoadedAddress,
   });
 
   // Clear regenerating state when profile save completes

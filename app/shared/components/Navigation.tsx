@@ -107,7 +107,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                       .filter((item) => item.label !== 'Profile')
                       .map((item) => {
                         const IconComponent = item.icon;
-                        const isActive = pathname === item.href;
+                        const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
                         return (
                           <button
                             key={item.href}
@@ -136,13 +136,14 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             <div className="hidden gap-8 md:flex md:items-center">
               {navItems.map((item) => {
                 const IconComponent = item.icon;
+                const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     className={cn(
                       'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
-                      pathname === item.href
+                      isActive
                         ? 'text-white'
                         : 'text-white/70 hover:text-white'
                     )}
@@ -152,12 +153,12 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     <span
                       className={cn(
                         'absolute -bottom-2 left-0 h-0.5 bg-white transition-[width] duration-300',
-                        pathname === item.href
+                        isActive
                           ? 'w-full'
                           : 'w-0 group-hover:w-full'
                       )}
                       style={{
-                        animation: pathname === item.href ? 'underline-draw 300ms ease-out forwards' : 'none'
+                        animation: isActive ? 'underline-draw 300ms ease-out forwards' : 'none'
                       }}
                     />
                   </Link>

@@ -1252,6 +1252,14 @@ export const groupRouter = router({
       z.object({
         groupId: z.string(),
         y: z.number().min(0).max(100), // Vertical offset percentage
+        x: z.number().min(0).max(100).optional(), // Horizontal offset percentage
+        zoom: z.number().min(1).max(3).optional(), // Zoom level
+        cropArea: z.object({
+          x: z.number(),
+          y: z.number(),
+          width: z.number(),
+          height: z.number(),
+        }).optional(),
         height: z.number().min(100).max(130).optional(), // Height percentage (100-130)
       })
     )
@@ -1272,7 +1280,12 @@ export const groupRouter = router({
       if (!membership) throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can reposition group banner' });
 
       // Update banner position and height
-      group.bannerPosition = { y: input.y };
+      group.bannerPosition = {
+        y: input.y,
+        x: input.x ?? 50,
+        zoom: input.zoom ?? 1,
+        cropArea: input.cropArea
+      };
       if (input.height !== undefined) {
         group.bannerHeightPercent = input.height;
       }

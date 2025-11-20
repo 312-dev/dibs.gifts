@@ -25,6 +25,14 @@ export class Group {
   @Property({ type: 'jsonb', nullable: true })
   bannerPosition?: {
     y: number; // Vertical offset percentage (0-100)
+    x?: number; // Horizontal offset percentage (0-100)
+    zoom?: number; // Zoom level (1-3)
+    cropArea?: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
   };
 
   @Property({ nullable: true })

@@ -255,8 +255,15 @@ export default function GroupDetailPage() {
 
   // Handle banner reposition
   const handleRepositionBanner = useCallback(
-    async (newPosition: number, newHeight: number) => {
-      await repositionBanner.mutateAsync({ groupId, y: newPosition, height: newHeight });
+    async (newPosition: number, newHeight: number, newXPosition?: number, newZoom?: number, newCropArea?: any) => {
+      await repositionBanner.mutateAsync({
+        groupId,
+        y: newPosition,
+        x: newXPosition ?? 50,
+        height: newHeight,
+        zoom: newZoom ?? 1,
+        cropArea: newCropArea
+      });
     },
     [repositionBanner, groupId]
   );
@@ -357,7 +364,7 @@ export default function GroupDetailPage() {
       <AppLayout user={session.user}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">Group not found</p>
+            <p className="text-base-content/60">Group not found</p>
             <Link href="/groups">
               <Button className="mt-4">Back to Groups</Button>
             </Link>
@@ -384,7 +391,10 @@ export default function GroupDetailPage() {
                 <BannerInlineEditor
                   bannerUrl={group.bannerOriginalUrl}
                   currentPosition={group.bannerPosition?.y ?? 50}
+                  currentXPosition={group.bannerPosition?.x ?? 50}
+                  currentZoom={group.bannerPosition?.zoom ?? 1}
                   currentHeight={group.bannerHeightPercent}
+                  cropArea={group.bannerPosition?.cropArea}
                   onSave={handleRepositionBanner}
                   onCancel={() => setIsRepositioning(false)}
                   height="md"
@@ -392,16 +402,23 @@ export default function GroupDetailPage() {
               </div>
             ) : (
               <div className="h-48 md:h-64 lg:h-80">
-                <BannerDisplay
-                  bannerUrl={group.bannerUrl}
-                  bannerPosition={group.bannerPosition}
-                  bannerHeightPercent={group.bannerHeightPercent}
-                  canEdit={isAdmin}
-                  onChangeBanner={() => setShowBannerSelector(true)}
-                  onRepositionBanner={() => setIsRepositioning(true)}
-                  onRemoveBanner={handleRemoveBanner}
-                  height="md"
-                />
+                {(() => {
+                  // If we have zoom or crop metadata, prefer original for accurate rendering
+                  const needsOriginal = !!group.bannerPosition?.cropArea || (group.bannerPosition?.zoom && group.bannerPosition.zoom > 1);
+                  const displayBannerUrl = needsOriginal ? (group.bannerOriginalUrl || group.bannerUrl) : group.bannerUrl;
+                  return (
+                    <BannerDisplay
+                      bannerUrl={displayBannerUrl}
+                      bannerPosition={group.bannerPosition}
+                      bannerHeightPercent={group.bannerHeightPercent}
+                      canEdit={isAdmin}
+                      onChangeBanner={() => setShowBannerSelector(true)}
+                      onRepositionBanner={() => setIsRepositioning(true)}
+                      onRemoveBanner={handleRemoveBanner}
+                      height="md"
+                    />
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -434,7 +451,7 @@ export default function GroupDetailPage() {
                     src={group.avatarUrl || undefined}
                     alt={group.name}
                     fallback={group.name.charAt(0)}
-                    className="h-32 w-32 !border-0 rounded-full"
+                    className="h-32 w-32 border-0! rounded-full"
                   />
                 </div>
               </div>
@@ -448,15 +465,9 @@ export default function GroupDetailPage() {
               <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
             <div className="flex-1">
-              <h1 className="text-3xl md:text-4xl font-bold font-heading text-foreground mb-2">
+              <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
                 {group.name}
               </h1>
-              <div className="flex items-center gap-2">
-                <Badge className="bg-primary/20 text-primary border border-primary/30">
-                  <Users className="h-3 w-3 mr-1" />
-                  {members?.length || 0} members
-                </Badge>
-              </div>
             </div>
             <div className="flex gap-2">
               <Button
@@ -480,9 +491,9 @@ export default function GroupDetailPage() {
         </section>
 
         {/* Sticky Glass Navigation */}
-        <nav className="sticky top-20 z-30 backdrop-blur-md bg-base-100/80 border-b border-base-300" role="navigation" aria-label="Group navigation">
+        <nav className="sticky top-20 z-30 bg-base-100" role="navigation" aria-label="Group navigation">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="tabs tabs-boxed bg-transparent gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
+            <div className="tabs tabs-box bg-base-200 gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
               <button
                 onClick={() => setActiveMainTab('overview')}
                 className={`tab ${activeMainTab === 'overview' ? 'tab-active' : ''}`}
@@ -524,7 +535,7 @@ export default function GroupDetailPage() {
         </nav>
 
         {/* Tab Content */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 bg-base-100">
           {/* Overview Tab */}
           {activeMainTab === 'overview' && (
             <div role="tabpanel" id="overview-panel" aria-labelledby="overview-tab">
@@ -534,8 +545,8 @@ export default function GroupDetailPage() {
                 {/* Next Up Hero Card */}
                 {nextEvent ? (
                   <Link href={`/events/${nextEvent.id}`}>
-                    <Card className="overflow-hidden bg-linear-to-br from-accent/10 via-accent/5 to-card border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
-                      <CardHeader className="bg-linear-to-r from-accent/20 to-accent/10 border-b-2 border-accent/40">
+                    <Card className="overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
+                      <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/40">
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
                             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/40 mb-2">
@@ -550,7 +561,7 @@ export default function GroupDetailPage() {
                               <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
                             </CardDescription>
                           </div>
-                          <div className="flex-shrink-0 rounded-xl bg-background shadow-lg px-4 py-3 text-center border-2 border-accent/50 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
+                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/50 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
                             <div className="text-4xl font-black leading-none text-accent">
                               {new Date(nextEvent.startDate).getDate()}
                             </div>
@@ -584,7 +595,7 @@ export default function GroupDetailPage() {
                     </Card>
                   </Link>
                 ) : (
-                  <Card className="border-2 border-dashed border-border/50">
+                  <Card className="border-2 border-dashed border-base-300/50">
                     <CardContent className="text-center py-16">
                       <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-base-200 mb-4">
                         <Calendar className="h-10 w-10 text-base-content/30" />
@@ -603,7 +614,7 @@ export default function GroupDetailPage() {
 
                 {/* Activity Timeline */}
                 <Card className="overflow-hidden mt-6">
-                  <CardHeader className="bg-linear-to-br from-accent/5 to-transparent">
+                  <CardHeader className="bg-gradient-to-br from-accent/5 to-transparent">
                     <div className="flex items-center justify-between">
                       <div>
                         <CardTitle className="flex items-center gap-2 text-xl">
@@ -624,7 +635,7 @@ export default function GroupDetailPage() {
                       <div className="space-y-4">
                         {[...Array(3)].map((_, i) => (
                           <div key={i} className="flex items-start gap-4">
-                            <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
+                            <Skeleton className="h-12 w-12 rounded-full shrink-0" />
                             <div className="flex-1">
                               <Skeleton className="mb-2 h-4 w-full" />
                               <Skeleton className="h-3 w-32" />
@@ -641,17 +652,17 @@ export default function GroupDetailPage() {
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
                                 fallback={item.actor?.displayName?.charAt(0) || '?'}
-                                className="h-10 w-10 flex-shrink-0 ring-2 ring-accent/20"
+                                className="h-10 w-10 shrink-0 ring-2 ring-accent/20"
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm leading-relaxed">
-                                  <span className="font-semibold text-foreground">{item.actor?.displayName || 'Someone'}</span>
-                                  <span className="text-muted-foreground"> {item.action} </span>
+                                  <span className="font-semibold text-base-content">{item.actor?.displayName || 'Someone'}</span>
+                                  <span className="text-base-content/60"> {item.action} </span>
                                   <span className="font-medium text-accent">{item.target}</span>
                                 </p>
                                 <div className="flex items-center gap-2 mt-1.5">
-                                  <Clock className="h-3 w-3 text-muted-foreground" />
-                                  <p className="text-xs text-muted-foreground">
+                                  <Clock className="h-3 w-3 text-base-content/60" />
+                                  <p className="text-xs text-base-content/60">
                                     {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
                                   </p>
                                 </div>
@@ -696,15 +707,6 @@ export default function GroupDetailPage() {
                         <div className="stat-desc">{upcomingEvents.length} upcoming</div>
                       </div>
 
-                      <div className="stat p-4">
-                        <div className="stat-figure text-secondary">
-                          <Users className="h-6 w-6" />
-                        </div>
-                        <div className="stat-title text-xs">Members</div>
-                        <div className="stat-value text-2xl text-secondary">{members?.length || 0}</div>
-                        <div className="stat-desc">{adminMembers.length} admin{adminMembers.length !== 1 ? 's' : ''}</div>
-                      </div>
-
                       {group.settings?.enableBirthdays && (
                         <div className="stat p-4">
                           <div className="stat-figure text-accent">
@@ -729,7 +731,7 @@ export default function GroupDetailPage() {
                   </CardHeader>
                   <CardContent>
                     {group.description ? (
-                      <p className="text-sm text-muted-foreground leading-relaxed">{group.description}</p>
+                      <p className="text-sm text-base-content/60 leading-relaxed">{group.description}</p>
                     ) : (
                       <div className="text-center py-6">
                         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
@@ -746,7 +748,7 @@ export default function GroupDetailPage() {
 
                 {/* Birthdays Widget */}
                 {group.settings?.enableBirthdays && (
-                  <Card className="bg-linear-to-br from-warning/5 via-card to-card border-warning/20">
+                  <Card className="bg-gradient-to-br from-warning/5 via-card to-card border-warning/20">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2 text-lg">
                         <Cake className="h-5 w-5 text-warning" />
@@ -767,7 +769,7 @@ export default function GroupDetailPage() {
                                   className="h-10 w-10 ring-2 ring-warning/20"
                                 />
                                 <div className="flex-1 min-w-0">
-                                  <p className="font-semibold text-sm text-foreground truncate">
+                                  <p className="font-semibold text-sm text-base-content truncate">
                                     {member.user.displayName}
                                   </p>
                                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -795,7 +797,7 @@ export default function GroupDetailPage() {
                 )}
 
                 {/* Admins Widget */}
-                <Card className="bg-linear-to-br from-info/5 via-card to-card border-info/20">
+                <Card className="bg-gradient-to-br from-info/5 via-card to-card border-info/20">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
                       <Shield className="h-5 w-5 text-info" />
@@ -825,7 +827,7 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-sm text-foreground truncate">
+                                <p className="font-semibold text-sm text-base-content truncate">
                                   {member.user.displayName}
                                 </p>
                                 <p className="text-xs font-medium flex items-center gap-1">
@@ -864,7 +866,7 @@ export default function GroupDetailPage() {
                   <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-accent/10">
                     <Calendar className="h-6 w-6 text-accent" />
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-foreground">Events</h2>
+                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">Events</h2>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2 flex-1 sm:flex-none">
@@ -896,8 +898,8 @@ export default function GroupDetailPage() {
                       activeEventTab === 'upcoming'
                         ? 'text-primary'
                         : upcomingEvents.length === 0
-                        ? 'text-muted-foreground/50 cursor-not-allowed'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'text-base-content/60/50 cursor-not-allowed'
+                        : 'text-base-content/60 hover:text-base-content'
                     }`}
                     role="tab"
                     aria-selected={activeEventTab === 'upcoming'}
@@ -923,8 +925,8 @@ export default function GroupDetailPage() {
                       activeEventTab === 'past'
                         ? 'text-primary'
                         : pastEvents.length === 0
-                        ? 'text-muted-foreground/50 cursor-not-allowed'
-                        : 'text-muted-foreground hover:text-foreground'
+                        ? 'text-base-content/60/50 cursor-not-allowed'
+                        : 'text-base-content/60 hover:text-base-content'
                     }`}
                     role="tab"
                     aria-selected={activeEventTab === 'past'}
@@ -933,7 +935,7 @@ export default function GroupDetailPage() {
                   >
                     Past
                     {pastEvents.length > 0 && (
-                      <Badge className="ml-2 bg-muted text-muted-foreground border-border" aria-label={`${pastEvents.length} past events`}>
+                      <Badge className="ml-2 bg-muted text-base-content/60 border-border" aria-label={`${pastEvents.length} past events`}>
                         {pastEvents.length}
                       </Badge>
                     )}
@@ -980,7 +982,7 @@ export default function GroupDetailPage() {
                                     ) : (
                                       <PartyPopper className="h-6 w-6 text-accent" />
                                     )}
-                                    <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
+                                    <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
                                       {event.name}
                                     </h3>
                                   </div>
@@ -990,7 +992,7 @@ export default function GroupDetailPage() {
                                 </div>
                                 <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
                                   <div className="text-3xl font-black leading-none text-accent">{day}</div>
-                                  <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                                  <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                     {month} '{year}
                                   </div>
                                 </div>
@@ -1003,7 +1005,7 @@ export default function GroupDetailPage() {
                                     <List className="h-4 w-4 text-accent" />
                                     <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
                                   </div>
-                                  <div className="text-xs font-semibold text-muted-foreground">
+                                  <div className="text-xs font-semibold text-base-content/60">
                                     {event.listCount === 1 ? 'list' : 'lists'}
                                   </div>
                                 </div>
@@ -1012,7 +1014,7 @@ export default function GroupDetailPage() {
                                     <Gift className="h-4 w-4 text-accent" />
                                     <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
                                   </div>
-                                  <div className="text-xs font-semibold text-muted-foreground">
+                                  <div className="text-xs font-semibold text-base-content/60">
                                     {event.wishCount === 1 ? 'wish' : 'wishes'}
                                   </div>
                                 </div>
@@ -1053,19 +1055,19 @@ export default function GroupDetailPage() {
                                     {event.icon ? (
                                       <span className="text-2xl opacity-60">{event.icon}</span>
                                     ) : (
-                                      <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60" />
+                                      <PartyPopper className="h-6 w-6 text-base-content/60 opacity-60" />
                                     )}
-                                    <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
+                                    <h3 className="text-lg font-bold leading-tight font-heading text-base-content opacity-80">
                                       {event.name}
                                     </h3>
                                   </div>
-                                  <div className="text-xs font-semibold text-muted-foreground opacity-70">
+                                  <div className="text-xs font-semibold text-base-content/60 opacity-70">
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
                                 <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
-                                  <div className="text-3xl font-black leading-none text-muted-foreground opacity-60">{day}</div>
-                                  <div className="text-xs font-semibold text-muted-foreground/60 leading-tight">
+                                  <div className="text-3xl font-black leading-none text-base-content/60 opacity-60">{day}</div>
+                                  <div className="text-xs font-semibold text-base-content/60/60 leading-tight">
                                     {month} '{year}
                                   </div>
                                 </div>
@@ -1113,14 +1115,14 @@ export default function GroupDetailPage() {
                   <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
                     <Users className="h-6 w-6 text-primary" />
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-foreground">Group Members</h2>
+                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">Group Members</h2>
                 </div>
               </div>
 
               {/* Search Bar */}
               <div className="mb-6">
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-base-content/60" />
                   <Input
                     type="text"
                     placeholder="Search members..."
@@ -1130,7 +1132,7 @@ export default function GroupDetailPage() {
                   />
                 </div>
                 {memberSearchQuery && (
-                  <p className="text-sm text-muted-foreground mt-2">
+                  <p className="text-sm text-base-content/60 mt-2">
                     Showing {filteredMembers.length} of {members?.length || 0} members
                   </p>
                 )}
@@ -1191,7 +1193,7 @@ export default function GroupDetailPage() {
 
                     return (
                       <Link key={member.id} href={`/profile/${member.user.id}`}>
-                        <Card className={`border-l-4 ${colorClass} bg-linear-to-br ${gradientClass} via-card to-card h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
+                        <Card className={`border-l-4 ${colorClass} bg-gradient-to-br ${gradientClass} via-card to-card h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
                           <CardContent className="flex flex-col items-center p-4 h-full">
                             <div className="relative mb-3">
                               <Avatar
@@ -1206,10 +1208,10 @@ export default function GroupDetailPage() {
                               </div>
                             </div>
                             <div className="text-center w-full">
-                              <p className="font-bold text-sm text-foreground line-clamp-2 leading-tight mb-1">
+                              <p className="font-bold text-sm text-base-content line-clamp-2 leading-tight mb-1">
                                 {member.user.displayName}
                               </p>
-                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                              <p className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">
                                 {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
                               </p>
                             </div>
@@ -1271,11 +1273,11 @@ export default function GroupDetailPage() {
             size="lg"
           >
             <div className="space-y-4">
-              <p className="mb-4 text-sm text-muted-foreground">
+              <p className="mb-4 text-sm text-base-content/60">
                 Create an event like &quot;Christmas 2025&quot; or &quot;Secret Santa&quot;
               </p>
               <div className="space-y-2">
-                <Label className="font-medium text-foreground">Event Name</Label>
+                <Label className="font-medium text-base-content">Event Name</Label>
                 <EventNameInput
                   eventName={newEventName}
                   onEventNameChange={setNewEventName}
@@ -1321,7 +1323,7 @@ export default function GroupDetailPage() {
                   min={newEventStartDate ? newEventStartDate.toISOString().split('T')[0] : undefined}
                   className="w-full"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-base-content/60 mt-1">
                   Leave blank for single-day events
                 </p>
               </div>
@@ -1340,8 +1342,8 @@ export default function GroupDetailPage() {
                         onChange={(e) => setEventMembershipMode(e.target.value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
                       />
                       <div className="flex-1">
-                        <div className="text-sm font-medium text-foreground">All group members (current and future)</div>
-                        <div className="text-xs text-muted-foreground">New members who join later will automatically get a wishlist</div>
+                        <div className="text-sm font-medium text-base-content">All group members (current and future)</div>
+                        <div className="text-xs text-base-content/60">New members who join later will automatically get a wishlist</div>
                       </div>
                     </label>
                     <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors">
@@ -1351,8 +1353,8 @@ export default function GroupDetailPage() {
                         onChange={(e) => setEventMembershipMode(e.target.value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
                       />
                       <div className="flex-1">
-                        <div className="text-sm font-medium text-foreground">Selected members only</div>
-                        <div className="text-xs text-muted-foreground">You choose which members get wishlists (can add/remove anytime)</div>
+                        <div className="text-sm font-medium text-base-content">Selected members only</div>
+                        <div className="text-xs text-base-content/60">You choose which members get wishlists (can add/remove anytime)</div>
                       </div>
                     </label>
                   </div>
@@ -1383,7 +1385,7 @@ export default function GroupDetailPage() {
                                 size="sm"
                                 className="h-6 w-6"
                               />
-                              <span className="text-sm text-foreground">
+                              <span className="text-sm text-base-content">
                                 {member.user.displayName}
                               </span>
                             </div>
@@ -1391,11 +1393,11 @@ export default function GroupDetailPage() {
                         />
                       ))
                     ) : (
-                      <p className="text-sm text-muted-foreground">No members available</p>
+                      <p className="text-sm text-base-content/60">No members available</p>
                     )}
                   </div>
                   {selectedUserIds.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-base-content/60">
                       {selectedUserIds.length} member{selectedUserIds.length !== 1 ? 's' : ''} selected
                     </p>
                   )}
