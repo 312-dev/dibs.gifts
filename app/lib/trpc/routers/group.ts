@@ -1005,6 +1005,8 @@ export const groupRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'You must be a member to view members' });
       }
 
+      const shareBirthdays = !!group.settings?.enableBirthdays;
+
       // Get all memberships for this group
       const memberships = await ctx.em.find(
         GroupMembership,
@@ -1023,6 +1025,7 @@ export const groupRouter = router({
             // Use effective display (per-group override or global fallback)
             displayName: effectiveDisplay.effectiveDisplayName,
             avatarUrl: effectiveDisplay.effectiveAvatarUrl,
+            birthDate: shareBirthdays ? membership.user.birthDate : undefined,
             // IMPORTANT: Do NOT expose email to other group members for privacy
             // Only expose to the requesting user if it's their own membership
             ...(membership.user.id === requestingUser.id && { email: membership.user.email }),

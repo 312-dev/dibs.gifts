@@ -1010,7 +1010,7 @@ export default function GroupSettingsPage() {
         />
 
         {/* Confirm Modal Component */}
-        <ConfirmModalComponent />
+        {ConfirmModalComponent}
       </div>
     </AppLayout>
   );

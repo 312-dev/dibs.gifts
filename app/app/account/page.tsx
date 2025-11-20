@@ -121,7 +121,7 @@ export default function AccountPage() {
     async (data: typeof profileData) => {
       await updateProfile.mutateAsync({
         ...data,
-        birthDate: data.birthDate ? new Date(data.birthDate) : undefined,
+        birthDate: data.birthDate ? data.birthDate.toISOString().split('T')[0] : undefined,
       });
       await utils.user.me.invalidate();
     },
@@ -314,7 +314,7 @@ export default function AccountPage() {
                 <Menu withinPortal zIndex={300}>
                   <Menu.Target>
                     <Button variant="outline">
-                      <Eye />
+                      <Eye className="mr-2 h-4 w-4" />
                       View Profile
                     </Button>
                   </Menu.Target>
@@ -361,60 +361,85 @@ export default function AccountPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <Label htmlFor="displayName">Display Name</Label>
+                <Label htmlFor="displayName" className="text-base font-semibold">
+                  Display Name
+                </Label>
                 <Input
                   id="displayName"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Your name"
+                  placeholder="Enter your full name or display name"
+                  className="mt-2"
                 />
+                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                  This is how you'll appear to other members in groups
+                </p>
               </div>
 
+              <div className="divider my-4" />
+
               <div>
-                <Label htmlFor="birthDate">Birthday</Label>
+                <Label htmlFor="birthDate" className="text-base font-semibold">
+                  Birthday
+                </Label>
                 <DatePicker
                   value={birthDate || null}
                   onChange={(date) => setBirthDate(date || undefined)}
                   placeholder="Pick your birthday"
+                  className="mt-2"
                 />
-                <p className="text-helper text-muted-foreground mt-2">
-                  Your birthday is used to create your Birthday wishlist and celebrate with groups
+                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                  Your birthday helps create your Birthday wishlist and lets groups celebrate with you. Your age won't be displayed.
                 </p>
               </div>
 
+              <div className="divider my-4" />
+
               <div>
-                <Label htmlFor="profileColor">Profile Color</Label>
-                <div className="flex items-center gap-2">
+                <Label htmlFor="profileColor" className="text-base font-semibold">
+                  Profile Color
+                </Label>
+                <div className="flex items-center gap-3 mt-2">
                   <input
                     id="profileColor"
                     type="color"
                     value={profileColor}
                     onChange={(e) => setProfileColor(e.target.value)}
-                    className="h-10 w-20 cursor-pointer rounded border transition-transform hover:scale-110"
+                    className="h-11 w-20 cursor-pointer rounded border border-base-300 transition-all hover:border-primary hover:shadow-md"
+                    title="Click to pick a color"
                   />
                   <Input
                     value={profileColor}
                     onChange={(e) => setProfileColor(e.target.value)}
-                    className="flex-1"
+                    placeholder="#3b82f6"
+                    className="flex-1 font-mono text-sm"
                   />
                 </div>
+                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                  This color is used for your profile theme and generated avatar
+                </p>
               </div>
 
+              <div className="divider my-4" />
+
               <div>
-                <Label className="mb-3 block text-base font-medium">Avatar</Label>
-                <div className="bg-muted/20 flex items-start gap-6 rounded-lg border p-4">
-                  <div className="group relative flex-shrink-0">
+                <Label className="mb-4 block text-base font-semibold">Avatar</Label>
+                <div className="flex items-start gap-6 rounded-lg border border-base-300 bg-base-200/30 p-4">
+                  <div className="relative flex-shrink-0">
                     <Avatar
                       src={avatarUrl}
                       alt={displayName}
                       fallback={displayName?.[0] || '?'}
-                      className="h-24 w-24 ring-primary/20 ring-4 text-3xl"
+                      className="h-40 w-40 text-5xl"
                     />
-                    {/* Floating Edit Icon */}
+                    {/* Floating Edit Icon Button */}
                     <Menu withinPortal zIndex={300}>
                       <Menu.Target>
-                        <button className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-primary absolute -right-2 -bottom-2 rounded-full p-2 shadow-lg transition-colors transition-transform hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none">
-                          <Pencil className="h-4 w-4" />
+                        <button
+                          className="absolute bottom-0 right-0 rounded-full bg-primary p-3 text-primary-foreground shadow-lg transition-all hover:scale-110 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                          title="Edit avatar"
+                        >
+                          <Pencil className="h-5 w-5" />
                         </button>
                       </Menu.Target>
                       <Menu.Dropdown>
@@ -450,22 +475,22 @@ export default function AccountPage() {
                       </Menu.Dropdown>
                     </Menu>
                   </div>
-                  <div className="flex-1 space-y-3">
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium">
+                  <div className="flex-1 space-y-4">
+                    <div>
+                      <p className="text-sm font-semibold">
                         {user?.customAvatarUrl
-                          ? 'Custom uploaded photo'
-                          : `Generated avatar (${avatarStyle} style)`}
+                          ? 'Custom Photo'
+                          : `Generated Avatar (${avatarStyle} style)`}
                       </p>
-                      <p className="text-helper text-muted-foreground">
+                      <p className="text-helper text-muted-foreground text-sm mt-1">
                         {user?.customAvatarUrl
-                          ? 'Your profile uses a custom photo you uploaded. Click the edit button to change or re-crop it.'
-                          : 'Your profile uses an auto-generated avatar based on your style preference'}
+                          ? 'You can change or re-crop your uploaded photo'
+                          : 'Your auto-generated avatar based on your style preference'}
                       </p>
                     </div>
                     {!user?.customAvatarUrl && (
-                      <div className="space-y-2">
-                        <Label htmlFor="avatarStyle" className="text-sm">
+                      <div className="space-y-2 pt-2 border-t border-base-300">
+                        <Label htmlFor="avatarStyle" className="text-sm font-medium">
                           Avatar Style
                         </Label>
                         <div className="flex items-center gap-2">
@@ -478,7 +503,7 @@ export default function AccountPage() {
                               setIsRegeneratingAvatar(true);
                             }}
                             disabled={isRegeneratingAvatar}
-                            className="select h-10 max-w-xs flex-1"
+                            className="select select-bordered h-10 max-w-xs flex-1"
                           >
                             <option value="thumbs">Thumbs (Geometric)</option>
                             <option value="avataaars">Avataaars (Cartoon)</option>
@@ -502,14 +527,9 @@ export default function AccountPage() {
                           </Button>
                         </div>
                         {isRegeneratingAvatar && (
-                          <p className="text-helper text-muted-foreground flex items-center gap-2">
+                          <p className="text-helper text-muted-foreground text-sm flex items-center gap-2">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             Generating new avatar...
-                          </p>
-                        )}
-                        {!isRegeneratingAvatar && (
-                          <p className="text-helper text-muted-foreground">
-                            Choose a style for your auto-generated avatar
                           </p>
                         )}
                       </div>
@@ -518,10 +538,12 @@ export default function AccountPage() {
                 </div>
               </div>
 
+              <div className="divider my-4" />
+
               <div className="space-y-3">
-                <Label className="text-base font-medium">Banner Image</Label>
+                <Label className="text-base font-semibold">Banner Image</Label>
                 {bannerImageUrl && (
-                  <div className="relative h-32 w-full overflow-hidden rounded-lg border-2">
+                  <div className="relative h-32 w-full overflow-hidden rounded-lg border border-base-300">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={bannerImageUrl}
@@ -530,7 +552,7 @@ export default function AccountPage() {
                     />
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pt-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -545,17 +567,17 @@ export default function AccountPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => setBannerImageUrl('')}
-                      className="text-destructive hover:text-destructive gap-2"
+                      className="text-error hover:text-error gap-2"
                     >
                       <Trash2 className="h-4 w-4" />
                       Remove
                     </Button>
                   )}
                 </div>
-                <p className="text-helper text-muted-foreground">
+                <p className="text-helper text-muted-foreground text-sm">
                   {bannerImageUrl
-                    ? 'Custom banner image is displayed on your profile'
-                    : 'No banner set (profile will use a solid color)'}
+                    ? 'This banner image appears at the top of your profile'
+                    : 'Add a banner image to personalize your profile (optional)'}
                 </p>
               </div>
             </CardContent>
@@ -565,20 +587,23 @@ export default function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle>Gift Preferences</CardTitle>
-              <CardDescription>Help others choose the perfect gifts for you</CardDescription>
+              <CardDescription>Help others choose gifts you'll love</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label htmlFor="giftPreferences">About My Gift Preferences</Label>
+                <Label htmlFor="giftPreferences" className="text-base font-semibold">
+                  Gift Preferences
+                </Label>
                 <Textarea
                   id="giftPreferences"
                   value={giftPreferences}
                   onChange={(e) => setGiftPreferences(e.target.value)}
-                  placeholder="E.g., Things I'd love, things to avoid, favorite colors, hobbies, etc."
-                  rows={6}
+                  placeholder="E.g., Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
+                  rows={5}
+                  className="mt-2"
                 />
                 <p className="text-muted-foreground mt-2 text-sm">
-                  This information helps gift-givers understand your tastes and preferences.
+                  Share your tastes, preferences, and any helpful information for gift-givers. This is visible to group members.
                 </p>
               </div>
             </CardContent>
@@ -589,56 +614,71 @@ export default function AccountPage() {
             <CardHeader>
               <CardTitle>Shipping Address</CardTitle>
               <CardDescription>
-                This address is encrypted and only visible to group members
+                Your address is encrypted and only shared with group members
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label htmlFor="street">Street Address</Label>
+                <Label htmlFor="street" className="text-sm font-semibold">
+                  Street Address
+                </Label>
                 <Input
                   id="street"
                   value={address.street}
                   onChange={(e) => setAddress({ ...address, street: e.target.value })}
-                  placeholder="123 Main St"
+                  placeholder="123 Main Street"
+                  className="mt-1"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="city">City</Label>
+                  <Label htmlFor="city" className="text-sm font-semibold">
+                    City
+                  </Label>
                   <Input
                     id="city"
                     value={address.city}
                     onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                    placeholder="City"
+                    placeholder="San Francisco"
+                    className="mt-1"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="state">State</Label>
+                  <Label htmlFor="state" className="text-sm font-semibold">
+                    State / Province
+                  </Label>
                   <Input
                     id="state"
                     value={address.state}
                     onChange={(e) => setAddress({ ...address, state: e.target.value })}
-                    placeholder="State"
+                    placeholder="CA"
+                    className="mt-1"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="zipCode">ZIP Code</Label>
+                  <Label htmlFor="zipCode" className="text-sm font-semibold">
+                    ZIP / Postal Code
+                  </Label>
                   <Input
                     id="zipCode"
                     value={address.zipCode}
                     onChange={(e) => setAddress({ ...address, zipCode: e.target.value })}
-                    placeholder="12345"
+                    placeholder="94105"
+                    className="mt-1"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="country">Country</Label>
+                  <Label htmlFor="country" className="text-sm font-semibold">
+                    Country
+                  </Label>
                   <Input
                     id="country"
                     value={address.country}
                     onChange={(e) => setAddress({ ...address, country: e.target.value })}
-                    placeholder="USA"
+                    placeholder="United States"
+                    className="mt-1"
                   />
                 </div>
               </div>
@@ -649,7 +689,7 @@ export default function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle>Appearance</CardTitle>
-              <CardDescription>Customize how the app looks to you</CardDescription>
+              <CardDescription>Customize how the app looks for you</CardDescription>
             </CardHeader>
             <CardContent>
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
@@ -659,34 +699,35 @@ export default function AccountPage() {
           {/* Profile Visibility */}
           <Card>
             <CardHeader>
-              <CardTitle>Profile Visibility</CardTitle>
-              <CardDescription>Control who can see your profile</CardDescription>
+              <CardTitle>Privacy & Visibility</CardTitle>
+              <CardDescription>Control who can view your profile</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="hover:bg-accent/50 flex items-center justify-between rounded-lg border p-4 transition-colors">
-                <div>
-                  <Label className="text-base font-medium">Public Profile</Label>
-                  <p className="text-muted-foreground text-sm">
-                    Make your profile and birthday list visible to anyone with the link
+              <div className="hover:bg-base-200/50 flex items-center justify-between rounded-lg border border-base-300 p-4 transition-colors">
+                <div className="flex-1">
+                  <Label className="text-base font-semibold">Make Profile Public</Label>
+                  <p className="text-muted-foreground text-sm mt-1">
+                    Allow anyone with the link to view your profile and wishlist
                   </p>
                 </div>
                 <Checkbox
                   checked={isProfilePublic}
                   onCheckedChange={handleProfileVisibilityChange}
+                  className="ml-4"
                 />
               </div>
               {showPublicWarning && (
                 <div className="border-warning bg-warning/10 animate-scale-in rounded-lg border-2 p-4">
-                  <p className="mb-2 flex items-center gap-2 font-medium">
-                    <span className="text-lg">⚠️</span> Warning
+                  <p className="mb-3 flex items-center gap-2 font-semibold text-warning">
+                    <span className="text-lg">⚠️</span> Public Profile Warning
                   </p>
                   <p className="mb-4 text-sm">
-                    Making your profile public will also make your Birthday List public. Anyone with
-                    the link will be able to view it.
+                    Making your profile public will also share your birthday and wishlist with anyone who has the link.
+                    Your shipping address remains private.
                   </p>
                   <div className="flex gap-2">
-                    <Button onClick={confirmPublicProfile} size="sm">
-                      I understand, make public
+                    <Button onClick={confirmPublicProfile} size="sm" className="btn-sm">
+                      I Understand, Make Public
                     </Button>
                     <Button onClick={() => setShowPublicWarning(false)} variant="outline" size="sm">
                       Cancel

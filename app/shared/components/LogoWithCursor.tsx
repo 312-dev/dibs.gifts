@@ -19,7 +19,7 @@ const GiftBow = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 300 300"
-    className="absolute w-9 h-9 -top-3.5 left-1/2 -translate-x-1/2 z-10 text-accent/70"
+    className="absolute w-9 h-9 -top-3.5 left-1/2 -translate-x-1/2 z-10 text-white"
     fill="none"
     stroke="currentColor"
     strokeWidth="24"
@@ -34,24 +34,6 @@ const GiftBow = () => (
 
     {/* Center knot circle */}
     <circle cx="150" cy="90" r="20" />
-  </svg>
-);
-
-const GiftRibbon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 40 32"
-    className="absolute inset-0 w-full h-full pointer-events-none z-0"
-    preserveAspectRatio="none"
-  >
-    {/* Vertical ribbon down the middle */}
-    <rect x="17" y="0" width="6" height="32" fill="currentColor" className="text-accent/20" />
-    {/* Horizontal ribbon left to right */}
-    <rect x="0" y="13" width="40" height="6" fill="currentColor" className="text-accent/20" />
-    {/* Vertical shine effect */}
-    <rect x="18" y="0" width="1.5" height="32" fill="currentColor" className="text-accent/10" />
-    {/* Horizontal shine effect */}
-    <rect x="0" y="14.5" width="40" height="1.5" fill="currentColor" className="text-accent/10" />
   </svg>
 );
 
@@ -115,21 +97,18 @@ export const LogoWithCursor = () => {
         {/* Dib button */}
         <div
           ref={buttonRef}
-          className={`relative bg-primary text-primary-content px-2 py-0.5 rounded-sm font-black text-2xl ${isHovering ? 'shadow-lg animate-button-press' : ''}`}
+          className={`relative bg-white text-primary px-2 py-0.5 rounded-sm font-black text-2xl shadow-md ${isHovering ? 'shadow-lg animate-button-press' : ''}`}
         >
-          {/* Gift ribbon background */}
-          <GiftRibbon />
-
           {/* Gift bow */}
           <GiftBow />
 
           {/* Text content */}
-          <span className="relative z-20 text-white">dib</span>
+          <span className="relative z-20 text-primary">dib</span>
 
           {/* 8-bit Cursor */}
           {isHovering && (
             <div
-              className="absolute z-10 animate-cursor-click"
+              className="absolute z-30 animate-cursor-click"
               style={{ right: '-8px', bottom: '2px' }}
             >
               <EightBitCursor />
@@ -139,8 +118,8 @@ export const LogoWithCursor = () => {
 
         {/* Gifts text */}
         <span className="text-2xl font-black">
-          <span className="text-foreground">.</span>
-          <span className="text-accent">gifts</span>
+          <span className="text-white">.</span>
+          <span className="text-white">gifts</span>
         </span>
       </div>
     </Link>

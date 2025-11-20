@@ -91,52 +91,49 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   ];
 
   return (
-    <nav className="bg-base-200 sticky top-0 z-40 border-b shadow-sm">
+    <nav className="sticky top-0 z-40 bg-primary shadow-xl">
       <div className="container mx-auto px-4">
-        <div className="flex h-20 items-center justify-between">
-          <div className="flex items-center gap-6 md:gap-12">
-            {/* Mobile Menu */}
-            <div className="md:hidden">
-              <Menu position="bottom-start" shadow="lg" withinPortal>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="ghost"
-                    size="lg"
-                    className="text-muted-foreground hover:text-foreground transition-colors rounded-full"
-                    aria-label="Open navigation menu"
-                  >
-                    <MenuIcon className="h-5 w-5" />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  {navItems
-                    .filter((item) => item.label !== 'Profile')
-                    .map((item) => {
-                      const IconComponent = item.icon;
-                      return (
-                        <Menu.Item
-                          key={item.href}
-                          onClick={() => router.push(item.href)}
-                          className={cn(
-                            pathname === item.href ? 'bg-primary/10 text-primary' : '',
-                          )}
-                        >
-                          <div className="flex items-center gap-3">
+        <div className="relative flex h-20 items-center justify-center md:justify-between">
+          <div className="flex w-full md:w-auto items-center justify-center md:justify-start md:gap-6 lg:gap-12">
+            {/* Mobile Menu - absolute on mobile */}
+            <div className="absolute left-4 md:relative md:hidden">
+              <details className="group">
+                <summary className="flex cursor-pointer items-center justify-center rounded-full p-2 text-white transition-colors hover:bg-white/10">
+                  <MenuIcon className="h-5 w-5" />
+                </summary>
+                <div className="absolute left-0 top-full mt-2 w-48 rounded-lg border border-base-200 bg-base-100 shadow-lg">
+                  <nav className="flex flex-col py-2">
+                    {navItems
+                      .filter((item) => item.label !== 'Profile')
+                      .map((item) => {
+                        const IconComponent = item.icon;
+                        const isActive = pathname === item.href;
+                        return (
+                          <button
+                            key={item.href}
+                            onClick={() => router.push(item.href)}
+                            className={cn(
+                              'flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors',
+                              isActive
+                                ? 'bg-primary/15 text-primary'
+                                : 'text-base-content hover:bg-base-200'
+                            )}
+                          >
                             <IconComponent className="h-4 w-4" />
                             <span>{item.label}</span>
-                          </div>
-                        </Menu.Item>
-                      );
-                    })}
-                </Menu.Dropdown>
-              </Menu>
+                          </button>
+                        );
+                      })}
+                  </nav>
+                </div>
+              </details>
             </div>
 
-            {/* Logo */}
+            {/* Logo - centered on mobile */}
             <LogoWithCursor />
 
             {/* Desktop Navigation */}
-            <div className="hidden gap-8 md:flex">
+            <div className="hidden gap-8 md:flex md:items-center">
               {navItems.map((item) => {
                 const IconComponent = item.icon;
                 return (
@@ -146,18 +143,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     className={cn(
                       'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
                       pathname === item.href
-                        ? 'text-primary'
-                        : 'dark:text-white/70 dark:hover:text-white'
+                        ? 'text-white'
+                        : 'text-white/70 hover:text-white'
                     )}
-                    style={{
-                      color: pathname === item.href ? undefined : 'var(--card-foreground)',
-                    }}
                   >
                     <IconComponent className="h-4 w-4" />
                     {item.label}
                     <span
                       className={cn(
-                        'absolute -bottom-2 left-0 h-0.5 bg-primary transition-[width] duration-300',
+                        'absolute -bottom-2 left-0 h-0.5 bg-white transition-[width] duration-300',
                         pathname === item.href
                           ? 'w-full'
                           : 'w-0 group-hover:w-full'
@@ -172,7 +166,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="absolute right-4 md:relative flex items-center gap-3">
             {/* Notifications dropdown */}
             <Popover
               position="bottom-end"
@@ -186,7 +180,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <ActionIcon
                     variant="ghost"
                     size="lg"
-                    className={cn('relative transition-colors text-muted-foreground hover:text-foreground rounded-full', notificationsOpen && 'text-foreground')}
+                    className={cn('relative transition-colors text-white/70 hover:text-white hover:bg-white/10 rounded-full', notificationsOpen && 'text-white')}
                     aria-label="Notifications"
                     aria-haspopup="true"
                     aria-expanded={notificationsOpen}
@@ -222,7 +216,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 variant="ghost"
                 size="lg"
-                className="hidden sm:flex text-muted-foreground hover:text-foreground transition-colors rounded-full"
+                className="hidden sm:flex text-white/70 hover:text-white hover:bg-white/10 transition-colors rounded-full"
                 aria-label="Sign Out"
               >
                 <LogOut className="h-5 w-5" />
@@ -231,7 +225,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
             <Link href="/account">
               <Tooltip label="Profile" position="bottom">
-                <div className="cursor-pointer transition-opacity hover:opacity-80">
+                <div className="cursor-pointer transition-all hover:opacity-80 hover:bg-white/10 rounded-full p-1">
                   <Avatar
                     src={avatarUrl}
                     alt={user.name || 'Profile'}

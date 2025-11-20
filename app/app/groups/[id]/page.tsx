@@ -13,6 +13,8 @@ import {
   Card,
   CardContent,
   CardHeader,
+  CardTitle,
+  CardDescription,
   Button,
   Modal,
   Input,
@@ -21,19 +23,37 @@ import {
   Empty,
   Skeleton,
   Avatar,
-  Badge,
   Tabs,
   Radio,
   Checkbox,
   Tooltip,
+  Badge,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { redirect, useParams } from 'next/navigation';
-import { useState, useCallback } from 'react';
+import { redirect, useParams, useRouter } from 'next/navigation';
+import { useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Calendar, Gift, Gamepad2, UserPlus, Settings, Users, Zap, Share2, Crown, Star, Sparkles, PartyPopper, Flame, Clock, List } from 'lucide-react';
+import {
+  Calendar,
+  Cake,
+  Clock,
+  Crown,
+  Gamepad2,
+  Gift,
+  List,
+  PartyPopper,
+  Plus,
+  Search,
+  Settings,
+  Shield,
+  Sparkles,
+  Star,
+  UserPlus,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 interface EventWithStats {
@@ -50,6 +70,54 @@ interface EventWithStats {
     email: string;
     avatarUrl: string | null;
   }>;
+}
+
+// Helper Functions
+function getNextEvent(events: EventWithStats[] | undefined): EventWithStats | null {
+  if (!events) return null;
+  const now = new Date();
+  const upcoming = events.filter((e) => new Date(e.startDate) >= now);
+  return (
+    upcoming.sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0] || null
+  );
+}
+
+function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
+  if (!members) return [];
+  const now = new Date();
+  return members
+    .filter((m) => m.user.birthDate)
+    .map((m) => {
+      const birthDate = new Date(m.user.birthDate!);
+      const thisYear = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+      const nextYear = new Date(now.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+      const next = thisYear >= now ? thisYear : nextYear;
+      const daysUntil = Math.ceil((next.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      return { member: m, daysUntil };
+    })
+    .filter((x) => x.daysUntil <= days)
+    .sort((a, b) => a.daysUntil - b.daysUntil);
+}
+
+function filterMembers(members: any[] | undefined, query: string) {
+  if (!members) return [];
+  const lower = query.toLowerCase().trim();
+  if (!lower) return members;
+  return members.filter(
+    (m) =>
+      m.user.displayName?.toLowerCase().includes(lower) ||
+      m.user.email?.toLowerCase().includes(lower)
+  );
+}
+
+function getAdminMembers(members: any[] | undefined) {
+  if (!members) return [];
+  const admins = members.filter((m) => m.role === 'ADMIN' || m.isSuperAdmin);
+  return admins.sort((a, b) => {
+    if (a.isSuperAdmin) return -1;
+    if (b.isSuperAdmin) return 1;
+    return 0;
+  });
 }
 
 export default function GroupDetailPage() {
@@ -89,14 +157,22 @@ export default function GroupDetailPage() {
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [showBannerSelector, setShowBannerSelector] = useState(false);
   const [showCustomUpload, setShowCustomUpload] = useState(false);
-  const [activeTab, setActiveTab] = useState<string | null>('upcoming');
+  const [activeMainTab, setActiveMainTab] = useState<'overview' | 'events' | 'members'>('overview');
+  const [activeEventTab, setActiveEventTab] = useState<'upcoming' | 'past'>('upcoming');
   const [showAllEvents, setShowAllEvents] = useState(false);
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
 
   // Check if current user is admin or super admin
   const { data: myMemberships } = trpc.group.list.useQuery();
   const currentMembership = myMemberships?.find((m) => m.group.id === groupId);
   const isAdmin = currentMembership?.role === 'ADMIN';
   const isSuperAdmin = session?.user?.id === group?.superAdmin?.id;
+
+  // Memoized computed values
+  const nextEvent = useMemo(() => getNextEvent(events), [events]);
+  const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members), [members]);
+  const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
+  const adminMembers = useMemo(() => getAdminMembers(members), [members]);
 
   // tRPC utilities for invalidating queries
   const utils = trpc.useUtils();
@@ -299,20 +375,23 @@ export default function GroupDetailPage() {
   return (
     <AppLayout user={session.user}>
       <div className="-mt-8 w-full">
-        {/* Banner Section */}
-        <div className="relative w-full">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* Hero Profile Header */}
+        <section className="relative w-full">
+          {/* Banner */}
+          <div className="relative w-full">
             {isRepositioning && group.bannerOriginalUrl ? (
-              <BannerInlineEditor
-                bannerUrl={group.bannerOriginalUrl}
-                currentPosition={group.bannerPosition?.y ?? 50}
-                currentHeight={group.bannerHeightPercent}
-                onSave={handleRepositionBanner}
-                onCancel={() => setIsRepositioning(false)}
-                height="sm"
-              />
+              <div className="h-48 md:h-64 lg:h-80">
+                <BannerInlineEditor
+                  bannerUrl={group.bannerOriginalUrl}
+                  currentPosition={group.bannerPosition?.y ?? 50}
+                  currentHeight={group.bannerHeightPercent}
+                  onSave={handleRepositionBanner}
+                  onCancel={() => setIsRepositioning(false)}
+                  height="md"
+                />
+              </div>
             ) : (
-              <div className="group relative">
+              <div className="h-48 md:h-64 lg:h-80">
                 <BannerDisplay
                   bannerUrl={group.bannerUrl}
                   bannerPosition={group.bannerPosition}
@@ -321,526 +400,775 @@ export default function GroupDetailPage() {
                   onChangeBanner={() => setShowBannerSelector(true)}
                   onRepositionBanner={() => setIsRepositioning(true)}
                   onRemoveBanner={handleRemoveBanner}
-                  height="sm"
+                  height="md"
                 />
               </div>
             )}
           </div>
 
-          {/* Group Avatar - Centered at bottom edge of banner */}
-          <div className="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2">
-            {group.avatarUrl && (
-              <div className="h-32 w-32 rounded-full shadow-xl ring-4 ring-background md:h-40 md:w-40">
+          {/* Banner Selector Dialogs */}
+          {isAdmin && (
+            <>
+              <BannerSelector
+                open={showBannerSelector}
+                onClose={() => setShowBannerSelector(false)}
+                onSelectUnsplash={handleSelectUnsplash}
+                onUploadCustom={handleCustomUpload}
+              />
+              <AvatarUploadDialog
+                open={showCustomUpload}
+                onOpenChange={setShowCustomUpload}
+                onUpload={handleCustomBannerUpload}
+                type="banner"
+                title="Upload Custom Banner"
+              />
+            </>
+          )}
+
+          {/* Overlapping Avatar */}
+          <div className="relative -mt-16 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-start">
+              <div className="ring-8 ring-background rounded-full">
                 <Avatar
-                  src={group.avatarUrl}
+                  src={group.avatarUrl || undefined}
                   alt={group.name}
-                  className="h-full w-full !border-0 rounded-full object-cover"
                   fallback={group.name.charAt(0)}
+                  className="h-32 w-32 !border-0 rounded-full"
                 />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Banner Selector (Unsplash + Custom) */}
-        {isAdmin && (
-          <>
-            <BannerSelector
-              open={showBannerSelector}
-              onClose={() => setShowBannerSelector(false)}
-              onSelectUnsplash={handleSelectUnsplash}
-              onUploadCustom={handleCustomUpload}
-            />
-            <AvatarUploadDialog
-              open={showCustomUpload}
-              onOpenChange={setShowCustomUpload}
-              onUpload={handleCustomBannerUpload}
-              type="banner"
-              title="Upload Custom Banner"
-            />
-          </>
-        )}
-
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Group Actions - Centered on mobile, right-aligned on larger screens */}
-          <div className="flex flex-row justify-center sm:justify-end gap-2 mb-6 mt-20 sm:mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setShowInviteDialog(true)}
-              size="sm"
-              leftIcon={<UserPlus className="h-4 w-4" />}
-            >
-              <span className="text-xs sm:text-sm">Invite</span>
-            </Button>
-            <Link href={`/groups/${groupId}/settings`}>
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<Settings className="h-4 w-4" />}
-              >
-                <span className="text-xs sm:text-sm">Settings</span>
-              </Button>
-            </Link>
-          </div>
-        </div>
-
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          {/* Group Header */}
-          <div className="mt-12 mb-8 text-center md:mt-16">
-            <h1 className="mb-2 text-4xl font-bold">{group.name}</h1>
-            {group.description && <p className="text-muted-foreground">{group.description}</p>}
-          </div>
-
-          {/* Members Section */}
-          <div className="mb-12">
-            <div className="mb-6 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Users className="h-8 w-8 text-accent flex-shrink-0" />
-                <div className="flex items-center gap-2">
-                  <h2 className="text-3xl font-bold font-heading">Group Members</h2>
-                  {members && members.length > 0 && (
-                    <Badge className="bg-accent/15 text-accent border-accent/30 text-lg px-3 py-1">
-                      {members.length}
-                    </Badge>
-                  )}
-                </div>
               </div>
             </div>
+          </div>
+        </section>
 
-            {membersLoading ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {[...Array(6)].map((_, i) => (
-                  <div key={i} className="flex flex-col items-center gap-2">
-                    <Skeleton className="h-[100px] w-[100px] rounded-full" />
-                    <Skeleton className="h-3 w-16" />
-                  </div>
-                ))}
+        {/* Header Bar */}
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 mt-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
+            <div className="flex-1">
+              <h1 className="text-3xl md:text-4xl font-bold font-heading text-foreground mb-2">
+                {group.name}
+              </h1>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-primary/20 text-primary border border-primary/30">
+                  <Users className="h-3 w-3 mr-1" />
+                  {members?.length || 0} members
+                </Badge>
               </div>
-            ) : members && members.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                {members.map((member, index) => {
-                  const colors = [
-                    'bg-accent/10 border-accent/30',
-                    'bg-primary/10 border-primary/30',
-                    'bg-success/10 border-success/30',
-                    'bg-warning/10 border-warning/30',
-                  ];
-                  const colorClass = colors[index % colors.length];
+            </div>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => setShowInviteDialog(true)}
+                className="gap-2"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>Invite Members</span>
+              </Button>
+              <Link href={`/groups/${groupId}/settings`}>
+                <Button variant="outline" className="gap-2">
+                  <Settings className="h-4 w-4" />
+                  <span>Settings</span>
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
 
-                  const getRoleIcon = () => {
-                    if (member.isSuperAdmin) {
-                      return (
-                        <Tooltip label="Group Owner" position="right">
-                          <Crown className="h-5 w-5 text-warning" />
-                        </Tooltip>
-                      );
-                    } else if (member.role === 'ADMIN') {
-                      return (
-                        <Tooltip label="Group Admin" position="right">
-                          <Star className="h-5 w-5 text-info" />
-                        </Tooltip>
-                      );
-                    } else {
-                      return (
-                        <Tooltip label="Group Member" position="right">
-                          <Sparkles className="h-5 w-5 text-accent" />
-                        </Tooltip>
-                      );
-                    }
-                  };
+        {/* Sticky Glass Navigation */}
+        <nav className="sticky top-0 z-40 backdrop-blur-md bg-base-100/80 border-b border-base-300" role="navigation" aria-label="Group navigation">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="tabs tabs-boxed bg-transparent gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
+              <button
+                onClick={() => setActiveMainTab('overview')}
+                className={`tab ${activeMainTab === 'overview' ? 'tab-active' : ''}`}
+                role="tab"
+                aria-selected={activeMainTab === 'overview'}
+                aria-controls="overview-panel"
+              >
+                Overview
+              </button>
+              <button
+                onClick={() => setActiveMainTab('events')}
+                className={`tab ${activeMainTab === 'events' ? 'tab-active' : ''}`}
+                role="tab"
+                aria-selected={activeMainTab === 'events'}
+                aria-controls="events-panel"
+              >
+                Events
+                {events && events.length > 0 && (
+                  <Badge className="ml-2 badge-sm" aria-label={`${events.length} events`}>{events.length}</Badge>
+                )}
+              </button>
+              <button
+                onClick={() => setActiveMainTab('members')}
+                className={`tab ${activeMainTab === 'members' ? 'tab-active' : ''}`}
+                role="tab"
+                aria-selected={activeMainTab === 'members'}
+                aria-controls="members-panel"
+              >
+                Members
+                {members && members.length > 0 && (
+                  <Badge className="ml-2 badge-sm" aria-label={`${members.length} members`}>{members.length}</Badge>
+                )}
+              </button>
+              <Link href={`/groups/${groupId}/settings`} className="tab" aria-label="Group settings">
+                Settings
+              </Link>
+            </div>
+          </div>
+        </nav>
 
-                  return (
-                    <Link key={member.id} href={`/profile/${member.user.id}`}>
-                      <Card className={`border ${colorClass} transition-shadow transition-transform duration-300 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}>
-                        <CardContent className="flex flex-col items-center p-3">
-                          <div className="relative mb-3">
-                            <Avatar
-                              src={member.user.avatarUrl || undefined}
-                              alt={member.user.displayName}
-                              fallback={member.user.displayName?.charAt(0) || '?'}
-                              size="xxl"
-                            />
-                            <div className="absolute -bottom-2 -right-2 bg-background border-2 border-border rounded-full p-1.5 shadow-md">
-                              {getRoleIcon()}
+        {/* Tab Content */}
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8">
+          {/* Overview Tab */}
+          {activeMainTab === 'overview' && (
+            <div role="tabpanel" id="overview-panel" aria-labelledby="overview-tab">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column - Feed */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* Next Up Hero Card */}
+                {nextEvent ? (
+                  <Link href={`/events/${nextEvent.id}`}>
+                    <Card className="overflow-hidden bg-gradient-to-br from-accent/5 via-card to-card border-l-4 border-accent hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                      <CardHeader className="bg-accent/10 border-b border-accent/30">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <CardTitle className="flex items-center gap-2 text-2xl">
+                              {nextEvent.icon && <span className="text-3xl">{nextEvent.icon}</span>}
+                              {nextEvent.name}
+                            </CardTitle>
+                            <CardDescription className="text-accent font-semibold mt-2">
+                              <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
+                            </CardDescription>
+                          </div>
+                          <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                            <div className="text-3xl font-black leading-none text-accent">
+                              {new Date(nextEvent.startDate).getDate()}
+                            </div>
+                            <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                              {new Date(nextEvent.startDate).toLocaleDateString('en-US', { month: 'short' })}
                             </div>
                           </div>
-                          <p className="text-center font-bold text-sm leading-tight text-foreground line-clamp-2">
-                            {member.user.displayName}
-                          </p>
-                          <div className="mt-2 text-center">
-                            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide line-clamp-1">
-                              {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
-                            </p>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="pt-6">
+                        <div className="flex gap-3">
+                          <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                            <div className="flex items-center justify-center gap-1 mb-1">
+                              <List className="h-4 w-4 text-accent" />
+                              <div className="text-2xl font-black text-accent">{nextEvent.listCount || 0}</div>
+                            </div>
+                            <div className="text-xs font-semibold text-muted-foreground">
+                              {nextEvent.listCount === 1 ? 'list' : 'lists'}
+                            </div>
                           </div>
-                        </CardContent>
-                      </Card>
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : (
-              <Empty
-                icon={Gift}
-                title="No members yet"
-                description="Invite members to start building your group."
-              />
-            )}
-          </div>
-
-          {/* Events Section */}
-          <div className="mb-12">
-            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Calendar className="h-8 w-8 text-accent flex-shrink-0" />
-                <div className="flex items-center gap-2">
-                  <h2 className="text-3xl font-bold font-heading">Events</h2>
-                  {upcomingEvents.length > 0 && (
-                    <Badge className="bg-accent/15 text-accent border-accent/30 text-lg px-3 py-1">
-                      {upcomingEvents.length}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <Button onClick={() => setShowCreateEventDialog(true)} className="flex-1 sm:flex-none">+ Create Event</Button>
-                {((activeTab === 'upcoming' && upcomingEvents.length > 6) ||
-                  (activeTab === 'past' && pastEvents.length > 6)) && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowAllEvents(!showAllEvents)}
-                    className="flex-1 sm:flex-none"
-                  >
-                    {showAllEvents ? 'Show Less' : 'View All'}
-                  </Button>
+                          <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                            <div className="flex items-center justify-center gap-1 mb-1">
+                              <Gift className="h-4 w-4 text-accent" />
+                              <div className="text-2xl font-black text-accent">{nextEvent.wishCount || 0}</div>
+                            </div>
+                            <div className="text-xs font-semibold text-muted-foreground">
+                              {nextEvent.wishCount === 1 ? 'wish' : 'wishes'}
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ) : (
+                  <Empty
+                    icon={Calendar}
+                    title="No upcoming events"
+                    description="Create your first event to start organizing group wishlists."
+                    action={{
+                      label: 'Create Event',
+                      onClick: () => setShowCreateEventDialog(true),
+                    }}
+                  />
                 )}
-              </div>
-            </div>
 
-            {/* Tabs for Upcoming vs Past */}
-            {!eventsLoading && events && events.length > 0 && (upcomingEvents.length > 0 || pastEvents.length > 0) && (
-              <div className="mb-6 flex gap-2 border-b border-border">
-                <button
-                  onClick={() => {
-                    setActiveTab('upcoming');
-                    setShowAllEvents(false);
-                  }}
-                  className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
-                    activeTab === 'upcoming'
-                      ? 'text-primary'
-                      : upcomingEvents.length === 0
-                      ? 'text-muted-foreground/50 cursor-not-allowed'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Upcoming
-                  {upcomingEvents.length > 0 && (
-                    <Badge className="ml-2 bg-primary/15 text-primary border-primary/30">
-                      {upcomingEvents.length}
-                    </Badge>
-                  )}
-                  {activeTab === 'upcoming' && (
-                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                  )}
-                </button>
-                <button
-                  onClick={() => {
-                    setActiveTab('past');
-                    setShowAllEvents(false);
-                  }}
-                  className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
-                    activeTab === 'past'
-                      ? 'text-primary'
-                      : pastEvents.length === 0
-                      ? 'text-muted-foreground/50 cursor-not-allowed'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Past
-                  {pastEvents.length > 0 && (
-                    <Badge className="ml-2 bg-muted text-muted-foreground border-border">
-                      {pastEvents.length}
-                    </Badge>
-                  )}
-                  {activeTab === 'past' && (
-                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            {eventsLoading ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {[...Array(3)].map((_, i) => (
-                  <Card key={i}>
-                    <CardHeader>
-                      <div className="mb-2 flex items-start justify-between">
-                        <Skeleton className="h-6 w-[180px]" />
-                        <Skeleton className="h-5 w-[70px]" />
+                {/* Activity Timeline */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Zap className="h-5 w-5 text-accent" />
+                      Recent Activity
+                    </CardTitle>
+                    <CardDescription>See what your group has been up to</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {activityLoading ? (
+                      <div className="space-y-4">
+                        {[...Array(3)].map((_, i) => (
+                          <div key={i} className="flex items-start gap-4">
+                            <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
+                            <div className="flex-1">
+                              <Skeleton className="mb-2 h-4 w-full" />
+                              <Skeleton className="h-3 w-32" />
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <Skeleton className="h-4 w-[140px]" />
+                    ) : activity && activity.length > 0 ? (
+                      <div className="space-y-3">
+                        {activity.map((item, idx) => (
+                          <div key={item.id} className="group relative">
+                            <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-shadow transition-colors duration-300 hover:shadow-md hover:border-border">
+                              {idx < activity.length - 1 && (
+                                <div className="absolute left-8 top-16 h-3 w-0.5 bg-gradient-to-b from-accent/50 to-transparent" />
+                              )}
+                              <Avatar
+                                src={item.actor?.avatarUrl || undefined}
+                                alt={item.actor?.displayName || 'User'}
+                                fallback={item.actor?.displayName?.charAt(0) || '?'}
+                                className="h-12 w-12 flex-shrink-0 ring-2 ring-accent/30"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm leading-relaxed">
+                                  <span className="font-semibold text-foreground">{item.actor?.displayName || 'Someone'}</span>
+                                  <span className="text-muted-foreground"> {item.action} </span>
+                                  <span className="font-medium text-accent">{item.target}</span>
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1.5">
+                                  {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <Empty
+                        icon={Zap}
+                        title="No recent activity"
+                        description="Activity will appear here as members interact with wishlists."
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Right Column - Sidebar */}
+              <div className="space-y-6">
+                {/* About Widget */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>About</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {group.description ? (
+                      <p className="text-sm text-muted-foreground leading-relaxed">{group.description}</p>
+                    ) : (
+                      <Empty
+                        icon={Users}
+                        title="No description yet"
+                        description="Add one to tell members about this group."
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Birthdays Widget */}
+                {group.settings?.enableBirthdays && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Cake className="h-5 w-5" />
+                        Upcoming Birthdays
+                      </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <Skeleton className="h-10 w-full" />
+                      {upcomingBirthdays.length > 0 ? (
+                        <div className="space-y-3">
+                          {upcomingBirthdays.map(({ member, daysUntil }) => (
+                            <Link key={member.id} href={`/profile/${member.user.id}`}>
+                              <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
+                                <Avatar
+                                  src={member.user.avatarUrl || undefined}
+                                  alt={member.user.displayName}
+                                  fallback={member.user.displayName?.charAt(0) || '?'}
+                                  size="sm"
+                                  className="h-10 w-10"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold text-sm text-foreground truncate">
+                                    {member.user.displayName}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {daysUntil === 0 ? 'Today! 🎉' : daysUntil === 1 ? 'Tomorrow' : `in ${daysUntil} days`}
+                                  </p>
+                                </div>
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <Empty
+                          icon={Cake}
+                          title="No upcoming birthdays"
+                          description="No birthdays in the next 30 days."
+                        />
+                      )}
                     </CardContent>
                   </Card>
-                ))}
-              </div>
-            ) : activeTab === 'upcoming' || !activeTab ? (
-              upcomingEvents.length > 0 ? (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
-                    const eventDate = new Date(event.startDate);
-                    const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-                    const day = eventDate.getDate();
-                    const year = eventDate.getFullYear().toString().slice(-2);
+                )}
 
-                    const getDaysUntil = (date: Date): number => {
-                      const today = new Date();
-                      today.setHours(0, 0, 0, 0);
-                      const targetDate = new Date(date);
-                      targetDate.setHours(0, 0, 0, 0);
-                      const diffTime = targetDate.getTime() - today.getTime();
-                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                      return diffDays;
-                    };
-
-                    const daysUntil = getDaysUntil(eventDate);
-
-                    return (
-                      <Link key={event.id} href={`/events/${event.id}`}>
-                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
-                          {/* Header with accent background */}
-                          <div className="bg-accent/10 border-b border-accent/30 px-6 py-4">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex flex-col gap-2 flex-1">
-                                <div className="flex items-center gap-2">
-                                  {event.icon ? (
-                                    <span className="text-2xl flex-shrink-0">{event.icon}</span>
+                {/* Admins Widget */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Group Admins</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {adminMembers.length > 0 ? (
+                      <div className="space-y-3">
+                        {adminMembers.map((member) => (
+                          <Link key={member.id} href={`/profile/${member.user.id}`}>
+                            <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer">
+                              <Avatar
+                                src={member.user.avatarUrl || undefined}
+                                alt={member.user.displayName}
+                                fallback={member.user.displayName?.charAt(0) || '?'}
+                                size="sm"
+                                className="h-10 w-10"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-sm text-foreground truncate">
+                                  {member.user.displayName}
+                                </p>
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  {member.isSuperAdmin ? (
+                                    <>
+                                      <Crown className="h-3 w-3 text-warning" />
+                                      Owner
+                                    </>
                                   ) : (
-                                    <PartyPopper className="h-6 w-6 text-accent flex-shrink-0" />
+                                    <>
+                                      <Star className="h-3 w-3 text-info" />
+                                      Admin
+                                    </>
                                   )}
-                                  <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
-                                    {event.name}
-                                  </h3>
-                                </div>
-                                <div className="text-xs font-semibold text-accent">
-                                  <AnimatedCountdown targetDate={eventDate} />
-                                </div>
-                              </div>
-                              <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
-                                <div className="text-3xl font-black leading-none text-accent">
-                                  {day}
-                                </div>
-                                <div className="text-xs font-semibold text-muted-foreground leading-tight">
-                                  {month} '{year}
-                                </div>
+                                </p>
                               </div>
                             </div>
-                          </div>
-
-                          {/* Content section */}
-                          <div className="flex-1 px-6 py-4 flex flex-col gap-4">
-                            {/* Wishlist and member counts */}
-                            <div className="flex gap-3">
-                              <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                <div className="flex items-center justify-center gap-1 mb-1">
-                                  <List className="h-4 w-4 text-accent" />
-                                  <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
-                                </div>
-                                <div className="text-xs font-semibold text-muted-foreground">
-                                  {event.listCount === 1 ? 'list' : 'lists'}
-                                </div>
-                              </div>
-                              <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                <div className="flex items-center justify-center gap-1 mb-1">
-                                  <Gift className="h-4 w-4 text-accent" />
-                                  <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
-                                </div>
-                                <div className="text-xs font-semibold text-muted-foreground">
-                                  {event.wishCount === 1 ? 'wish' : 'wishes'}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* CTA Link */}
-                          <div className="px-6 py-4 border-t border-accent/30 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 w-full transition-colors">
-                            View Event
-                            <Gift className="h-4 w-4" />
-                          </div>
-                        </Card>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : (
-                <Empty
-                  icon={Calendar}
-                  title="No upcoming events"
-                  description="Create your first event to start organizing group wishlists."
-                  action={{
-                    label: 'Create Event',
-                    onClick: () => setShowCreateEventDialog(true),
-                  }}
-                />
-              )
-            ) : (
-              pastEvents.length > 0 ? (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  {(showAllEvents ? pastEvents : pastEvents.slice(0, 6)).map((event) => {
-                    const eventDate = new Date(event.startDate);
-                    const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-                    const day = eventDate.getDate();
-                    const year = eventDate.getFullYear().toString().slice(-2);
-
-                    return (
-                      <Link key={event.id} href={`/events/${event.id}`}>
-                        <Card className="p-0 overflow-hidden flex flex-col h-full bg-neutral/20 border-neutral/40 hover:shadow-xl hover:-translate-y-1 transition-shadow transition-transform duration-300 cursor-pointer">
-                          {/* Header with neutral background */}
-                          <div className="bg-neutral/10 border-b border-neutral/40 px-6 py-4">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex flex-col gap-2 flex-1">
-                                <div className="flex items-center gap-2">
-                                  {event.icon ? (
-                                    <span className="text-2xl flex-shrink-0 opacity-60">{event.icon}</span>
-                                  ) : (
-                                    <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60 flex-shrink-0" />
-                                  )}
-                                  <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
-                                    {event.name}
-                                  </h3>
-                                </div>
-                                <div className="text-xs font-semibold text-muted-foreground opacity-70">
-                                  <AnimatedCountdown targetDate={eventDate} />
-                                </div>
-                              </div>
-                              <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
-                                <div className="text-3xl font-black leading-none text-muted-foreground opacity-60">
-                                  {day}
-                                </div>
-                                <div className="text-xs font-semibold text-muted-foreground/60 leading-tight">
-                                  {month} '{year}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Content section */}
-                          <div className="flex-1 px-6 py-4 flex flex-col gap-4">
-                            {/* Wishlist and member counts */}
-                            <div className="flex gap-3">
-                              <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
-                                <div className="flex items-center justify-center gap-1 mb-1">
-                                  <List className="h-4 w-4 text-neutral-content opacity-60" />
-                                  <div className="text-2xl font-black text-neutral-content opacity-60">{event.listCount || 0}</div>
-                                </div>
-                                <div className="text-xs font-semibold text-neutral-content/70">
-                                  {event.listCount === 1 ? 'list' : 'lists'}
-                                </div>
-                              </div>
-                              <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
-                                <div className="flex items-center justify-center gap-1 mb-1">
-                                  <Gift className="h-4 w-4 text-neutral-content opacity-60" />
-                                  <div className="text-2xl font-black text-neutral-content opacity-60">{event.wishCount || 0}</div>
-                                </div>
-                                <div className="text-xs font-semibold text-neutral-content/70">
-                                  {event.wishCount === 1 ? 'wish' : 'wishes'}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* CTA Link */}
-                          <div className="px-6 py-4 border-t border-neutral/40 inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-content hover:text-neutral w-full transition-colors opacity-70">
-                            View Event
-                            <Gift className="h-4 w-4" />
-                          </div>
-                        </Card>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : (
-                <Empty icon={Calendar} title="No past events" description="Past events will appear here." />
-              )
-            )}
-          </div>
-
-          {/* Recent Activity Section */}
-          <div className="mb-8">
-            <div className="flex items-start gap-3">
-              <Zap className="h-8 w-8 text-accent flex-shrink-0 mt-1" />
-              <div>
-                <h2 className="text-3xl font-bold font-heading">Recent Activity</h2>
-                <p className="text-sm text-muted-foreground mt-1">See what your group has been up to</p>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <Empty
+                        icon={Shield}
+                        title="No admins"
+                        description="This group has no administrators."
+                      />
+                    )}
+                  </CardContent>
+                </Card>
               </div>
             </div>
+            </div>
+          )}
 
-            {activityLoading ? (
-              <div className="mt-6 space-y-4">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="flex items-start gap-4 rounded-lg border border-border/50 p-4">
-                    <Skeleton className="h-12 w-12 rounded-full flex-shrink-0" />
-                    <div className="flex-1">
-                      <Skeleton className="mb-2 h-4 w-full" />
-                      <Skeleton className="h-3 w-32" />
-                    </div>
+          {/* Events Tab */}
+          {activeMainTab === 'events' && (
+            <div role="tabpanel" id="events-panel" aria-labelledby="events-tab">
+              <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-accent/10">
+                    <Calendar className="h-6 w-6 text-accent" />
                   </div>
-                ))}
+                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-foreground">Events</h2>
+                </div>
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2 flex-1 sm:flex-none">
+                    <Gamepad2 className="h-4 w-4" />
+                    <span>Create Event</span>
+                  </Button>
+                  {((activeEventTab === 'upcoming' && upcomingEvents.length > 6) ||
+                    (activeEventTab === 'past' && pastEvents.length > 6)) && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowAllEvents(!showAllEvents)}
+                      className="flex-1 sm:flex-none"
+                    >
+                      {showAllEvents ? 'Show Less' : 'View All'}
+                    </Button>
+                  )}
+                </div>
               </div>
-            ) : activity && activity.length > 0 ? (
-              <div className="mt-6 space-y-3">
-                {activity.map((item, idx) => (
-                  <div key={item.id} className="group relative">
-                    <div className="relative flex items-start gap-4 rounded-lg border border-border/50 bg-card p-4 transition-shadow transition-colors duration-300 hover:shadow-md hover:border-border">
-                      {/* Timeline connector */}
-                      {idx < activity.length - 1 && (
-                        <div className="absolute left-8 top-16 h-3 w-0.5 bg-gradient-to-b from-accent/50 to-transparent" />
-                      )}
 
-                      <Avatar
-                        src={item.actor?.avatarUrl || undefined}
-                        alt={item.actor?.displayName || 'User'}
-                        fallback={item.actor?.displayName?.charAt(0) || '?'}
-                        className="h-12 w-12 flex-shrink-0 ring-2 ring-accent/30"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm leading-relaxed">
-                          <span className="font-semibold text-foreground">{item.actor?.displayName || 'Someone'}</span>
-                          <span className="text-muted-foreground"> added </span>
-                          <Link
-                            href={`/wishlists/${item.wishlistId}`}
-                            className="inline font-medium text-accent hover:text-accent/80 transition-colors hover:underline break-words"
-                          >
-                            &quot;{item.itemName}&quot;
-                          </Link>
-                          <span className="text-muted-foreground"> to </span>
-                          <span className="font-medium text-foreground">{item.wishlistOwner.displayName}&apos;s</span>
-                          <span className="text-muted-foreground"> list for </span>
-                          <span className="font-medium text-foreground">{item.eventName}</span>
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1">
-                          <span>📌</span>
-                          {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                        </p>
-                      </div>
-                    </div>
+              {/* Upcoming/Past Sub-Tabs */}
+              {!eventsLoading && events && events.length > 0 && (upcomingEvents.length > 0 || pastEvents.length > 0) && (
+                <div className="mb-6 flex gap-2 border-b border-border" role="tablist" aria-label="Event filters">
+                  <button
+                    onClick={() => {
+                      setActiveEventTab('upcoming');
+                      setShowAllEvents(false);
+                    }}
+                    className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                      activeEventTab === 'upcoming'
+                        ? 'text-primary'
+                        : upcomingEvents.length === 0
+                        ? 'text-muted-foreground/50 cursor-not-allowed'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                    role="tab"
+                    aria-selected={activeEventTab === 'upcoming'}
+                    aria-controls="upcoming-events"
+                    disabled={upcomingEvents.length === 0}
+                  >
+                    Upcoming
+                    {upcomingEvents.length > 0 && (
+                      <Badge className="ml-2 bg-primary/15 text-primary border-primary/30" aria-label={`${upcomingEvents.length} upcoming events`}>
+                        {upcomingEvents.length}
+                      </Badge>
+                    )}
+                    {activeEventTab === 'upcoming' && (
+                      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setActiveEventTab('past');
+                      setShowAllEvents(false);
+                    }}
+                    className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                      activeEventTab === 'past'
+                        ? 'text-primary'
+                        : pastEvents.length === 0
+                        ? 'text-muted-foreground/50 cursor-not-allowed'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                    role="tab"
+                    aria-selected={activeEventTab === 'past'}
+                    aria-controls="past-events"
+                    disabled={pastEvents.length === 0}
+                  >
+                    Past
+                    {pastEvents.length > 0 && (
+                      <Badge className="ml-2 bg-muted text-muted-foreground border-border" aria-label={`${pastEvents.length} past events`}>
+                        {pastEvents.length}
+                      </Badge>
+                    )}
+                    {activeEventTab === 'past' && (
+                      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {/* Events Loading/Content */}
+              {eventsLoading ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {[...Array(3)].map((_, i) => (
+                    <Card key={i}>
+                      <CardHeader>
+                        <Skeleton className="h-6 w-[180px] mb-2" />
+                        <Skeleton className="h-4 w-[140px]" />
+                      </CardHeader>
+                      <CardContent>
+                        <Skeleton className="h-10 w-full" />
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : activeEventTab === 'upcoming' ? (
+                upcomingEvents.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
+                      const eventDate = new Date(event.startDate);
+                      const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
+                      const day = eventDate.getDate();
+                      const year = eventDate.getFullYear().toString().slice(-2);
+
+                      return (
+                        <Link key={event.id} href={`/events/${event.id}`}>
+                          <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                            <div className="bg-accent/10 border-b border-accent/30 px-6 py-4">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex flex-col gap-2 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    {event.icon ? (
+                                      <span className="text-2xl">{event.icon}</span>
+                                    ) : (
+                                      <PartyPopper className="h-6 w-6 text-accent" />
+                                    )}
+                                    <h3 className="text-lg font-bold leading-tight font-heading text-foreground">
+                                      {event.name}
+                                    </h3>
+                                  </div>
+                                  <div className="text-xs font-semibold text-accent">
+                                    <AnimatedCountdown targetDate={eventDate} />
+                                  </div>
+                                </div>
+                                <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                  <div className="text-3xl font-black leading-none text-accent">{day}</div>
+                                  <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                                    {month} '{year}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex-1 px-6 py-4 flex flex-col gap-4">
+                              <div className="flex gap-3">
+                                <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                                  <div className="flex items-center justify-center gap-1 mb-1">
+                                    <List className="h-4 w-4 text-accent" />
+                                    <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
+                                  </div>
+                                  <div className="text-xs font-semibold text-muted-foreground">
+                                    {event.listCount === 1 ? 'list' : 'lists'}
+                                  </div>
+                                </div>
+                                <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
+                                  <div className="flex items-center justify-center gap-1 mb-1">
+                                    <Gift className="h-4 w-4 text-accent" />
+                                    <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
+                                  </div>
+                                  <div className="text-xs font-semibold text-muted-foreground">
+                                    {event.wishCount === 1 ? 'wish' : 'wishes'}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        </Link>
+                      );
+                    })}
                   </div>
-                ))}
+                ) : (
+                  <Empty
+                    icon={Calendar}
+                    title="No upcoming events"
+                    description="Create your first event to start organizing group wishlists."
+                    action={{
+                      label: 'Create Event',
+                      onClick: () => setShowCreateEventDialog(true),
+                    }}
+                  />
+                )
+              ) : (
+                pastEvents.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    {(showAllEvents ? pastEvents : pastEvents.slice(0, 6)).map((event) => {
+                      const eventDate = new Date(event.startDate);
+                      const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
+                      const day = eventDate.getDate();
+                      const year = eventDate.getFullYear().toString().slice(-2);
+
+                      return (
+                        <Link key={event.id} href={`/events/${event.id}`}>
+                          <Card className="p-0 overflow-hidden flex flex-col h-full bg-neutral/20 border-neutral/40 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer opacity-75">
+                            <div className="bg-neutral/10 border-b border-neutral/40 px-6 py-4">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex flex-col gap-2 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    {event.icon ? (
+                                      <span className="text-2xl opacity-60">{event.icon}</span>
+                                    ) : (
+                                      <PartyPopper className="h-6 w-6 text-muted-foreground opacity-60" />
+                                    )}
+                                    <h3 className="text-lg font-bold leading-tight font-heading text-foreground opacity-80">
+                                      {event.name}
+                                    </h3>
+                                  </div>
+                                  <div className="text-xs font-semibold text-muted-foreground opacity-70">
+                                    <AnimatedCountdown targetDate={eventDate} />
+                                  </div>
+                                </div>
+                                <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                  <div className="text-3xl font-black leading-none text-muted-foreground opacity-60">{day}</div>
+                                  <div className="text-xs font-semibold text-muted-foreground/60 leading-tight">
+                                    {month} '{year}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex-1 px-6 py-4 flex flex-col gap-4">
+                              <div className="flex gap-3">
+                                <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
+                                  <div className="flex items-center justify-center gap-1 mb-1">
+                                    <List className="h-4 w-4 text-neutral-content opacity-60" />
+                                    <div className="text-2xl font-black text-neutral-content opacity-60">{event.listCount || 0}</div>
+                                  </div>
+                                  <div className="text-xs font-semibold text-neutral-content/70">
+                                    {event.listCount === 1 ? 'list' : 'lists'}
+                                  </div>
+                                </div>
+                                <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
+                                  <div className="flex items-center justify-center gap-1 mb-1">
+                                    <Gift className="h-4 w-4 text-neutral-content opacity-60" />
+                                    <div className="text-2xl font-black text-neutral-content opacity-60">{event.wishCount || 0}</div>
+                                  </div>
+                                  <div className="text-xs font-semibold text-neutral-content/70">
+                                    {event.wishCount === 1 ? 'wish' : 'wishes'}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </Card>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <Empty icon={Calendar} title="No past events" description="Past events will appear here." />
+                )
+              )}
+            </div>
+          )}
+
+          {/* Members Tab */}
+          {activeMainTab === 'members' && (
+            <div role="tabpanel" id="members-panel" aria-labelledby="members-tab">
+              <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
+                    <Users className="h-6 w-6 text-primary" />
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-bold font-heading text-foreground">Group Members</h2>
+                </div>
               </div>
-            ) : (
-              <div className="mt-6">
+
+              {/* Search Bar */}
+              <div className="mb-6">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    placeholder="Search members..."
+                    value={memberSearchQuery}
+                    onChange={(e) => setMemberSearchQuery(e.target.value)}
+                    className="pl-10 w-full"
+                  />
+                </div>
+                {memberSearchQuery && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Showing {filteredMembers.length} of {members?.length || 0} members
+                  </p>
+                )}
+              </div>
+
+              {/* Members Grid */}
+              {membersLoading ? (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {[...Array(6)].map((_, i) => (
+                    <div key={i} className="flex flex-col items-center gap-3">
+                      <Skeleton className="h-24 w-24 rounded-full" />
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-3 w-16" />
+                    </div>
+                  ))}
+                </div>
+              ) : filteredMembers && filteredMembers.length > 0 ? (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                  {filteredMembers.map((member, index) => {
+                    const colors = [
+                      'border-primary',
+                      'border-secondary',
+                      'border-accent',
+                      'border-info',
+                      'border-success',
+                    ];
+                    const gradients = [
+                      'from-primary/5',
+                      'from-secondary/5',
+                      'from-accent/5',
+                      'from-info/5',
+                      'from-success/5',
+                    ];
+                    const colorClass = colors[index % colors.length];
+                    const gradientClass = gradients[index % gradients.length];
+
+                    const getRoleIcon = () => {
+                      if (member.isSuperAdmin) {
+                        return (
+                          <Tooltip label="Group Owner" position="top">
+                            <Crown className="h-4 w-4 text-warning" />
+                          </Tooltip>
+                        );
+                      } else if (member.role === 'ADMIN') {
+                        return (
+                          <Tooltip label="Group Admin" position="top">
+                            <Star className="h-4 w-4 text-info" />
+                          </Tooltip>
+                        );
+                      } else {
+                        return (
+                          <Tooltip label="Group Member" position="top">
+                            <Sparkles className="h-4 w-4 text-accent" />
+                          </Tooltip>
+                        );
+                      }
+                    };
+
+                    return (
+                      <Link key={member.id} href={`/profile/${member.user.id}`}>
+                        <Card className={`border-l-4 ${colorClass} bg-linear-to-br ${gradientClass} via-card to-card h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
+                          <CardContent className="flex flex-col items-center p-4 h-full">
+                            <div className="relative mb-3">
+                              <Avatar
+                                src={member.user.avatarUrl || undefined}
+                                alt={member.user.displayName}
+                                fallback={member.user.displayName?.charAt(0) || '?'}
+                                size="lg"
+                                className="h-20 w-20 border-2! border-border"
+                              />
+                              <div className="absolute -bottom-1 -right-1 bg-background border-2 border-border rounded-full p-1.5">
+                                {getRoleIcon()}
+                              </div>
+                            </div>
+                            <div className="text-center w-full">
+                              <p className="font-bold text-sm text-foreground line-clamp-2 leading-tight mb-1">
+                                {member.user.displayName}
+                              </p>
+                              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
+                              </p>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
                 <Empty
-                  icon={Calendar}
-                  title="No recent activity"
-                  description="Activity will appear here as members interact with wishlists."
+                  icon={Users}
+                  title={memberSearchQuery ? "No members found" : "No members yet"}
+                  description={memberSearchQuery ? "Try a different search query." : "Invite members to start building your group."}
                 />
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
+        </div>
 
-          {/* Create Event Modal */}
-          <Modal
+        {/* Mobile FAB */}
+        <div className="lg:hidden fixed bottom-6 right-6 z-50">
+          <div className="dropdown dropdown-top dropdown-end">
+            <label
+              tabIndex={0}
+              role="button"
+              aria-label="Quick actions"
+              className="btn btn-primary btn-circle btn-lg shadow-xl"
+            >
+              <Plus className="w-6 h-6" />
+            </label>
+            <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow-xl p-2 w-52 mb-2">
+              <li>
+                <button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Create Event
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setShowInviteDialog(true)} className="gap-2">
+                  <UserPlus className="h-4 w-4" />
+                  Invite Members
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Create Event Modal */}
+        <Modal
             opened={showCreateEventDialog}
             onClose={() => {
               setShowCreateEventDialog(false);
@@ -999,16 +1327,15 @@ export default function GroupDetailPage() {
                 </Button>
               </div>
             </div>
-          </Modal>
+        </Modal>
 
-          {/* Invite Members Dialog */}
-          <InviteMembersDialog
-            opened={showInviteDialog}
-            onClose={() => setShowInviteDialog(false)}
-            groupId={groupId}
-            groupName={group?.name || ''}
-          />
-        </div>
+        {/* Invite Members Dialog */}
+        <InviteMembersDialog
+          opened={showInviteDialog}
+          onClose={() => setShowInviteDialog(false)}
+          groupId={groupId}
+          groupName={group?.name || ''}
+        />
       </div>
     </AppLayout>
   );

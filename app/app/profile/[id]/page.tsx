@@ -104,7 +104,8 @@ export default function ProfilePage() {
   });
 
   // Handle group selection change
-  const handleGroupChange = (value: string | null) => {
+  const handleGroupChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
     if (!value) return;
     if (value === 'public') {
       router.push(`/profile/${userId}`);
