@@ -15,6 +15,46 @@ const EightBitCursor = () => (
   </svg>
 );
 
+const GiftBow = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 300 300"
+    className="absolute w-9 h-9 -top-3.5 left-1/2 -translate-x-1/2 z-10 text-accent/70"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="24"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {/* Left bow loop */}
+    <path d="M 45 85 Q 15 50 40 20 Q 85 35 105 75 Q 80 100 45 85 Z" />
+
+    {/* Right bow loop */}
+    <path d="M 255 85 Q 285 50 260 20 Q 215 35 195 75 Q 220 100 255 85 Z" />
+
+    {/* Center knot circle */}
+    <circle cx="150" cy="90" r="20" />
+  </svg>
+);
+
+const GiftRibbon = () => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 40 32"
+    className="absolute inset-0 w-full h-full pointer-events-none z-0"
+    preserveAspectRatio="none"
+  >
+    {/* Vertical ribbon down the middle */}
+    <rect x="17" y="0" width="6" height="32" fill="currentColor" className="text-accent/20" />
+    {/* Horizontal ribbon left to right */}
+    <rect x="0" y="13" width="40" height="6" fill="currentColor" className="text-accent/20" />
+    {/* Vertical shine effect */}
+    <rect x="18" y="0" width="1.5" height="32" fill="currentColor" className="text-accent/10" />
+    {/* Horizontal shine effect */}
+    <rect x="0" y="14.5" width="40" height="1.5" fill="currentColor" className="text-accent/10" />
+  </svg>
+);
+
 export const LogoWithCursor = () => {
   const [isHovering, setIsHovering] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
@@ -77,7 +117,15 @@ export const LogoWithCursor = () => {
           ref={buttonRef}
           className={`relative bg-primary text-primary-content px-2 py-0.5 rounded-sm font-black text-2xl ${isHovering ? 'shadow-lg animate-button-press' : ''}`}
         >
-          dib
+          {/* Gift ribbon background */}
+          <GiftRibbon />
+
+          {/* Gift bow */}
+          <GiftBow />
+
+          {/* Text content */}
+          <span className="relative z-20 text-white">dib</span>
+
           {/* 8-bit Cursor */}
           {isHovering && (
             <div

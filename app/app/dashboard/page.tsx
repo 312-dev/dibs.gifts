@@ -5,6 +5,8 @@ import { PageContainer } from '@/shared/components/PageContainer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
+import { YouveGotSection } from '@/shared/components/YouveGotSection';
+import { GroupsCardContent } from '@/shared/components/GroupsCardContent';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
@@ -32,16 +34,13 @@ export default async function DashboardPage() {
       <PageContainer>
         {/* Greeting Header */}
         <header className="mb-8">
-          <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
-            Welcome back, {firstName}!
-          </h1>
-          <p className="text-lg text-muted-foreground">{session.user?.email}</p>
+          <YouveGotSection firstName={firstName} />
         </header>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* My Wishlists */}
           <Card className="group relative overflow-hidden border-l-4 border-primary transition-transform transition-shadow duration-200 bg-gradient-to-br from-primary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full -mr-8 -mt-8" />
+            <div className="absolute -top-2 -left-2 w-20 h-20 bg-primary/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <WishlistIcon />
@@ -60,7 +59,7 @@ export default async function DashboardPage() {
 
           {/* My Groups */}
           <Card className="group relative overflow-hidden border-l-4 border-secondary transition-transform transition-shadow duration-200 bg-gradient-to-br from-secondary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-secondary/5 rounded-full -mr-8 -mt-8" />
+            <div className="absolute -top-2 -left-2 w-20 h-20 bg-secondary/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <GroupIcon />
@@ -69,17 +68,13 @@ export default async function DashboardPage() {
               <CardDescription className="text-base mt-2 text-muted-foreground leading-relaxed">Manage your family and friend groups</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
-              <Link href="/groups" className="block">
-                <Button className="w-full bg-secondary hover:bg-secondary/90 text-white font-black border-2 border-secondary/50" size="lg">
-                  View Groups
-                </Button>
-              </Link>
+              <GroupsCardContent />
             </CardContent>
           </Card>
 
           {/* Profile Settings */}
           <Card className="group relative overflow-hidden border-l-4 border-accent transition-transform transition-shadow duration-200 bg-gradient-to-br from-accent/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full -mr-8 -mt-8" />
+            <div className="absolute -top-2 -left-2 w-20 h-20 bg-accent/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <ProfileIcon />
