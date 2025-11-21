@@ -35,7 +35,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             'ring-offset-background',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             'disabled:cursor-not-allowed disabled:opacity-50',
-            'data-[checked]:bg-primary data-[checked]:text-primary-foreground',
+            'data-[checked]:bg-primary data-[checked]:text-primary-content',
             className
           ),
           icon: 'text-current',

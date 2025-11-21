@@ -39,14 +39,14 @@ export default async function DashboardPage() {
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* My Wishlists */}
-          <Card className="group relative overflow-hidden border-l-4 border-primary transition-transform transition-shadow duration-200 bg-gradient-to-br from-primary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-primary transition-transform transition-shadow duration-200 bg-gradient-to-br from-primary/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute -top-2 -left-2 w-20 h-20 bg-primary/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <WishlistIcon />
               </div>
               <CardTitle className="text-2xl font-bold">My Wishlists</CardTitle>
-              <CardDescription className="text-base mt-2 text-muted-foreground leading-relaxed">Create and manage your wishlists</CardDescription>
+              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Create and manage your wishlists</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
               <Link href="/wishlists" className="block">
@@ -58,14 +58,14 @@ export default async function DashboardPage() {
           </Card>
 
           {/* My Groups */}
-          <Card className="group relative overflow-hidden border-l-4 border-secondary transition-transform transition-shadow duration-200 bg-gradient-to-br from-secondary/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-secondary transition-transform transition-shadow duration-200 bg-gradient-to-br from-secondary/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute -top-2 -left-2 w-20 h-20 bg-secondary/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <GroupIcon />
               </div>
               <CardTitle className="text-2xl font-bold">My Groups</CardTitle>
-              <CardDescription className="text-base mt-2 text-muted-foreground leading-relaxed">Manage your family and friend groups</CardDescription>
+              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Manage your family and friend groups</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
               <GroupsCardContent />
@@ -73,14 +73,14 @@ export default async function DashboardPage() {
           </Card>
 
           {/* Profile Settings */}
-          <Card className="group relative overflow-hidden border-l-4 border-accent transition-transform transition-shadow duration-200 bg-gradient-to-br from-accent/5 via-card to-card card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
+          <Card className="group relative overflow-hidden border-l-4 border-accent transition-transform transition-shadow duration-200 bg-gradient-to-br from-accent/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
             <div className="absolute -top-2 -left-2 w-20 h-20 bg-accent/5 rounded-full z-0" />
             <CardHeader className="relative z-10">
               <div className="mb-4">
                 <ProfileIcon />
               </div>
               <CardTitle className="text-2xl font-bold">Your Profile</CardTitle>
-              <CardDescription className="text-base mt-2 text-muted-foreground leading-relaxed">Update your profile and preferences</CardDescription>
+              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Update your profile and preferences</CardDescription>
             </CardHeader>
             <CardContent className="relative z-10">
               <Link href="/account" className="block">

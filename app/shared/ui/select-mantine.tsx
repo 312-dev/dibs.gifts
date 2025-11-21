@@ -18,20 +18,20 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
         unstyled
         classNames={{
           input: cn(
-            'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2',
+            'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-base-300 bg-transparent px-3 py-2',
             'text-sm shadow-sm ring-offset-background',
-            'placeholder:text-muted-foreground',
+            'placeholder:text-base-content/60',
             'focus:outline-none focus:ring-1 focus:ring-ring',
             'disabled:cursor-not-allowed disabled:opacity-50',
             className
           ),
           dropdown: cn(
-            'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md',
+            'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-base-100 text-base-content shadow-md',
             'animate-in fade-in-0 zoom-in-95'
           ),
           option: cn(
             'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none',
-            'hover:bg-accent hover:text-accent-foreground',
+            'hover:bg-accent hover:text-accent-content',
             'data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
           ),
         }}

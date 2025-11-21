@@ -13,7 +13,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children, user }: AppLayoutProps) {
   return (
-    <div className="bg-background min-h-screen flex flex-col">
+    <div className="bg-base-100 min-h-screen flex flex-col">
       <ThemeSync />
       <Navigation user={user} />
       <main className="py-8 flex-1">{children}</main>

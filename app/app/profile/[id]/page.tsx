@@ -179,7 +179,7 @@ export default function ProfilePage() {
           <div className="relative mb-6">
             <Skeleton className="h-48 w-full rounded-lg" />
             <div className="absolute -bottom-12 left-8">
-              <Skeleton className="border-background h-24 w-24 rounded-full border-4" />
+              <Skeleton className="border-base-100 h-24 w-24 rounded-full border-4" />
             </div>
           </div>
           {/* Header skeleton */}
@@ -239,10 +239,10 @@ export default function ProfilePage() {
           <Card>
             <CardContent className="pt-6 text-center">
               <div className="mb-4 flex justify-center">
-                <Lock className="text-muted-foreground h-12 w-12" />
+                <Lock className="text-base-content/60 h-12 w-12" />
               </div>
               <h2 className="mb-2 text-xl font-semibold">Profile Not Available</h2>
-              <p className="text-muted-foreground">
+              <p className="text-base-content/60">
                 {viewMode === 'public'
                   ? 'This profile is private or does not exist.'
                   : 'You do not have permission to view this profile in group context.'}
@@ -259,7 +259,7 @@ export default function ProfilePage() {
       <div className="-mt-8 w-full">
         {/* Group Preview Dropdown - Top of Page */}
         {availableGroups.length > 0 && (
-          <div className="bg-muted/30 border-b">
+          <div className="bg-base-200/30 border-b">
             <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
               <div className="flex flex-col items-center gap-2">
                 <div className="flex items-center gap-2">
@@ -286,7 +286,7 @@ export default function ProfilePage() {
                     <Tooltip label="Enable public profile in account settings first">
                       <button
                         type="button"
-                        className="text-muted-foreground inline-flex cursor-help"
+                        className="text-base-content/60 inline-flex cursor-help"
                         aria-label="Public view disabled information"
                       >
                         <Info className="h-4 w-4" />
@@ -295,7 +295,7 @@ export default function ProfilePage() {
                   )}
                 </div>
                 {isOwnProfile && viewMode === 'group' && (
-                  <p className="text-muted-foreground text-center text-xs">
+                  <p className="text-base-content/60 text-center text-xs">
                     This is how your profile appears to members of this group
                   </p>
                 )}
@@ -381,7 +381,7 @@ export default function ProfilePage() {
                   centered
                   title={<span className="sr-only">{profile.displayName}</span>}
                   classNames={{
-                    content: 'backdrop-blur-md bg-background/95 border-none',
+                    content: 'backdrop-blur-md bg-base-100/95 border-none',
                   }}
                 >
                   <div className="flex flex-col items-center gap-4 py-6">
@@ -419,10 +419,10 @@ export default function ProfilePage() {
                 <CardContent className="space-y-6">
                   {/* Birthday Info */}
                   <div className="flex items-center gap-3 text-sm">
-                    <Cake className="text-muted-foreground h-5 w-5 flex-shrink-0" />
+                    <Cake className="text-base-content/60 h-5 w-5 flex-shrink-0" />
                     <div>
                       <p className="font-medium">{age} years old</p>
-                      <p className="text-muted-foreground text-xs">Born {birthDateFormatted}</p>
+                      <p className="text-base-content/60 text-xs">Born {birthDateFormatted}</p>
                     </div>
                   </div>
 
@@ -431,7 +431,7 @@ export default function ProfilePage() {
                     'decryptedShippingAddress' in profile &&
                     profile.decryptedShippingAddress && (
                       <div className="flex items-start gap-3 border-t pt-4 text-sm">
-                        <MapPin className="text-muted-foreground mt-0.5 h-5 w-5 flex-shrink-0" />
+                        <MapPin className="text-base-content/60 mt-0.5 h-5 w-5 flex-shrink-0" />
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center gap-2">
                             <p className="flex-1 font-medium">
@@ -443,16 +443,16 @@ export default function ProfilePage() {
                                 className="inline-flex cursor-help"
                                 aria-label="Address encryption information"
                               >
-                                <Lock className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
+                                <Lock className="text-base-content/60 h-3.5 w-3.5 flex-shrink-0" />
                               </button>
                             </Tooltip>
                           </div>
-                          <p className="text-muted-foreground">
+                          <p className="text-base-content/60">
                             {profile.decryptedShippingAddress.city},{' '}
                             {profile.decryptedShippingAddress.state}{' '}
                             {profile.decryptedShippingAddress.zipCode}
                           </p>
-                          <p className="text-muted-foreground">
+                          <p className="text-base-content/60">
                             {profile.decryptedShippingAddress.country}
                           </p>
                         </div>
@@ -462,7 +462,7 @@ export default function ProfilePage() {
                   {/* Profile Visibility Info */}
                   {(viewMode === 'public' || viewMode === 'group') && !isOwnProfile && (
                     <div className="border-t pt-4">
-                      <p className="text-muted-foreground text-xs italic">
+                      <p className="text-base-content/60 text-xs italic">
                         {viewMode === 'public'
                           ? 'This is a public profile. Some information may be limited.'
                           : "You're viewing this profile as a group member."}
@@ -492,7 +492,7 @@ export default function ProfilePage() {
                       {profile.giftPreferences}
                     </p>
                   ) : (
-                    <p className="text-muted-foreground text-sm italic">
+                    <p className="text-base-content/60 text-sm italic">
                       No preferences specified yet.
                     </p>
                   )}
@@ -541,7 +541,7 @@ export default function ProfilePage() {
                                 </h3>
 
                                 {/* Metadata row with icons and labels */}
-                                <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                                <div className="text-base-content/60 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                                   <span className="flex items-center gap-1.5">
                                     <Package className="h-3.5 w-3.5" />
                                     <span className="font-medium">
@@ -549,7 +549,7 @@ export default function ProfilePage() {
                                     </span>
                                     <span>items</span>
                                   </span>
-                                  <span className="text-muted-foreground/30">•</span>
+                                  <span className="text-base-content/60/30">•</span>
                                   <span className="flex items-center gap-1.5">
                                     <Clock className="h-3.5 w-3.5" />
                                     <span>Updated {formatRelativeTime(wishlist.updatedAt)}</span>
@@ -571,7 +571,7 @@ export default function ProfilePage() {
                                         {wishlist.event.name}
                                         {eventStartDate && (
                                           <>
-                                            <span className="text-muted-foreground/50 mx-1.5">
+                                            <span className="text-base-content/60/50 mx-1.5">
                                               •
                                             </span>
                                             <span className="font-medium">
@@ -638,7 +638,7 @@ export default function ProfilePage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-muted-foreground py-8 text-center italic">
+                  <p className="text-base-content/60 py-8 text-center italic">
                     Activity feed coming soon...
                   </p>
                 </CardContent>

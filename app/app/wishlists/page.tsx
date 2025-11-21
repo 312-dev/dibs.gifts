@@ -149,13 +149,13 @@ export default function WishlistsPage() {
 
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
-          <div className="mb-6 flex gap-2 border-b border-border">
+          <div className="mb-6 flex gap-2 border-b border-base-300">
             <button
               onClick={() => setActiveTab('upcoming')}
               className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                 currentTab === 'upcoming'
                   ? 'text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-base-content/60 hover:text-base-content'
               }`}
               disabled={upcomingWishlists.length === 0}
             >
@@ -174,13 +174,13 @@ export default function WishlistsPage() {
               className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                 currentTab === 'past'
                   ? 'text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-base-content/60 hover:text-base-content'
               }`}
               disabled={pastWishlists.length === 0}
             >
               Past
               {pastWishlists.length > 0 && (
-                <Badge className="ml-2 bg-muted text-muted-foreground border-border">
+                <Badge className="ml-2 bg-base-200 text-base-content/60 border-base-300">
                   {pastWishlists.length}
                 </Badge>
               )}
@@ -272,11 +272,11 @@ export default function WishlistsPage() {
                       {/* Left section - Calendar and Title */}
                       <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:basis-1/2`}>
                         {calendarData && (
-                          <div className="flex-shrink-0 rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                          <div className="flex-shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
                             <div className={`text-3xl font-black leading-none ${config.text}`}>
                               {calendarData.day}
                             </div>
-                            <div className="text-xs font-semibold text-muted-foreground leading-tight">
+                            <div className="text-xs font-semibold text-base-content/60 leading-tight">
                               {calendarData.month} '{calendarData.year}
                             </div>
                           </div>
@@ -285,12 +285,12 @@ export default function WishlistsPage() {
                           <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-2">
                               <span className="text-2xl">{config.icon}</span>
-                              <h3 className="text-lg font-bold leading-tight font-heading text-foreground truncate">
+                              <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
                                 {wishlist.event ? wishlist.event.name : wishlist.name}
                               </h3>
                             </div>
                             {eventDateToUse && (
-                              <div className="text-xs font-semibold text-foreground">
+                              <div className="text-xs font-semibold text-base-content">
                                 <AnimatedCountdown targetDate={eventDateToUse} />
                               </div>
                             )}
@@ -299,7 +299,7 @@ export default function WishlistsPage() {
                       </div>
 
                       {/* Middle section - Owner/Group info */}
-                      <div className="flex-1 border-b sm:border-b-0 sm:border-r border-border/50 px-6 py-4 flex items-center gap-3">
+                      <div className="flex-1 border-b sm:border-b-0 sm:border-r border-base-300/50 px-6 py-4 flex items-center gap-3">
                         {wishlist.event && group ? (
                           <div
                             onClick={(e) => {
@@ -317,10 +317,10 @@ export default function WishlistsPage() {
                               className="flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
-                              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                              <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
                                 Group
                               </div>
-                              <p className="text-sm font-bold text-foreground truncate">
+                              <p className="text-sm font-bold text-base-content truncate">
                                 {group.name}
                               </p>
                             </div>
@@ -335,10 +335,10 @@ export default function WishlistsPage() {
                               className="flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
-                              <div className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">
+                              <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
                                 Personal
                               </div>
-                              <p className="text-sm font-bold text-foreground truncate">
+                              <p className="text-sm font-bold text-base-content truncate">
                                 Your wishlist
                               </p>
                             </div>
@@ -350,7 +350,7 @@ export default function WishlistsPage() {
                       <div className="flex items-center gap-4 px-6 py-4 sm:flex-shrink-0">
                         <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
                           <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
-                          <div className="text-xs font-semibold text-muted-foreground">
+                          <div className="text-xs font-semibold text-base-content/60">
                             {itemCount === 1 ? 'item' : 'items'}
                           </div>
                         </div>
@@ -368,7 +368,7 @@ export default function WishlistsPage() {
           ) : (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
-                <p className="text-muted-foreground mb-4">
+                <p className="text-base-content/60 mb-4">
                   No {currentTab} events to display.
                 </p>
               </CardContent>
@@ -377,7 +377,7 @@ export default function WishlistsPage() {
         ) : (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
-              <p className="text-muted-foreground mb-4">You don&apos;t have any wishlists yet.</p>
+              <p className="text-base-content/60 mb-4">You don&apos;t have any wishlists yet.</p>
               <Button onClick={() => setShowCreateDialog(true)}>Create Your First Wishlist</Button>
             </CardContent>
           </Card>

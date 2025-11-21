@@ -23,7 +23,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
           className
         )}
         classNames={{
-          placeholder: cn('flex h-full w-full items-center justify-center rounded-full bg-muted'),
+          placeholder: cn('flex h-full w-full items-center justify-center rounded-full bg-base-200'),
           image: cn('aspect-square h-full w-full'),
         }}
         {...props}

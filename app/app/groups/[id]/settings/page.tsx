@@ -428,7 +428,7 @@ export default function GroupSettingsPage() {
       <AppLayout user={session.user}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">Group not found</p>
+            <p className="text-base-content/60">Group not found</p>
             <Link href="/groups">
               <Button className="mt-4">Back to Groups</Button>
             </Link>
@@ -451,7 +451,7 @@ export default function GroupSettingsPage() {
               <h1 className="heading-1 mb-2 font-heading font-bold">
                 {isAdmin ? 'Group Settings' : 'My Group Identity'}
               </h1>
-              <p className="text-muted-foreground">
+              <p className="text-base-content/60">
                 {isAdmin
                   ? "Manage your group's details and preferences"
                   : 'Customize how you appear to other members of this group'}
@@ -499,7 +499,7 @@ export default function GroupSettingsPage() {
                     placeholder="A brief description of your group (supports Markdown)"
                     rows={4}
                   />
-                  <p className="text-helper text-muted-foreground mt-1">Supports Markdown formatting</p>
+                  <p className="text-helper text-base-content/60 mt-1">Supports Markdown formatting</p>
                 </div>
               </CardContent>
             </Card>
@@ -533,7 +533,7 @@ export default function GroupSettingsPage() {
                       {group?.avatarUrl ? 'Change Avatar' : 'Upload Avatar'}
                     </Button>
                   </div>
-                  <p className="text-muted-foreground mt-1 text-xs">
+                  <p className="text-base-content/60 mt-1 text-xs">
                     Upload a custom avatar for your group
                   </p>
                 </div>
@@ -556,7 +556,7 @@ export default function GroupSettingsPage() {
                   >
                     {bannerUrl ? 'Change Banner' : 'Upload Banner'}
                   </Button>
-                  <p className="text-muted-foreground mt-1 text-xs">
+                  <p className="text-base-content/60 mt-1 text-xs">
                     Upload a custom banner for your group (recommended: 1200x400px)
                   </p>
                 </div>
@@ -592,7 +592,7 @@ export default function GroupSettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="enableBirthdays">Birthday Tracking</Label>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-base-content/60 text-sm">
                       Allow members to share birthday wishlists with the group
                     </p>
                   </div>
@@ -605,7 +605,7 @@ export default function GroupSettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="enableSnowEffect">Seasonal Effects</Label>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-base-content/60 text-sm">
                       Enable festive effects like falling snow (Nov-Jan)
                     </p>
                   </div>
@@ -628,8 +628,8 @@ export default function GroupSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="bg-muted/50 border-border mb-4 rounded-lg border p-4">
-                <p className="text-muted-foreground text-sm">
+              <div className="bg-base-200/50 border-base-300 mb-4 rounded-lg border p-4">
+                <p className="text-base-content/60 text-sm">
                   You can set a custom display name and avatar for this group. If not set, your
                   global profile will be used. This is great for nicknames or context-specific
                   identities!
@@ -644,7 +644,7 @@ export default function GroupSettingsPage() {
                   onChange={(e) => setPerGroupDisplayName(e.target.value)}
                   placeholder={membership?.user?.displayName || 'Your global display name'}
                 />
-                <p className="text-muted-foreground mt-1 text-xs">
+                <p className="text-base-content/60 mt-1 text-xs">
                   Leave empty to use: {membership?.user?.displayName}
                 </p>
               </div>
@@ -669,7 +669,7 @@ export default function GroupSettingsPage() {
                     {perGroupAvatarUrl ? 'Change Avatar' : 'Upload Avatar'}
                   </Button>
                 </div>
-                <p className="text-muted-foreground mt-1 text-xs">
+                <p className="text-base-content/60 mt-1 text-xs">
                   Upload a custom avatar for this group. Leave unset to use your global avatar.
                 </p>
               </div>
@@ -732,7 +732,7 @@ export default function GroupSettingsPage() {
                     return (
                       <div
                         key={member.id}
-                        className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
+                        className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-base-200/50"
                       >
                         <Avatar
                           src={displayAvatar || undefined}
@@ -752,7 +752,7 @@ export default function GroupSettingsPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-muted-foreground text-sm truncate">{member.user.email}</p>
+                          <p className="text-base-content/60 text-sm truncate">{member.user.email}</p>
                         </div>
                         <div className="flex items-center gap-2">
                           {isSuperAdmin && !member.isSuperAdmin ? (
@@ -773,7 +773,7 @@ export default function GroupSettingsPage() {
                               disabled={updateMemberRole.isPending}
                             />
                           ) : (
-                            <div className="flex items-center gap-2 text-muted-foreground text-sm px-3">
+                            <div className="flex items-center gap-2 text-base-content/60 text-sm px-3">
                               {member.role === 'ADMIN' ? (
                                 <>
                                   <Shield className="h-4 w-4" />
@@ -793,7 +793,7 @@ export default function GroupSettingsPage() {
                               size="sm"
                               onClick={() => handleRemoveMember(member.user.id, displayName)}
                               title={`Remove ${displayName}`}
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="text-error hover:bg-error/10 hover:text-error"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -805,7 +805,7 @@ export default function GroupSettingsPage() {
                 </div>
               ) : (
                 <div className="text-center py-8">
-                  <p className="text-muted-foreground text-sm">No members found</p>
+                  <p className="text-base-content/60 text-sm">No members found</p>
                 </div>
               )}
             </CardContent>
@@ -825,16 +825,16 @@ export default function GroupSettingsPage() {
 
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
-            <Card className="border-destructive">
+            <Card className="border-error">
               <CardHeader>
-                <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                <CardTitle className="text-error">Danger Zone</CardTitle>
                 <CardDescription>Irreversible and destructive actions</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">Delete Group</p>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-base-content/60 text-sm">
                       Permanently delete this group and all associated data
                     </p>
                   </div>
@@ -848,16 +848,16 @@ export default function GroupSettingsPage() {
 
           {/* Leave Group - Non-Super-Admin Only */}
           {!isSuperAdmin && (
-            <Card className="border-destructive">
+            <Card className="border-error">
               <CardHeader>
-                <CardTitle className="text-destructive">Leave Group</CardTitle>
+                <CardTitle className="text-error">Leave Group</CardTitle>
                 <CardDescription>Remove yourself from this group</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">Leave {group?.name}</p>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-base-content/60 text-sm">
                       You will lose access to this group and all associated wishlists will be
                       archived
                     </p>

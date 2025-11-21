@@ -79,7 +79,7 @@ export default function NotificationsPage() {
       case 'ITEM_COMMENT':
         return <MessageSquare className="h-5 w-5 text-secondary" />;
       case 'GROUP_DISBANDED':
-        return <AlertCircle className="h-5 w-5 text-destructive" />;
+        return <AlertCircle className="h-5 w-5 text-error" />;
       case 'ITEM_CLAIMED':
         return <CheckCircle className="h-5 w-5 text-success" />;
       case 'NEW_MEMBER_JOINED':
@@ -89,20 +89,20 @@ export default function NotificationsPage() {
       case 'EVENT_STARTING':
         return <Gift className="h-5 w-5 text-primary" />;
       default:
-        return <BookOpen className="h-5 w-5 text-muted-foreground" />;
+        return <BookOpen className="h-5 w-5 text-base-content/60" />;
     }
   };
 
   const getNotificationBadgeColor = (priority: string) => {
     switch (priority) {
       case 'HIGH':
-        return 'bg-destructive/15 text-destructive border-destructive/30';
+        return 'bg-error/15 text-error border-error/30';
       case 'MEDIUM':
         return 'bg-primary/15 text-primary border-primary/30';
       case 'LOW':
-        return 'bg-muted text-muted-foreground border-border';
+        return 'bg-base-200 text-base-content/60 border-base-300';
       default:
-        return 'bg-muted text-muted-foreground border-border';
+        return 'bg-base-200 text-base-content/60 border-base-300';
     }
   };
 
@@ -150,7 +150,7 @@ export default function NotificationsPage() {
                   key={notification.id}
                   className={`overflow-hidden border-l-4 transition-colors ${
                     notification.isRead
-                      ? 'border-l-border bg-card'
+                      ? 'border-l-border bg-base-200'
                       : 'border-l-primary bg-primary/5 border-primary/20'
                   }`}
                 >
@@ -170,13 +170,13 @@ export default function NotificationsPage() {
                             <Badge className={`text-xs border ${getNotificationBadgeColor(priority)}`}>
                               {priority.charAt(0) + priority.slice(1).toLowerCase()}
                             </Badge>
-                            <span className="text-muted-foreground text-xs font-medium">
+                            <span className="text-base-content/60 text-xs font-medium">
                               {formatDate(notification.createdAt)}
                             </span>
                           </div>
                         </div>
                         <h3 className="mb-1 font-semibold text-sm">{(notification as any).title}</h3>
-                        <p className="text-muted-foreground text-sm">{notification.message}</p>
+                        <p className="text-base-content/60 text-sm">{notification.message}</p>
                       </div>
                       {!notification.isRead && (
                         <Button
@@ -197,7 +197,7 @@ export default function NotificationsPage() {
         ) : (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
-              <p className="text-muted-foreground">No notifications yet.</p>
+              <p className="text-base-content/60">No notifications yet.</p>
             </CardContent>
           </Card>
         )}

@@ -375,7 +375,7 @@ export default function AccountPage() {
                   placeholder="Enter your full name or display name"
                   className="mt-2"
                 />
-                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                <p className="text-helper text-base-content/60 mt-2 text-sm">
                   This is how you'll appear to other members in groups
                 </p>
               </div>
@@ -392,7 +392,7 @@ export default function AccountPage() {
                   placeholder="Pick your birthday"
                   className="mt-2"
                 />
-                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                <p className="text-helper text-base-content/60 mt-2 text-sm">
                   Your birthday helps create your Birthday wishlist and lets groups celebrate with you. Your age won't be displayed.
                 </p>
               </div>
@@ -419,7 +419,7 @@ export default function AccountPage() {
                     className="flex-1 font-mono text-sm"
                   />
                 </div>
-                <p className="text-helper text-muted-foreground mt-2 text-sm">
+                <p className="text-helper text-base-content/60 mt-2 text-sm">
                   This color is used for your profile theme and generated avatar
                 </p>
               </div>
@@ -440,7 +440,7 @@ export default function AccountPage() {
                     <Menu withinPortal zIndex={300}>
                       <Menu.Target>
                         <button
-                          className="absolute bottom-0 right-0 rounded-full bg-primary p-3 text-primary-foreground shadow-lg transition-all hover:scale-110 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                          className="absolute bottom-0 right-0 rounded-full bg-primary p-3 text-primary-content shadow-lg transition-all hover:scale-110 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
                           title="Edit avatar"
                         >
                           <Pencil className="h-5 w-5" />
@@ -486,7 +486,7 @@ export default function AccountPage() {
                           ? 'Custom Photo'
                           : `Generated Avatar (${avatarStyle} style)`}
                       </p>
-                      <p className="text-helper text-muted-foreground text-sm mt-1">
+                      <p className="text-helper text-base-content/60 text-sm mt-1">
                         {user?.customAvatarUrl
                           ? 'You can change or re-crop your uploaded photo'
                           : 'Your auto-generated avatar based on your style preference'}
@@ -531,7 +531,7 @@ export default function AccountPage() {
                           </Button>
                         </div>
                         {isRegeneratingAvatar && (
-                          <p className="text-helper text-muted-foreground text-sm flex items-center gap-2">
+                          <p className="text-helper text-base-content/60 text-sm flex items-center gap-2">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             Generating new avatar...
                           </p>
@@ -578,7 +578,7 @@ export default function AccountPage() {
                     </Button>
                   )}
                 </div>
-                <p className="text-helper text-muted-foreground text-sm">
+                <p className="text-helper text-base-content/60 text-sm">
                   {bannerImageUrl
                     ? 'This banner image appears at the top of your profile'
                     : 'Add a banner image to personalize your profile (optional)'}
@@ -606,7 +606,7 @@ export default function AccountPage() {
                   rows={5}
                   className="mt-2"
                 />
-                <p className="text-muted-foreground mt-2 text-sm">
+                <p className="text-base-content/60 mt-2 text-sm">
                   Share your tastes, preferences, and any helpful information for gift-givers. This is visible to group members.
                 </p>
               </div>
@@ -710,7 +710,7 @@ export default function AccountPage() {
               <div className="hover:bg-base-200/50 flex items-center justify-between rounded-lg border border-base-300 p-4 transition-colors">
                 <div className="flex-1">
                   <Label className="text-base font-semibold">Make Profile Public</Label>
-                  <p className="text-muted-foreground text-sm mt-1">
+                  <p className="text-base-content/60 text-sm mt-1">
                     Allow anyone with the link to view your profile and wishlist
                   </p>
                 </div>
@@ -784,7 +784,7 @@ export default function AccountPage() {
         title="Remove Custom Avatar?"
       >
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-base-content/60">
             You will revert to a generated avatar based on your selected style.
           </p>
           <div className="flex justify-end gap-2">

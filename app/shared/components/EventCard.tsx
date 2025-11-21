@@ -73,7 +73,7 @@ export function EventCard({
           <div className="flex gap-6 items-center">
             {/* Calendar Badge */}
             <div className="flex-shrink-0">
-              <div className="flex flex-col items-center justify-center w-28 h-28 rounded-lg bg-warning text-warning-foreground shadow-sm">
+              <div className="flex flex-col items-center justify-center w-28 h-28 rounded-lg bg-warning text-warning-content shadow-sm">
                 <div className="text-xs font-bold uppercase tracking-wide">
                   {month}
                 </div>
@@ -89,13 +89,13 @@ export function EventCard({
             {/* Event Details */}
             <div className="flex-1 min-w-0 flex flex-col gap-2">
               {/* Title */}
-              <h3 className="text-2xl font-bold text-foreground leading-tight flex items-center gap-2">
+              <h3 className="text-2xl font-bold text-base-content leading-tight flex items-center gap-2">
                 {icon && <span className="text-3xl">{icon}</span>}
                 {name}
               </h3>
 
               {/* Date, Time & People Count */}
-              <div className="flex items-center gap-2 text-muted-foreground">
+              <div className="flex items-center gap-2 text-base-content/60">
                 <Clock className="h-4 w-4 flex-shrink-0" />
                 <Text size="md">
                   {formatEventDate(eventDate)} · {formatEventTime(eventDate)}
@@ -112,11 +112,11 @@ export function EventCard({
                   <AvatarStack members={members} maxVisible={4} size="sm" />
                 )}
                 <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-sm text-base-content/60">
                     <Gift className="h-4 w-4 flex-shrink-0" />
                     <span>{wishCount} {wishCount === 1 ? 'wish' : 'wishes'}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1.5 text-sm text-base-content/60">
                     <List className="h-4 w-4 flex-shrink-0" />
                     <span>{listCount} {listCount === 1 ? 'list' : 'lists'}</span>
                   </div>

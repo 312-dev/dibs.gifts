@@ -26,13 +26,13 @@ const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
         {...props}
       >
         {Icon && (
-          <div className="bg-muted mb-4 rounded-full p-4">
-            <Icon className="text-muted-foreground h-8 w-8" />
+          <div className="bg-base-200 mb-4 rounded-full p-4">
+            <Icon className="text-base-content/60 h-8 w-8" />
           </div>
         )}
         <h3 className="mb-2 text-lg font-semibold">{title}</h3>
         {description && (
-          <p className="text-muted-foreground mb-4 max-w-md text-sm">{description}</p>
+          <p className="text-base-content/60 mb-4 max-w-md text-sm">{description}</p>
         )}
         {action && (
           <Button variant={action.variant || 'default'} onClick={action.onClick}>

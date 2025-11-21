@@ -130,7 +130,7 @@ export function InviteMembersDialog({
 
           {codeInvite && (
             <div className="space-y-4">
-              <div className="bg-muted relative flex items-center justify-center rounded-lg border-2 border-dashed p-8">
+              <div className="bg-base-200 relative flex items-center justify-center rounded-lg border-2 border-dashed p-8">
                 <div className="space-y-2 text-center">
                   <div className="flex flex-col items-center gap-2">
                     <div
@@ -150,7 +150,7 @@ export function InviteMembersDialog({
                       <Copy className="absolute -right-8 top-1/2 h-4 w-4 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-50" />
                     </div>
                   </div>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-base-content/60 text-xs">
                     Used {codeInvite.usedCount} times • Expires{' '}
                     {new Date(codeInvite.expiresAt).toLocaleDateString()}
                   </p>
@@ -174,7 +174,7 @@ export function InviteMembersDialog({
                 </div>
               </div>
 
-              <p className="text-muted-foreground text-sm">
+              <p className="text-base-content/60 text-sm">
                 Share this 8-character code with people to invite. They&apos;ll enter it manually on
                 the Groups page to join.
               </p>
@@ -230,13 +230,13 @@ export function InviteMembersDialog({
               </div>
 
               <div className="flex items-center justify-between">
-                <p className="text-muted-foreground text-xs">
+                <p className="text-base-content/60 text-xs">
                   Used {linkInvite.usedCount} times • Expires{' '}
                   {new Date(linkInvite.expiresAt).toLocaleDateString()}
                 </p>
               </div>
 
-              <p className="text-muted-foreground text-sm">
+              <p className="text-base-content/60 text-sm">
                 Share this link to invite people. They&apos;ll automatically join when they click
                 it—no code needed.
               </p>

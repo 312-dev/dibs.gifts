@@ -248,7 +248,7 @@ export default function EventDetailPage() {
       <AppLayout user={session.user}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">Event not found</p>
+            <p className="text-base-content/60">Event not found</p>
             <Link href="/groups">
               <Button className="mt-4">Back to Groups</Button>
             </Link>
@@ -270,9 +270,9 @@ export default function EventDetailPage() {
                 {event.name}
               </h1>
               {event.description && (
-                <p className="text-foreground mb-2">{event.description}</p>
+                <p className="text-base-content mb-2">{event.description}</p>
               )}
-              <p className="text-muted-foreground">
+              <p className="text-base-content/60">
                 {new Date(event.startDate).toLocaleDateString()}
                 {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString()}`}
               </p>
@@ -354,28 +354,28 @@ export default function EventDetailPage() {
                         {/* Stats */}
                         <div className="w-full space-y-2">
                           <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Total Items:</span>
+                            <span className="text-base-content/60">Total Items:</span>
                             <span className="font-semibold">{totalItems}</span>
                           </div>
 
                           {showClaimedCounts && !isOwner && (
                             <>
                               <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">Claimed:</span>
+                                <span className="text-base-content/60">Claimed:</span>
                                 <span className="font-semibold text-success">{claimedItems}</span>
                               </div>
                               <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">Remaining:</span>
+                                <span className="text-base-content/60">Remaining:</span>
                                 <span className="font-semibold text-primary">{remainingItems}</span>
                               </div>
 
                               {/* Progress Bar */}
                               <div className="pt-2">
                                 <div className="mb-1 flex justify-between text-xs">
-                                  <span className="text-muted-foreground">Progress</span>
+                                  <span className="text-base-content/60">Progress</span>
                                   <span className="font-semibold">{claimedPercentage}%</span>
                                 </div>
-                                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-base-200">
                                   <div
                                     className="h-full rounded-full bg-gradient-to-r from-success to-accent transition-all duration-300"
                                     style={{ width: `${claimedPercentage}%` }}
@@ -410,7 +410,7 @@ export default function EventDetailPage() {
           <div className="space-y-4">
             {/* Event Name with Icon */}
             <div className="space-y-2">
-              <Label className="font-medium text-foreground">Event Name</Label>
+              <Label className="font-medium text-base-content">Event Name</Label>
               <EventNameInput
                 eventName={editName}
                 onEventNameChange={setEditName}
@@ -431,7 +431,7 @@ export default function EventDetailPage() {
                 placeholder="Add details about the event..."
                 rows={3}
               />
-              <p className="text-muted-foreground mt-2 text-sm">
+              <p className="text-base-content/60 mt-2 text-sm">
                 Optional
               </p>
             </div>
@@ -472,7 +472,7 @@ export default function EventDetailPage() {
           onClose={() => setShowDeleteDialog(false)}
           title="Delete Event?"
         >
-          <p className="text-muted-foreground mb-4 text-sm">
+          <p className="text-base-content/60 mb-4 text-sm">
             This will delete the event. Associated wishlists will be archived for 3 days before
             permanent deletion.
           </p>
@@ -500,7 +500,7 @@ export default function EventDetailPage() {
             {/* Add User Section */}
             <div className="space-y-3">
               <Label>Add Member Wishlist</Label>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-base-content/60">
                 Select a group member to create a wishlist for this event
               </p>
               <div className="flex gap-2">
@@ -534,14 +534,14 @@ export default function EventDetailPage() {
             </div>
 
             {/* Current Wishlists Section */}
-            <div className="space-y-3 border-t border-border pt-4">
+            <div className="space-y-3 border-t border-base-300 pt-4">
               <Label>Current Wishlists ({wishlists?.length || 0})</Label>
-              <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-border p-3">
+              <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-base-300 p-3">
                 {wishlists && wishlists.length > 0 ? (
                   wishlists.map((wishlist: any) => (
                     <div
                       key={wishlist.id}
-                      className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3"
+                      className="flex items-center justify-between rounded-lg border border-base-300 bg-base-200/30 p-3"
                     >
                       <div className="flex items-center gap-3">
                         <Avatar
@@ -551,10 +551,10 @@ export default function EventDetailPage() {
                           className="h-8 w-8"
                         />
                         <div>
-                          <p className="text-sm font-medium text-foreground">
+                          <p className="text-sm font-medium text-base-content">
                             {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName}
                           </p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-xs text-base-content/60">
                             {wishlist.totalItems || 0} items
                           </p>
                         </div>
@@ -570,12 +570,12 @@ export default function EventDetailPage() {
                         }
                         disabled={removeUserWishlist.isPending}
                       >
-                        <UserMinus className="h-4 w-4 text-destructive" />
+                        <UserMinus className="h-4 w-4 text-error" />
                       </Button>
                     </div>
                   ))
                 ) : (
-                  <p className="py-8 text-center text-sm text-muted-foreground">
+                  <p className="py-8 text-center text-sm text-base-content/60">
                     No wishlists yet
                   </p>
                 )}

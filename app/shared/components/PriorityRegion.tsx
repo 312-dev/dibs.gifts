@@ -97,7 +97,7 @@ export function PriorityRegion({
               <div
                 className={cn(
                   'text-center text-sm transition-colors duration-200',
-                  isOver ? 'font-semibold text-foreground' : 'text-muted-foreground'
+                  isOver ? 'font-semibold text-base-content' : 'text-base-content/60'
                 )}
               >
                 Drop here to set {priority.toLowerCase()} priority

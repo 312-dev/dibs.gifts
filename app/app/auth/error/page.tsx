@@ -15,12 +15,12 @@ export default function AuthErrorPage({ searchParams }: { searchParams: { error?
     : errorMessages.Default;
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center">
+    <div className="bg-base-100 flex min-h-screen items-center justify-center">
       <div className="mx-auto w-full max-w-md p-8">
-        <div className="bg-card rounded-lg border p-8 text-center">
+        <div className="bg-base-200 rounded-lg border p-8 text-center">
           <div className="mb-6">
             <svg
-              className="text-destructive mx-auto h-16 w-16"
+              className="text-error mx-auto h-16 w-16"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -34,13 +34,13 @@ export default function AuthErrorPage({ searchParams }: { searchParams: { error?
             </svg>
           </div>
           <h1 className="mb-4 text-3xl font-bold">Authentication Error</h1>
-          <p className="text-muted-foreground mb-6">{errorMessage}</p>
+          <p className="text-base-content/60 mb-6">{errorMessage}</p>
           {error === 'Verification' && (
-            <p className="text-muted-foreground mb-6 text-sm">Please request a new sign-in link.</p>
+            <p className="text-base-content/60 mb-6 text-sm">Please request a new sign-in link.</p>
           )}
           <Link
             href="/auth/signin"
-            className="focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+            className="focus-visible:ring-ring bg-primary text-primary-content hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
           >
             Back to Sign In
           </Link>

@@ -43,7 +43,7 @@ export default function SignInPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-base-content/60 text-sm">
               Click the link in the email to sign in to your account. The link will expire in 24
               hours.
             </p>
@@ -81,7 +81,7 @@ export default function SignInPage() {
             <Button type="submit" className="w-full" disabled={isLoading || !email}>
               {isLoading ? 'Sending...' : 'Send Magic Link'}
             </Button>
-            <p className="text-muted-foreground text-center text-xs">
+            <p className="text-base-content/60 text-center text-xs">
               We&apos;ll send you a magic link to sign in without a password
             </p>
           </form>

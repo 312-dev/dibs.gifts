@@ -44,12 +44,12 @@ export function EmojiPicker({
             <button
               type="button"
               onClick={() => setOpened((o) => !o)}
-              className="flex items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-input bg-background px-3 hover:bg-accent/50 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 min-w-[60px] h-full self-stretch"
+              className="flex items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 min-w-[60px] h-full self-stretch"
             >
               {value ? (
                 <span className="text-2xl leading-none">{value}</span>
               ) : (
-                <Text size="sm" className="text-muted-foreground font-normal">
+                <Text size="sm" className="text-base-content/60 font-normal">
                   {placeholder}
                 </Text>
               )}
@@ -66,7 +66,7 @@ export function EmojiPicker({
               previewConfig={{ showPreview: false }}
             />
             {value && (
-              <div className="border-t border-border px-4 py-3 flex justify-center">
+              <div className="border-t border-base-300 px-4 py-3 flex justify-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -74,7 +74,7 @@ export function EmojiPicker({
                     setOpened(false);
                   }}
                   title="Clear emoji"
-                  className="inline-flex items-center justify-center rounded-md p-2 hover:bg-muted transition-colors"
+                  className="inline-flex items-center justify-center rounded-md p-2 hover:bg-base-200 transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -107,17 +107,17 @@ export function EmojiPicker({
         <button
           type="button"
           onClick={() => setOpened((o) => !o)}
-          className="flex h-10 w-full items-center justify-start rounded-md border border-input bg-background px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className="flex h-10 w-full items-center justify-start rounded-md border border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           {value ? (
             <span className="flex items-center gap-2">
               <span className="text-xl">{value}</span>
-              <Text size="sm" className="text-muted-foreground">
+              <Text size="sm" className="text-base-content/60">
                 Change
               </Text>
             </span>
           ) : (
-            <Text size="sm" className="text-muted-foreground font-normal">
+            <Text size="sm" className="text-base-content/60 font-normal">
               {placeholder}
             </Text>
           )}
@@ -134,7 +134,7 @@ export function EmojiPicker({
           previewConfig={{ showPreview: false }}
         />
         {value && (
-          <div className="border-t border-border px-4 py-3 flex justify-center">
+          <div className="border-t border-base-300 px-4 py-3 flex justify-center">
             <button
               type="button"
               onClick={() => {
@@ -142,7 +142,7 @@ export function EmojiPicker({
                 setOpened(false);
               }}
               title="Clear emoji"
-              className="inline-flex items-center justify-center rounded-md p-2 hover:bg-muted transition-colors"
+              className="inline-flex items-center justify-center rounded-md p-2 hover:bg-base-200 transition-colors"
             >
               <X className="h-4 w-4" />
             </button>

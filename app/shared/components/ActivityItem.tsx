@@ -87,14 +87,14 @@ export function ActivityItem({
     return (
       <div
         className={cn(
-          'relative inline-block font-semibold transition-colors cursor-help text-foreground',
+          'relative inline-block font-semibold transition-colors cursor-help text-base-content',
           colorClass
         )}
       >
         <span className="inline-block">
           <span className="font-semibold">{actor.name}</span> {action}
-          {subject && <span className="font-medium text-foreground/80"> {subject}</span>}
-          {context && <span className="text-foreground/70"> {context}</span>}
+          {subject && <span className="font-medium text-base-content/80"> {subject}</span>}
+          {context && <span className="text-base-content/70"> {context}</span>}
         </span>
         {/* Dotted underline */}
         <span

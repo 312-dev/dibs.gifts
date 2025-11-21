@@ -11,7 +11,7 @@ interface NotificationActivityFeedProps {
 export function NotificationActivityFeed({ activities }: NotificationActivityFeedProps) {
   if (activities.length === 0) {
     return (
-      <div className="text-muted-foreground p-8 text-center">
+      <div className="text-base-content/60 p-8 text-center">
         <p>No new notifications</p>
       </div>
     );

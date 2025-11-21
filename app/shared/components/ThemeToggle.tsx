@@ -66,7 +66,7 @@ export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProp
   if (!mounted) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
-        <div className="bg-muted/20 h-10 w-full animate-pulse rounded-lg" />
+        <div className="bg-base-200/20 h-10 w-full animate-pulse rounded-lg" />
       </div>
     );
   }
@@ -79,7 +79,7 @@ export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProp
 
   return (
     <div className={className}>
-      <div className="bg-muted/20 inline-flex rounded-lg border p-1">
+      <div className="bg-base-200/20 inline-flex rounded-lg border p-1">
         {options.map((option) => {
           const Icon = option.icon;
           const isActive = currentTheme === option.value;
@@ -90,8 +90,8 @@ export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProp
               onClick={() => handleThemeChange(option.value)}
               className={`inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-all ${
                 isActive
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  ? 'bg-base-100 text-base-content shadow-sm'
+                  : 'text-base-content/60 hover:text-base-content hover:bg-base-200/50'
               } `}
               aria-label={`Switch to ${option.label.toLowerCase()} theme`}
               aria-pressed={isActive}
@@ -102,7 +102,7 @@ export function ThemeToggle({ value, onChange, className = '' }: ThemeToggleProp
           );
         })}
       </div>
-      <p className="text-muted-foreground mt-2 text-xs">
+      <p className="text-base-content/60 mt-2 text-xs">
         {currentTheme === 'system'
           ? 'Theme will match your system preferences'
           : `Using ${currentTheme} theme`}

@@ -88,6 +88,6 @@ export const ModalDescription = ({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) => (
-  <p className={cn('text-sm text-muted-foreground leading-relaxed', className)} {...props} />
+  <p className={cn('text-sm text-base-content/60 leading-relaxed', className)} {...props} />
 );
 ModalDescription.displayName = 'ModalDescription';

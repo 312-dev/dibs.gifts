@@ -55,21 +55,21 @@ export function SelectTrigger({ children, className, id }: { children?: React.Re
       placeholder={context.placeholder}
       classNames={{
         input: cn(
-          'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2',
-          'text-base ring-offset-background',
-          'placeholder:text-muted-foreground',
+          'flex h-10 w-full items-center justify-between rounded-md border border-base-300 bg-base-100 px-3 py-2',
+          'text-base ring-offset-base-100',
+          'placeholder:text-base-content/60',
           'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
           'disabled:cursor-not-allowed disabled:opacity-50',
           'md:text-sm',
           className
         ),
         dropdown: cn(
-          'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
+          'z-50 min-w-[8rem] overflow-hidden rounded-md border bg-base-100 p-1 text-base-content shadow-md',
         ),
         option: cn(
           'relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 px-2 text-sm outline-none',
-          'hover:bg-accent hover:text-accent-foreground',
-          'data-[selected]:bg-accent data-[selected]:text-accent-foreground',
+          'hover:bg-accent hover:text-accent-content',
+          'data-[selected]:bg-accent data-[selected]:text-accent-content',
         ),
       }}
       rightSection={<ChevronDown className="h-4 w-4 opacity-50" />}

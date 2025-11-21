@@ -3,10 +3,10 @@ import { ItemPriority } from '@/entities/item/Item.entity';
 export const priorityTheme = {
   HIGH: {
     label: 'HIGH PRIORITY',
-    badge: 'bg-destructive/10 text-destructive border-destructive/30',
-    region: 'bg-destructive/10 border-destructive',
-    hover: 'bg-destructive/20',
-    text: 'text-destructive',
+    badge: 'bg-error/10 text-error border-error/30',
+    region: 'bg-error/10 border-error',
+    hover: 'bg-error/20',
+    text: 'text-error',
   },
   MEDIUM: {
     label: 'MEDIUM PRIORITY',

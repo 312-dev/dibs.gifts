@@ -28,10 +28,10 @@ export const SpendOMeter = React.memo(function SpendOMeter({
   }, [totalSpent, spendLimit]);
 
   const getColorZone = (pct: number): { color: string; label: string } => {
-    if (pct >= 90) return { color: 'hsl(var(--destructive))', label: 'Over Budget' };
-    if (pct >= 75) return { color: 'hsl(var(--chart-5))', label: 'Warning' };
-    if (pct >= 50) return { color: 'hsl(var(--chart-3))', label: 'Caution' };
-    return { color: 'hsl(var(--chart-2))', label: 'Safe' };
+    if (pct >= 90) return { color: 'oklch(var(--er))', label: 'Over Budget' };
+    if (pct >= 75) return { color: 'oklch(var(--wa))', label: 'Warning' };
+    if (pct >= 50) return { color: 'oklch(var(--in))', label: 'Caution' };
+    return { color: 'oklch(var(--su))', label: 'Safe' };
   };
 
   const zone = getColorZone(percentage);
@@ -50,7 +50,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
   if (compact) {
     // Compact horizontal bar version
     return (
-      <Card className="border-muted">
+      <Card className="border-base-300">
         <CardContent className="p-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -61,7 +61,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
                 ${totalSpent.toFixed(2)} / ${spendLimit.toFixed(2)}
               </div>
             </div>
-            <div className="bg-muted h-3 w-full overflow-hidden rounded-full">
+            <div className="bg-base-200 h-3 w-full overflow-hidden rounded-full">
               <div
                 className="h-full rounded-full transition-[width,background-color] duration-300 ease-out"
                 style={{
@@ -70,7 +70,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
                 }}
               />
             </div>
-            <div className="text-muted-foreground flex items-center justify-between text-xs">
+            <div className="text-base-content/60 flex items-center justify-between text-xs">
               <span>{itemsClaimed} items claimed</span>
               <span>{isOverBudget ? 'Over budget!' : `$${remaining.toFixed(2)} remaining`}</span>
             </div>
@@ -82,14 +82,14 @@ export const SpendOMeter = React.memo(function SpendOMeter({
 
   // Full gauge version
   return (
-    <Card className="border-muted">
+    <Card className="border-base-300">
       <CardContent className="p-6">
         <div className="flex flex-col items-center space-y-4">
           <div className="text-center">
             <h3 className="text-lg font-semibold">
               Your Spending on {recipientName}&apos;s Wishlist
             </h3>
-            <p className="text-muted-foreground text-sm">{zone.label} Zone</p>
+            <p className="text-base-content/60 text-sm">{zone.label} Zone</p>
           </div>
 
           {/* SVG Gauge */}
@@ -153,7 +153,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
               style={{ top: size / 2 - 60 }}
             >
               <div className="text-3xl font-bold">${totalSpent.toFixed(2)}</div>
-              <div className="text-muted-foreground text-sm">of ${spendLimit.toFixed(2)}</div>
+              <div className="text-base-content/60 text-sm">of ${spendLimit.toFixed(2)}</div>
               <div className="mt-1 text-lg font-semibold" style={{ color: zone.color }}>
                 {percentage.toFixed(0)}% of budget
               </div>
@@ -162,11 +162,11 @@ export const SpendOMeter = React.memo(function SpendOMeter({
 
           {/* Bottom stats */}
           <div className="flex w-full items-center justify-between text-sm">
-            <span className="text-muted-foreground">
+            <span className="text-base-content/60">
               {itemsClaimed} {itemsClaimed === 1 ? 'item' : 'items'} claimed
             </span>
             <span
-              className={isOverBudget ? 'text-destructive font-semibold' : 'text-muted-foreground'}
+              className={isOverBudget ? 'text-error font-semibold' : 'text-base-content/60'}
             >
               {isOverBudget ? (
                 <>Over budget by ${(totalSpent - spendLimit).toFixed(2)}!</>

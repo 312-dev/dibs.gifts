@@ -128,7 +128,7 @@ export function AvatarUploadDialog({
     <Modal opened={open} onClose={() => onOpenChange(false)} title={title} size="xl" centered>
       <Stack gap="lg">
         {!selectedImage ? (
-          <div className="border-muted-foreground/25 bg-muted/20 flex flex-col items-center justify-center space-y-4 rounded-lg border-2 border-dashed py-16">
+          <div className="border-base-content/25 bg-base-200/20 flex flex-col items-center justify-center space-y-4 rounded-lg border-2 border-dashed py-16">
             <input
               ref={fileInputRef}
               type="file"
@@ -136,7 +136,7 @@ export function AvatarUploadDialog({
               onChange={handleFileSelect}
               className="hidden"
             />
-            <Upload className="text-muted-foreground/50 h-12 w-12" />
+            <Upload className="text-base-content/60/50 h-12 w-12" />
             <Stack gap="sm" align="center">
               <Button onClick={() => fileInputRef.current?.click()} size="lg">
                 Choose Photo
@@ -149,7 +149,7 @@ export function AvatarUploadDialog({
         ) : (
           <>
             {/* Cropper Area */}
-            <div className="bg-muted border-border relative aspect-video max-h-[60vh] w-full overflow-hidden rounded-lg border-2">
+            <div className="bg-base-200 border-base-300 relative aspect-video max-h-[60vh] w-full overflow-hidden rounded-lg border-2">
               <Cropper
                 image={selectedImage}
                 crop={crop}
@@ -165,7 +165,7 @@ export function AvatarUploadDialog({
             {/* Zoom Control */}
             <Stack gap="xs">
               <Group gap="md" className="px-2">
-                <ZoomOut className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                <ZoomOut className="text-base-content/60 h-4 w-4 flex-shrink-0" />
                 <Slider
                   value={zoom}
                   min={1}
@@ -174,7 +174,7 @@ export function AvatarUploadDialog({
                   onChange={(value) => setZoom(value)}
                   className="flex-1"
                 />
-                <ZoomIn className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                <ZoomIn className="text-base-content/60 h-4 w-4 flex-shrink-0" />
               </Group>
 
               <Text size="xs" variant="muted" className="text-center">

@@ -9,7 +9,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
     <div className="space-y-6 text-center">
       <div className="space-y-2">
         <h1 className="text-4xl font-bold">Welcome to Adams Family Wishlist!</h1>
-        <p className="text-muted-foreground text-xl">Let&apos;s get you set up in just a few steps</p>
+        <p className="text-base-content/60 text-xl">Let&apos;s get you set up in just a few steps</p>
       </div>
 
       <div className="mx-auto max-w-md space-y-4 py-8 text-left">
@@ -17,7 +17,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
           <div className="text-3xl">🎁</div>
           <div>
             <h3 className="mb-1 font-semibold">Create & Share Wishlists</h3>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-base-content/60 text-sm">
               Make wishlists for birthdays, holidays, and special occasions
             </p>
           </div>
@@ -27,7 +27,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
           <div className="text-3xl">👨‍👩‍👧‍👦</div>
           <div>
             <h3 className="mb-1 font-semibold">Connect with Family & Friends</h3>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-base-content/60 text-sm">
               Create groups to share wishlists and coordinate gift-giving
             </p>
           </div>
@@ -37,7 +37,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
           <div className="text-3xl">🔒</div>
           <div>
             <h3 className="mb-1 font-semibold">Private & Secure</h3>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-base-content/60 text-sm">
               Your information is encrypted and private by default
             </p>
           </div>

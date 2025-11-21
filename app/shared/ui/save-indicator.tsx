@@ -21,8 +21,8 @@ export function SaveIndicator({ status, error, className }: SaveIndicatorProps) 
     >
       {status === 'saving' && (
         <>
-          <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-          <span className="text-muted-foreground">Saving...</span>
+          <Loader2 className="text-base-content/60 h-4 w-4 animate-spin" />
+          <span className="text-base-content/60">Saving...</span>
         </>
       )}
 
@@ -35,8 +35,8 @@ export function SaveIndicator({ status, error, className }: SaveIndicatorProps) 
 
       {status === 'error' && (
         <>
-          <XCircle className="text-destructive animate-scale-in h-4 w-4" />
-          <span className="text-destructive">{error || 'Error saving'}</span>
+          <XCircle className="text-error animate-scale-in h-4 w-4" />
+          <span className="text-error">{error || 'Error saving'}</span>
         </>
       )}
     </div>

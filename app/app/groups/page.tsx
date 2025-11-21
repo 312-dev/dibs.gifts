@@ -247,7 +247,7 @@ export default function GroupsPage() {
         {pendingInvites.length > 0 && (
           <div className="mb-8">
             <div className="mb-4 flex items-center gap-2">
-              <span className="text-sm font-black uppercase tracking-wide text-muted-foreground">
+              <span className="text-sm font-black uppercase tracking-wide text-base-content/60">
                 📬 Pending Invites
               </span>
               <Badge className="bg-primary/20 text-primary font-semibold">
@@ -273,18 +273,18 @@ export default function GroupsPage() {
                         {invite.groupAvatar}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-black font-heading text-foreground mb-1">
+                        <h3 className="text-lg font-black font-heading text-base-content mb-1">
                           {invite.groupName}
                         </h3>
-                        <p className="text-sm text-muted-foreground">
-                          Invited by <span className="font-semibold text-foreground">{invite.invitedBy}</span>
+                        <p className="text-sm text-base-content/60">
+                          Invited by <span className="font-semibold text-base-content">{invite.invitedBy}</span>
                         </p>
                       </div>
                     </div>
 
                     {/* Middle section - Time (Desktop only) */}
                     <div className="hidden md:flex items-center px-6 py-5 border-l border-primary/10">
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm text-base-content/60">
                         {Math.floor(
                           (Date.now() - invite.invitedAt.getTime()) / (1000 * 60 * 60)
                         ) < 24
@@ -355,12 +355,12 @@ export default function GroupsPage() {
                       <Skeleton className="h-4 w-[140px]" />
                     </div>
                   </div>
-                  <div className="hidden md:flex items-center gap-6 px-6 py-4 flex-1 border-l border-border">
+                  <div className="hidden md:flex items-center gap-6 px-6 py-4 flex-1 border-l border-base-300">
                     <Skeleton className="h-8 w-[100px]" />
                     <Skeleton className="h-8 w-[100px]" />
                     <Skeleton className="h-8 w-[100px]" />
                   </div>
-                  <div className="px-6 py-4 flex items-center gap-2 shrink-0 border-l border-border">
+                  <div className="px-6 py-4 flex items-center gap-2 shrink-0 border-l border-base-300">
                     <Skeleton className="h-9 w-20" />
                     <Skeleton className="h-9 w-9" />
                   </div>
@@ -405,7 +405,7 @@ export default function GroupsPage() {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2 flex-wrap">
-                          <h3 className="text-lg font-black font-heading text-foreground">
+                          <h3 className="text-lg font-black font-heading text-base-content">
                             {group.name}
                           </h3>
                           <Badge
@@ -421,7 +421,7 @@ export default function GroupsPage() {
                           </Badge>
                         </div>
                         {group.description && (
-                          <p className="text-sm text-muted-foreground line-clamp-2 leading-snug">
+                          <p className="text-sm text-base-content/60 line-clamp-2 leading-snug">
                             {group.description}
                           </p>
                         )}
@@ -429,26 +429,26 @@ export default function GroupsPage() {
                     </div>
 
                     {/* Middle section - Stats (Desktop only) */}
-                    <div className="hidden md:flex items-center gap-10 px-6 py-5 flex-1 border-l border-border/50">
+                    <div className="hidden md:flex items-center gap-10 px-6 py-5 flex-1 border-l border-base-300/50">
                       <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-muted/50">
-                          <Users className="h-5 w-5 text-muted-foreground" />
+                        <div className="p-2 rounded-lg bg-base-200/50">
+                          <Users className="h-5 w-5 text-base-content/60" />
                         </div>
                         <div>
-                          <div className="font-black text-foreground text-base">{stats.memberCount}</div>
-                          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          <div className="font-black text-base-content text-base">{stats.memberCount}</div>
+                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
                             {stats.memberCount === 1 ? 'member' : 'members'}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-muted/50">
-                          <Calendar className="h-5 w-5 text-muted-foreground" />
+                        <div className="p-2 rounded-lg bg-base-200/50">
+                          <Calendar className="h-5 w-5 text-base-content/60" />
                         </div>
                         <div>
-                          <div className="font-black text-foreground text-base">{stats.activeEventCount}</div>
-                          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          <div className="font-black text-base-content text-base">{stats.activeEventCount}</div>
+                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
                             {stats.activeEventCount === 1 ? 'event' : 'events'}
                           </div>
                         </div>
@@ -460,7 +460,7 @@ export default function GroupsPage() {
                         </div>
                         <div>
                           <div className={`font-black text-base ${config.accent}`}>{stats.listCount}</div>
-                          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
                             {stats.listCount === 1 ? 'list' : 'lists'}
                           </div>
                         </div>
@@ -468,7 +468,7 @@ export default function GroupsPage() {
                     </div>
 
                     {/* Right section - Actions */}
-                    <div className="flex items-center gap-2 px-6 py-5 shrink-0 border-l border-border/50" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-2 px-6 py-5 shrink-0 border-l border-base-300/50" onClick={(e) => e.stopPropagation()}>
                       <Button
                         variant="outline"
                         size="sm"
@@ -487,7 +487,7 @@ export default function GroupsPage() {
                             size="sm"
                             className="px-2"
                           >
-                            <MoreVertical className="h-5 w-5 text-muted-foreground" />
+                            <MoreVertical className="h-5 w-5 text-base-content/60" />
                           </Button>
                         </Menu.Target>
 
@@ -553,23 +553,23 @@ export default function GroupsPage() {
                   </div>
 
                   {/* Mobile Stats */}
-                  <div className="md:hidden flex items-center gap-4 px-6 py-4 border-t border-border/30 sm:flex-wrap sm:justify-around">
+                  <div className="md:hidden flex items-center gap-4 px-6 py-4 border-t border-base-300/30 sm:flex-wrap sm:justify-around">
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                      <div className="p-1.5 rounded-lg bg-muted/50">
-                        <Users className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-1.5 rounded-lg bg-base-200/50">
+                        <Users className="h-4 w-4 text-base-content/60" />
                       </div>
                       <div>
-                        <div className="font-black text-foreground text-sm">{stats.memberCount}</div>
-                        <span className="text-xs font-semibold text-muted-foreground">members</span>
+                        <div className="font-black text-base-content text-sm">{stats.memberCount}</div>
+                        <span className="text-xs font-semibold text-base-content/60">members</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                      <div className="p-1.5 rounded-lg bg-muted/50">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <div className="p-1.5 rounded-lg bg-base-200/50">
+                        <Calendar className="h-4 w-4 text-base-content/60" />
                       </div>
                       <div>
-                        <div className="font-black text-foreground text-sm">{stats.activeEventCount}</div>
-                        <span className="text-xs font-semibold text-muted-foreground">events</span>
+                        <div className="font-black text-base-content text-sm">{stats.activeEventCount}</div>
+                        <span className="text-xs font-semibold text-base-content/60">events</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
@@ -578,7 +578,7 @@ export default function GroupsPage() {
                       </div>
                       <div>
                         <div className={`font-black text-sm ${config.accent}`}>{stats.listCount}</div>
-                        <span className="text-xs font-semibold text-muted-foreground">lists</span>
+                        <span className="text-xs font-semibold text-base-content/60">lists</span>
                       </div>
                     </div>
                   </div>
@@ -587,11 +587,11 @@ export default function GroupsPage() {
             })}
           </div>
         ) : (
-          <Card className="border-2 border-dashed border-border/50">
+          <Card className="border-2 border-dashed border-base-300/50">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <div className="mb-4 text-4xl">👥</div>
-              <p className="text-lg font-semibold text-foreground mb-2">No groups yet</p>
-              <p className="text-muted-foreground mb-6">You&apos;re not part of any groups yet.</p>
+              <p className="text-lg font-semibold text-base-content mb-2">No groups yet</p>
+              <p className="text-base-content/60 mb-6">You&apos;re not part of any groups yet.</p>
               <Button onClick={() => setShowCreateDialog(true)} size="lg">Create Your First Group</Button>
             </CardContent>
           </Card>
@@ -606,7 +606,7 @@ export default function GroupsPage() {
           <Stack gap="md">
             <div className="flex items-start gap-3 rounded-lg bg-secondary/10 border border-secondary/20 p-4">
               <span className="text-2xl shrink-0">👥</span>
-              <Text size="sm" className="text-muted-foreground">
+              <Text size="sm" className="text-base-content/60">
                 Create a group to share wishlists with family and friends
               </Text>
             </div>

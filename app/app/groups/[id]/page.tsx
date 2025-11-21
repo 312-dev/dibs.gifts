@@ -647,7 +647,7 @@ export default function GroupDetailPage() {
                       <div className="timeline timeline-vertical timeline-compact">
                         {activity.map((item, idx) => (
                           <div key={item.id} className="timeline-start timeline-box mb-4 last:mb-0">
-                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-border/50 hover:shadow-md hover:border-accent/30 transition-all duration-200">
+                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-base-300/50 hover:shadow-md hover:border-accent/30 transition-all duration-200">
                               <Avatar
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
@@ -689,7 +689,7 @@ export default function GroupDetailPage() {
               {/* Right Column - Sidebar */}
               <div className="space-y-6">
                 {/* Quick Stats Widget */}
-                <Card className="bg-gradient-to-br from-primary/5 via-card to-card border-primary/20">
+                <Card className="bg-gradient-to-br from-primary/5 via-base-200 to-base-200 border-primary/20">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
                       <Sparkles className="h-5 w-5 text-primary" />
@@ -748,7 +748,7 @@ export default function GroupDetailPage() {
 
                 {/* Birthdays Widget */}
                 {group.settings?.enableBirthdays && (
-                  <Card className="bg-gradient-to-br from-warning/5 via-card to-card border-warning/20">
+                  <Card className="bg-gradient-to-br from-warning/5 via-base-200 to-base-200 border-warning/20">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2 text-lg">
                         <Cake className="h-5 w-5 text-warning" />
@@ -760,7 +760,7 @@ export default function GroupDetailPage() {
                         <div className="space-y-2">
                           {upcomingBirthdays.map(({ member, daysUntil }) => (
                             <Link key={member.id} href={`/profile/${member.user.id}`}>
-                              <div className="flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
+                              <div className="flex items-center gap-3 p-3 rounded-lg border border-base-300/50 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
                                 <Avatar
                                   src={member.user.avatarUrl || undefined}
                                   alt={member.user.displayName}
@@ -797,7 +797,7 @@ export default function GroupDetailPage() {
                 )}
 
                 {/* Admins Widget */}
-                <Card className="bg-gradient-to-br from-info/5 via-card to-card border-info/20">
+                <Card className="bg-gradient-to-br from-info/5 via-base-200 to-base-200 border-info/20">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">
                       <Shield className="h-5 w-5 text-info" />
@@ -818,7 +818,7 @@ export default function GroupDetailPage() {
                                   size="sm"
                                   className="h-10 w-10 ring-2 ring-info/20"
                                 />
-                                <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5">
+                                <div className="absolute -bottom-1 -right-1 bg-base-100 rounded-full p-0.5">
                                   {member.isSuperAdmin ? (
                                     <Crown className="h-3 w-3 text-warning" />
                                   ) : (
@@ -888,7 +888,7 @@ export default function GroupDetailPage() {
 
               {/* Upcoming/Past Sub-Tabs */}
               {!eventsLoading && events && events.length > 0 && (upcomingEvents.length > 0 || pastEvents.length > 0) && (
-                <div className="mb-6 flex gap-2 border-b border-border" role="tablist" aria-label="Event filters">
+                <div className="mb-6 flex gap-2 border-b border-base-300" role="tablist" aria-label="Event filters">
                   <button
                     onClick={() => {
                       setActiveEventTab('upcoming');
@@ -935,7 +935,7 @@ export default function GroupDetailPage() {
                   >
                     Past
                     {pastEvents.length > 0 && (
-                      <Badge className="ml-2 bg-muted text-base-content/60 border-border" aria-label={`${pastEvents.length} past events`}>
+                      <Badge className="ml-2 bg-base-200 text-base-content/60 border-base-300" aria-label={`${pastEvents.length} past events`}>
                         {pastEvents.length}
                       </Badge>
                     )}
@@ -990,7 +990,7 @@ export default function GroupDetailPage() {
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
-                                <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
                                   <div className="text-3xl font-black leading-none text-accent">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                     {month} '{year}
@@ -1065,7 +1065,7 @@ export default function GroupDetailPage() {
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
-                                <div className="rounded-lg bg-background/60 px-3 py-2 text-center border border-border/50">
+                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
                                   <div className="text-3xl font-black leading-none text-base-content/60 opacity-60">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60/60 leading-tight">
                                     {month} '{year}
@@ -1193,7 +1193,7 @@ export default function GroupDetailPage() {
 
                     return (
                       <Link key={member.id} href={`/profile/${member.user.id}`}>
-                        <Card className={`border-l-4 ${colorClass} bg-gradient-to-br ${gradientClass} via-card to-card h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
+                        <Card className={`border-l-4 ${colorClass} bg-gradient-to-br ${gradientClass} via-base-200 to-base-200 h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
                           <CardContent className="flex flex-col items-center p-4 h-full">
                             <div className="relative mb-3">
                               <Avatar
@@ -1201,9 +1201,9 @@ export default function GroupDetailPage() {
                                 alt={member.user.displayName}
                                 fallback={member.user.displayName?.charAt(0) || '?'}
                                 size="lg"
-                                className="h-20 w-20 border-2! border-border"
+                                className="h-20 w-20 border-2! border-base-300"
                               />
-                              <div className="absolute -bottom-1 -right-1 bg-background border-2 border-border rounded-full p-1.5">
+                              <div className="absolute -bottom-1 -right-1 bg-base-100 border-2 border-base-300 rounded-full p-1.5">
                                 {getRoleIcon()}
                               </div>
                             </div>
@@ -1335,7 +1335,7 @@ export default function GroupDetailPage() {
                   onValueChange={(value) => setEventMembershipMode(value as 'ALL_MEMBERS' | 'SELECTED_USERS')}
                 >
                   <div className="space-y-2">
-                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors">
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-base-300 hover:bg-base-200/50 transition-colors">
                       <Radio
                         value="ALL_MEMBERS"
                         checked={eventMembershipMode === 'ALL_MEMBERS'}
@@ -1346,7 +1346,7 @@ export default function GroupDetailPage() {
                         <div className="text-xs text-base-content/60">New members who join later will automatically get a wishlist</div>
                       </div>
                     </label>
-                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors">
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-base-300 hover:bg-base-200/50 transition-colors">
                       <Radio
                         value="SELECTED_USERS"
                         checked={eventMembershipMode === 'SELECTED_USERS'}
@@ -1362,9 +1362,9 @@ export default function GroupDetailPage() {
               </div>
 
               {eventMembershipMode === 'SELECTED_USERS' && (
-                <div className="space-y-3 pt-2 border-t border-border">
+                <div className="space-y-3 pt-2 border-t border-base-300">
                   <Label>Select Members (Optional - can add later)</Label>
-                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-border p-3">
+                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
                     {members && members.length > 0 ? (
                       members.map((member: any) => (
                         <Checkbox

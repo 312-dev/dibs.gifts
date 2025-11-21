@@ -9,12 +9,12 @@ export interface BadgeProps extends Omit<MantineBadgeProps, 'variant'> {
 export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, variant = 'default', children, ...props }, ref) => {
     const variantClasses = {
-      default: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/80',
-      secondary: 'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
+      default: 'border-transparent bg-primary text-primary-content hover:bg-primary/80',
+      secondary: 'border-transparent bg-secondary text-secondary-content hover:bg-secondary/80',
       destructive:
-        'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80',
-      outline: 'text-foreground',
-      success: 'border-transparent bg-success text-success-foreground hover:bg-success/80',
+        'border-transparent bg-error text-error-content hover:bg-error/80',
+      outline: 'text-base-content',
+      success: 'border-transparent bg-success text-success-content hover:bg-success/80',
     };
 
     return (

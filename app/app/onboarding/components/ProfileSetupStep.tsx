@@ -76,7 +76,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
         <h2 className="text-3xl font-bold">Set Up Your Profile</h2>
-        <p className="text-muted-foreground">Tell us a bit about yourself</p>
+        <p className="text-base-content/60">Tell us a bit about yourself</p>
       </div>
 
       <div className="space-y-4">
@@ -90,10 +90,10 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
               if (errors.displayName) setErrors({ ...errors, displayName: undefined });
             }}
             placeholder="How should we call you?"
-            className={errors.displayName ? 'border-destructive' : ''}
+            className={errors.displayName ? 'border-error' : ''}
             required
           />
-          {errors.displayName && <p className="text-destructive text-sm">{errors.displayName}</p>}
+          {errors.displayName && <p className="text-error text-sm">{errors.displayName}</p>}
         </div>
 
         <div className="space-y-2">
@@ -104,11 +104,11 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
               setBirthDate(date || undefined);
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });
             }}
-            className={errors.birthDate ? 'border-destructive' : ''}
+            className={errors.birthDate ? 'border-error' : ''}
             placeholder="Pick your birthday"
           />
-          {errors.birthDate && <p className="text-destructive text-sm">{errors.birthDate}</p>}
-          <p className="text-muted-foreground text-xs">
+          {errors.birthDate && <p className="text-error text-sm">{errors.birthDate}</p>}
+          <p className="text-base-content/60 text-xs">
             We&apos;ll automatically create your birthday wishlist
           </p>
         </div>
@@ -123,7 +123,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
               onChange={(e) => setProfileColor(e.target.value)}
               className="h-10 w-20 cursor-pointer"
             />
-            <span className="text-muted-foreground text-sm">Choose your accent color</span>
+            <span className="text-base-content/60 text-sm">Choose your accent color</span>
           </div>
         </div>
 
@@ -136,7 +136,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
             placeholder="What kinds of gifts do you enjoy? Any preferences or things to avoid?"
             rows={4}
           />
-          <p className="text-muted-foreground text-xs">Help others choose great gifts for you</p>
+          <p className="text-base-content/60 text-xs">Help others choose great gifts for you</p>
         </div>
       </div>
 

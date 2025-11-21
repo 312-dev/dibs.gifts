@@ -31,11 +31,11 @@ export function EventNameInput({
   return (
     <div className="relative">
       <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start">
-        <div className="flex items-stretch rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+        <div className="flex items-stretch rounded-lg border border-base-300 bg-base-100 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
           <Popover.Target>
             <button
               type="button"
-              className="flex min-h-10 min-w-12 items-center justify-center border-r border-input/50 bg-muted/30 px-2 transition-colors hover:bg-muted/50 active:bg-muted/70"
+              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-300/50 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70"
               onClick={() => setEmojiOpen((o) => !o)}
               title="Choose event icon"
             >
@@ -49,14 +49,14 @@ export function EventNameInput({
             value={eventName}
             onChange={(e) => onEventNameChange(e.target.value)}
             placeholder={placeholder}
-            className="flex-1 border-0 bg-transparent px-3 py-2 font-sans text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="flex-1 border-0 bg-transparent px-3 py-2 font-sans text-base text-base-content placeholder:text-base-content/60 focus:outline-none"
           />
 
           {eventIcon && (
             <button
               type="button"
               onClick={() => onEventIconChange('')}
-              className="flex min-h-10 min-w-10 items-center justify-center border-l border-input/50 text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground"
+              className="flex min-h-10 min-w-10 items-center justify-center border-l border-base-300/50 text-base-content/60 transition-colors hover:bg-base-200/30 hover:text-base-content"
               title="Clear icon"
             >
               ✕
@@ -72,7 +72,7 @@ export function EventNameInput({
             height={350}
             width={320}
           />
-          <div className="border-t border-border px-4 py-3">
+          <div className="border-t border-base-300 px-4 py-3">
             <Button
               variant="ghost"
               size="sm"

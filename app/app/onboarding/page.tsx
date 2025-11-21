@@ -110,12 +110,12 @@ export default function OnboardingPage() {
           : 100;
 
   return (
-    <div className="from-background to-muted/20 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
+    <div className="from-base-100 to-base-200/20 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
       <div className="w-full max-w-2xl">
         {/* Progress indicator */}
         <div className="mb-8">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-muted-foreground text-sm">
+            <span className="text-base-content/60 text-sm">
               Step{' '}
               {currentStep === 'welcome'
                 ? 1
@@ -126,7 +126,7 @@ export default function OnboardingPage() {
                     : 4}{' '}
               of 4
             </span>
-            <span className="text-muted-foreground text-sm">
+            <span className="text-base-content/60 text-sm">
               {currentStep === 'welcome' && 'Welcome'}
               {currentStep === 'profile' && 'Profile Setup'}
               {currentStep === 'shipping' && 'Shipping Address'}
@@ -137,7 +137,7 @@ export default function OnboardingPage() {
         </div>
 
         {/* Step content */}
-        <div className="bg-card rounded-lg border p-8 shadow-lg">
+        <div className="bg-base-200 rounded-lg border p-8 shadow-lg">
           {currentStep === 'welcome' && <WelcomeStep onContinue={() => handleStepComplete({})} />}
 
           {currentStep === 'profile' && (

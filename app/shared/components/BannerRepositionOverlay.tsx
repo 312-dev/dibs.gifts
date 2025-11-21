@@ -60,11 +60,11 @@ export function BannerRepositionOverlay({
       centered
     >
       <Stack gap="md">
-        <Text size="sm" className="text-muted-foreground">
+        <Text size="sm" className="text-base-content/60">
           Drag the banner vertically to adjust the visible area.
         </Text>
 
-        <div className="relative h-64 w-full overflow-hidden rounded-lg bg-muted">
+        <div className="relative h-64 w-full overflow-hidden rounded-lg bg-base-200">
           <Cropper
             image={bannerUrl}
             crop={crop}
@@ -112,7 +112,7 @@ export function BannerRepositionOverlay({
             ]}
             className="w-full"
           />
-          <Text size="xs" className="text-muted-foreground">
+          <Text size="xs" className="text-base-content/60">
             Adjust the banner height (affects all viewers)
           </Text>
         </div>
@@ -128,7 +128,7 @@ export function BannerRepositionOverlay({
           <Button
             onClick={handleSave}
             loading={isSaving}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
+            className="bg-primary text-primary-content hover:bg-primary/90"
           >
             Save Position
           </Button>

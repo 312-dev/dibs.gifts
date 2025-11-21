@@ -188,7 +188,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   >
                     <Bell className="h-5 w-5" />
                     {/* Notification badge */}
-                    <span className="bg-destructive absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                    <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
                   </ActionIcon>
                 </Tooltip>
               </Popover.Target>

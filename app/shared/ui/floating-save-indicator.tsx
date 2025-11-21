@@ -23,7 +23,7 @@ export function FloatingSaveIndicator({
       className={cn(
         'fixed right-6 bottom-6 z-50',
         'flex items-center gap-2 rounded-full px-4 py-2.5',
-        'bg-background/95 border shadow-lg backdrop-blur-sm',
+        'bg-base-100/95 border shadow-lg backdrop-blur-sm',
         'transition-colors transition-shadow duration-300 ease-out',
         'animate-fade-in-up',
         className
@@ -32,7 +32,7 @@ export function FloatingSaveIndicator({
       {status === 'saving' && (
         <>
           <Loader2 className="text-info h-4 w-4 animate-spin" />
-          <span className="text-muted-foreground text-sm font-medium">
+          <span className="text-base-content/60 text-sm font-medium">
             Saving {label.toLowerCase()}...
           </span>
         </>
@@ -47,8 +47,8 @@ export function FloatingSaveIndicator({
 
       {status === 'error' && (
         <>
-          <XCircle className="text-destructive h-4 w-4" />
-          <span className="text-destructive text-sm font-medium">{error || 'Error saving'}</span>
+          <XCircle className="text-error h-4 w-4" />
+          <span className="text-error text-sm font-medium">{error || 'Error saving'}</span>
         </>
       )}
     </div>

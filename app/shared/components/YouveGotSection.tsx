@@ -132,12 +132,12 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
       <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
         Welcome back, {firstName}!
       </h1>
-      <div className="text-lg text-muted-foreground">
+      <div className="text-lg text-base-content/60">
         <span>You&apos;ve got{' '}</span>
         {mockEvents.map((event, idx) => (
           <React.Fragment key={event.id}>
             {idx > 0 && (
-              <span className="text-muted-foreground">
+              <span className="text-base-content/60">
                 {idx === mockEvents.length - 1 ? ', and ' : ', '}
               </span>
             )}
@@ -156,7 +156,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
                 <button
                   className={cn(
                     'relative inline-block font-semibold transition-colors hover:text-primary cursor-help',
-                    'text-foreground'
+                    'text-base-content'
                   )}
                   onClick={(e) => {
                     e.preventDefault();
@@ -189,7 +189,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
                 <button
                   className={cn(
                     'relative inline-block font-semibold transition-colors hover:text-primary cursor-help',
-                    'text-foreground'
+                    'text-base-content'
                   )}
                   onClick={(e) => {
                     e.preventDefault();

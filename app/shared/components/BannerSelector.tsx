@@ -123,7 +123,7 @@ export function BannerSelector({
                   <ActionIcon
                     unstyled
                     onClick={handleSearch}
-                    className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                    className="text-base-content/60 hover:text-base-content cursor-pointer transition-colors"
                   >
                     <Search className="h-4 w-4" />
                   </ActionIcon>
@@ -174,8 +174,8 @@ export function BannerSelector({
             ) : (
               <div className="flex items-center justify-center py-12">
                 <Stack align="center" gap="xs">
-                  <Search className="h-12 w-12 text-muted-foreground" />
-                  <Text size="sm" className="text-muted-foreground">
+                  <Search className="h-12 w-12 text-base-content/60" />
+                  <Text size="sm" className="text-base-content/60">
                     Search for beautiful banner images
                   </Text>
                 </Stack>
@@ -186,8 +186,8 @@ export function BannerSelector({
 
         <Tabs.Panel value="upload" className="pt-4">
           <Stack gap="md" align="center" className="py-8">
-            <Upload className="h-16 w-16 text-muted-foreground" />
-            <Text size="sm" className="text-muted-foreground">
+            <Upload className="h-16 w-16 text-base-content/60" />
+            <Text size="sm" className="text-base-content/60">
               Upload your own banner image
             </Text>
             <FileButton

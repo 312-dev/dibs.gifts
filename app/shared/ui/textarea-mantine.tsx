@@ -12,9 +12,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         unstyled
         classNames={{
           input: cn(
-            'flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2',
+            'flex min-h-[80px] w-full rounded-md border border-base-300 bg-base-100 px-3 py-2',
             'font-sans text-base ring-offset-background',
-            'placeholder:text-muted-foreground',
+            'placeholder:text-base-content/60',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             'disabled:cursor-not-allowed disabled:opacity-50',
             'md:text-sm',

@@ -56,7 +56,7 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
           return (
             <Tooltip key={member.id} label={displayName}>
               <div
-                className={cn('ring-background relative rounded-full ring-2', sizeClasses[size])}
+                className={cn('ring-base-100 relative rounded-full ring-2', sizeClasses[size])}
                 style={{ zIndex: visibleMembers.length - index }}
               >
                 <Avatar src={avatarUrl} alt={displayName} className="cursor-default">
@@ -71,7 +71,7 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
       {remainingCount > 0 && (
         <div
           className={cn(
-            'bg-muted text-muted-foreground ml-2 flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium',
+            'bg-base-200 text-base-content/60 ml-2 flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium',
             size === 'sm' && 'px-2 py-0.5 text-[10px]',
             size === 'lg' && 'px-4 py-1.5 text-sm'
           )}

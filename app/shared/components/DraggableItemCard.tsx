@@ -62,7 +62,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
     <div ref={setNodeRef} style={style} className="relative">
       <Card
         className={cn(
-          'border border-border transition-transform transition-shadow transition-colors duration-200',
+          'border border-base-300 transition-transform transition-shadow transition-colors duration-200',
           // Dragging state
           isDragging && 'scale-[0.98] shadow-lg'
         )}
@@ -78,10 +78,10 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
                   {...listeners}
                   disabled={isDragDisabled}
                   className={cn(
-                    'text-muted-foreground flex h-full w-6 touch-none items-center justify-center transition-colors',
+                    'text-base-content/60 flex h-full w-6 touch-none items-center justify-center transition-colors',
                     isDragDisabled
                       ? 'cursor-not-allowed opacity-50'
-                      : 'hover:text-foreground cursor-grab active:cursor-grabbing'
+                      : 'hover:text-base-content cursor-grab active:cursor-grabbing'
                   )}
                   title={
                     isDragDisabled

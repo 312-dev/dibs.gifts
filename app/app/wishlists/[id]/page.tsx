@@ -700,7 +700,7 @@ export default function WishlistDetailPage() {
       <AppLayout user={session.user}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">Wishlist not found</p>
+            <p className="text-base-content/60">Wishlist not found</p>
             <Link href="/wishlists">
               <Button className="mt-4">Back to Wishlists</Button>
             </Link>
@@ -846,7 +846,7 @@ export default function WishlistDetailPage() {
                     ? `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}'s List`
                     : wishlist.name}
                 </h1>
-                <p className="text-muted-foreground">
+                <p className="text-base-content/60">
                   {wishlist.event ? `Event: ${wishlist.event.name}` : 'Personal wishlist'}
                 </p>
               </div>
@@ -1001,7 +1001,7 @@ export default function WishlistDetailPage() {
                         >
                           <div className="flex gap-4">
                             {/* Item thumbnail */}
-                            <div className="bg-muted relative flex h-24 w-24 flex-shrink-0 items-center justify-center rounded">
+                            <div className="bg-base-200 relative flex h-24 w-24 flex-shrink-0 items-center justify-center rounded">
                               {item.thumbnailUrl ? (
                                 <>
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1012,7 +1012,7 @@ export default function WishlistDetailPage() {
                                   />
                                 </>
                               ) : (
-                                <span className="text-muted-foreground text-sm">No image</span>
+                                <span className="text-base-content/60 text-sm">No image</span>
                               )}
                             </div>
 
@@ -1023,7 +1023,7 @@ export default function WishlistDetailPage() {
                                   <h3 className="text-lg font-medium">{item.name}</h3>
                                   <div className="mt-2 flex flex-wrap items-center gap-3">
                                     {item.price && (
-                                      <span className="text-sm font-medium text-foreground">
+                                      <span className="text-sm font-medium text-base-content">
                                         ${item.price.toFixed(2)}
                                       </span>
                                     )}
@@ -1105,7 +1105,7 @@ export default function WishlistDetailPage() {
                               </div>
 
                               {item.notes && (
-                                <p className="text-muted-foreground mb-2 text-sm">{item.notes}</p>
+                                <p className="text-base-content/60 mb-2 text-sm">{item.notes}</p>
                               )}
 
                               {/* Dib status indicator */}
@@ -1193,7 +1193,7 @@ export default function WishlistDetailPage() {
 
                         return (
                           <>
-                            <div className="bg-muted flex h-24 w-24 flex-shrink-0 items-center justify-center rounded">
+                            <div className="bg-base-200 flex h-24 w-24 flex-shrink-0 items-center justify-center rounded">
                               {item.thumbnailUrl ? (
                                 <>
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1204,13 +1204,13 @@ export default function WishlistDetailPage() {
                                   />
                                 </>
                               ) : (
-                                <span className="text-muted-foreground text-sm">No image</span>
+                                <span className="text-base-content/60 text-sm">No image</span>
                               )}
                             </div>
                             <div className="flex-1">
                               <h3 className="text-lg font-semibold">{item.name}</h3>
                               {item.price && (
-                                <span className="text-muted-foreground text-sm">
+                                <span className="text-base-content/60 text-sm">
                                   ${item.price.toFixed(2)}
                                 </span>
                               )}
@@ -1282,7 +1282,7 @@ export default function WishlistDetailPage() {
                         className="h-full w-full rounded-lg object-cover"
                       />
                       <button
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90 absolute top-1 right-1 rounded-full p-1"
+                        className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
                         onClick={(e) => {
                           e.stopPropagation();
                           setNewItem({ ...newItem, thumbnailUrl: '' });
@@ -1293,8 +1293,8 @@ export default function WishlistDetailPage() {
                     </>
                   ) : (
                     <div className="text-center">
-                      <ImageIcon className="text-muted-foreground mx-auto mb-1 h-8 w-8" />
-                      <p className="text-muted-foreground text-xs">Drop or click</p>
+                      <ImageIcon className="text-base-content/60 mx-auto mb-1 h-8 w-8" />
+                      <p className="text-base-content/60 text-xs">Drop or click</p>
                     </div>
                   )}
                 </div>
@@ -1452,7 +1452,7 @@ export default function WishlistDetailPage() {
                 placeholder="Share your thoughts about this item..."
                 rows={4}
               />
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-base-content/60 mt-1 text-xs">
                 💡 This comment is only visible to members of your group. The list owner cannot see
                 it.
               </p>
@@ -1491,7 +1491,7 @@ export default function WishlistDetailPage() {
                       <span className="text-sm font-semibold">
                         {comment.user.displayName || comment.user.email}
                       </span>
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-base-content/60 text-xs">
                         {new Date(comment.createdAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -1499,7 +1499,7 @@ export default function WishlistDetailPage() {
                   </div>
                 ))
               ) : (
-                <p className="text-muted-foreground py-4 text-center">No comments yet</p>
+                <p className="text-base-content/60 py-4 text-center">No comments yet</p>
               )}
             </div>
 
@@ -1525,7 +1525,7 @@ export default function WishlistDetailPage() {
                 <button
                   key={emoji}
                   onClick={() => showReactionPicker && handleAddReaction(showReactionPicker, emoji)}
-                  className="text-muted-foreground hover:bg-accent focus:ring-ring flex flex-col items-center gap-2 rounded-lg p-4 transition-colors transition-transform hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none"
+                  className="text-base-content/60 hover:bg-accent focus:ring-ring flex flex-col items-center gap-2 rounded-lg p-4 transition-colors transition-transform hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none"
                   disabled={addReaction.isPending}
                   title={label}
                 >
@@ -1580,7 +1580,7 @@ export default function WishlistDetailPage() {
                           <span className="text-sm font-semibold">
                             {reaction.user.displayName || reaction.user.email}
                           </span>
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-base-content/60 text-xs">
                             {getReactionLabel(reaction.emoji)} · {new Date(reaction.createdAt).toLocaleDateString()}
                           </p>
                         </div>
@@ -1601,7 +1601,7 @@ export default function WishlistDetailPage() {
                   );
                 })
               ) : (
-                <p className="text-muted-foreground py-4 text-center">No reactions yet</p>
+                <p className="text-base-content/60 py-4 text-center">No reactions yet</p>
               )}
             </div>
 
@@ -1661,7 +1661,7 @@ export default function WishlistDetailPage() {
                         }}
                       />
                       <button
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90 absolute top-1 right-1 rounded-full p-1"
+                        className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditItemData({ ...editItemData, thumbnailUrl: '' });
@@ -1672,8 +1672,8 @@ export default function WishlistDetailPage() {
                     </>
                   ) : (
                     <div className="text-center">
-                      <ImageIcon className="text-muted-foreground mx-auto mb-1 h-8 w-8" />
-                      <p className="text-muted-foreground text-xs">Drop or click</p>
+                      <ImageIcon className="text-base-content/60 mx-auto mb-1 h-8 w-8" />
+                      <p className="text-base-content/60 text-xs">Drop or click</p>
                     </div>
                   )}
                 </div>
@@ -1835,7 +1835,7 @@ export default function WishlistDetailPage() {
                 undone.
               </p>
               {Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && (
-                <p className="text-destructive mt-2 text-sm">
+                <p className="text-error mt-2 text-sm">
                   ⚠️ This item has been claimed by someone. Deleting it will remove their claim.
                 </p>
               )}

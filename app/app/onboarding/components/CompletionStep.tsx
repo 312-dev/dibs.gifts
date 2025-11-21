@@ -4,7 +4,7 @@ export function CompletionStep() {
       <div className="text-6xl">✨</div>
       <div className="space-y-2">
         <h2 className="text-3xl font-bold">All Set!</h2>
-        <p className="text-muted-foreground text-lg">
+        <p className="text-base-content/60 text-lg">
           Your account is ready. Redirecting to your dashboard...
         </p>
       </div>

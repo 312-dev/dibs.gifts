@@ -62,21 +62,21 @@ export default function DateRangePickerDemoPage() {
               </div>
 
               {/* Display selected values */}
-              <div className="rounded-lg bg-muted p-4">
+              <div className="rounded-lg bg-base-200 p-4">
                 <p className="text-sm font-semibold">Selected Value:</p>
                 {singleDate && !dateRange[0] && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-base-content/60">
                     Single Date: {format(singleDate, 'MMMM d, yyyy')}
                   </p>
                 )}
                 {dateRange[0] && (
-                  <div className="text-sm text-muted-foreground">
+                  <div className="text-sm text-base-content/60">
                     <p>Start: {dateRange[0] ? format(dateRange[0], 'MMMM d, yyyy') : 'Not set'}</p>
                     <p>End: {dateRange[1] ? format(dateRange[1], 'MMMM d, yyyy') : 'Not set'}</p>
                   </div>
                 )}
                 {!singleDate && !dateRange[0] && (
-                  <p className="text-sm text-muted-foreground">No date selected</p>
+                  <p className="text-sm text-base-content/60">No date selected</p>
                 )}
               </div>
             </CardContent>
