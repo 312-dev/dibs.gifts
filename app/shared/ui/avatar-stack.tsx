@@ -15,19 +15,13 @@ interface Member {
 interface AvatarStackProps {
   members: Member[];
   maxVisible?: number;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   className?: string;
 }
 
 export function AvatarStack({ members, maxVisible = 5, size = 'md', className }: AvatarStackProps) {
   const visibleMembers = members.slice(0, maxVisible);
   const remainingCount = Math.max(0, members.length - maxVisible);
-
-  const sizeClasses = {
-    sm: 'h-8 w-8',
-    md: 'h-10 w-10',
-    lg: 'h-12 w-12',
-  };
 
   const getDisplayName = (member: Member) => {
     return member.perGroupDisplayName || member.displayName || member.email || 'Unknown';
@@ -46,9 +40,19 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
   };
 
   const overlapClasses = {
+    xxs: '-space-x-0.5',
+    xs: '-space-x-1',
     sm: '-space-x-1.5',
     md: '-space-x-2',
     lg: '-space-x-2.5',
+  };
+
+  const borderClasses = {
+    xxs: 'border border-base-100',
+    xs: 'border border-base-100',
+    sm: 'border-2 border-base-100',
+    md: 'border-2 border-base-100',
+    lg: 'border-2 border-base-100',
   };
 
   return (
@@ -62,13 +66,14 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
           return (
             <Tooltip key={member.id} label={displayName}>
               <div
-                className={cn('relative rounded-full', sizeClasses[size])}
+                className="relative rounded-full"
                 style={{ zIndex: visibleMembers.length - index }}
               >
                 <Avatar
                   src={avatarUrl}
                   alt={displayName}
-                  className="cursor-default border-2 border-base-300"
+                  size={size}
+                  className={cn('cursor-default', borderClasses[size])}
                   fallback={initials}
                 />
               </div>
@@ -80,12 +85,14 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
       {remainingCount > 0 && (
         <div
           className={cn(
-            'bg-base-200 text-base-content/60 ml-2 flex items-center justify-center rounded-full px-3 py-1 text-xs font-medium',
+            'bg-base-200 text-base-content/60 ml-1.5 flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-medium',
+            size === 'xxs' && 'ml-0.5 px-1 py-0 text-[8px]',
+            size === 'xs' && 'ml-1 px-1.5 py-0 text-[9px]',
             size === 'sm' && 'px-2 py-0.5 text-[10px]',
-            size === 'lg' && 'px-4 py-1.5 text-sm'
+            size === 'lg' && 'ml-2 px-4 py-1.5 text-sm'
           )}
         >
-          +{remainingCount} {remainingCount === 1 ? 'member' : 'members'}
+          +{remainingCount}
         </div>
       )}
     </div>

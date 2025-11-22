@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
+import { WishlistRow } from '@/shared/components/WishlistRow';
 import {
   Card,
   CardHeader,
@@ -96,6 +97,21 @@ export default function EventDetailPage() {
     const totalClaimed = wishlists.reduce((sum, w) => sum + (w.claimedItems || 0), 0);
     return { totalWishlists, totalWishes, totalClaimed };
   }, [wishlists]);
+
+  // Sort wishlists with current user's wishlist first
+  const sortedWishlists = useMemo(() => {
+    if (!wishlists) return [];
+    return [...wishlists].sort((a, b) => {
+      const aIsCurrentUser = session?.user?.email === a.owner.email;
+      const bIsCurrentUser = session?.user?.email === b.owner.email;
+      if (aIsCurrentUser && !bIsCurrentUser) return -1;
+      if (!aIsCurrentUser && bIsCurrentUser) return 1;
+      // Secondary sort by display name
+      const aName = a.ownerEffectiveDisplayName || a.owner.displayName || '';
+      const bName = b.ownerEffectiveDisplayName || b.owner.displayName || '';
+      return aName.localeCompare(bName);
+    });
+  }, [wishlists, session?.user?.email]);
 
   if (!session?.user) return null;
 
@@ -270,7 +286,7 @@ export default function EventDetailPage() {
               <span>Back to {event.group.name}</span>
             </div>
             {'members' in event && event.members && event.members.length > 0 && (
-              <AvatarStack members={event.members} maxVisible={4} size="sm" />
+              <AvatarStack members={event.members} maxVisible={4} size="xxs" />
             )}
           </Link>
 
@@ -312,15 +328,9 @@ export default function EventDetailPage() {
                   {event.name}
                 </CardTitle>
                 {event.description && (
-                  <CardDescription className="text-base-content/70 text-base mb-3 max-w-2xl">
+                  <CardDescription className="text-base-content/70 text-base max-w-2xl">
                     {event.description}
                   </CardDescription>
-                )}
-                {/* Member Avatars */}
-                {'members' in event && event.members && event.members.length > 0 && (
-                  <div className="mt-4">
-                    <AvatarStack members={event.members} maxVisible={6} size="sm" />
-                  </div>
                 )}
               </div>
 
@@ -350,42 +360,30 @@ export default function EventDetailPage() {
             />
           </div>
 
-          {/* Stats Section */}
-          <CardContent className="pt-6 pb-6">
-            <div className="stats stats-horizontal shadow-md w-full bg-base-100">
-              <div className="stat p-4">
-                <div className="stat-figure text-accent">
-                  <List className="h-6 w-6" />
-                </div>
-                <div className="stat-title text-xs">Wishlists</div>
-                <div className="stat-value text-3xl text-accent">{stats.totalWishlists}</div>
-                <div className="stat-desc font-medium">
-                  {stats.totalWishlists === 1 ? 'list' : 'lists'} created
-                </div>
+          {/* Compact Stats */}
+          <CardContent className="pt-4 pb-4">
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <div className="flex items-center gap-1.5">
+                <List className="h-4 w-4 text-accent" />
+                <span className="font-semibold text-accent">{stats.totalWishlists}</span>
+                <span className="text-base-content/60">{stats.totalWishlists === 1 ? 'wishlist' : 'wishlists'}</span>
               </div>
-
-              <div className="stat p-4">
-                <div className="stat-figure text-secondary">
-                  <Gift className="h-6 w-6" />
-                </div>
-                <div className="stat-title text-xs">Total Wishes</div>
-                <div className="stat-value text-3xl text-secondary">{stats.totalWishes}</div>
-                <div className="stat-desc font-medium">
-                  {stats.totalWishes === 1 ? 'item' : 'items'} added
-                </div>
+              <div className="text-base-content/30">•</div>
+              <div className="flex items-center gap-1.5">
+                <Gift className="h-4 w-4 text-secondary" />
+                <span className="font-semibold text-secondary">{stats.totalWishes}</span>
+                <span className="text-base-content/60">{stats.totalWishes === 1 ? 'item' : 'items'}</span>
               </div>
-
-              <div className="stat p-4">
-                <div className="stat-figure text-success">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-                <div className="stat-title text-xs">Claimed</div>
-                <div className="stat-value text-3xl text-success">{stats.totalClaimed}</div>
-                <div className="stat-desc font-medium">
-                  {stats.totalWishes > 0
-                    ? `${Math.round((stats.totalClaimed / stats.totalWishes) * 100)}% complete`
-                    : 'no items yet'}
-                </div>
+              <div className="text-base-content/30">•</div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-success" />
+                <span className="font-semibold text-success">{stats.totalClaimed}</span>
+                <span className="text-base-content/60">claimed</span>
+                {stats.totalWishes > 0 && (
+                  <span className="text-base-content/40">
+                    ({Math.round((stats.totalClaimed / stats.totalWishes) * 100)}%)
+                  </span>
+                )}
               </div>
             </div>
           </CardContent>
@@ -404,101 +402,53 @@ export default function EventDetailPage() {
           </div>
 
           {wishlistsLoading ? (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-col gap-3">
               {[...Array(3)].map((_, i) => (
-                <Card key={i} className="p-6">
-                  <div className="flex flex-col items-center space-y-4">
-                    <Skeleton className="h-16 w-16 rounded-full" />
-                    <Skeleton className="h-5 w-24" />
-                    <div className="w-full space-y-2">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-full" />
+                <Card key={i} className="p-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-[140px]" />
+                      <Skeleton className="h-3 w-[80px]" />
                     </div>
+                    <Skeleton className="h-4 w-[60px]" />
                   </div>
                 </Card>
               ))}
             </div>
-          ) : wishlists && wishlists.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {wishlists.map((wishlist) => {
-                const totalItems = wishlist.totalItems || 0;
-                const claimedItems = wishlist.claimedItems || 0;
-                const remainingItems = wishlist.remainingItems || 0;
-                const claimedPercentage = totalItems > 0 ? Math.round((claimedItems / totalItems) * 100) : 0;
+          ) : sortedWishlists && sortedWishlists.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {sortedWishlists.map((wishlist) => {
                 const isOwner = session?.user?.email === wishlist.owner.email;
-                const showClaimedCounts = true;
 
                 return (
-                  <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block group">
-                    <Card className="p-6 hover:shadow-xl hover:border-accent/30 hover:-translate-y-1 transition-all duration-300 h-full">
-                      <div className="flex flex-col items-center space-y-4 h-full">
-                        {/* Avatar */}
-                        <div className="relative">
-                          <Avatar
-                            src={wishlist.ownerEffectiveAvatarUrl}
-                            alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
-                            fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
-                            className="h-20 w-20 ring-4 ring-base-200 group-hover:ring-accent/30 transition-all"
-                          />
-                          {claimedPercentage === 100 && totalItems > 0 && (
-                            <div className="absolute -bottom-1 -right-1 bg-success text-success-content rounded-full p-1">
-                              <CheckCircle2 className="h-4 w-4" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* User Name */}
-                        <div className="text-center">
-                          <h3 className="font-heading text-lg font-semibold group-hover:text-accent transition-colors">
-                            {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
-                          </h3>
-                          <p className="text-sm text-base-content/50">
-                            {totalItems} {totalItems === 1 ? 'item' : 'items'}
-                          </p>
-                        </div>
-
-                        {/* Progress Section */}
-                        {showClaimedCounts && !isOwner && totalItems > 0 && (
-                          <div className="w-full space-y-3 flex-1 flex flex-col justify-end">
-                            {/* Progress Bar */}
-                            <div>
-                              <div className="mb-1.5 flex justify-between text-xs">
-                                <span className="text-base-content/60">
-                                  {claimedItems} claimed
-                                </span>
-                                <span className="font-semibold text-accent">{claimedPercentage}%</span>
-                              </div>
-                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-base-200">
-                                <div
-                                  className="h-full rounded-full bg-gradient-to-r from-accent to-success transition-all duration-500"
-                                  style={{ width: `${claimedPercentage}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Stats Row */}
-                            <div className="flex justify-center gap-4 text-xs">
-                              <span className="text-success font-medium">{claimedItems} claimed</span>
-                              <span className="text-base-content/40">·</span>
-                              <span className="text-primary font-medium">{remainingItems} remaining</span>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Owner view - just item count */}
-                        {isOwner && (
-                          <div className="w-full flex-1 flex items-end justify-center">
-                            <p className="text-sm text-base-content/50">Your wishlist</p>
-                          </div>
-                        )}
-
-                        {/* View Button */}
-                        <Button className="w-full mt-auto" variant="outline">
-                          View Wishlist
-                        </Button>
-                      </div>
-                    </Card>
-                  </Link>
+                  <WishlistRow
+                    key={wishlist.id}
+                    wishlist={{
+                      id: wishlist.id,
+                      name: wishlist.name,
+                      type: wishlist.type as 'BIRTHDAY' | 'EVENT' | 'CUSTOM',
+                      event: wishlist.event ? {
+                        id: wishlist.event.id,
+                        name: wishlist.event.name,
+                        startDate: wishlist.event.startDate,
+                      } : undefined,
+                      owner: {
+                        id: wishlist.owner.id,
+                        email: wishlist.owner.email,
+                        displayName: wishlist.owner.displayName,
+                      },
+                    }}
+                    totalItems={wishlist.totalItems}
+                    claimedItems={wishlist.claimedItems}
+                    remainingItems={wishlist.remainingItems}
+                    ownerEffectiveAvatarUrl={wishlist.ownerEffectiveAvatarUrl}
+                    ownerEffectiveDisplayName={wishlist.ownerEffectiveDisplayName}
+                    isCurrentUser={isOwner}
+                    showEventInfo={false}
+                    showClaimProgress={true}
+                    variant="compact"
+                  />
                 );
               })}
             </div>

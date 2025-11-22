@@ -156,9 +156,21 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
     { href: '/wishlists', label: 'Wishlists', icon: WishlistIcon },
-    { href: '/groups', label: 'Groups', icon: GroupIcon },
+    { href: '/groups', label: 'Groups', icon: GroupIcon, alsoMatchPaths: ['/events'] },
     { href: '/account', label: 'Profile', icon: ProfileIcon },
   ];
+
+  // Helper to check if a nav item is active
+  const isNavItemActive = (item: typeof navItems[0]) => {
+    if (pathname === item.href || pathname.startsWith(item.href + '/')) {
+      return true;
+    }
+    // Check additional paths that should highlight this nav item
+    if (item.alsoMatchPaths) {
+      return item.alsoMatchPaths.some(path => pathname === path || pathname.startsWith(path + '/'));
+    }
+    return false;
+  };
 
   return (
     <nav className="sticky top-0 z-40 bg-primary shadow-xl">
@@ -177,7 +189,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                       .filter((item) => item.label !== 'Profile')
                       .map((item) => {
                         const IconComponent = item.icon;
-                        const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+                        const isActive = isNavItemActive(item);
                         return (
                           <button
                             key={item.href}
@@ -206,7 +218,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             <div className="hidden gap-8 md:flex md:items-center">
               {navItems.map((item) => {
                 const IconComponent = item.icon;
-                const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+                const isActive = isNavItemActive(item);
                 return (
                   <Link
                     key={item.href}

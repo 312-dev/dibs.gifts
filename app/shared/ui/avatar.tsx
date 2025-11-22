@@ -6,10 +6,14 @@ const avatarVariants = cva('', {
   variants: {
     size: {
       default: 'w-12 h-12',
+      xxs: 'w-5 h-5',
+      xs: 'w-6 h-6',
       sm: 'w-8 h-8',
-      lg: 'w-16 h-16',
-      xl: 'w-24 h-24',
-      xxl: 'w-32 h-32',
+      md: 'w-10 h-10',
+      lg: 'w-12 h-12',
+      xl: 'w-16 h-16',
+      xxl: 'w-24 h-24',
+      full: 'w-full h-full',
     },
   },
   defaultVariants: {
