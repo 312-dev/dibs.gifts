@@ -61,10 +61,27 @@ export const wishlistRouter = router({
 
     const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
 
+    // Get the most recent item activity (created or updated)
+    const mostRecentItem = await ctx.em.findOne(
+      Item,
+      { wishlist: { id: wishlist.id } },
+      { orderBy: { updatedAt: 'DESC' } }
+    );
+
+    // Determine lastItemActivity: use most recent of item's createdAt/updatedAt
+    let lastItemActivity: Date | null = null;
+    if (mostRecentItem) {
+      lastItemActivity = mostRecentItem.updatedAt > mostRecentItem.createdAt
+        ? mostRecentItem.updatedAt
+        : mostRecentItem.createdAt;
+    }
+
     return {
       ...wishlist,
       ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
       ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+      ownerGiftPreferences: wishlist.owner.giftPreferences ?? null,
+      lastItemActivity,
     };
   }),
 

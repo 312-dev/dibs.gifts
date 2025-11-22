@@ -31,6 +31,7 @@ import { redirect, useParams } from 'next/navigation';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
+import { formatRelativeTime } from '@/shared/lib/date-utils';
 import {
   MoreVertical,
   Pencil,
@@ -1093,22 +1094,38 @@ export default function WishlistDetailPage() {
         <div className="mb-8">
           <div className="mb-4 flex items-start justify-between gap-6">
             <div className="flex items-start gap-4">
-              <Avatar
-                src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
-                alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
-                fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
-                size="xl"
-                className="flex-shrink-0"
-              />
+              <Link href={`/profile/${wishlist.owner?.id}`} className="flex-shrink-0 transition-transform hover:scale-105">
+                <Avatar
+                  src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
+                  alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
+                  fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
+                  size="xl"
+                />
+              </Link>
               <div>
-                <h1 className="mb-2 text-4xl font-bold">
-                  {wishlist.event
-                    ? `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}'s List`
-                    : wishlist.name}
+                <h1 className="mb-1 text-4xl font-bold">
+                  {wishlist.event ? (
+                    <>
+                      <Link
+                        href={`/profile/${wishlist.owner?.id}`}
+                        className="hover:text-primary transition-colors"
+                      >
+                        {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
+                      </Link>
+                      &apos;s List
+                    </>
+                  ) : (
+                    wishlist.name
+                  )}
                 </h1>
                 <p className="text-base-content/60">
                   {wishlist.event ? `Event: ${wishlist.event.name}` : 'Personal wishlist'}
                 </p>
+                {wishlist.lastItemActivity && (
+                  <p className="mt-1 text-sm text-base-content/50">
+                    Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
+                  </p>
+                )}
               </div>
             </div>
             {isOwnWishlist && (
@@ -1117,6 +1134,23 @@ export default function WishlistDetailPage() {
               </div>
             )}
           </div>
+
+          {/* Gift Preferences */}
+          {wishlist.ownerGiftPreferences && !isOwnWishlist && (
+            <div className="mb-6 rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
+              <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20">
+                  <Gift className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="mb-2 font-semibold text-base-content">
+                    Going off-list?
+                  </p>
+                  <p className="text-base-content/80 whitespace-pre-wrap">{wishlist.ownerGiftPreferences}</p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Spend-O-Meter Widget */}
           {spendingData && spendingData.hasLimit && spendingData.spendLimit && !isOwnWishlist && (
@@ -1507,7 +1541,7 @@ export default function WishlistDetailPage() {
 
                           {/* Expandable inline comments section */}
                           {isGroupContext && expandedComments[item.id] && (
-                            <div className="mt-3 rounded-lg bg-base-200/70 p-3">
+                            <div className="mt-3 rounded-lg bg-base-100 p-3 border border-base-300">
                               {/* Comments list */}
                               <div className="space-y-2 mb-3">
                                 {(() => {
@@ -1639,44 +1673,45 @@ export default function WishlistDetailPage() {
                                                       {/* Edit/Delete actions - only for own comments */}
                                                       {comment.isOwnComment && (
                                                         <>
-                                                        <button
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setEditingCommentId(comment.id);
-                                                            setEditCommentText(comment.content);
-                                                          }}
-                                                          className="text-xs text-primary hover:underline"
-                                                        >
-                                                          Edit
-                                                        </button>
-                                                        <span className="text-base-content/30">·</span>
-                                                        <button
-                                                          onClick={async (e) => {
-                                                            e.stopPropagation();
-                                                            if (confirm('Delete this comment?')) {
-                                                              try {
-                                                                await deleteComment.mutateAsync({ id: comment.id });
-                                                                refetchInlineComments();
-                                                                // Update cache
-                                                                setInlineCommentsCache((prev) => {
-                                                                  const updated = { ...prev };
-                                                                  if (updated[item.id]) {
-                                                                    updated[item.id] = updated[item.id].filter((c: typeof comment) => c.id !== comment.id);
-                                                                  }
-                                                                  return updated;
-                                                                });
-                                                                notifications.success('Comment deleted');
-                                                              } catch (error) {
-                                                                notifications.error('Failed to delete comment', error);
+                                                          <button
+                                                            onClick={(e) => {
+                                                              e.stopPropagation();
+                                                              setEditingCommentId(comment.id);
+                                                              setEditCommentText(comment.content);
+                                                            }}
+                                                            className="text-xs text-primary hover:underline"
+                                                          >
+                                                            Edit
+                                                          </button>
+                                                          <span className="text-base-content/30">·</span>
+                                                          <button
+                                                            onClick={async (e) => {
+                                                              e.stopPropagation();
+                                                              if (confirm('Delete this comment?')) {
+                                                                try {
+                                                                  await deleteComment.mutateAsync({ id: comment.id });
+                                                                  refetchInlineComments();
+                                                                  // Update cache
+                                                                  setInlineCommentsCache((prev) => {
+                                                                    const updated = { ...prev };
+                                                                    if (updated[item.id]) {
+                                                                      updated[item.id] = updated[item.id].filter((c: typeof comment) => c.id !== comment.id);
+                                                                    }
+                                                                    return updated;
+                                                                  });
+                                                                  notifications.success('Comment deleted');
+                                                                } catch (error) {
+                                                                  notifications.error('Failed to delete comment', error);
+                                                                }
                                                               }
-                                                            }
-                                                          }}
-                                                          className="text-xs text-error hover:underline"
-                                                        >
-                                                          Delete
-                                                        </button>
-                                                      </div>
-                                                    )}
+                                                            }}
+                                                            className="text-xs text-error hover:underline"
+                                                          >
+                                                            Delete
+                                                          </button>
+                                                        </>
+                                                      )}
+                                                    </div>
                                                   </div>
                                                   {/* Nested replies */}
                                                   {comment.replies && comment.replies.length > 0 && (
@@ -1896,8 +1931,8 @@ export default function WishlistDetailPage() {
                                     rows={1}
                                     style={{ minHeight: '36px' }}
                                   />
-                                  <div className="mt-1 flex items-center justify-between">
-                                    {/* Secret/Public toggle - disabled when replying to visible comment */}
+                                  <div className="mt-1 flex items-center justify-end gap-2">
+                                    {/* Secret/Public toggle */}
                                     {!isOwnWishlistCheck && (
                                       <div className={`flex items-center gap-1 rounded-full bg-base-300 p-0.5 ${inlineReplyingTo[item.id]?.isVisible ? 'opacity-50' : ''}`}>
                                         <button
@@ -1993,15 +2028,46 @@ export default function WishlistDetailPage() {
             </DragOverlay>
           </DndContext>
         ) : (
-          <Empty
-            icon={Package}
-            title="No items yet"
-            description={isOwnWishlist ? "Add your first item to start building your wishlist." : "This wishlist doesn't have any items yet."}
-            action={isOwnWishlist ? {
-              label: 'Add Item',
-              onClick: () => setShowAddItemDialog(true),
-            } : undefined}
-          />
+          <div className="space-y-6">
+            {/* Check if items exist but are hidden by filter */}
+            {hideClaimedItems && items && items.length > 0 ? (
+              <Empty
+                icon={EyeOff}
+                title="All items are hidden"
+                description="All items in this wishlist have been claimed. Turn off 'Hide claimed items' to see them."
+                action={{
+                  label: 'Show Claimed Items',
+                  onClick: () => setHideClaimedItems(false),
+                }}
+              />
+            ) : (
+              <Empty
+                icon={Package}
+                title="No items yet"
+                description={isOwnWishlist ? "Add your first item to start building your wishlist." : "This wishlist doesn't have any items yet."}
+                action={isOwnWishlist ? {
+                  label: 'Add Item',
+                  onClick: () => setShowAddItemDialog(true),
+                } : undefined}
+              />
+            )}
+            {/* Show gift preferences prominently when list appears empty (for viewers) */}
+            {!isOwnWishlist && wishlist.ownerGiftPreferences && (
+              <div className="mx-auto max-w-md rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20">
+                    <Gift className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="mb-2 font-semibold text-base-content">
+                      Going off-list?
+                    </p>
+                    <p className="text-base-content/80 whitespace-pre-wrap">{wishlist.ownerGiftPreferences}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Add Item Dialog */}
