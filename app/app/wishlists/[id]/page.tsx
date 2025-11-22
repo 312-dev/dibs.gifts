@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { SpendOMeter } from '@/shared/components/SpendOMeter';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
+import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import {
   Card,
   CardContent,
@@ -40,7 +41,7 @@ import {
   RefreshCw,
   X,
   Image as ImageIcon,
-  Package,
+  MapPin,
   ThumbsUp,
   Heart,
   PartyPopper,
@@ -66,6 +67,7 @@ import {
   Globe,
   Lock,
   AlertTriangle,
+  Package,
 } from 'lucide-react';
 import {
   DndContext,
@@ -199,6 +201,29 @@ export default function WishlistDetailPage() {
     quantity: number;
     type: string;
   }>>([]);
+
+  // Check if sensitive fields have been modified (fields that would affect a dibber's purchase)
+  // Safe changes: quantity increase, priority, thumbnail
+  // Sensitive changes: name, price, URL, notes, size, color, quantity decrease below original
+  const hasSensitiveChanges = useMemo(() => {
+    if (!editingItem) return false;
+
+    const originalQuantity = editingItem.quantity || 1;
+    const newQuantity = parseInt(editItemData.quantity) || 1;
+
+    // Quantity decrease below original is sensitive
+    const isQuantityDecrease = newQuantity < originalQuantity;
+
+    // Check sensitive field changes
+    const nameChanged = editItemData.name !== editingItem.name;
+    const priceChanged = editItemData.price !== (editingItem.price?.toString() || '');
+    const urlChanged = editItemData.url !== (editingItem.url || '');
+    const notesChanged = editItemData.notes !== (editingItem.notes || '');
+    const sizeChanged = editItemData.size !== (editingItem.size || '');
+    const colorChanged = editItemData.color !== (editingItem.color || '');
+
+    return nameChanged || priceChanged || urlChanged || notesChanged || sizeChanged || colorChanged || isQuantityDecrease;
+  }, [editingItem, editItemData]);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<WishlistItem | null>(null);
@@ -462,6 +487,30 @@ export default function WishlistDetailPage() {
     [itemsByPriority]
   );
 
+  // Check if there's a draft comment or editing in progress (blocks dragging)
+  const hasDraftComment = useMemo(
+    () =>
+      Object.values(inlineCommentInputs).some((text) => text.trim().length > 0) ||
+      editingCommentId !== null,
+    [inlineCommentInputs, editingCommentId]
+  );
+
+  // Shake the comment input when user tries to drag while draft exists
+  const handleDraftDragAttempt = useCallback(() => {
+    const itemWithUnsavedComment = Object.entries(inlineCommentInputs).find(
+      ([, text]) => text.trim().length > 0
+    );
+    if (itemWithUnsavedComment) {
+      const [itemId] = itemWithUnsavedComment;
+      const element = document.getElementById(`comment-input-${itemId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setShakeCommentInput(itemId);
+        setTimeout(() => setShakeCommentInput(null), 1000);
+      }
+    }
+  }, [inlineCommentInputs]);
+
   if (!session?.user) return null;
 
   // Helper: Convert file to base64 data URL
@@ -486,8 +535,9 @@ export default function WishlistDetailPage() {
       const result = await utils.item.fetchMetadata.fetch({ url: newItem.url });
       if (result.success && result.data) {
         const updates: Partial<typeof newItem> = {};
+        // Only auto-fill title and image from metadata
+        // Price is not auto-filled to avoid unreliable values
         if (!newItem.name && result.data.title) updates.name = result.data.title;
-        if (!newItem.price && result.data.price) updates.price = result.data.price.toString();
         if (result.data.image) updates.thumbnailUrl = result.data.image;
 
         setNewItem({ ...newItem, ...updates });
@@ -514,8 +564,9 @@ export default function WishlistDetailPage() {
       const result = await utils.item.fetchMetadata.fetch({ url: editItemData.url });
       if (result.success && result.data) {
         const updates: Partial<typeof editItemData> = {};
+        // Only auto-fill title and image from metadata
+        // Price is not auto-filled to avoid unreliable values
         if (result.data.title) updates.name = result.data.title;
-        if (result.data.price) updates.price = result.data.price.toString();
         if (result.data.image) updates.thumbnailUrl = result.data.image;
 
         setEditItemData({ ...editItemData, ...updates });
@@ -692,7 +743,15 @@ export default function WishlistDetailPage() {
     try {
       await callDibs.mutateAsync({ itemId, quantity });
       refetchItems();
-      notifications.success(quantity && quantity > 1 ? `Dibbed ${quantity} items!` : 'Dibbed!');
+      const message = quantity && quantity > 1 ? `Dibbed ${quantity} items!` : 'Dibbed!';
+      notifications.successWithUndo(message, async () => {
+        try {
+          await undoDibs.mutateAsync({ itemId });
+          refetchItems();
+        } catch {
+          notifications.error('Failed to undo dibs');
+        }
+      });
       setShowQuantitySelector(false);
       setQuantitySelectorItem(null);
       setSelectedDibQuantity(1);
@@ -1069,28 +1128,6 @@ export default function WishlistDetailPage() {
 
   // Drag handlers
   const handleDragStart = (event: DragStartEvent) => {
-    // Check for unsaved comment text before allowing drag
-    const itemWithUnsavedComment = Object.entries(inlineCommentInputs).find(
-      ([, text]) => text.trim().length > 0
-    );
-
-    if (itemWithUnsavedComment) {
-      // Block the drag, scroll to the comment input, shake it
-      const [itemId] = itemWithUnsavedComment;
-      const element = document.getElementById(`comment-input-${itemId}`);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setShakeCommentInput(itemId);
-        setTimeout(() => setShakeCommentInput(null), 1000);
-      }
-      return; // Don't start the drag
-    }
-
-    // Also prevent drag if editing a comment
-    if (editingCommentId) {
-      return; // Don't start drag while editing
-    }
-
     // Collapse all expanded comments when starting a drag
     setExpandedComments({});
     // Clear any inline reply state
@@ -1191,48 +1228,27 @@ export default function WishlistDetailPage() {
 
   return (
     <AppLayout user={session.user}>
+      {/* Bookmarklet Tip - full width banner below nav, only for wishlist owner */}
+      <BookmarkletTip variant="banner" show={isOwnWishlist} />
+
       <div className="mx-auto max-w-4xl">
         {/* Navigation Bar: Back Link + Actions */}
-        <div className="mb-6 flex items-center justify-between">
-          {/* Back Navigation - Event is primary, Group is secondary context */}
-          {eventInfo && groupInfo ? (
-            <div className="flex flex-col gap-0.5">
-              <Link
-                href={`/events/${eventInfo.id}`}
-                className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span className="flex items-center gap-1">
-                  {eventInfo.icon && <span>{eventInfo.icon}</span>}
-                  <span>{eventInfo.name}</span>
-                </span>
-              </Link>
-              <Link
-                href={`/groups/${groupInfo.id}`}
-                className="ml-5 text-xs text-base-content/40 hover:text-base-content/60 transition-colors"
-              >
-                {groupInfo.name}
-              </Link>
-            </div>
-          ) : (
-            <Link
-              href="/wishlists"
-              className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              My Wishlists
-            </Link>
-          )}
+        <div className="mb-4 flex items-center justify-between">
+          {/* Back Navigation - Simple back link */}
+          <Link
+            href={eventInfo ? `/events/${eventInfo.id}` : '/wishlists'}
+            className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </Link>
 
           {/* Action Buttons */}
           <div className="flex gap-2">
             {isOwnWishlist && (
-              <>
-                <Button size="sm" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
-                <Button size="sm" variant="ghost" onClick={() => setShowSettingsDialog(true)}>
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </>
+              <Button size="sm" variant="ghost" onClick={() => setShowSettingsDialog(true)}>
+                <Settings className="h-4 w-4" />
+              </Button>
             )}
             {/* Share Button */}
             <div className="relative">
@@ -1461,7 +1477,7 @@ export default function WishlistDetailPage() {
         </div>
 
         {/* Wishlist Header */}
-        <div className="mb-8 rounded-xl border border-base-300 bg-base-200/30 p-6">
+        <div className="mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5">
           <div className="flex items-center gap-4">
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
@@ -1470,7 +1486,30 @@ export default function WishlistDetailPage() {
               size="lg"
             />
             <div className="flex-1 min-w-0">
-              <h1 className="text-3xl font-bold truncate">
+              {/* Event and Group context - prominent and clickable */}
+              {eventInfo && (
+                <div className="flex items-center gap-2 mb-1 text-sm">
+                  <Link
+                    href={`/events/${eventInfo.id}`}
+                    className="inline-flex items-center gap-1.5 font-medium text-base-content hover:text-primary transition-colors"
+                  >
+                    {eventInfo.icon && <span>{eventInfo.icon}</span>}
+                    {eventInfo.name}
+                  </Link>
+                  {groupInfo && (
+                    <>
+                      <span className="text-base-content/30">·</span>
+                      <Link
+                        href={`/groups/${groupInfo.id}`}
+                        className="text-base-content/60 hover:text-primary transition-colors"
+                      >
+                        {groupInfo.name}
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+              <h1 className="text-2xl font-bold truncate">
                 {wishlist.event ? (
                   <>
                     {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
@@ -1507,28 +1546,25 @@ export default function WishlistDetailPage() {
 
           {/* Description */}
           {wishlist.description && (
-            <p className="mt-4 text-base-content/70">{wishlist.description}</p>
+            <p className="mt-3 text-sm text-base-content/70">{wishlist.description}</p>
           )}
 
           {/* Compact Info Cards */}
-          <div className="mt-6 space-y-3">
+          <div className="mt-4 space-y-2">
             {/* Gift Preferences - Compact (hidden for non-owners if allowOfflistIdeas is disabled) */}
             {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
               <div
                 ref={giftPreferencesRef}
-                className={`flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+                className={`flex items-center gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
               >
-                <Lightbulb className="h-4 w-4 text-primary shrink-0" />
+                <Lightbulb className="h-3.5 w-3.5 text-primary shrink-0" />
                 <div className="flex-1 min-w-0">
                   {wishlist.ownerGiftPreferences ? (
-                    <p className="text-sm text-base-content/80 line-clamp-2">
-                      <span className="font-medium text-base-content">
-                        {isOwnWishlist ? 'Your preferences: ' : 'Gift preferences: '}
-                      </span>
+                    <p className="text-xs text-base-content/80 line-clamp-2">
                       {wishlist.ownerGiftPreferences}
                     </p>
                   ) : (
-                    <p className="text-sm text-base-content/50 italic">
+                    <p className="text-xs text-base-content/50 italic">
                       No gift preferences set
                     </p>
                   )}
@@ -1543,22 +1579,22 @@ export default function WishlistDetailPage() {
 
             {/* Shipping Address - Only show to owner OR viewers when enabled */}
             {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
-              <div className="flex items-center gap-3 rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
-                <Package className="h-4 w-4 text-base-content/50 shrink-0" />
+              <Tooltip label="Preferred shipping address for gifts">
+              <div className="flex items-center gap-2.5 rounded-lg border border-base-300 bg-base-200/50 px-3 py-2">
+                <MapPin className="h-3.5 w-3.5 text-base-content/50 shrink-0" />
                 <div className="flex-1 min-w-0">
                   {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                    <p className="text-sm text-base-content/80 truncate">
-                      <span className="font-medium text-base-content">Shipping Address: </span>
+                    <p className="text-xs text-base-content/80 truncate">
                       {formatAddressOneLine(wishlist.ownerShippingAddress)}
                     </p>
                   ) : isOwnWishlist ? (
-                    <p className="text-sm text-base-content/50 italic">
+                    <p className="text-xs text-base-content/50 italic">
                       No shipping address set
                     </p>
                   ) : null}
                 </div>
                 {isOwnWishlist && (
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
                       <button
                         type="button"
@@ -1575,9 +1611,9 @@ export default function WishlistDetailPage() {
                         className={`btn btn-ghost btn-xs btn-circle ${wishlist.settings?.showShippingAddress ? 'text-success' : 'text-base-content/40'}`}
                       >
                         {wishlist.settings?.showShippingAddress ? (
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-3.5 w-3.5" />
                         ) : (
-                          <EyeOff className="h-4 w-4" />
+                          <EyeOff className="h-3.5 w-3.5" />
                         )}
                       </button>
                     </Tooltip>
@@ -1587,12 +1623,13 @@ export default function WishlistDetailPage() {
                   </div>
                 )}
               </div>
+              </Tooltip>
             )}
           </div>
 
           {/* Spend-O-Meter Widget */}
           {spendingData && spendingData.hasLimit && spendingData.spendLimit && !isOwnWishlist && (
-            <div className="mt-6">
+            <div className="mt-4">
               <SpendOMeter
                 totalSpent={spendingData.totalSpent}
                 spendLimit={spendingData.spendLimit}
@@ -1604,47 +1641,41 @@ export default function WishlistDetailPage() {
           )}
         </div>
 
-        {/* Filters, Sorting, and Share - Above items list */}
-        <div className="mb-4 flex items-center justify-between gap-4 flex-wrap">
-          {/* Sort Pills */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-base-content/50 uppercase tracking-wide">Sort</span>
-            <div className="flex rounded-full bg-base-200/50 p-0.5">
-              {[
-                { value: 'priority', label: 'Priority' },
-                { value: 'price-low', label: 'Price ↑' },
-                { value: 'price-high', label: 'Price ↓' },
-              ].map((option) => (
-                <button
-                  key={option.value}
-                  onClick={() => setSortBy(option.value as 'priority' | 'price-low' | 'price-high')}
-                  className={`px-3 py-1 text-xs font-medium rounded-full transition-all ${
-                    sortBy === option.value
-                      ? 'bg-base-content text-base-100 shadow-sm'
-                      : 'text-base-content/60 hover:text-base-content'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
+        {/* Items Section Header */}
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Left: Title and Sort */}
+          <div className="flex items-center gap-4">
+            <h2 className="text-xl font-bold text-base-content">Items</h2>
+            <div className="flex items-center gap-2">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'priority' | 'price-low' | 'price-high')}
+                className="select select-sm select-ghost text-xs font-medium"
+              >
+                <option value="priority">Sort by Priority</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+              </select>
+              {!isOwnWishlist && (
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={hideClaimedItems}
+                    onChange={(e) => setHideClaimedItems(e.target.checked)}
+                    className="toggle toggle-xs toggle-primary"
+                  />
+                  <span className="text-xs text-base-content/60">
+                    {hideClaimedItems ? 'Hide dibbed' : 'Show all'}
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
-          {/* Right side controls */}
-          <div className="flex items-center gap-4">
-            {/* Hide Dibbed Toggle */}
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <span className="text-xs text-base-content/60">
-                {hideClaimedItems ? 'Dibbed hidden' : 'Showing all'}
-              </span>
-              <input
-                type="checkbox"
-                checked={hideClaimedItems}
-                onChange={(e) => setHideClaimedItems(e.target.checked)}
-                className="toggle toggle-xs toggle-primary"
-              />
-            </label>
-          </div>
+          {/* Right: Add Button */}
+          {isOwnWishlist && (
+            <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+          )}
         </div>
 
         {/* Items List with Drag-and-Drop */}
@@ -1713,6 +1744,8 @@ export default function WishlistDetailPage() {
                         item={item}
                         isOwner={isOwnWishlist}
                         isDragDisabled={sortBy !== 'priority'}
+                        hasDraftComment={hasDraftComment}
+                        onDraftClick={handleDraftDragAttempt}
                         hasMixedPriorities={hasMixedPriorities}
                       >
                         <div>
@@ -1738,7 +1771,7 @@ export default function WishlistDetailPage() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
-                                  <h3 className="text-lg font-medium truncate">
+                                  <h3 className="text-lg font-medium break-words line-clamp-2">
                                     {item.quantity > 1 && <span className="text-sm text-base-content/40 font-normal mr-2">×{item.quantity}</span>}
                                     {item.name}
                                   </h3>
@@ -1762,7 +1795,10 @@ export default function WishlistDetailPage() {
                                 </div>
                                 {/* Actions menu for owner */}
                                 {isOwnWishlist && (
-                                  <Menu shadow="md" position="bottom-end" withinPortal zIndex={300}>
+                                  <Menu
+                                    shadow="md"
+                                    position="bottom-end"
+                                  >
                                     <Menu.Target>
                                       <Button variant="ghost" size="icon" className="h-8 w-8 p-0" title="Item actions">
                                         <MoreVertical className="h-4 w-4" />
@@ -2575,6 +2611,8 @@ export default function WishlistDetailPage() {
               Add an item to your wishlist
             </Text>
 
+            <BookmarkletTip variant="inline" />
+
             <div className="flex gap-4">
               {/* Thumbnail Sidebar */}
               <div className="w-32 flex-shrink-0">
@@ -2743,18 +2781,48 @@ export default function WishlistDetailPage() {
                   />
                 </div>
                 {/* Ship Directly To Me */}
-                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={newItem.shipDirectlyToOwner}
-                    onChange={(e) => setNewItem({ ...newItem, shipDirectlyToOwner: e.target.checked })}
-                    className="checkbox checkbox-sm checkbox-primary"
-                  />
-                  <div className="flex-1">
-                    <span className="text-sm font-medium">Ship directly to me</span>
-                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
-                  </div>
-                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={newItem.shipDirectlyToOwner}
+                      onChange={(e) => setNewItem({ ...newItem, shipDirectlyToOwner: e.target.checked })}
+                      className="checkbox checkbox-sm checkbox-primary"
+                    />
+                    <div className="flex-1">
+                      <span className="text-sm font-medium">Ship directly to me</span>
+                      <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                    </div>
+                  </label>
+                  {newItem.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
+                    <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                      <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                      <div className="flex-1 text-xs">
+                        <p className="text-warning font-medium">Your shipping address is hidden</p>
+                        <p className="text-base-content/60 mt-0.5">
+                          Gift givers won&apos;t see your address until you make it visible.{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateWishlistSettings.mutate({
+                                wishlistId,
+                                settings: { showShippingAddress: true },
+                              }, {
+                                onSuccess: () => {
+                                  utils.wishlist.getById.invalidate({ id: wishlistId });
+                                  notifications.success('Shipping address is now visible to gift givers');
+                                },
+                              });
+                            }}
+                            className="link link-primary font-medium"
+                          >
+                            Enable visibility
+                          </button>
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -3176,12 +3244,13 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
-        {/* Reveal Dibbers Confirmation Modal */}
+        {/* Reveal Dibbers Confirmation Modal - higher z-index to appear above Edit Item Dialog */}
         <Modal
           opened={showRevealConfirmModal}
           onClose={() => setShowRevealConfirmModal(false)}
           title="Reveal who dibbed this item?"
           size="sm"
+          zIndex={1000}
         >
           <Stack gap="md">
             <div className="flex items-start gap-3 p-3 bg-warning/10 border border-warning/30 rounded-lg">
@@ -3216,82 +3285,86 @@ export default function WishlistDetailPage() {
           size="xl"
         >
           <Stack gap="md">
-            {/* Dib Acknowledgment Section - only show if item has active dibs */}
-            {editingItem && isItemDibbed(editingItem) && (
-              <div className="rounded-lg border border-warning/30 bg-warning/5 p-4">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-3">
-                    <div>
-                      <p className="font-medium text-warning">This item has active dibs</p>
-                      <p className="text-sm text-base-content/70 mt-1">
-                        Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before making changes.
-                      </p>
-                    </div>
+            {/* Form description */}
+            <Text size="sm" variant="muted">
+              Update the details of this item
+            </Text>
 
-                    {/* Blurred/Revealed dibber list */}
-                    <div className="bg-base-200/50 rounded-lg p-3">
-                      <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
-                      {!dibbersRevealed ? (
-                        <>
-                          <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
-                            <div className="h-8 w-8 rounded-full bg-base-300" />
-                            <span className="text-sm">Hidden Member Name</span>
-                          </div>
-                          <button
-                            onClick={() => setShowRevealConfirmModal(true)}
-                            className="btn btn-sm btn-outline btn-warning mt-3 gap-2"
-                          >
-                            <Eye className="h-4 w-4" />
-                            Reveal who dibbed
-                          </button>
-                        </>
-                      ) : (
-                        <div className="space-y-2">
-                          {revealedDibbers.map((dibber) => (
-                            <div key={dibber.id} className="flex items-center gap-2">
-                              <Avatar
-                                src={dibber.avatarUrl}
-                                fallback={dibber.displayName.charAt(0).toUpperCase()}
-                                size="sm"
-                              />
-                              <span className="text-sm font-medium">{dibber.displayName}</span>
-                              {dibber.quantity > 1 && (
-                                <Badge size="sm" className="badge-ghost">×{dibber.quantity}</Badge>
-                              )}
-                            </div>
-                          ))}
+            {/* Form container with overlay for dibbed items */}
+            <div className="relative">
+              {/* Warning overlay - shown when user makes sensitive changes to a dibbed item */}
+              {editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-base-100/80 backdrop-blur-sm">
+                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 mx-4 max-w-md shadow-lg">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 space-y-3">
+                        <div>
+                          <p className="font-medium text-warning">This item has active dibs</p>
+                          <p className="text-sm text-base-content/70 mt-1">
+                            Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before making changes.
+                          </p>
                         </div>
-                      )}
-                    </div>
 
-                    {/* Acknowledgment checkbox - only show after reveal */}
-                    {dibbersRevealed && (
-                      <label className="flex items-start gap-3 cursor-pointer mt-2">
-                        <input
-                          type="checkbox"
-                          checked={dibAcknowledged}
-                          onChange={(e) => setDibAcknowledged(e.target.checked)}
-                          className="checkbox checkbox-sm checkbox-warning mt-0.5"
-                        />
-                        <span className="text-sm">
-                          I have contacted the dibber(s) and confirmed it&apos;s okay to edit this item
-                        </span>
-                      </label>
-                    )}
+                        {/* Blurred/Revealed dibber list */}
+                        <div className="bg-base-200/50 rounded-lg p-3">
+                          <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
+                          {!dibbersRevealed ? (
+                            <>
+                              <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
+                                <div className="h-8 w-8 rounded-full bg-base-300" />
+                                <span className="text-sm">Hidden Member Name</span>
+                              </div>
+                              <button
+                                onClick={() => setShowRevealConfirmModal(true)}
+                                className="btn btn-sm btn-outline btn-warning mt-3 gap-2"
+                              >
+                                <Eye className="h-4 w-4" />
+                                Reveal who dibbed
+                              </button>
+                            </>
+                          ) : (
+                            <div className="space-y-2">
+                              {revealedDibbers.map((dibber) => (
+                                <div key={dibber.id} className="flex items-center gap-2">
+                                  <Avatar
+                                    src={dibber.avatarUrl}
+                                    fallback={dibber.displayName.charAt(0).toUpperCase()}
+                                    size="sm"
+                                  />
+                                  <span className="text-sm font-medium">{dibber.displayName}</span>
+                                  {dibber.quantity > 1 && (
+                                    <Badge size="sm" className="badge-ghost">×{dibber.quantity}</Badge>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Acknowledgment checkbox - only show after reveal */}
+                        {dibbersRevealed && (
+                          <label className="flex items-start gap-3 cursor-pointer mt-2">
+                            <input
+                              type="checkbox"
+                              checked={dibAcknowledged}
+                              onChange={(e) => setDibAcknowledged(e.target.checked)}
+                              className="checkbox checkbox-sm checkbox-warning mt-0.5"
+                            />
+                            <span className="text-sm">
+                              I have contacted the dibber(s) and confirmed it&apos;s okay to edit this item
+                            </span>
+                          </label>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Only show form description if no dibs OR acknowledged */}
-            {(!editingItem || !isItemDibbed(editingItem) || dibAcknowledged) && (
-              <Text size="sm" variant="muted">
-                Update the details of this item
-              </Text>
-            )}
-
-            <div className={`flex gap-4 ${editingItem && isItemDibbed(editingItem) && !dibAcknowledged ? 'opacity-50 pointer-events-none' : ''}`}>
+              <div
+                className={`flex gap-4 ${editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
+              >
               {/* Thumbnail Sidebar */}
               <div className="w-32 flex-shrink-0">
                 <div
@@ -3473,19 +3546,50 @@ export default function WishlistDetailPage() {
                   />
                 </div>
                 {/* Ship Directly To Me */}
-                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={editItemData.shipDirectlyToOwner}
-                    onChange={(e) => setEditItemData({ ...editItemData, shipDirectlyToOwner: e.target.checked })}
-                    className="checkbox checkbox-sm checkbox-primary"
-                  />
-                  <div className="flex-1">
-                    <span className="text-sm font-medium">Ship directly to me</span>
-                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
-                  </div>
-                </label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={editItemData.shipDirectlyToOwner}
+                      onChange={(e) => setEditItemData({ ...editItemData, shipDirectlyToOwner: e.target.checked })}
+                      className="checkbox checkbox-sm checkbox-primary"
+                    />
+                    <div className="flex-1">
+                      <span className="text-sm font-medium">Ship directly to me</span>
+                      <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                    </div>
+                  </label>
+                  {editItemData.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
+                    <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                      <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                      <div className="flex-1 text-xs">
+                        <p className="text-warning font-medium">Your shipping address is hidden</p>
+                        <p className="text-base-content/60 mt-0.5">
+                          Gift givers won&apos;t see your address until you make it visible.{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateWishlistSettings.mutate({
+                                wishlistId,
+                                settings: { showShippingAddress: true },
+                              }, {
+                                onSuccess: () => {
+                                  utils.wishlist.getById.invalidate({ id: wishlistId });
+                                  notifications.success('Shipping address is now visible to gift givers');
+                                },
+                              });
+                            }}
+                            className="link link-primary font-medium"
+                          >
+                            Enable visibility
+                          </button>
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
+            </div>
             </div>
 
             <Group justify="end" className="mt-4">

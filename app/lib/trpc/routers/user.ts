@@ -962,4 +962,54 @@ export const userRouter = router({
 
       return { valid: true };
     }),
+
+  // ============================================
+  // Bookmarklet Token
+  // ============================================
+
+  getBookmarkletToken: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    // Auto-generate token if it doesn't exist
+    if (!user.bookmarkletToken) {
+      user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+      await ctx.em.persistAndFlush(user);
+    }
+
+    return { token: user.bookmarkletToken };
+  }),
+
+  regenerateBookmarkletToken: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    // Generate new token
+    user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+    await ctx.em.persistAndFlush(user);
+
+    return { token: user.bookmarkletToken };
+  }),
+
+  // Validate bookmarklet token and return user info (public endpoint)
+  validateBookmarkletToken: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
+      if (!user) {
+        return { valid: false, user: null };
+      }
+
+      return {
+        valid: true,
+        user: {
+          id: user.id,
+          displayName: user.displayName,
+        },
+      };
+    }),
 });

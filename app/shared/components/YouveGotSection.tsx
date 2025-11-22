@@ -59,8 +59,12 @@ const notificationToActivity = (notification: {
     [NotificationType.EVENT_STARTING]: 'Event starting:',
     [NotificationType.MAGIC_LINK]: 'signed in',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'You are now admin of',
-    [NotificationType.DIB_REVEALED]: 'revealed who dibbed',
+    [NotificationType.DIB_REVEALED]: 'saw that you dibbed',
   };
+
+  // For DIB_REVEALED, show "Owner saw that you dibbed Item" format
+  // Don't show the full message as context since it's redundant
+  const shouldHideContext = notification.type === NotificationType.DIB_REVEALED;
 
   return {
     id: notification.id,
@@ -68,7 +72,7 @@ const notificationToActivity = (notification: {
     actor: { name: actorName },
     action: actionMap[notification.type] || notification.title,
     subject: (metadata.groupName as string) || (metadata.itemName as string) || notification.title,
-    context: notification.message,
+    context: shouldHideContext ? undefined : notification.message,
     timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
   };
 };
@@ -149,8 +153,8 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
     return activityData.recentActivity.map(notificationToActivity);
   }, [activityData]);
 
-  // If no notifications, show a simple welcome message
-  if (!activityData || activityData.totalUnread === 0) {
+  // If no notifications or no actionable events, show a simple welcome message
+  if (!activityData || activityData.totalUnread === 0 || events.length === 0) {
     return (
       <div className="mb-8">
         <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">

@@ -90,6 +90,10 @@ export class User {
   @Property({ nullable: true, type: 'text' })
   passwordHash?: string;
 
+  // Bookmarklet token for unauthenticated item addition
+  @Property({ nullable: true })
+  bookmarkletToken?: string;
+
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
     this.displayName = displayName;

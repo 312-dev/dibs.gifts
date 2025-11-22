@@ -15,6 +15,10 @@ interface ActivityItemProps {
   context?: string;
   timestamp: string;
   variant?: 'compact' | 'full'; // compact: used in dropdowns, full: used in dedicated activity feeds
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  isRead?: boolean;
+  /** Whether this is a nested item (smaller styling, no avatar) */
+  isNested?: boolean;
 }
 
 const getActivityColor = (type: ActivityItemProps['type']) => {
@@ -56,18 +60,31 @@ const getActivityIcon = (type: ActivityItemProps['type']) => {
 const getAvatarBgColor = (type: ActivityItemProps['type']) => {
   switch (type) {
     case 'member_joined':
-      return 'bg-primary text-primary-content';
+      return 'bg-primary/15 text-primary';
     case 'item_added':
-      return 'bg-success text-success-content';
+      return 'bg-success/15 text-success';
     case 'group_invite':
-      return 'bg-accent text-accent-content';
+      return 'bg-accent/15 text-accent';
     case 'dib':
-      return 'bg-info text-info-content';
+      return 'bg-info/15 text-info';
     case 'comment':
-      return 'bg-warning text-warning-content';
+      return 'bg-warning/15 text-warning';
     case 'action':
     default:
-      return 'bg-base-200 text-base-content';
+      return 'bg-base-200 text-base-content/70';
+  }
+};
+
+const getPriorityStyles = (priority?: ActivityItemProps['priority'], isRead?: boolean) => {
+  if (isRead) return { bg: '', border: '', indicator: false };
+
+  switch (priority) {
+    case 'HIGH':
+      return { bg: 'bg-error/5', border: 'border-l-4 border-l-error', indicator: true };
+    case 'MEDIUM':
+      return { bg: 'bg-warning/5', border: 'border-l-4 border-l-warning', indicator: true };
+    default:
+      return { bg: '', border: '', indicator: false };
   }
 };
 
@@ -79,8 +96,12 @@ export function ActivityItem({
   context,
   timestamp,
   variant = 'full',
+  priority,
+  isRead,
+  isNested = false,
 }: ActivityItemProps) {
   const colorClass = getActivityColor(type);
+  const priorityStyles = getPriorityStyles(priority, isRead);
 
   if (variant === 'compact') {
     // Compact inline style (for notification bar)
@@ -109,14 +130,47 @@ export function ActivityItem({
   }
 
   // Full style (for activity feeds)
+  // Nested items have smaller styling without avatar
+  if (isNested) {
+    return (
+      <div className={cn(
+        "px-3 py-2 hover:bg-base-200/30 transition-colors cursor-default",
+        priorityStyles.bg
+      )}>
+        <p className="text-xs text-base-content/80 leading-snug break-words">
+          <span className="text-base-content/60">{action}</span>
+          {subject && (
+            <>
+              {' '}
+              <span className="font-medium text-base-content/80">{subject}</span>
+            </>
+          )}
+          {context && (
+            <>
+              {' '}
+              <span className="text-base-content/50">{context}</span>
+            </>
+          )}
+        </p>
+        <span className="inline-block text-[10px] text-base-content/40 mt-0.5">
+          {timestamp}
+        </span>
+      </div>
+    );
+  }
+
   return (
-    <div className="px-4 py-3 hover:bg-base-100/50 transition-colors cursor-default">
+    <div className={cn(
+      "px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default",
+      priorityStyles.bg,
+      priorityStyles.border
+    )}>
       <div className="flex items-start gap-3">
         {/* Actor Avatar */}
         {actor.avatar ? (
           <div
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold',
+              'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-semibold',
               getAvatarBgColor(type)
             )}
           >
@@ -125,7 +179,7 @@ export function ActivityItem({
         ) : (
           <div
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs',
+              'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-base',
               getAvatarBgColor(type)
             )}
           >
@@ -134,19 +188,20 @@ export function ActivityItem({
         )}
 
         {/* Activity Content */}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-base-content leading-relaxed break-words">
-            <span className="font-semibold">{actor.name}</span> {action}
+        <div className="flex-1 min-w-0 pt-0.5">
+          <p className="text-sm text-base-content/90 leading-snug break-words">
+            <span className="font-semibold text-base-content">{actor.name}</span>{' '}
+            <span className="text-base-content/70">{action}</span>
             {subject && (
               <>
                 {' '}
-                <span className="font-medium text-base-content/80">{subject}</span>
+                <span className="font-medium text-base-content">{subject}</span>
               </>
             )}
             {context && (
               <>
                 {' '}
-                <span className="text-base-content/70">{context}</span>
+                <span className="text-base-content/60">{context}</span>
               </>
             )}
           </p>

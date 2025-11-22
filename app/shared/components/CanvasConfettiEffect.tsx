@@ -108,16 +108,8 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
       confettiRef.current = null;
     }, duration + 500);
 
-    const handleResize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-
-    window.addEventListener('resize', handleResize);
-
     return () => {
       clearTimeout(timeout);
-      window.removeEventListener('resize', handleResize);
       if (canvas.parentNode) {
         canvas.parentNode.removeChild(canvas);
       }

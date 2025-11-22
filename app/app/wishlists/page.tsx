@@ -299,6 +299,9 @@ export default function WishlistsPage() {
                                     ? 'My Birthday'
                                     : wishlist.name}
                               </h3>
+                              <Badge className="badge-xs bg-accent/20 text-accent border-accent/30 shrink-0">
+                                You
+                              </Badge>
                             </div>
                             {eventDateToUse && (
                               <div className="text-xs font-semibold text-base-content">

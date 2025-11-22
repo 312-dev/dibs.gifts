@@ -31,7 +31,7 @@ import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
-import { UserPlus, Shield, User as UserIcon, Upload, Trash2 } from 'lucide-react';
+import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
 export default function GroupSettingsPage() {
@@ -80,6 +80,31 @@ export default function GroupSettingsPage() {
       notifications.error('Failed to remove member', error);
     },
   });
+
+  // Pending invites - enabled for admins (membership?.role is checked, super admin also has ADMIN role)
+  const {
+    data: activeInvites,
+    isLoading: invitesLoading,
+    refetch: refetchInvites,
+  } = trpc.group.listActiveInvites.useQuery(
+    { groupId },
+    { enabled: !!membership && membership.role === 'ADMIN' }
+  );
+
+  const disableInvite = trpc.group.disableInvite.useMutation({
+    onSuccess: async () => {
+      await refetchInvites();
+      notifications.success('Invite cancelled');
+    },
+    onError: (error) => {
+      notifications.error('Failed to cancel invite', error);
+    },
+  });
+
+  // Filter for pending email invites
+  const pendingEmailInvites = activeInvites?.filter(
+    (invite) => invite.type === 'EMAIL' && invite.emailInvitedUser
+  );
 
   // Form state
   const [name, setName] = useState('');
@@ -131,64 +156,8 @@ export default function GroupSettingsPage() {
     }
   }, [membership]);
 
-  // Handle group avatar upload
-  const handleGroupAvatarUpload = useCallback(
-    async (
-      imageData: string,
-      filename: string,
-      cropArea: { x: number; y: number; width: number; height: number }
-    ) => {
-      const result = await uploadGroupAvatar.mutateAsync({ groupId, imageData, filename, cropArea });
-      // Update local state immediately for instant feedback
-      setAvatarUrl(result.url);
-      // Invalidate and refetch to ensure consistency
-      await utils.group.getById.invalidate({ id: groupId });
-      await refetch();
-      notifications.success('Group avatar updated!');
-    },
-    [uploadGroupAvatar, utils, groupId, refetch]
-  );
-
-  // Handle group banner upload
-  const handleGroupBannerUpload = useCallback(
-    async (
-      imageData: string,
-      filename: string,
-      cropArea: { x: number; y: number; width: number; height: number }
-    ) => {
-      const result = await uploadGroupBanner.mutateAsync({ groupId, imageData, filename, cropArea });
-      // Update local state immediately for instant feedback
-      setBannerUrl(result.url);
-      // Invalidate and refetch to ensure consistency
-      await utils.group.getById.invalidate({ id: groupId });
-      await refetch();
-      notifications.success('Group banner updated!');
-    },
-    [uploadGroupBanner, utils, groupId, refetch]
-  );
-
-  // Handle per-group avatar upload
-  const handlePerGroupAvatarUpload = useCallback(
-    async (
-      imageData: string,
-      filename: string,
-      cropArea: { x: number; y: number; width: number; height: number }
-    ) => {
-      const result = await uploadPerGroupAvatar.mutateAsync({ groupId, imageData, filename, cropArea });
-      // Update local state immediately for instant feedback
-      setPerGroupAvatarUrl(result.url);
-      // Invalidate and refetch to ensure consistency
-      await utils.group.getMyMembership.invalidate({ groupId });
-      await refetchMembership();
-      notifications.success('Your group avatar updated!');
-    },
-    [uploadPerGroupAvatar, utils, groupId, refetchMembership]
-  );
-
-  if (!session?.user) return null;
-
-  // Check admin status early for auto-save enablement
-  const isSuperAdmin = session.user?.email === group?.superAdmin?.email;
+  // Check admin status early for auto-save enablement (must be before hooks that depend on it)
+  const isSuperAdmin = session?.user?.email === group?.superAdmin?.email;
   const isAdmin = membership?.role === 'ADMIN' || isSuperAdmin;
 
   // Memoized group settings data for auto-save
@@ -263,6 +232,63 @@ export default function GroupSettingsPage() {
     delay: 1000,
     enabled: !!membership,
   });
+
+  // Handle group avatar upload
+  const handleGroupAvatarUpload = useCallback(
+    async (
+      imageData: string,
+      filename: string,
+      cropArea: { x: number; y: number; width: number; height: number }
+    ) => {
+      const result = await uploadGroupAvatar.mutateAsync({ groupId, imageData, filename, cropArea });
+      // Update local state immediately for instant feedback
+      setAvatarUrl(result.url);
+      // Invalidate and refetch to ensure consistency
+      await utils.group.getById.invalidate({ id: groupId });
+      await refetch();
+      notifications.success('Group avatar updated!');
+    },
+    [uploadGroupAvatar, utils, groupId, refetch]
+  );
+
+  // Handle group banner upload
+  const handleGroupBannerUpload = useCallback(
+    async (
+      imageData: string,
+      filename: string,
+      cropArea: { x: number; y: number; width: number; height: number }
+    ) => {
+      const result = await uploadGroupBanner.mutateAsync({ groupId, imageData, filename, cropArea });
+      // Update local state immediately for instant feedback
+      setBannerUrl(result.url);
+      // Invalidate and refetch to ensure consistency
+      await utils.group.getById.invalidate({ id: groupId });
+      await refetch();
+      notifications.success('Group banner updated!');
+    },
+    [uploadGroupBanner, utils, groupId, refetch]
+  );
+
+  // Handle per-group avatar upload
+  const handlePerGroupAvatarUpload = useCallback(
+    async (
+      imageData: string,
+      filename: string,
+      cropArea: { x: number; y: number; width: number; height: number }
+    ) => {
+      const result = await uploadPerGroupAvatar.mutateAsync({ groupId, imageData, filename, cropArea });
+      // Update local state immediately for instant feedback
+      setPerGroupAvatarUrl(result.url);
+      // Invalidate and refetch to ensure consistency
+      await utils.group.getMyMembership.invalidate({ groupId });
+      await refetchMembership();
+      notifications.success('Your group avatar updated!');
+    },
+    [uploadPerGroupAvatar, utils, groupId, refetchMembership]
+  );
+
+  // Early return after all hooks
+  if (!session?.user) return null;
 
   const handleClearIdentity = async () => {
     setIsUpdatingIdentity(true);
@@ -773,6 +799,68 @@ export default function GroupSettingsPage() {
               )}
             </CardContent>
           </Card>
+
+          {/* Pending Invites - Admin Only */}
+          {isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Mail className="h-5 w-5" />
+                    Pending Invites
+                  </CardTitle>
+                  <CardDescription>
+                    Email invitations awaiting response
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {pendingEmailInvites.map((invite) => (
+                    <div
+                      key={invite.id}
+                      className="flex items-center gap-3 rounded-lg border border-dashed border-base-300 bg-base-200/30 p-3"
+                    >
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-base-300">
+                        <Mail className="h-5 w-5 text-base-content/60" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{invite.emailInvitedUser}</p>
+                        <div className="flex items-center gap-2 text-base-content/60 text-xs">
+                          <span>Invited by {invite.createdBy.displayName}</span>
+                          <span>•</span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            Expires {new Date(invite.expiresAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          openConfirmModal({
+                            title: 'Cancel Invitation',
+                            message: `Are you sure you want to cancel the invitation for ${invite.emailInvitedUser}?`,
+                            confirmLabel: 'Cancel Invite',
+                            confirmVariant: 'destructive',
+                            onConfirm: async () => {
+                              await disableInvite.mutateAsync({ inviteId: invite.id });
+                            },
+                          });
+                        }}
+                        title="Cancel invitation"
+                        className="text-error hover:bg-error/10 hover:text-error"
+                        disabled={disableInvite.isPending}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (

@@ -11,6 +11,7 @@ import { Wishlist } from './entities/wishlist/Wishlist.entity';
 import { Item } from './entities/item/Item.entity';
 import { Dib } from './entities/dib/Dib.entity';
 import { Comment } from './entities/comment/Comment.entity';
+import { CommentRead } from './entities/comment_read/CommentRead.entity';
 import { Reaction } from './entities/reaction/Reaction.entity';
 import { Notification } from './entities/notification/Notification.entity';
 import { EmailChangeRequest } from './entities/email-change-request/EmailChangeRequest.entity';
@@ -30,6 +31,7 @@ export default defineConfig({
     Item,
     Dib,
     Comment,
+    CommentRead,
     Reaction,
     Notification,
     EmailChangeRequest,

@@ -17,6 +17,21 @@ const GREETINGS = [
   "Glad you're here",
   "Hi there",
   "Hello, hello",
+  "There you are",
+  "So glad you stopped by",
+  "Happy to see you",
+  "What's up",
+  "Good day",
+  "Greetings",
+  "Hello again",
+  "Look who it is",
+  "Fancy seeing you here",
+  "Well, well, well",
+  "Ready to make some wishes",
+  "Let's do this",
+  "Here we go",
+  "Time to wishlist",
+  "What a treat",
 ] as const;
 
 /**

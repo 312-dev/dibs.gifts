@@ -18,6 +18,8 @@ interface DraggableItemCardProps {
   item: ReorderableItem;
   isOwner: boolean;
   isDragDisabled: boolean;
+  hasDraftComment?: boolean;
+  onDraftClick?: () => void;
   hasMixedPriorities?: boolean;
   children: React.ReactNode;
 }
@@ -26,12 +28,15 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
   item,
   isOwner,
   isDragDisabled,
+  hasDraftComment = false,
+  onDraftClick,
   hasMixedPriorities = false,
   children,
 }: DraggableItemCardProps) {
+  const isDisabled = isDragDisabled || hasDraftComment;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
-    disabled: isDragDisabled || !isOwner,
+    disabled: isDisabled || !isOwner,
     data: {
       type: 'item',
       item,
@@ -75,18 +80,21 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
                 <button
                   type="button"
                   {...attributes}
-                  {...listeners}
-                  disabled={isDragDisabled}
+                  {...(isDisabled ? {} : listeners)}
+                  disabled={isDisabled}
+                  onClick={hasDraftComment ? onDraftClick : undefined}
                   className={cn(
                     'text-base-content/60 flex h-full w-6 touch-none items-center justify-center transition-colors',
-                    isDragDisabled
+                    isDisabled
                       ? 'cursor-not-allowed opacity-50'
                       : 'hover:text-base-content cursor-grab active:cursor-grabbing'
                   )}
                   title={
                     isDragDisabled
                       ? 'Switch to Priority sorting to reorder items'
-                      : 'Drag to reorder'
+                      : hasDraftComment
+                        ? 'Submit or clear your comment draft first'
+                        : 'Drag to reorder'
                   }
                   aria-label="Drag handle to reorder item"
                 >

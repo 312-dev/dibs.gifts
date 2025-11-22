@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { router, protectedProcedure } from '../init';
+import { router, protectedProcedure, publicProcedure } from '../init';
 import { Item, ItemPriority } from '../../../entities/item/Item.entity';
 import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { User } from '../../../entities/user/User.entity';
 import { TRPCError } from '@trpc/server';
 import { scrapeUrlMetadata } from '../../utils/url-scraper';
 import { getEffectiveUserDisplay } from '../../utils/identity';
@@ -271,5 +272,115 @@ export const itemRouter = router({
         }
       );
       return allItems;
+    }),
+
+  // ============================================
+  // Bookmarklet Token-based Item Creation
+  // ============================================
+
+  // Get wishlists for a user via bookmarklet token (public)
+  listWishlistsByToken: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
+      if (!user) {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
+      }
+
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { owner: user },
+        { populate: ['event'], orderBy: { name: 'ASC' } }
+      );
+
+      return wishlists.map((w) => ({
+        id: w.id,
+        name: w.name,
+        type: w.type,
+        eventName: w.event?.name,
+      }));
+    }),
+
+  // Fetch metadata via bookmarklet token (public)
+  fetchMetadataByToken: publicProcedure
+    .input(z.object({ token: z.string(), url: z.string().url() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
+      if (!user) {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
+      }
+
+      try {
+        const metadata = await scrapeUrlMetadata(input.url);
+        return { success: true, data: metadata };
+      } catch (error) {
+        console.error('Failed to fetch metadata:', error);
+        return { success: false, error: 'Failed to fetch metadata from URL' };
+      }
+    }),
+
+  // Create item via bookmarklet token (public)
+  createByToken: publicProcedure
+    .input(
+      z.object({
+        token: z.string(),
+        wishlistId: z.string(),
+        name: z.string(),
+        notes: z.string().optional(),
+        url: z.string().optional(),
+        price: z.number().optional(),
+        priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
+        quantity: z.number().int().min(1).optional(),
+        thumbnailUrl: z.string().optional(),
+        size: z.string().optional(),
+        color: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Validate token and get user
+      const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
+      if (!user) {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
+      }
+
+      // Find wishlist and verify ownership
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Verify user owns this wishlist
+      if (wishlist.owner.id !== user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You can only add items to your own wishlists',
+        });
+      }
+
+      // Create the item
+      const item = new Item(wishlist, input.name);
+      if (input.notes) item.notes = input.notes;
+      if (input.url) item.url = input.url;
+      if (input.price) item.price = input.price;
+      if (input.priority) item.priority = input.priority as ItemPriority;
+      if (input.quantity) item.quantity = input.quantity;
+      if (input.thumbnailUrl) item.thumbnailUrl = input.thumbnailUrl;
+      if (input.size) item.size = input.size;
+      if (input.color) item.color = input.color;
+
+      await ctx.em.persistAndFlush(item);
+      return {
+        success: true,
+        item: {
+          id: item.id,
+          name: item.name,
+          wishlistId: wishlist.id,
+          wishlistName: wishlist.name,
+        },
+      };
     }),
 });

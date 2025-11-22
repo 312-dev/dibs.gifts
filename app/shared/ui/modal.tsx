@@ -12,6 +12,8 @@ export interface ModalProps {
   centered?: boolean;
   children: React.ReactNode;
   className?: string;
+  /** z-index for stacking modals - use higher values for nested modals */
+  zIndex?: number;
 }
 
 const sizeMap = {
@@ -22,7 +24,7 @@ const sizeMap = {
 };
 
 export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
-  ({ opened, onClose, title, size = 'md', centered = true, children, className }, ref) => {
+  ({ opened, onClose, title, size = 'md', centered = true, children, className, zIndex }, ref) => {
     React.useEffect(() => {
       if (opened) {
         document.body.style.overflow = 'hidden';
@@ -37,7 +39,7 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
     if (!opened) return null;
 
     return (
-      <div className="modal modal-open">
+      <div className="modal modal-open" style={zIndex ? { zIndex } : undefined}>
         <div ref={ref} className={cn('modal-box', sizeMap[size], className)}>
           {title && (
             <div className="flex items-center justify-between mb-4">

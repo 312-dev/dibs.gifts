@@ -27,7 +27,7 @@ export function PriorityRegion({
   items,
   children,
   isDragging,
-  showRegionBorders: _showRegionBorders,
+  showRegionBorders,
 }: PriorityRegionProps) {
   const config = priorityTheme[priority];
   const { setNodeRef, isOver } = useDroppable({
@@ -46,20 +46,23 @@ export function PriorityRegion({
     return null;
   }
 
-  // When not dragging, show a subtle priority badge above items
+  // When not dragging, show items with optional priority badge
+  // Only show the badge if there are mixed priorities (showRegionBorders is true)
   if (!isDragging && !isEmpty) {
     return (
       <div ref={setNodeRef}>
-        <div className="mb-2 inline-block">
-          <div
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-bold tracking-wide border',
-              config.badge
-            )}
-          >
-            {config.label}
+        {showRegionBorders && (
+          <div className="mb-2 inline-block">
+            <div
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-bold tracking-wide border',
+                config.badge
+              )}
+            >
+              {config.label}
+            </div>
           </div>
-        </div>
+        )}
         <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
           <div className="space-y-4">{children}</div>
         </SortableContext>

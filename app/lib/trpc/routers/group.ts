@@ -571,6 +571,7 @@ export const groupRouter = router({
         type: invite.type,
         code: invite.type === InviteType.CODE ? invite.token : undefined,
         url: invite.type === InviteType.LINK ? `${baseUrl}/invite?token=${invite.token}` : undefined,
+        emailInvitedUser: invite.type === InviteType.EMAIL ? invite.emailInvitedUser : undefined,
         isActive: invite.isActive,
         createdBy: {
           id: invite.createdBy.id,

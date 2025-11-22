@@ -1,0 +1,632 @@
+'use client';
+
+import { useEffect, useState, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import {
+  Loader2,
+  ExternalLink,
+  Image as ImageIcon,
+  DollarSign,
+  List,
+  Check,
+  AlertCircle,
+  ShieldAlert,
+} from 'lucide-react';
+import { trpc } from '@/lib/trpc/client';
+import { PageContainer } from '@/shared/components/PageContainer';
+import { LogoWithCursor } from '@/shared/components/LogoWithCursor';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { notifications } from '@/shared/lib/toast';
+import Link from 'next/link';
+
+function AddItemContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { data: session, status: sessionStatus } = useSession();
+
+  // Get params from bookmarklet
+  const urlParam = searchParams.get('url') || '';
+  const titleParam = searchParams.get('title') || '';
+  const imageParam = searchParams.get('image') || '';
+  const priceParam = searchParams.get('price') || '';
+  const tokenParam = searchParams.get('token') || '';
+
+  // Determine auth mode: token-based or session-based
+  const isTokenMode = !!tokenParam;
+
+  // Form state
+  const [selectedWishlistId, setSelectedWishlistId] = useState('');
+  const [name, setName] = useState(titleParam);
+  const [url, setUrl] = useState(urlParam);
+  const [thumbnailUrl, setThumbnailUrl] = useState(imageParam);
+  const [price, setPrice] = useState(priceParam);
+  const [notes, setNotes] = useState('');
+  const [priority, setPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
+  const [quantity, setQuantity] = useState('1');
+
+  // State
+  const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
+  const [hasEnrichedMetadata, setHasEnrichedMetadata] = useState(false);
+  const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string } | null>(null);
+  const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
+  const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number } | null>(null);
+
+  // Validate token if in token mode
+  const { data: tokenValidation, isLoading: isValidatingToken } = trpc.user.validateBookmarkletToken.useQuery(
+    { token: tokenParam },
+    { enabled: isTokenMode }
+  );
+
+  // Set token validation state
+  useEffect(() => {
+    if (tokenValidation) {
+      setIsTokenValid(tokenValidation.valid);
+      if (tokenValidation.valid && tokenValidation.user) {
+        setTokenUser(tokenValidation.user);
+      }
+    }
+  }, [tokenValidation]);
+
+  // Fetch wishlists - either via token or session
+  const { data: sessionWishlists, isLoading: isLoadingSessionWishlists } = trpc.wishlist.listByUser.useQuery(
+    {},
+    { enabled: !isTokenMode && sessionStatus === 'authenticated' }
+  );
+
+  const { data: tokenWishlists, isLoading: isLoadingTokenWishlists } = trpc.item.listWishlistsByToken.useQuery(
+    { token: tokenParam },
+    { enabled: isTokenMode && isTokenValid === true }
+  );
+
+  const wishlists = isTokenMode ? tokenWishlists : sessionWishlists;
+  const isLoadingWishlists = isTokenMode ? isLoadingTokenWishlists : isLoadingSessionWishlists;
+
+  // tRPC utils for fetching metadata
+  const utils = trpc.useUtils();
+
+  // Get wishlist name for success state
+  const getSelectedWishlistName = () => {
+    if (!wishlists || !selectedWishlistId) return 'your wishlist';
+    const wishlist = wishlists.find((w) => w.id === selectedWishlistId);
+    return wishlist?.name || 'your wishlist';
+  };
+
+  // Create item mutation (session-based)
+  const createItem = trpc.item.create.useMutation({
+    onSuccess: () => {
+      const wishlistName = getSelectedWishlistName();
+      setSuccessState({ wishlistName, countdown: 5 });
+    },
+    onError: (error) => {
+      notifications.error(error.message || 'Failed to add item');
+    },
+  });
+
+  // Create item mutation (token-based)
+  const createItemByToken = trpc.item.createByToken.useMutation({
+    onSuccess: (data) => {
+      setSuccessState({ wishlistName: data.item.wishlistName, countdown: 5 });
+    },
+    onError: (error) => {
+      notifications.error(error.message || 'Failed to add item');
+    },
+  });
+
+  // Countdown and auto-close/redirect on success
+  useEffect(() => {
+    if (!successState) return;
+
+    if (successState.countdown <= 0) {
+      if (isTokenMode) {
+        window.close();
+      } else {
+        router.push(`/wishlists/${selectedWishlistId}`);
+      }
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setSuccessState((prev) => (prev ? { ...prev, countdown: prev.countdown - 1 } : null));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [successState, isTokenMode, router, selectedWishlistId]);
+
+  // Auto-enrich metadata when URL is provided
+  useEffect(() => {
+    const enrichMetadata = async () => {
+      if (!urlParam || hasEnrichedMetadata) return;
+
+      // For token mode, wait until token is validated
+      if (isTokenMode && isTokenValid !== true) return;
+      // For session mode, wait until authenticated
+      if (!isTokenMode && sessionStatus !== 'authenticated') return;
+
+      setIsFetchingMetadata(true);
+      try {
+        let result;
+        if (isTokenMode) {
+          result = await utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url: urlParam });
+        } else {
+          result = await utils.item.fetchMetadata.fetch({ url: urlParam });
+        }
+        if (result.success && result.data) {
+          // Only auto-fill title and image from metadata
+          // Price is intentionally not auto-filled as server-side extraction is unreliable
+          if (!name && result.data.title) setName(result.data.title);
+          if (!thumbnailUrl && result.data.image) setThumbnailUrl(result.data.image);
+        }
+        setHasEnrichedMetadata(true);
+      } catch {
+        console.log('Could not enrich metadata from server');
+        setHasEnrichedMetadata(true);
+      } finally {
+        setIsFetchingMetadata(false);
+      }
+    };
+
+    enrichMetadata();
+  }, [urlParam, hasEnrichedMetadata, sessionStatus, isTokenMode, isTokenValid, tokenParam, name, thumbnailUrl, price, utils.item.fetchMetadata, utils.item.fetchMetadataByToken]);
+
+  // Auto-select first wishlist
+  useEffect(() => {
+    if (wishlists && wishlists.length > 0 && !selectedWishlistId) {
+      const birthdayWishlist = wishlists.find((w) => w.type === 'BIRTHDAY');
+      setSelectedWishlistId(birthdayWishlist?.id || wishlists[0].id);
+    }
+  }, [wishlists, selectedWishlistId]);
+
+  // Redirect to login if not authenticated (session mode only)
+  useEffect(() => {
+    if (!isTokenMode && sessionStatus === 'unauthenticated') {
+      const returnUrl = encodeURIComponent(window.location.href);
+      router.push(`/signin?callbackUrl=${returnUrl}`);
+    }
+  }, [sessionStatus, router, isTokenMode]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!selectedWishlistId) {
+      notifications.error('Please select a wishlist');
+      return;
+    }
+
+    if (!name.trim()) {
+      notifications.error('Please enter an item name');
+      return;
+    }
+
+    const itemData = {
+      wishlistId: selectedWishlistId,
+      name: name.trim(),
+      url: url || undefined,
+      thumbnailUrl: thumbnailUrl || undefined,
+      price: price ? parseFloat(price) : undefined,
+      notes: notes || undefined,
+      priority,
+      quantity: parseInt(quantity) || 1,
+    };
+
+    if (isTokenMode) {
+      await createItemByToken.mutateAsync({ ...itemData, token: tokenParam });
+    } else {
+      await createItem.mutateAsync(itemData);
+    }
+  };
+
+  const handleRefreshMetadata = async () => {
+    if (!url) {
+      notifications.error('Please enter a URL first');
+      return;
+    }
+
+    setIsFetchingMetadata(true);
+    try {
+      let result;
+      if (isTokenMode) {
+        result = await utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url });
+      } else {
+        result = await utils.item.fetchMetadata.fetch({ url });
+      }
+      if (result.success && result.data) {
+        // Only refresh title and image from metadata
+        // Price is not auto-filled to avoid unreliable values
+        if (result.data.title) setName(result.data.title);
+        if (result.data.image) setThumbnailUrl(result.data.image);
+        notifications.success('Refreshed item details from URL!');
+      }
+    } catch {
+      notifications.error('Failed to fetch URL metadata');
+    } finally {
+      setIsFetchingMetadata(false);
+    }
+  };
+
+  const isPending = isTokenMode ? createItemByToken.isPending : createItem.isPending;
+
+  // Loading states for session mode
+  if (!isTokenMode && sessionStatus === 'loading') {
+    return (
+      <PageContainer size="sm">
+        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-base-content/70">Checking authentication...</p>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (!isTokenMode && sessionStatus === 'unauthenticated') {
+    return (
+      <PageContainer size="sm">
+        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-base-content/70">Redirecting to sign in...</p>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  // Loading state for token validation
+  if (isTokenMode && isValidatingToken) {
+    return (
+      <PageContainer size="sm">
+        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-base-content/70">Validating your bookmarklet...</p>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  // Invalid token state
+  if (isTokenMode && isTokenValid === false) {
+    return (
+      <PageContainer size="sm">
+        <div className="py-8 space-y-6">
+          <div className="text-center space-y-4">
+            <div className="flex justify-center mb-4">
+              <LogoWithCursor />
+            </div>
+            <div className="bg-error/10 p-4 rounded-full w-fit mx-auto">
+              <ShieldAlert className="w-12 h-12 text-error" />
+            </div>
+            <h1 className="text-2xl font-bold text-base-content">Invalid Bookmarklet Link</h1>
+            <p className="text-base-content/70 max-w-md mx-auto">
+              This bookmarklet link is no longer valid. This can happen if you regenerated your bookmarklet token.
+            </p>
+            <div className="pt-4 space-y-3">
+              <Link href="/bookmarklet" className="btn btn-primary">
+                Get a New Bookmarklet
+              </Link>
+              <p className="text-sm text-base-content/50">
+                Already have an account?{' '}
+                <Link href="/signin" className="link link-primary">
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  // Success state - show success message with countdown
+  if (successState) {
+    return (
+      <PageContainer size="sm">
+        <div className="py-16 space-y-8">
+          <div className="text-center space-y-6">
+            <div className="flex justify-center mb-4">
+              <LogoWithCursor />
+            </div>
+            <div className="bg-success/10 p-6 rounded-full w-fit mx-auto">
+              <Check className="w-16 h-16 text-success" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-2xl font-bold text-base-content">Item Added!</h1>
+              <p className="text-lg text-base-content/70">
+                Successfully added to <span className="font-semibold text-primary">{successState.wishlistName}</span>
+              </p>
+            </div>
+            <div className="pt-4">
+              <p className="text-base-content/60">
+                {isTokenMode ? (
+                  <>You may now close this window or it will close in <span className="font-mono font-bold text-primary">{successState.countdown}</span> seconds</>
+                ) : (
+                  <>Redirecting to your wishlist in <span className="font-mono font-bold text-primary">{successState.countdown}</span> seconds...</>
+                )}
+              </p>
+            </div>
+            <div className="flex justify-center gap-3 pt-4">
+              {isTokenMode ? (
+                <Button onClick={() => window.close()} className="btn-primary">
+                  Close Window
+                </Button>
+              ) : (
+                <Button onClick={() => router.push(`/wishlists/${selectedWishlistId}`)} className="btn-primary">
+                  Go to Wishlist Now
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  return (
+    <PageContainer size="sm">
+      <div className="py-8 space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-2">
+          <div className="flex justify-center mb-4">
+            <LogoWithCursor />
+          </div>
+          <h1 className="text-2xl font-bold text-base-content">Add to Wishlist</h1>
+          {tokenUser && (
+            <p className="text-sm text-base-content/70">
+              Adding as <span className="font-medium text-primary">{tokenUser.displayName}</span>
+            </p>
+          )}
+          {urlParam && (
+            <p className="text-sm text-base-content/70">
+              Adding item from:{' '}
+              <a
+                href={urlParam}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link link-primary inline-flex items-center gap-1"
+              >
+                {new URL(urlParam).hostname}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </p>
+          )}
+        </div>
+
+        {/* Loading indicator for metadata enrichment */}
+        {isFetchingMetadata && (
+          <div className="alert">
+            <Loader2 className="w-5 h-5 animate-spin" />
+            <span>Fetching item details...</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Wishlist Selector */}
+          <div className="card bg-base-200">
+            <div className="card-body">
+              <label className="label">
+                <span className="label-text font-medium flex items-center gap-2">
+                  <List className="w-4 h-4" />
+                  Select Wishlist
+                </span>
+              </label>
+
+              {isLoadingWishlists ? (
+                <div className="skeleton h-12 w-full" />
+              ) : wishlists && wishlists.length > 0 ? (
+                <select
+                  className="select select-bordered w-full"
+                  value={selectedWishlistId}
+                  onChange={(e) => setSelectedWishlistId(e.target.value)}
+                >
+                  {wishlists.map((wishlist) => (
+                    <option key={wishlist.id} value={wishlist.id}>
+                      {wishlist.name}
+                      {wishlist.type === 'BIRTHDAY' && ' (Birthday)'}
+                      {wishlist.type === 'EVENT' && 'eventName' in wishlist && wishlist.eventName && ` (${wishlist.eventName})`}
+                      {'event' in wishlist && wishlist.event && ` (${wishlist.event.name})`}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="alert alert-warning">
+                  <AlertCircle className="w-5 h-5" />
+                  <span>You don&apos;t have any wishlists yet. Create one first!</span>
+                  <Button variant="ghost" size="sm" onClick={() => router.push('/wishlists')}>
+                    Create Wishlist
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Item Preview & Details */}
+          <div className="card bg-base-200">
+            <div className="card-body space-y-4">
+              {/* Thumbnail Preview */}
+              {thumbnailUrl && (
+                <div className="flex justify-center">
+                  <div className="relative">
+                    <img
+                      src={thumbnailUrl}
+                      alt="Item preview"
+                      className="max-h-48 rounded-lg object-contain"
+                      onError={() => setThumbnailUrl('')}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Name */}
+              <div>
+                <label className="label">
+                  <span className="label-text font-medium">Item Name *</span>
+                </label>
+                <Input
+                  type="text"
+                  placeholder="Enter item name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* URL */}
+              <div>
+                <label className="label">
+                  <span className="label-text font-medium flex items-center gap-2">
+                    <ExternalLink className="w-4 h-4" />
+                    URL
+                  </span>
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    type="url"
+                    placeholder="https://example.com/product"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleRefreshMetadata}
+                    disabled={!url || isFetchingMetadata}
+                  >
+                    {isFetchingMetadata ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Fetch'}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Price */}
+              <div>
+                <label className="label">
+                  <span className="label-text font-medium flex items-center gap-2">
+                    <DollarSign className="w-4 h-4" />
+                    Price
+                  </span>
+                </label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+              </div>
+
+              {/* Image URL */}
+              <div>
+                <label className="label">
+                  <span className="label-text font-medium flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4" />
+                    Image URL
+                  </span>
+                </label>
+                <Input
+                  type="url"
+                  placeholder="https://example.com/image.jpg"
+                  value={thumbnailUrl}
+                  onChange={(e) => setThumbnailUrl(e.target.value)}
+                />
+              </div>
+
+              {/* Priority & Quantity */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">
+                    <span className="label-text font-medium">Priority</span>
+                  </label>
+                  <select
+                    className="select select-bordered w-full"
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
+                  >
+                    <option value="LOW">Low</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="HIGH">High</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label">
+                    <span className="label-text font-medium">Quantity</span>
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="label">
+                  <span className="label-text font-medium">Notes</span>
+                </label>
+                <textarea
+                  className="textarea textarea-bordered w-full"
+                  placeholder="Any additional notes (size, color, preferences...)"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              className="flex-1"
+              onClick={() => {
+                if (isTokenMode) {
+                  window.close();
+                } else {
+                  router.back();
+                }
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1 btn-primary"
+              disabled={!selectedWishlistId || !name.trim() || isPending}
+            >
+              {isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4" />
+                  Add to Wishlist
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </PageContainer>
+  );
+}
+
+export default function AddItemPage() {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer size="sm">
+          <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <p className="text-base-content/70">Loading...</p>
+          </div>
+        </PageContainer>
+      }
+    >
+      <AddItemContent />
+    </Suspense>
+  );
+}

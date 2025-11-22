@@ -4,17 +4,21 @@
 /* Light mode contrast fix - only override semantic colors that are hard to read */
 [data-theme="light"],
 :root:not([data-theme="dark"]) {
-  /* Slightly deeper accent teal - still playful but more readable */
-  --color-accent: oklch(55% 0.14 175);
-  --color-accent-content: oklch(98% 0.01 175);
+  /* Pastel mint - soft and light */
+  --color-accent: oklch(70% 0.12 170);
+  --color-accent-content: oklch(25% 0.05 170);
 
   /* Deeper info blue for better contrast on light backgrounds */
   --color-info: oklch(45% 0.2 240);
   --color-info-content: oklch(98% 0.01 240);
 
-  /* Deeper success green for better contrast */
-  --color-success: oklch(42% 0.15 160);
-  --color-success-content: oklch(98% 0.01 160);
+  /* Deeper success green - distinct from accent, more emerald */
+  --color-success: oklch(45% 0.16 145);
+  --color-success-content: oklch(98% 0.01 145);
+
+  /* Bright golden yellow - clean and vibrant */
+  --color-warning: oklch(78% 0.18 75);
+  --color-warning-content: oklch(25% 0.08 75);
 
   /* Deeper error red for better contrast */
   --color-error: oklch(48% 0.22 25);

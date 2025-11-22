@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
-import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react';
+import { Bell, Gift, LogOut, Menu as MenuIcon } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -39,6 +39,7 @@ const notificationTypeToActivityType = (type: NotificationType): ActivityItemDat
     case NotificationType.OFFLIST_IDEA_ADDED:
       return 'item_added';
     case NotificationType.ITEM_CLAIMED:
+    case NotificationType.DIB_REVEALED:
       return 'dib';
     case NotificationType.ITEM_COMMENT:
       return 'comment';
@@ -106,6 +107,12 @@ const parseNotificationMessage = (
         action: 'Event starting soon:',
         subject: (metadata.eventName as string) || 'an event',
       };
+    case NotificationType.DIB_REVEALED:
+      return {
+        actor: { name: actorName },
+        action: 'saw that you dibbed',
+        subject: (metadata.itemName as string) || 'an item',
+      };
     default:
       return {
         actor: { name: 'System' },
@@ -130,6 +137,13 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     { refetchInterval: 30000 }
   );
 
+  // Fetch active dibs count (unpurchased dibs on upcoming events)
+  const { data: activeDibsData } = trpc.dib.getActiveDibsCount.useQuery(
+    undefined,
+    { refetchInterval: 60000 } // Refetch every minute
+  );
+  const activeDibsCount = activeDibsData?.count ?? 0;
+
   // Transform notifications to ActivityItemData format
   const notifications: ActivityItemData[] = useMemo(() => {
     if (!notificationsData) return [];
@@ -144,6 +158,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
         subject: parsed.subject,
         context: parsed.context,
         timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
+        priority: notification.priority as 'LOW' | 'MEDIUM' | 'HIGH',
+        isRead: notification.isRead,
       };
     });
   }, [notificationsData]);
@@ -174,10 +190,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   return (
     <nav className="sticky top-0 z-40 bg-primary shadow-xl">
       <div className="container mx-auto px-4">
-        <div className="relative flex h-20 items-center justify-center md:justify-between">
-          <div className="flex w-full md:w-auto items-center justify-center md:justify-start md:gap-6 lg:gap-12">
-            {/* Mobile Menu - absolute on mobile */}
-            <div className="absolute left-4 md:relative md:hidden">
+        <div className="relative flex h-20 items-center justify-between">
+          <div className="flex items-center gap-2 md:gap-6 lg:gap-12">
+            {/* Mobile Menu */}
+            <div className="md:hidden">
               <details className="group">
                 <summary className="flex cursor-pointer items-center justify-center rounded-full p-2 text-primary-content transition-colors hover:bg-primary-content/10">
                   <MenuIcon className="h-5 w-5" />
@@ -246,7 +262,39 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             </div>
           </div>
 
-          <div className="absolute right-4 md:relative flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            {/* My Dibs shopping cart */}
+            <Tooltip label="My Dibs" position="bottom">
+              <Link
+                href="/dashboard#my-dibs"
+                className="relative"
+                onClick={(e) => {
+                  // If already on dashboard, scroll to section instead of navigation
+                  if (pathname === '/dashboard') {
+                    e.preventDefault();
+                    const dibsSection = document.getElementById('my-dibs');
+                    if (dibsSection) {
+                      dibsSection.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }
+                }}
+              >
+                <ActionIcon
+                  variant="ghost"
+                  size="lg"
+                  className="relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full"
+                  aria-label={`My Dibs${activeDibsCount > 0 ? ` - ${activeDibsCount} items` : ''}`}
+                >
+                  <Gift className="h-5 w-5" />
+                  {activeDibsCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
+                      {activeDibsCount > 99 ? '99+' : activeDibsCount}
+                    </span>
+                  )}
+                </ActionIcon>
+              </Link>
+            </Tooltip>
+
             {/* Notifications dropdown */}
             <Popover
               position="bottom-end"
@@ -260,7 +308,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <ActionIcon
                     variant="ghost"
                     size="lg"
-                    className={cn('relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 rounded-full', notificationsOpen && 'text-primary-content')}
+                    className={cn('relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full', notificationsOpen && 'text-primary-content')}
                     aria-label="Notifications"
                     aria-haspopup="true"
                     aria-expanded={notificationsOpen}
@@ -273,20 +321,22 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   </ActionIcon>
                 </Tooltip>
               </Popover.Target>
-              <Popover.Dropdown className="p-0 w-80 bg-base-100 border rounded-lg">
-                <div className="border-b p-4">
-                  <h3 className="text-lg font-semibold">Notifications</h3>
-                  <p className="text-xs text-base-content/60 mt-1">
-                    {unreadCount > 0 ? `${unreadCount} new` : 'No new notifications'}
-                  </p>
+              <Popover.Dropdown className="p-0 w-80 bg-base-100 border border-base-200 rounded-xl shadow-xl overflow-hidden">
+                <div className="px-4 py-3 bg-base-100">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-base-content">Notifications</h3>
+                    {unreadCount > 0 && (
+                      <span className="badge badge-primary badge-sm">{unreadCount} new</span>
+                    )}
+                  </div>
                 </div>
-                <div className="max-h-96 overflow-y-auto">
+                <div className="max-h-80 overflow-y-auto">
                   <NotificationActivityFeed activities={notifications} />
                 </div>
-                <div className="bg-base-200/50 border-t p-3">
+                <div className="border-t border-base-200 p-2">
                   <Link
                     href="/notifications"
-                    className="text-primary block text-center text-sm font-medium hover:underline"
+                    className="btn btn-ghost btn-sm w-full text-primary hover:bg-primary/10"
                     onClick={() => setNotificationsOpen(false)}
                   >
                     View all notifications
@@ -300,7 +350,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 variant="ghost"
                 size="lg"
-                className="hidden sm:flex text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 transition-colors rounded-full"
+                className="hidden sm:flex text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 transition-colors rounded-full"
                 aria-label="Sign Out"
               >
                 <LogOut className="h-5 w-5" />

@@ -10,6 +10,19 @@ import { NotificationService } from '../../services/notification.service';
 
 export const dibRouter = router({
   /**
+   * Get count of active dibs (unpurchased dibs - items not crossed off yet)
+   */
+  getActiveDibsCount: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+    // Count all unpurchased dibs for the user (items not crossed off)
+    const count = await ctx.em.count(Dib, { user, purchased: false });
+
+    return { count };
+  }),
+
+  /**
    * Get all dibs for the current user with item, wishlist, and event info
    */
   getMyDibs: protectedProcedure.query(async ({ ctx }) => {
@@ -40,49 +53,59 @@ export const dibRouter = router({
       : [];
     const eventMap = new Map(events.map((e) => [e.id, e]));
 
-    return dibs.map((dib) => {
-      const item = dib.item as Item & {
-        wishlist: {
-          id: string;
-          name: string;
-          owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
-          event?: { id: string; name: string };
+    // Filter out dibs with missing data and map to response format
+    return dibs
+      .filter((dib) => {
+        // Skip dibs where item or wishlist data is missing
+        const item = dib.item;
+        if (!item) return false;
+        const wishlist = item.wishlist as { id?: string; owner?: { id?: string } } | undefined;
+        if (!wishlist?.id || !wishlist?.owner?.id) return false;
+        return true;
+      })
+      .map((dib) => {
+        const item = dib.item as Item & {
+          wishlist: {
+            id: string;
+            name: string;
+            owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
+            event?: { id: string; name: string };
+          };
         };
-      };
 
-      const eventId = item.wishlist?.event?.id;
-      const event = eventId ? eventMap.get(eventId) : undefined;
+        const eventId = item.wishlist?.event?.id;
+        const event = eventId ? eventMap.get(eventId) : undefined;
 
-      return {
-        id: dib.id,
-        createdAt: dib.createdAt,
-        purchased: dib.purchased,
-        purchasedAt: dib.purchasedAt,
-        quantity: dib.quantity,
-        item: {
-          id: item.id,
-          name: item.name,
-          price: item.price != null ? Number(item.price) : null,
-          imageUrl: item.imageUrl,
-        },
-        wishlist: {
-          id: item.wishlist.id,
-          name: item.wishlist.name,
-          owner: {
-            id: item.wishlist.owner.id,
-            displayName: item.wishlist.owner.displayName,
-            avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
+        return {
+          id: dib.id,
+          createdAt: dib.createdAt,
+          purchased: dib.purchased,
+          purchasedAt: dib.purchasedAt,
+          quantity: dib.quantity,
+          item: {
+            id: item.id,
+            name: item.name,
+            price: item.price != null ? Number(item.price) : null,
+            thumbnailUrl: item.thumbnailUrl,
           },
-        },
-        event: event
-          ? {
-              id: event.id,
-              name: event.name,
-              groupId: (event.group as { id: string } | undefined)?.id,
-            }
-          : null,
-      };
-    });
+          wishlist: {
+            id: item.wishlist.id,
+            name: item.wishlist.name,
+            owner: {
+              id: item.wishlist.owner.id,
+              displayName: item.wishlist.owner.displayName,
+              avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
+            },
+          },
+          event: event
+            ? {
+                id: event.id,
+                name: event.name,
+                groupId: (event.group as { id: string } | undefined)?.id,
+              }
+            : null,
+        };
+      });
   }),
 
   /**

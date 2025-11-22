@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { ActivityItem } from './ActivityItem';
+import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityItem';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface ActivityItemData {
   id: string;
@@ -15,6 +17,8 @@ export interface ActivityItemData {
   subject?: string;
   context?: string;
   timestamp: string;
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH';
+  isRead?: boolean;
 }
 
 interface ActivityFeedProps {
@@ -26,6 +30,8 @@ interface ActivityFeedProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   children: React.ReactElement;
+  /** Maximum number of parent activities to show per page (default: 5) */
+  pageSize?: number;
 }
 
 export function ActivityFeed({
@@ -37,8 +43,23 @@ export function ActivityFeed({
   isOpen,
   onOpenChange,
   children,
+  pageSize = 5,
 }: ActivityFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [currentPage, setCurrentPage] = useState(0);
+
+  // Group activities by user
+  const groupedActivities = useMemo(
+    () => groupActivitiesByUser(activities),
+    [activities]
+  );
+
+  // Paginate grouped activities
+  const totalPages = Math.ceil(groupedActivities.length / pageSize);
+  const paginatedGroups = useMemo(
+    () => groupedActivities.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
+    [groupedActivities, currentPage, pageSize]
+  );
 
   const getTypeStyles = (feedType: ActivityFeedProps['type']) => {
     switch (feedType) {
@@ -53,6 +74,29 @@ export function ActivityFeed({
   };
 
   const styles = getTypeStyles(type);
+
+  const handlePrevPage = () => {
+    setCurrentPage((prev) => Math.max(0, prev - 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
+  };
+
+  const renderActivityItem = (activity: ActivityItemData, isNested?: boolean) => (
+    <ActivityItem
+      key={activity.id}
+      id={activity.id}
+      type={activity.type}
+      actor={activity.actor}
+      action={activity.action}
+      subject={activity.subject}
+      context={activity.context}
+      timestamp={activity.timestamp}
+      variant="full"
+      isNested={isNested}
+    />
+  );
 
   return (
     <div ref={containerRef} className="dropdown dropdown-bottom" style={{ display: 'inline-block', position: 'relative' }}>
@@ -93,30 +137,58 @@ export function ActivityFeed({
           </div>
 
           {/* Activity List */}
-          <div className="max-h-64 overflow-y-auto">
+          <div className="max-h-80 overflow-y-auto">
             <div className="divide-y divide-base-300/30">
-              {activities.map((activity) => (
-                <ActivityItem
-                  key={activity.id}
-                  id={activity.id}
-                  type={activity.type}
-                  actor={activity.actor}
-                  action={activity.action}
-                  subject={activity.subject}
-                  context={activity.context}
-                  timestamp={activity.timestamp}
-                  variant="full"
+              {paginatedGroups.map((group) => (
+                <GroupedActivityItem
+                  key={group.main.id}
+                  mainActivity={group.main}
+                  nestedActivities={group.nested}
+                  renderActivity={renderActivityItem}
                 />
               ))}
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="px-6 py-3 border-t border-base-300/30 bg-base-200/30 text-center">
-            <p className="text-xs text-base-content/50">
-              Click to manage or view more details
-            </p>
-          </div>
+          {/* Pagination Footer */}
+          {totalPages > 1 && (
+            <div className="px-4 py-2 border-t border-base-300/30 bg-base-200/30 flex items-center justify-between">
+              <button
+                onClick={handlePrevPage}
+                disabled={currentPage === 0}
+                className={cn(
+                  'btn btn-xs btn-ghost gap-1',
+                  currentPage === 0 && 'btn-disabled opacity-40'
+                )}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Prev
+              </button>
+              <span className="text-xs text-base-content/60">
+                {currentPage + 1} / {totalPages}
+              </span>
+              <button
+                onClick={handleNextPage}
+                disabled={currentPage === totalPages - 1}
+                className={cn(
+                  'btn btn-xs btn-ghost gap-1',
+                  currentPage === totalPages - 1 && 'btn-disabled opacity-40'
+                )}
+              >
+                Next
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Footer (only show if no pagination) */}
+          {totalPages <= 1 && (
+            <div className="px-6 py-3 border-t border-base-300/30 bg-base-200/30 text-center">
+              <p className="text-xs text-base-content/50">
+                Click to manage or view more details
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

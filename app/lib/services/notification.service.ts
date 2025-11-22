@@ -402,8 +402,8 @@ export class NotificationService {
       em,
       dibberUserIds,
       NotificationType.DIB_REVEALED,
-      'Your Dib Was Viewed',
-      `${ownerName} viewed who dibbed "${itemName}" while editing their wishlist`,
+      'Dib Identity Viewed',
+      `${ownerName} saw that you dibbed "${itemName}"`,
       NotificationPriority.MEDIUM,
       {
         wishlistId,

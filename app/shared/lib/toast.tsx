@@ -49,7 +49,7 @@ function getErrorMessage(error: unknown, fallback = 'An error occurred'): string
  * Core notification function - supports all options
  */
 export function showNotification(options: NotificationOptions) {
-  const { title, message, color = 'info', autoClose = 4000 } = options;
+  const { title, message, color = 'info', autoClose = 5000 } = options;
 
   const content = renderContent(title, message);
   const toastOptions = {
@@ -60,12 +60,28 @@ export function showNotification(options: NotificationOptions) {
     case 'success':
       return toast.success(content, toastOptions);
     case 'error':
-      return toast.error(content, toastOptions);
+      return toast.error(content, { ...toastOptions, duration: autoClose === false ? Infinity : (autoClose || 6000) });
     case 'warning':
-      return toast(content, { ...toastOptions, icon: '⚠️' });
+      return toast(content, {
+        ...toastOptions,
+        icon: '⚠️',
+        style: {
+          background: 'var(--color-base-100)',
+          color: 'var(--color-base-content)',
+          borderLeft: '4px solid var(--color-warning)',
+        },
+      });
     case 'info':
     default:
-      return toast(content, { ...toastOptions, icon: 'ℹ️' });
+      return toast(content, {
+        ...toastOptions,
+        icon: 'ℹ️',
+        style: {
+          background: 'var(--color-base-100)',
+          color: 'var(--color-base-content)',
+          borderLeft: '4px solid var(--color-info)',
+        },
+      });
   }
 }
 
@@ -183,4 +199,47 @@ export const notifications = {
    * Dismiss a specific toast or all toasts
    */
   dismiss: (toastId?: string) => toast.dismiss(toastId),
+
+  /**
+   * Show a success notification with an undo action button
+   * @param message - The success message to display
+   * @param onUndo - Callback function when undo is clicked
+   * @param autoClose - Time in ms before auto-dismissing (default 6000)
+   */
+  successWithUndo: (message: string, onUndo: () => void, autoClose = 6000) => {
+    return toast(
+      (t) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <span>{message}</span>
+          <button
+            onClick={() => {
+              onUndo();
+              toast.dismiss(t.id);
+            }}
+            style={{
+              background: 'var(--color-base-200)',
+              border: '1px solid var(--color-base-300)',
+              borderRadius: '6px',
+              padding: '4px 12px',
+              fontSize: '12px',
+              cursor: 'pointer',
+              fontWeight: 600,
+              color: 'var(--color-base-content)',
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      ),
+      {
+        duration: autoClose,
+        icon: '✓',
+        style: {
+          background: 'var(--color-base-100)',
+          color: 'var(--color-base-content)',
+          borderLeft: '4px solid var(--color-success)',
+        },
+      }
+    );
+  },
 };

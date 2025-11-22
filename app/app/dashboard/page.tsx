@@ -92,7 +92,7 @@ export default async function DashboardPage() {
         </div>
 
         {/* Dibs Checklist Widget */}
-        <div className="mt-8">
+        <div id="my-dibs" className="mt-8 scroll-mt-24">
           <DibsChecklist />
         </div>
       </PageContainer>
