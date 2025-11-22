@@ -2,6 +2,7 @@
 
 import { AppLayout } from '@/shared/components/AppLayout';
 import { EventNameInput } from '@/shared/components/EventNameInput';
+import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import {
   Card,
   CardHeader,
@@ -18,6 +19,7 @@ import {
   Skeleton,
   DateRangePicker,
   Modal,
+  Checkbox,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -47,6 +49,13 @@ export default function EventDetailPage() {
     eventId,
   });
   const { data: myMemberships } = trpc.group.list.useQuery();
+
+  // Fetch spending data for the spending ratio bar (only when event has it enabled)
+  const { data: spendingData } = trpc.spend.getCurrentUserEventSpending.useQuery(
+    { eventId },
+    { enabled: !!event?.showSpendingRatioBar }
+  );
+
   const updateEvent = trpc.event.update.useMutation();
   const deleteEvent = trpc.event.delete.useMutation();
   const addUserWishlist = trpc.event.addUserWishlist.useMutation();
@@ -60,6 +69,7 @@ export default function EventDetailPage() {
   const [editIcon, setEditIcon] = useState('');
   const [editStartDate, setEditStartDate] = useState<Date | undefined>();
   const [editEndDate, setEditEndDate] = useState<Date | undefined>();
+  const [editShowSpendingRatioBar, setEditShowSpendingRatioBar] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
@@ -80,38 +90,23 @@ export default function EventDetailPage() {
         icon: editIcon || undefined,
         startDate: editStartDate,
         endDate: editEndDate || undefined,
+        showSpendingRatioBar: editShowSpendingRatioBar,
       });
       setShowEditDialog(false);
-      notifications.show({
-        title: 'Success',
-        message: 'Event updated successfully!',
-        color: 'success',
-      });
+      notifications.success('Event updated!');
       window.location.reload();
-    } catch {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to update event',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to update event', error);
     }
   };
 
   const handleDeleteEvent = async () => {
     try {
       await deleteEvent.mutateAsync({ id: eventId });
-      notifications.show({
-        title: 'Success',
-        message: 'Event deleted successfully',
-        color: 'success',
-      });
+      notifications.success('Event deleted');
       window.location.href = `/groups/${event?.group.id}`;
-    } catch {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to delete event',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to delete event', error);
     }
   };
 
@@ -147,6 +142,7 @@ export default function EventDetailPage() {
       } else {
         setEditEndDate(undefined);
       }
+      setEditShowSpendingRatioBar(event.showSpendingRatioBar || false);
       setShowEditDialog(true);
     }
   };
@@ -158,19 +154,11 @@ export default function EventDetailPage() {
         eventId,
         userId: selectedUserId,
       });
-      notifications.show({
-        title: 'Success',
-        message: 'Wishlist added successfully!',
-        color: 'success',
-      });
+      notifications.success('Wishlist added!');
       setSelectedUserId(null);
       refetchWishlists();
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: error?.message || 'Failed to add wishlist',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to add wishlist', error);
     }
   };
 
@@ -187,18 +175,10 @@ export default function EventDetailPage() {
             eventId,
             userId,
           });
-          notifications.show({
-            title: 'Success',
-            message: 'Wishlist removed successfully',
-            color: 'success',
-          });
+          notifications.success('Wishlist removed');
           refetchWishlists();
-        } catch (error: any) {
-          notifications.show({
-            title: 'Error',
-            message: error?.message || 'Failed to remove wishlist',
-            color: 'error',
-          });
+        } catch (error) {
+          notifications.error('Failed to remove wishlist', error);
         }
       },
     });
@@ -298,6 +278,17 @@ export default function EventDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Spending Ratio Bar - show if feature is enabled (empty state handled by component) */}
+        {event?.showSpendingRatioBar && (
+          <div className="mb-8">
+            <SpendingRatioBar
+              totalEventSpending={spendingData?.totalEventSpending ?? 0}
+              spendingByRecipient={spendingData?.spendingByRecipient ?? []}
+              eventId={eventId}
+            />
+          </div>
+        )}
 
         {/* Wishlists Section */}
         <div className="mb-8">
@@ -453,6 +444,25 @@ export default function EventDetailPage() {
                 defaultRangeMode={false}
               />
             </div>
+
+            {/* Spending Ratio Bar Toggle (Admin only) */}
+            {isAdmin && (
+              <div className="border-t border-base-300 pt-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <Checkbox
+                    checked={editShowSpendingRatioBar}
+                    onChange={(e) => setEditShowSpendingRatioBar(e.target.checked)}
+                    className="mt-1"
+                  />
+                  <div>
+                    <span className="font-medium text-base-content">Show Spending Ratio Bar</span>
+                    <p className="text-sm text-base-content/60 mt-1">
+                      Display a visualization showing how spending is distributed across recipients based on your dibs
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
           </div>
 
           {/* Action Buttons */}

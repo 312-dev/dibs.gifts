@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { Entity, PrimaryKey, Property, ManyToOne, OneToMany, Collection } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
@@ -21,16 +21,32 @@ export class Comment {
   @Property({ type: 'text' })
   content!: string;
 
+  // Whether this comment is visible to the wishlist owner
+  // Comments from the owner are always visible to everyone
+  // Replies to owner comments are automatically visible to owner
+  @Property({ default: false })
+  visibleToOwner: boolean = false;
+
+  // Parent comment for replies (null = top-level comment)
+  @ManyToOne(() => Comment, { nullable: true })
+  parentComment?: Comment;
+
+  // Replies to this comment
+  @OneToMany(() => Comment, (comment) => comment.parentComment)
+  replies = new Collection<Comment>(this);
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
-  constructor(item: Item, user: User, group: Group, content: string) {
+  constructor(item: Item, user: User, group: Group, content: string, visibleToOwner: boolean = false, parentComment?: Comment) {
     this.item = item;
     this.user = user;
     this.group = group;
     this.content = content;
+    this.visibleToOwner = visibleToOwner;
+    this.parentComment = parentComment;
   }
 }

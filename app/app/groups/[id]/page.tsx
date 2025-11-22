@@ -181,75 +181,43 @@ export default function GroupDetailPage() {
   const repositionBanner = trpc.group.repositionGroupBanner.useMutation({
     onSuccess: async () => {
       await utils.group.getById.invalidate();
-      notifications.show({
-        title: 'Success',
-        message: 'Banner position updated',
-        color: 'success',
-      });
+      notifications.success('Banner position updated');
       setIsRepositioning(false);
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to update banner position',
-        color: 'error',
-      });
+      notifications.error('Failed to update banner position', error);
     },
   });
 
   const selectUnsplashBanner = trpc.group.selectUnsplashBanner.useMutation({
     onSuccess: async () => {
       await utils.group.getById.invalidate();
-      notifications.show({
-        title: 'Success',
-        message: 'Banner updated successfully',
-        color: 'success',
-      });
+      notifications.success('Banner updated!');
       setShowBannerSelector(false);
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to update banner',
-        color: 'error',
-      });
+      notifications.error('Failed to update banner', error);
     },
   });
 
   const uploadCustomBanner = trpc.group.uploadGroupBanner.useMutation({
     onSuccess: async () => {
       await utils.group.getById.invalidate();
-      notifications.show({
-        title: 'Success',
-        message: 'Banner uploaded successfully',
-        color: 'success',
-      });
+      notifications.success('Banner uploaded!');
       setShowCustomUpload(false);
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to upload banner',
-        color: 'error',
-      });
+      notifications.error('Failed to upload banner', error);
     },
   });
 
   const removeBanner = trpc.group.removeGroupBanner.useMutation({
     onSuccess: async () => {
       await utils.group.getById.invalidate();
-      notifications.show({
-        title: 'Success',
-        message: 'Banner removed successfully',
-        color: 'success',
-      });
+      notifications.success('Banner removed');
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to remove banner',
-        color: 'error',
-      });
+      notifications.error('Failed to remove banner', error);
     },
   });
 
@@ -333,17 +301,9 @@ export default function GroupDetailPage() {
       setEventMembershipMode('ALL_MEMBERS');
       setSelectedUserIds([]);
       refetchEvents();
-      notifications.show({
-        title: 'Success',
-        message: 'Event created successfully!',
-        color: 'success',
-      });
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: error?.message || 'Failed to create event',
-        color: 'error',
-      });
+      notifications.success('Event created!');
+    } catch (error) {
+      notifications.error('Failed to create event', error);
     }
   };
 
@@ -546,10 +506,10 @@ export default function GroupDetailPage() {
                 {nextEvent ? (
                   <Link href={`/events/${nextEvent.id}`}>
                     <Card className="overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
-                      <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/40">
+                      <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/30">
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/40 mb-2">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/30 mb-2">
                               <Sparkles className="h-3 w-3 text-accent" />
                               <span className="text-xs font-bold text-accent uppercase tracking-wide">Coming Up Next</span>
                             </div>
@@ -561,7 +521,7 @@ export default function GroupDetailPage() {
                               <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
                             </CardDescription>
                           </div>
-                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/50 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
+                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
                             <div className="text-4xl font-black leading-none text-accent">
                               {new Date(nextEvent.startDate).getDate()}
                             </div>
@@ -595,7 +555,7 @@ export default function GroupDetailPage() {
                     </Card>
                   </Link>
                 ) : (
-                  <Card className="border-2 border-dashed border-base-300/50">
+                  <Card className="border-2 border-dashed border-base-300">
                     <CardContent className="text-center py-16">
                       <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-base-200 mb-4">
                         <Calendar className="h-10 w-10 text-base-content/30" />
@@ -647,7 +607,7 @@ export default function GroupDetailPage() {
                       <div className="timeline timeline-vertical timeline-compact">
                         {activity.map((item, idx) => (
                           <div key={item.id} className="timeline-start timeline-box mb-4 last:mb-0">
-                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-base-300/50 hover:shadow-md hover:border-accent/30 transition-all duration-200">
+                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-base-300 hover:shadow-md hover:border-accent/30 transition-all duration-200">
                               <Avatar
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
@@ -760,7 +720,7 @@ export default function GroupDetailPage() {
                         <div className="space-y-2">
                           {upcomingBirthdays.map(({ member, daysUntil }) => (
                             <Link key={member.id} href={`/profile/${member.user.id}`}>
-                              <div className="flex items-center gap-3 p-3 rounded-lg border border-base-300/50 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
+                              <div className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
                                 <Avatar
                                   src={member.user.avatarUrl || undefined}
                                   alt={member.user.displayName}
@@ -809,7 +769,7 @@ export default function GroupDetailPage() {
                       <div className="space-y-2">
                         {adminMembers.map((member) => (
                           <Link key={member.id} href={`/profile/${member.user.id}`}>
-                            <div className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300/30 hover:bg-base-200/70 hover:border-info/20 transition-all duration-200 cursor-pointer">
+                            <div className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300 hover:bg-base-200/70 hover:border-info/30 transition-all duration-200 cursor-pointer">
                               <div className="relative">
                                 <Avatar
                                   src={member.user.avatarUrl || undefined}
@@ -990,7 +950,7 @@ export default function GroupDetailPage() {
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
-                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
+                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
                                   <div className="text-3xl font-black leading-none text-accent">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                     {month} '{year}
@@ -1065,7 +1025,7 @@ export default function GroupDetailPage() {
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
-                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
+                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
                                   <div className="text-3xl font-black leading-none text-base-content/60 opacity-60">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60/60 leading-tight">
                                     {month} '{year}

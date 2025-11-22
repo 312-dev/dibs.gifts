@@ -31,7 +31,7 @@ export function EventNameInput({
   return (
     <div className="relative">
       <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start">
-        <div className="flex items-stretch rounded-lg border border-base-300 bg-base-100 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+        <div className="flex items-stretch rounded-lg border border-base-300 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
           <Popover.Target>
             <button
               type="button"

@@ -24,6 +24,7 @@ import {
 } from '@/shared/ui';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
+import { NotificationSettings } from '@/shared/components/NotificationSettings';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
@@ -173,10 +174,7 @@ export default function AccountPage() {
     // Check rate limit
     if (now - lastRegenerateTime < RATE_LIMIT_MS) {
       const remainingSeconds = Math.ceil((RATE_LIMIT_MS - (now - lastRegenerateTime)) / 1000);
-      notifications.show({
-        title: 'Error',
-        message: `Please wait ${remainingSeconds} more second${remainingSeconds > 1 ? 's' : ''} before regenerating again.`,
-      });
+      notifications.warning(`Please wait ${remainingSeconds} more second${remainingSeconds > 1 ? 's' : ''} before regenerating again.`);
       return;
     }
 
@@ -686,6 +684,19 @@ export default function AccountPage() {
                   />
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Notifications */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Notifications</CardTitle>
+              <CardDescription>
+                Manage how you receive notifications about activity in your groups
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <NotificationSettings />
             </CardContent>
           </Card>
 

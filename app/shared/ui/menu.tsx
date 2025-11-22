@@ -58,18 +58,18 @@ function MenuTarget({ children }: { children: React.ReactElement }) {
   );
 }
 
-function MenuDropdown({ children }: { children: React.ReactNode }) {
+function MenuDropdown({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <ul
       tabIndex={-1}
-      className="dropdown-content menu bg-base-100 rounded-box z-1000 w-52 p-2 shadow-lg border border-base-300"
+      className={cn("dropdown-content menu bg-base-100 rounded-box z-1000 w-52 p-2 shadow-lg border border-base-300", className)}
     >
       {children}
     </ul>
   );
 }
 
-interface MenuItemProps extends React.HTMLAttributes<HTMLLIElement> {
+interface MenuItemProps extends Omit<React.HTMLAttributes<HTMLLIElement>, 'onClick'> {
   leftSection?: React.ReactNode;
   rightSection?: React.ReactNode;
   color?: string;

@@ -23,7 +23,7 @@ export function BannerSelector({
   onSelectUnsplash,
   onUploadCustom,
 }: BannerSelectorProps) {
-  const [activeTab, setActiveTab] = useState<string | null>('unsplash');
+  const [activeTab, setActiveTab] = useState<string>('unsplash');
   const [searchQuery, setSearchQuery] = useState('');
   const [photos, setPhotos] = useState<Basic[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -84,7 +84,8 @@ export function BannerSelector({
     }
   }, [onSelectUnsplash, onClose]);
 
-  const handleFileSelect = useCallback((file: File | null) => {
+  const handleFileSelect = useCallback((files: File[]) => {
+    const file = files[0];
     if (file) {
       onUploadCustom(file);
       onClose();
@@ -121,9 +122,9 @@ export function BannerSelector({
                   <Loader size="xs" />
                 ) : (
                   <ActionIcon
-                    unstyled
+                    variant="ghost"
                     onClick={handleSearch}
-                    className="text-base-content/60 hover:text-base-content cursor-pointer transition-colors"
+                    className="text-base-content/60 hover:text-base-content"
                   >
                     <Search className="h-4 w-4" />
                   </ActionIcon>
@@ -165,7 +166,7 @@ export function BannerSelector({
                     </div>
                     {isSelecting && selectedPhoto?.id === photo.id && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <Loader size="sm" color="white" />
+                        <Loader size="sm" className="text-white" />
                       </div>
                     )}
                   </div>
@@ -193,12 +194,9 @@ export function BannerSelector({
             <FileButton
               onChange={handleFileSelect}
               accept="image/png,image/jpeg,image/jpg,image/webp"
+              leftIcon={<Upload className="h-4 w-4" />}
             >
-              {(props) => (
-                <Button {...props} leftIcon={<Upload className="h-4 w-4" />}>
-                  Choose File
-                </Button>
-              )}
+              Choose File
             </FileButton>
           </Stack>
         </Tabs.Panel>

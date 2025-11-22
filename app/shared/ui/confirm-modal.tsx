@@ -55,7 +55,7 @@ export function ConfirmModal({
       <Stack>
         {message && <div className="text-base">{message}</div>}
         {children}
-        <Group justify="flex-end" gap="sm">
+        <Group justify="end" gap="sm">
           <Button variant="outline" onClick={onClose} disabled={isLoading || loading}>
             {cancelLabel}
           </Button>

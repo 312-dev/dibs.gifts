@@ -56,18 +56,18 @@ const getActivityIcon = (type: ActivityItemProps['type']) => {
 const getAvatarBgColor = (type: ActivityItemProps['type']) => {
   switch (type) {
     case 'member_joined':
-      return 'bg-primary/20';
+      return 'bg-primary text-primary-content';
     case 'item_added':
-      return 'bg-success/20';
+      return 'bg-success text-success-content';
     case 'group_invite':
-      return 'bg-accent/20';
+      return 'bg-accent text-accent-content';
     case 'dib':
-      return 'bg-info/20';
+      return 'bg-info text-info-content';
     case 'comment':
-      return 'bg-warning/20';
+      return 'bg-warning text-warning-content';
     case 'action':
     default:
-      return 'bg-base-200';
+      return 'bg-base-200 text-base-content';
   }
 };
 
@@ -116,7 +116,7 @@ export function ActivityItem({
         {actor.avatar ? (
           <div
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold text-white',
+              'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-bold',
               getAvatarBgColor(type)
             )}
           >

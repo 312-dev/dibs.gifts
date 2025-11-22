@@ -85,17 +85,9 @@ export default function GroupsPage() {
     try {
       await new Promise((resolve) => setTimeout(resolve, 600));
       setPendingInvites(pendingInvites.filter((invite) => invite.id !== inviteId));
-      notifications.show({
-        title: 'Success',
-        message: 'You have joined the group!',
-        color: 'success',
-      });
-    } catch (error: any) {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to accept invite',
-        color: 'error',
-      });
+      notifications.success('You have joined the group!');
+    } catch (error) {
+      notifications.error('Failed to accept invite', error);
     } finally {
       setAcceptingInviteId(null);
     }
@@ -113,17 +105,9 @@ export default function GroupsPage() {
         try {
           await new Promise((resolve) => setTimeout(resolve, 600));
           setPendingInvites(pendingInvites.filter((invite) => invite.id !== inviteId));
-          notifications.show({
-            title: 'Invite Declined',
-            message: `You have declined the invite to ${groupName}`,
-            color: 'success',
-          });
-        } catch (error: any) {
-          notifications.show({
-            title: 'Error',
-            message: 'Failed to decline invite',
-            color: 'error',
-          });
+          notifications.success('Invite declined', `You have declined the invite to ${groupName}`);
+        } catch (error) {
+          notifications.error('Failed to decline invite', error);
         } finally {
           setDecliningInviteId(null);
         }
@@ -143,17 +127,9 @@ export default function GroupsPage() {
       setNewGroupName('');
       setNewGroupDescription('');
       refetch();
-      notifications.show({
-        title: 'Success',
-        message: 'Group created successfully!',
-        color: 'success',
-      });
-    } catch {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to create group',
-        color: 'error',
-      });
+      notifications.success('Group created!');
+    } catch (error) {
+      notifications.error('Failed to create group', error);
     }
   };
 
@@ -168,17 +144,9 @@ export default function GroupsPage() {
         try {
           await leaveGroup.mutateAsync({ groupId });
           refetch();
-          notifications.show({
-            title: 'Left Group',
-            message: `You have left ${groupName}`,
-            color: 'success',
-          });
-        } catch (error: any) {
-          notifications.show({
-            title: 'Error',
-            message: error.message || 'Failed to leave group',
-            color: 'error',
-          });
+          notifications.success('Left group', `You have left ${groupName}`);
+        } catch (error) {
+          notifications.error('Failed to leave group', error);
         }
       },
     });
@@ -196,17 +164,9 @@ export default function GroupsPage() {
         try {
           await deleteGroup.mutateAsync({ id: groupId });
           refetch();
-          notifications.show({
-            title: 'Group Deleted',
-            message: `"${groupName}" has been permanently deleted`,
-            color: 'success',
-          });
-        } catch (error: any) {
-          notifications.show({
-            title: 'Error',
-            message: error.message || 'Failed to delete group',
-            color: 'error',
-          });
+          notifications.success('Group deleted', `"${groupName}" has been permanently deleted`);
+        } catch (error) {
+          notifications.error('Failed to delete group', error);
         } finally {
           setDeletingGroupId(null);
         }

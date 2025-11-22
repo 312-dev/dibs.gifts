@@ -19,9 +19,9 @@ export const Select = React.forwardRef<HTMLInputElement, SelectProps>(
         classNames={{
           input: cn(
             'flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-base-300 bg-transparent px-3 py-2',
-            'text-sm shadow-sm ring-offset-background',
+            'text-sm shadow-sm ring-offset-base-100',
             'placeholder:text-base-content/60',
-            'focus:outline-none focus:ring-1 focus:ring-ring',
+            'focus:outline-none focus:ring-1 focus:ring-primary',
             'disabled:cursor-not-allowed disabled:opacity-50',
             className
           ),

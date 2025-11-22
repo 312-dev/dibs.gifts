@@ -187,6 +187,7 @@ export const eventRouter = router({
         icon: z.string().optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
+        showSpendingRatioBar: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -198,6 +199,7 @@ export const eventRouter = router({
       if (input.icon !== undefined) event.icon = input.icon;
       if (input.startDate) event.startDate = input.startDate;
       if (input.endDate !== undefined) event.endDate = input.endDate;
+      if (input.showSpendingRatioBar !== undefined) event.showSpendingRatioBar = input.showSpendingRatioBar;
 
       await ctx.em.persistAndFlush(event);
       return event;

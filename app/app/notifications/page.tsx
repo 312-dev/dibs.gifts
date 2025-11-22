@@ -1,14 +1,28 @@
 'use client';
 
+import { useState } from 'react';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
-import { Card, CardContent, Button, Badge, Skeleton } from '@/shared/ui';
+import { Card, CardContent, Button, Badge, Skeleton, Select } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen } from 'lucide-react';
+import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X } from 'lucide-react';
+import { NotificationType } from '@/shared/types/notification';
+
+const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  [NotificationType.GROUP_INVITE]: 'Group Invites',
+  [NotificationType.NEW_MEMBER_JOINED]: 'New Members',
+  [NotificationType.ITEM_CLAIMED]: 'Dibs Claimed',
+  [NotificationType.OFFLIST_IDEA_ADDED]: 'Gift Suggestions',
+  [NotificationType.ITEM_COMMENT]: 'Comments',
+  [NotificationType.GROUP_DISBANDED]: 'Group Deleted',
+  [NotificationType.GROUP_DIB_FILLED]: 'Group Dibs Filled',
+  [NotificationType.EVENT_STARTING]: 'Event Reminders',
+  [NotificationType.SUPER_ADMIN_ASSIGNED]: 'Admin Role',
+};
 
 export default function NotificationsPage() {
   const { data: session } = useSession({
@@ -18,9 +32,18 @@ export default function NotificationsPage() {
     },
   });
 
-  const { data: notificationsList, isLoading, refetch } = trpc.notification.list.useQuery();
+  const [filterType, setFilterType] = useState<NotificationType | 'all'>('all');
+  const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+
+  const { data: notificationsList, isLoading, refetch } = trpc.notification.list.useQuery({
+    type: filterType === 'all' ? undefined : filterType,
+    unreadOnly: showUnreadOnly || undefined,
+    limit: 50,
+  });
   const markAsRead = trpc.notification.markAsRead.useMutation();
   const markAllAsRead = trpc.notification.markAllAsRead.useMutation();
+  const deleteNotification = trpc.notification.delete.useMutation();
+  const clearAll = trpc.notification.clearAll.useMutation();
 
   if (!session?.user) return null;
 
@@ -28,12 +51,8 @@ export default function NotificationsPage() {
     try {
       await markAsRead.mutateAsync({ id });
       refetch();
-    } catch {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to mark as read',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to mark as read', error);
     }
   };
 
@@ -41,19 +60,40 @@ export default function NotificationsPage() {
     try {
       await markAllAsRead.mutateAsync();
       refetch();
-      notifications.show({
-        title: 'Success',
-        message: 'All notifications marked as read!',
-        color: 'success',
-      });
-    } catch {
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to mark all as read',
-        color: 'error',
-      });
+      notifications.success('All notifications marked as read!');
+    } catch (error) {
+      notifications.error('Failed to mark all as read', error);
     }
   };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteNotification.mutateAsync({ id });
+      refetch();
+    } catch (error) {
+      notifications.error('Failed to delete notification', error);
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (!confirm('Are you sure you want to delete all notifications? This cannot be undone.')) {
+      return;
+    }
+    try {
+      const result = await clearAll.mutateAsync();
+      refetch();
+      notifications.success(`Cleared ${result.count} notifications`);
+    } catch (error) {
+      notifications.error('Failed to clear notifications', error);
+    }
+  };
+
+  const resetFilters = () => {
+    setFilterType('all');
+    setShowUnreadOnly(false);
+  };
+
+  const hasActiveFilters = filterType !== 'all' || showUnreadOnly;
 
   const formatDate = (date: Date | string) => {
     const d = new Date(date);
@@ -113,13 +153,59 @@ export default function NotificationsPage() {
           title="Notifications"
           description="Stay updated on your wishlists and groups"
           action={
-            notificationsList && notificationsList.some((n) => !n.isRead) ? (
-              <Button onClick={handleMarkAllAsRead} variant="outline">
-                Mark All as Read
-              </Button>
-            ) : undefined
+            <div className="flex gap-2">
+              {notificationsList && notificationsList.some((n) => !n.isRead) && (
+                <Button onClick={handleMarkAllAsRead} variant="outline" size="sm">
+                  Mark All as Read
+                </Button>
+              )}
+              {notificationsList && notificationsList.length > 0 && (
+                <Button onClick={handleClearAll} variant="outline" size="sm" className="text-error hover:bg-error/10">
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Clear All
+                </Button>
+              )}
+            </div>
           }
         />
+
+        {/* Filters */}
+        <div className="mb-6 flex flex-wrap gap-3 items-center">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-base-content/60" />
+            <span className="text-sm font-medium text-base-content/60">Filter:</span>
+          </div>
+
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value as NotificationType | 'all')}
+            className="select select-sm select-bordered"
+          >
+            <option value="all">All Types</option>
+            {Object.entries(NOTIFICATION_TYPE_LABELS).map(([type, label]) => (
+              <option key={type} value={type}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showUnreadOnly}
+              onChange={(e) => setShowUnreadOnly(e.target.checked)}
+              className="checkbox checkbox-sm checkbox-primary"
+            />
+            <span className="text-sm">Unread only</span>
+          </label>
+
+          {hasActiveFilters && (
+            <Button onClick={resetFilters} variant="ghost" size="sm" className="text-base-content/60">
+              <X className="h-4 w-4 mr-1" />
+              Clear filters
+            </Button>
+          )}
+        </div>
 
         {isLoading ? (
           <div className="space-y-3">
@@ -150,7 +236,7 @@ export default function NotificationsPage() {
                   key={notification.id}
                   className={`overflow-hidden border-l-4 transition-colors ${
                     notification.isRead
-                      ? 'border-l-border bg-base-200'
+                      ? 'border-l-base-300 bg-base-200'
                       : 'border-l-primary bg-primary/5 border-primary/20'
                   }`}
                 >
@@ -178,16 +264,26 @@ export default function NotificationsPage() {
                         <h3 className="mb-1 font-semibold text-sm">{(notification as any).title}</h3>
                         <p className="text-base-content/60 text-sm">{notification.message}</p>
                       </div>
-                      {!notification.isRead && (
+                      <div className="flex flex-shrink-0 gap-1">
+                        {!notification.isRead && (
+                          <Button
+                            onClick={() => handleMarkAsRead(notification.id)}
+                            variant="ghost"
+                            size="sm"
+                          >
+                            Mark as read
+                          </Button>
+                        )}
                         <Button
-                          onClick={() => handleMarkAsRead(notification.id)}
+                          onClick={() => handleDelete(notification.id)}
                           variant="ghost"
                           size="sm"
-                          className="flex-shrink-0"
+                          className="text-error hover:bg-error/10"
+                          aria-label="Delete notification"
                         >
-                          Mark as read
+                          <Trash2 className="h-4 w-4" />
                         </Button>
-                      )}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

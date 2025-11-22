@@ -85,11 +85,10 @@ export function BannerRepositionOverlay({
           </Text>
           <Slider
             value={zoom}
-            onChange={setZoom}
+            onChange={(e) => setZoom(parseFloat(e.target.value))}
             min={1}
             max={3}
             step={0.1}
-            label={(value) => `${value.toFixed(1)}x`}
             className="w-full"
           />
         </div>
@@ -100,16 +99,10 @@ export function BannerRepositionOverlay({
           </Text>
           <Slider
             value={height}
-            onChange={setHeight}
+            onChange={(e) => setHeight(parseInt(e.target.value, 10))}
             min={100}
             max={130}
             step={1}
-            label={(value) => `${value}%`}
-            marks={[
-              { value: 100, label: '100%' },
-              { value: 115, label: '115%' },
-              { value: 130, label: '130%' },
-            ]}
             className="w-full"
           />
           <Text size="xs" className="text-base-content/60">

@@ -1,6 +1,6 @@
 /**
  * Toast notification wrapper for react-hot-toast
- * Keeps support for the legacy notification API used across the app
+ * Provides consistent notification styling across the application
  */
 
 'use client';
@@ -14,18 +14,44 @@ export interface NotificationOptions {
   autoClose?: number | false;
 }
 
+/**
+ * Renders notification content with optional title and message
+ */
+function renderContent(title?: string, message?: string) {
+  if (title) {
+    return (
+      <div>
+        <div style={{ fontWeight: 600, marginBottom: message ? '4px' : 0 }}>{title}</div>
+        {message && <div style={{ fontSize: '0.875rem', opacity: 0.9 }}>{message}</div>}
+      </div>
+    );
+  }
+  return message || '';
+}
+
+/**
+ * Extracts error message from various error types
+ */
+function getErrorMessage(error: unknown, fallback = 'An error occurred'): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === 'string') {
+    return error;
+  }
+  if (error && typeof error === 'object' && 'message' in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return fallback;
+}
+
+/**
+ * Core notification function - supports all options
+ */
 export function showNotification(options: NotificationOptions) {
   const { title, message, color = 'info', autoClose = 4000 } = options;
 
-  const content = title ? (
-    <div>
-      <div style={{ fontWeight: 600, marginBottom: '4px' }}>{title}</div>
-      {message && <div style={{ fontSize: '0.875rem' }}>{message}</div>}
-    </div>
-  ) : (
-    message || ''
-  );
-
+  const content = renderContent(title, message);
   const toastOptions = {
     duration: autoClose === false ? Infinity : autoClose,
   };
@@ -39,10 +65,122 @@ export function showNotification(options: NotificationOptions) {
       return toast(content, { ...toastOptions, icon: '⚠️' });
     case 'info':
     default:
-      return toast(content, toastOptions);
+      return toast(content, { ...toastOptions, icon: 'ℹ️' });
   }
 }
 
+/**
+ * Unified notifications API
+ *
+ * Usage examples:
+ * - notifications.success('Item saved')
+ * - notifications.success('Saved', 'Your changes have been saved')
+ * - notifications.error(error)
+ * - notifications.error('Failed to save', error)
+ * - notifications.promise(asyncFn(), { loading: 'Saving...', success: 'Saved!', error: 'Failed' })
+ */
 export const notifications = {
+  /**
+   * Show a notification with full options
+   */
   show: showNotification,
+
+  /**
+   * Show a success notification
+   * @param titleOrMessage - Title (if message provided) or standalone message
+   * @param message - Optional message (makes first param the title)
+   */
+  success: (titleOrMessage: string, message?: string) => {
+    if (message) {
+      return showNotification({ title: titleOrMessage, message, color: 'success' });
+    }
+    return showNotification({ message: titleOrMessage, color: 'success' });
+  },
+
+  /**
+   * Show an error notification
+   * @param titleOrError - Title string, Error object, or unknown error
+   * @param errorOrMessage - Error object or message string
+   */
+  error: (titleOrError: string | unknown, errorOrMessage?: unknown) => {
+    // Case 1: notifications.error(error) - just an error object
+    if (typeof titleOrError !== 'string') {
+      return showNotification({
+        title: 'Error',
+        message: getErrorMessage(titleOrError),
+        color: 'error',
+      });
+    }
+
+    // Case 2: notifications.error('Title', error) - title with error object
+    if (errorOrMessage !== undefined && typeof errorOrMessage !== 'string') {
+      return showNotification({
+        title: titleOrError,
+        message: getErrorMessage(errorOrMessage),
+        color: 'error',
+      });
+    }
+
+    // Case 3: notifications.error('Title', 'message') - title with message string
+    if (typeof errorOrMessage === 'string') {
+      return showNotification({
+        title: titleOrError,
+        message: errorOrMessage,
+        color: 'error',
+      });
+    }
+
+    // Case 4: notifications.error('message') - just a message string
+    return showNotification({ message: titleOrError, color: 'error' });
+  },
+
+  /**
+   * Show a warning notification
+   * @param titleOrMessage - Title (if message provided) or standalone message
+   * @param message - Optional message (makes first param the title)
+   */
+  warning: (titleOrMessage: string, message?: string) => {
+    if (message) {
+      return showNotification({ title: titleOrMessage, message, color: 'warning' });
+    }
+    return showNotification({ message: titleOrMessage, color: 'warning' });
+  },
+
+  /**
+   * Show an info notification
+   * @param titleOrMessage - Title (if message provided) or standalone message
+   * @param message - Optional message (makes first param the title)
+   */
+  info: (titleOrMessage: string, message?: string) => {
+    if (message) {
+      return showNotification({ title: titleOrMessage, message, color: 'info' });
+    }
+    return showNotification({ message: titleOrMessage, color: 'info' });
+  },
+
+  /**
+   * Show a promise-based notification with loading, success, and error states
+   * Useful for async operations
+   */
+  promise: <T,>(
+    promise: Promise<T>,
+    messages: {
+      loading: string;
+      success: string | ((data: T) => string);
+      error: string | ((err: unknown) => string);
+    }
+  ) => {
+    return toast.promise(promise, {
+      loading: messages.loading,
+      success: (data) =>
+        typeof messages.success === 'function' ? messages.success(data) : messages.success,
+      error: (err) =>
+        typeof messages.error === 'function' ? messages.error(err) : messages.error,
+    });
+  },
+
+  /**
+   * Dismiss a specific toast or all toasts
+   */
+  dismiss: (toastId?: string) => toast.dismiss(toastId),
 };

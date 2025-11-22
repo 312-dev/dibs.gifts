@@ -72,18 +72,10 @@ export default function GroupSettingsPage() {
   const removeMember = trpc.group.removeMember.useMutation({
     onSuccess: async () => {
       await refetchMembers();
-      notifications.show({
-        title: 'Success',
-        message: 'Member removed successfully',
-        color: 'success',
-      });
+      notifications.success('Member removed');
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to remove member',
-        color: 'error',
-      });
+      notifications.error('Failed to remove member', error);
     },
   });
 
@@ -150,11 +142,7 @@ export default function GroupSettingsPage() {
       // Invalidate and refetch to ensure consistency
       await utils.group.getById.invalidate({ id: groupId });
       await refetch();
-      notifications.show({
-        title: 'Success',
-        message: 'Group avatar updated successfully!',
-        color: 'success',
-      });
+      notifications.success('Group avatar updated!');
     },
     [uploadGroupAvatar, utils, groupId, refetch]
   );
@@ -172,11 +160,7 @@ export default function GroupSettingsPage() {
       // Invalidate and refetch to ensure consistency
       await utils.group.getById.invalidate({ id: groupId });
       await refetch();
-      notifications.show({
-        title: 'Success',
-        message: 'Group banner updated successfully!',
-        color: 'success',
-      });
+      notifications.success('Group banner updated!');
     },
     [uploadGroupBanner, utils, groupId, refetch]
   );
@@ -194,11 +178,7 @@ export default function GroupSettingsPage() {
       // Invalidate and refetch to ensure consistency
       await utils.group.getMyMembership.invalidate({ groupId });
       await refetchMembership();
-      notifications.show({
-        title: 'Success',
-        message: 'Your group avatar updated successfully!',
-        color: 'success',
-      });
+      notifications.success('Your group avatar updated!');
     },
     [uploadPerGroupAvatar, utils, groupId, refetchMembership]
   );
@@ -219,14 +199,10 @@ export default function GroupSettingsPage() {
           enableSnowEffect,
         },
       });
-      notifications.show({
-        title: 'Success',
-        message: 'Settings saved successfully!',
-        color: 'success',
-      });
+      notifications.success('Settings saved!');
       refetch();
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to save settings', color: 'error' });
+    } catch (error) {
+      notifications.error('Failed to save settings', error);
     }
   };
 
@@ -238,14 +214,10 @@ export default function GroupSettingsPage() {
         displayName: perGroupDisplayName || null,
         avatarUrl: perGroupAvatarUrl || null,
       });
-      notifications.show({
-        title: 'Success',
-        message: 'Your group identity updated successfully!',
-        color: 'success',
-      });
+      notifications.success('Your group identity updated!');
       refetchMembership();
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to update identity', color: 'error' });
+    } catch (error) {
+      notifications.error('Failed to update identity', error);
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -261,15 +233,11 @@ export default function GroupSettingsPage() {
       });
       setPerGroupDisplayName('');
       setPerGroupAvatarUrl('');
-      notifications.show({
-        title: 'Success',
-        message: 'Identity cleared successfully!',
-        color: 'success',
-      });
+      notifications.success('Identity cleared!');
       refetchMembership();
       setShowClearIdentityDialog(false);
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to clear identity', color: 'error' });
+    } catch (error) {
+      notifications.error('Failed to clear identity', error);
     } finally {
       setIsUpdatingIdentity(false);
     }
@@ -277,59 +245,33 @@ export default function GroupSettingsPage() {
 
   const handleDeleteGroup = async () => {
     if (deleteConfirmText !== group?.name) {
-      notifications.show({
-        title: 'Warning',
-        message: 'Group name did not match. Deletion cancelled.',
-        color: 'warning',
-      });
+      notifications.warning('Group name did not match. Deletion cancelled.');
       return;
     }
     try {
       await deleteGroup.mutateAsync({ id: groupId });
-      notifications.show({
-        title: 'Success',
-        message: 'Group deleted successfully',
-        color: 'success',
-      });
+      notifications.success('Group deleted');
       window.location.href = '/groups';
     } catch (error) {
       if (error instanceof Error && error.message?.includes('FORBIDDEN')) {
-        notifications.show({
-          title: 'Error',
-          message: 'Only the Super Admin can delete this group',
-          color: 'error',
-        });
+        notifications.error('Only the Super Admin can delete this group');
       } else {
-        notifications.show({ title: 'Error', message: 'Failed to delete group', color: 'error' });
+        notifications.error('Failed to delete group', error);
       }
     }
   };
 
   const handleLeaveGroup = async () => {
     if (leaveConfirmText !== group?.name) {
-      notifications.show({
-        title: 'Warning',
-        message: 'Group name did not match. Action cancelled.',
-        color: 'warning',
-      });
+      notifications.warning('Group name did not match. Action cancelled.');
       return;
     }
     try {
       await leaveGroup.mutateAsync({ groupId });
-      notifications.show({
-        title: 'Success',
-        message: 'You have left the group',
-        color: 'success',
-      });
+      notifications.success('You have left the group');
       window.location.href = '/groups';
     } catch (error) {
-      if (error instanceof Error) {
-        notifications.show({
-          title: 'Error',
-          message: error.message || 'Failed to leave group',
-          color: 'error',
-        });
-      }
+      notifications.error('Failed to leave group', error);
     }
   };
 
@@ -340,20 +282,10 @@ export default function GroupSettingsPage() {
         membershipId,
         role: newRole as 'ADMIN' | 'MEMBER',
       });
-      notifications.show({
-        title: 'Success',
-        message: 'Member role updated successfully',
-        color: 'success',
-      });
+      notifications.success('Member role updated');
       refetchMembers();
     } catch (error) {
-      if (error instanceof Error) {
-        notifications.show({
-          title: 'Error',
-          message: error.message || 'Failed to update member role',
-          color: 'error',
-        });
-      }
+      notifications.error('Failed to update member role', error);
     }
   };
 

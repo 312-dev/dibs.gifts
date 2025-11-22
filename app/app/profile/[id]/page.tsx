@@ -121,17 +121,11 @@ export default function ProfilePage() {
   const repositionBanner = trpc.user.repositionBanner.useMutation({
     onSuccess: async () => {
       await utils.user.getById.invalidate();
-      notifications.show({
-        title: 'Success',
-        message: 'Banner position updated',
-      });
+      notifications.success('Banner position updated');
       setIsRepositioning(false);
     },
     onError: (error) => {
-      notifications.show({
-        title: 'Error',
-        message: error.message || 'Failed to update banner position',
-      });
+      notifications.error('Failed to update banner position', error);
     },
   });
 
@@ -380,9 +374,7 @@ export default function ProfilePage() {
                   size="lg"
                   centered
                   title={<span className="sr-only">{profile.displayName}</span>}
-                  classNames={{
-                    content: 'backdrop-blur-md bg-base-100/95 border-none',
-                  }}
+                  className="backdrop-blur-md bg-base-100/95 border-none"
                 >
                   <div className="flex flex-col items-center gap-4 py-6">
                     <h2

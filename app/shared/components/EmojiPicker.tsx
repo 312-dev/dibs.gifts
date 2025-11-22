@@ -44,7 +44,7 @@ export function EmojiPicker({
             <button
               type="button"
               onClick={() => setOpened((o) => !o)}
-              className="flex items-center justify-center rounded-l-md rounded-r-none border border-r-0 border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 min-w-[60px] h-full self-stretch"
+              className="flex items-center justify-center rounded-l-lg rounded-r-none border border-r-0 border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 min-w-[60px] h-full self-stretch"
             >
               {value ? (
                 <span className="text-2xl leading-none">{value}</span>
@@ -74,7 +74,7 @@ export function EmojiPicker({
                     setOpened(false);
                   }}
                   title="Clear emoji"
-                  className="inline-flex items-center justify-center rounded-md p-2 hover:bg-base-200 transition-colors"
+                  className="inline-flex items-center justify-center rounded-lg p-2 hover:bg-base-200 transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -84,16 +84,12 @@ export function EmojiPicker({
         </Popover>
 
         {/* Text input */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 h-full">
           <Input
             value={textValue}
             onChange={(e) => onTextChange(e.target.value)}
             placeholder={textPlaceholder}
-            classNames={{
-              root: "h-full",
-              wrapper: "!m-0 !mb-0 h-full flex items-stretch",
-              input: "!rounded-l-none rounded-r-md !border-l-0 h-full !min-h-0",
-            }}
+            className="h-full rounded-l-none rounded-r-lg border-l-0"
           />
         </div>
       </div>
@@ -107,7 +103,7 @@ export function EmojiPicker({
         <button
           type="button"
           onClick={() => setOpened((o) => !o)}
-          className="flex h-10 w-full items-center justify-start rounded-md border border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className="flex h-10 w-full items-center justify-start rounded-lg border border-base-300 bg-base-100 px-3 hover:bg-accent/50 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
         >
           {value ? (
             <span className="flex items-center gap-2">

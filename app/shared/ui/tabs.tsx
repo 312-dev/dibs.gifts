@@ -22,13 +22,26 @@ export interface TabsProps {
   className?: string;
 }
 
-export const Tabs: React.FC<TabsProps> = ({ value, onValueChange, children, className }) => {
-  return (
-    <TabsContext.Provider value={{ value, onValueChange }}>
-      <div className={cn('w-full', className)}>{children}</div>
-    </TabsContext.Provider>
-  );
-};
+interface TabsComponent extends React.FC<TabsProps> {
+  List: typeof TabsList;
+  Tab: typeof TabsTab;
+  Panel: typeof TabsPanel;
+}
+
+export const Tabs: TabsComponent = Object.assign(
+  ({ value, onValueChange, children, className }: TabsProps) => {
+    return (
+      <TabsContext.Provider value={{ value, onValueChange }}>
+        <div className={cn('w-full', className)}>{children}</div>
+      </TabsContext.Provider>
+    );
+  },
+  {
+    List: {} as typeof TabsList,
+    Tab: {} as typeof TabsTab,
+    Panel: {} as typeof TabsPanel,
+  }
+);
 
 export const TabsList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
@@ -87,7 +100,7 @@ export const TabsPanel = React.forwardRef<HTMLDivElement, TabsPanelProps>(
 );
 TabsPanel.displayName = 'TabsPanel';
 
-// Compound component pattern for backwards compatibility
+// Assign compound components after definition
 Tabs.List = TabsList;
 Tabs.Tab = TabsTab;
 Tabs.Panel = TabsPanel;

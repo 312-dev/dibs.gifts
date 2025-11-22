@@ -19,7 +19,7 @@ const GiftBow = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 300 300"
-    className="absolute w-9 h-9 -top-3.5 left-1/2 -translate-x-1/2 z-10 text-white"
+    className="absolute w-9 h-9 -top-3.5 left-1/2 -translate-x-1/2 z-10 text-primary-content"
     fill="none"
     stroke="currentColor"
     strokeWidth="24"
@@ -42,7 +42,7 @@ export const LogoWithCursor = () => {
   const [showConfetti, setShowConfetti] = useState(false);
   const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
-  const timeoutRef = useRef<NodeJS.Timeout>();
+  const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const handleMouseEnter = () => {
     setIsHovering(true);
@@ -118,8 +118,8 @@ export const LogoWithCursor = () => {
 
         {/* Gifts text */}
         <span className="text-2xl font-black">
-          <span className="text-white">.</span>
-          <span className="text-white">gifts</span>
+          <span className="text-primary-content">.</span>
+          <span className="text-primary-content">gifts</span>
         </span>
       </div>
     </Link>

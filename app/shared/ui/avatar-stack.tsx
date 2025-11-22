@@ -59,9 +59,7 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
                 className={cn('ring-base-100 relative rounded-full ring-2', sizeClasses[size])}
                 style={{ zIndex: visibleMembers.length - index }}
               >
-                <Avatar src={avatarUrl} alt={displayName} className="cursor-default">
-                  {initials}
-                </Avatar>
+                <Avatar src={avatarUrl} alt={displayName} className="cursor-default" fallback={initials} />
               </div>
             </Tooltip>
           );

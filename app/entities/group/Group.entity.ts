@@ -60,6 +60,7 @@ export class Group {
     };
     maxMembers?: number; // Default 50
     inviteCodesEnabled?: boolean; // Default true
+    enableSpendingRatioBar?: boolean; // Default false - shows spending visualization on event pages
   } = {};
 
   @ManyToOne(() => User)

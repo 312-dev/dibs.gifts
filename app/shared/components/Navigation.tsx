@@ -1,22 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { Button, ActionIcon, Popover, Menu, Tooltip, Avatar } from '@/shared/ui';
+import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
-import { Bell, LogOut, User, Menu as MenuIcon } from 'lucide-react';
+import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon, ProfileIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
 import { trpc } from '@/lib/trpc/client';
 import { LogoWithCursor } from './LogoWithCursor';
 import { getAvatarUrl } from '@/lib/utils/avatar';
+import { NotificationType } from '@/shared/types/notification';
+import { formatDistanceToNow } from 'date-fns';
 
 interface NavigationProps {
   user: {
-    id: string;
+    id?: string;
     name?: string | null;
     email?: string | null;
     image?: string | null;
@@ -28,60 +30,129 @@ interface NavigationProps {
   };
 }
 
-const mockNotifications: ActivityItemData[] = [
-  {
-    id: 'notif1',
-    type: 'group_invite',
-    actor: { name: 'John Adams', avatar: 'JA' },
-    action: 'invited you to join',
-    subject: 'Holiday Planning Group',
-    timestamp: 'Today',
-  },
-  {
-    id: 'notif2',
-    type: 'member_joined',
-    actor: { name: 'Sarah Adams', avatar: 'SA' },
-    action: 'joined',
-    subject: 'Christmas Planning',
-    context: 'with 3 items in their wishlist',
-    timestamp: '2 hours ago',
-  },
-  {
-    id: 'notif3',
-    type: 'item_added',
-    actor: { name: 'Mom Adams', avatar: 'MA' },
-    action: 'added',
-    subject: 'Perfume Gift Set',
-    context: 'to her birthday wishlist',
-    timestamp: '5 hours ago',
-  },
-  {
-    id: 'notif4',
-    type: 'dib',
-    actor: { name: 'Gray Adams', avatar: 'GA' },
-    action: 'dibs on',
-    subject: 'Blue Wireless Headphones',
-    context: 'from Christmas 2024',
-    timestamp: '1 day ago',
-  },
-  {
-    id: 'notif5',
-    type: 'comment',
-    actor: { name: 'Uncle Bob', avatar: 'UB' },
-    action: 'commented on',
-    subject: 'Christmas 2024',
-    context: '"This looks amazing!"',
-    timestamp: '1 day ago',
-  },
-];
+// Map notification types to ActivityItemData types
+const notificationTypeToActivityType = (type: NotificationType): ActivityItemData['type'] => {
+  switch (type) {
+    case NotificationType.GROUP_INVITE:
+      return 'group_invite';
+    case NotificationType.NEW_MEMBER_JOINED:
+      return 'member_joined';
+    case NotificationType.OFFLIST_IDEA_ADDED:
+      return 'item_added';
+    case NotificationType.ITEM_CLAIMED:
+      return 'dib';
+    case NotificationType.ITEM_COMMENT:
+      return 'comment';
+    default:
+      return 'action';
+  }
+};
+
+// Parse notification message to extract actor, action, subject, context
+const parseNotificationMessage = (
+  notification: { type: NotificationType; title: string; message: string; metadata?: Record<string, unknown> }
+): { actor: { name: string; avatar?: string }; action: string; subject?: string; context?: string } => {
+  const metadata = notification.metadata || {};
+  const actorName = (metadata.actorName as string) || 'Someone';
+
+  switch (notification.type) {
+    case NotificationType.GROUP_INVITE:
+      return {
+        actor: { name: actorName },
+        action: 'invited you to join',
+        subject: (metadata.groupName as string) || notification.title,
+      };
+    case NotificationType.NEW_MEMBER_JOINED:
+      return {
+        actor: { name: actorName },
+        action: 'joined',
+        subject: (metadata.groupName as string) || 'your group',
+      };
+    case NotificationType.OFFLIST_IDEA_ADDED:
+      return {
+        actor: { name: actorName },
+        action: 'suggested',
+        subject: (metadata.itemName as string) || 'an item',
+        context: 'for your wishlist',
+      };
+    case NotificationType.ITEM_CLAIMED:
+      return {
+        actor: { name: actorName },
+        action: 'called dibs on',
+        subject: (metadata.itemName as string) || 'an item',
+        context: metadata.ownerName ? `from ${metadata.ownerName}'s wishlist` : undefined,
+      };
+    case NotificationType.ITEM_COMMENT:
+      return {
+        actor: { name: actorName },
+        action: 'commented on',
+        subject: (metadata.itemName as string) || 'an item',
+      };
+    case NotificationType.GROUP_DISBANDED:
+      return {
+        actor: { name: 'System' },
+        action: 'The group',
+        subject: (metadata.groupName as string) || 'a group',
+        context: 'was deleted',
+      };
+    case NotificationType.SUPER_ADMIN_ASSIGNED:
+      return {
+        actor: { name: 'System' },
+        action: 'You are now an admin of',
+        subject: (metadata.groupName as string) || 'a group',
+      };
+    case NotificationType.EVENT_STARTING:
+      return {
+        actor: { name: 'Reminder' },
+        action: 'Event starting soon:',
+        subject: (metadata.eventName as string) || 'an event',
+      };
+    default:
+      return {
+        actor: { name: 'System' },
+        action: notification.title,
+        subject: notification.message,
+      };
+  }
+};
 
 export const Navigation = React.memo(function Navigation({ user }: NavigationProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
+  // Fetch real notification data
+  const { data: notificationsData } = trpc.notification.list.useQuery(
+    { limit: 10, unreadOnly: false },
+    { refetchInterval: 30000 } // Refetch every 30 seconds
+  );
+  const { data: unreadCountData } = trpc.notification.getUnreadCount.useQuery(
+    undefined,
+    { refetchInterval: 30000 }
+  );
+
+  // Transform notifications to ActivityItemData format
+  const notifications: ActivityItemData[] = useMemo(() => {
+    if (!notificationsData) return [];
+
+    return notificationsData.map((notification) => {
+      const parsed = parseNotificationMessage(notification);
+      return {
+        id: notification.id,
+        type: notificationTypeToActivityType(notification.type),
+        actor: parsed.actor,
+        action: parsed.action,
+        subject: parsed.subject,
+        context: parsed.context,
+        timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
+      };
+    });
+  }, [notificationsData]);
+
+  const unreadCount = unreadCountData?.count ?? 0;
+
   // Get consistent avatar URL using the same utility as account page
-  const avatarUrl = getAvatarUrl(user);
+  const avatarUrl = user.id ? getAvatarUrl({ ...user, id: user.id }) : user.image || '';
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
@@ -98,7 +169,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             {/* Mobile Menu - absolute on mobile */}
             <div className="absolute left-4 md:relative md:hidden">
               <details className="group">
-                <summary className="flex cursor-pointer items-center justify-center rounded-full p-2 text-white transition-colors hover:bg-white/10">
+                <summary className="flex cursor-pointer items-center justify-center rounded-full p-2 text-primary-content transition-colors hover:bg-primary-content/10">
                   <MenuIcon className="h-5 w-5" />
                 </summary>
                 <div className="absolute left-0 top-full mt-2 w-48 rounded-lg border border-base-200 bg-base-100 shadow-lg">
@@ -144,15 +215,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     className={cn(
                       'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
                       isActive
-                        ? 'text-white'
-                        : 'text-white/70 hover:text-white'
+                        ? 'text-primary-content'
+                        : 'text-primary-content/70 hover:text-primary-content'
                     )}
                   >
                     <IconComponent className="h-4 w-4" />
                     {item.label}
                     <span
                       className={cn(
-                        'absolute -bottom-2 left-0 h-0.5 bg-white transition-[width] duration-300',
+                        'absolute -bottom-2 left-0 h-0.5 bg-primary-content transition-[width] duration-300',
                         isActive
                           ? 'w-full'
                           : 'w-0 group-hover:w-full'
@@ -181,24 +252,28 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <ActionIcon
                     variant="ghost"
                     size="lg"
-                    className={cn('relative transition-colors text-white/70 hover:text-white hover:bg-white/10 rounded-full', notificationsOpen && 'text-white')}
+                    className={cn('relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 rounded-full', notificationsOpen && 'text-primary-content')}
                     aria-label="Notifications"
                     aria-haspopup="true"
                     aria-expanded={notificationsOpen}
                   >
                     <Bell className="h-5 w-5" />
-                    {/* Notification badge */}
-                    <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                    {/* Notification badge - only show when there are unread notifications */}
+                    {unreadCount > 0 && (
+                      <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                    )}
                   </ActionIcon>
                 </Tooltip>
               </Popover.Target>
               <Popover.Dropdown className="p-0 w-80 bg-base-100 border rounded-lg">
                 <div className="border-b p-4">
                   <h3 className="text-lg font-semibold">Notifications</h3>
-                  <p className="text-xs text-base-content/60 mt-1">{mockNotifications.length} new</p>
+                  <p className="text-xs text-base-content/60 mt-1">
+                    {unreadCount > 0 ? `${unreadCount} new` : 'No new notifications'}
+                  </p>
                 </div>
                 <div className="max-h-96 overflow-y-auto">
-                  <NotificationActivityFeed activities={mockNotifications} />
+                  <NotificationActivityFeed activities={notifications} />
                 </div>
                 <div className="bg-base-200/50 border-t p-3">
                   <Link
@@ -217,7 +292,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 variant="ghost"
                 size="lg"
-                className="hidden sm:flex text-white/70 hover:text-white hover:bg-white/10 transition-colors rounded-full"
+                className="hidden sm:flex text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 transition-colors rounded-full"
                 aria-label="Sign Out"
               >
                 <LogOut className="h-5 w-5" />

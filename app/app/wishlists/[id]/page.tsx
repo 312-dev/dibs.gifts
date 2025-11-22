@@ -28,7 +28,7 @@ import {
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import {
@@ -43,9 +43,16 @@ import {
   Heart,
   PartyPopper,
   MessageCircleQuestion,
+  MessageCircle,
   ArrowUpDown,
   Eye,
   EyeOff,
+  Smile,
+  Send,
+  Check,
+  Reply,
+  UserCheck,
+  Gift,
 } from 'lucide-react';
 import {
   DndContext,
@@ -77,18 +84,7 @@ type WishlistItem = {
   dibs?: unknown;
 };
 
-// Type for comment data returned from API
-type CommentData = {
-  id: string;
-  content: string;
-  createdAt: Date | string;
-  user: {
-    displayName: string | null;
-    email: string;
-  };
-};
-
-// Type for reaction data returned from API
+// Type for reaction data returned from API (used in View Reactions dialog)
 type ReactionData = {
   id: string;
   emoji: string;
@@ -129,7 +125,10 @@ export default function WishlistDetailPage() {
   const callDibs = trpc.dib.callDibs.useMutation();
   const undoDibs = trpc.dib.undoDibs.useMutation();
   const createComment = trpc.comment.create.useMutation();
-  const addReaction = trpc.reaction.add.useMutation();
+  const updateComment = trpc.comment.update.useMutation();
+  const deleteComment = trpc.comment.delete.useMutation();
+  const markCommentsAsRead = trpc.comment.markAsRead.useMutation();
+  const toggleReaction = trpc.reaction.toggle.useMutation();
   const removeReaction = trpc.reaction.remove.useMutation();
 
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
@@ -172,14 +171,38 @@ export default function WishlistDetailPage() {
   const [selectedItemForViewComments, setSelectedItemForViewComments] = useState<string | null>(
     null
   );
+  // Inline comment input in View Comments dialog
+  const [inlineCommentText, setInlineCommentText] = useState('');
+  // Share with owner toggle
+  const [shareWithOwner, setShareWithOwner] = useState(false);
+  // Reply state
+  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
+  const [replyingToUserName, setReplyingToUserName] = useState<string | null>(null);
+  // Edit comment state
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editCommentText, setEditCommentText] = useState('');
 
-  const [showReactionPicker, setShowReactionPicker] = useState<string | null>(null);
   const [selectedItemForViewReactions, setSelectedItemForViewReactions] = useState<string | null>(
     null
   );
 
+  // Inline expandable comments state
+  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  const [inlineCommentInputs, setInlineCommentInputs] = useState<Record<string, string>>({});
+  const [inlineShareWithOwner, setInlineShareWithOwner] = useState<Record<string, boolean>>({});
+  const [commentsDisplayLimit, setCommentsDisplayLimit] = useState<Record<string, number>>({});
+  const [shakeCommentInput, setShakeCommentInput] = useState<string | null>(null);
+  // Inline reply state - keyed by itemId
+  const [inlineReplyingTo, setInlineReplyingTo] = useState<Record<string, { commentId: string; userName: string; isVisible: boolean } | null>>({});
+  const COMMENTS_PER_PAGE = 3;
+
   const [sortBy, setSortBy] = useState<'priority' | 'price-low' | 'price-high'>('priority');
   const [hideClaimedItems, setHideClaimedItems] = useState(false);
+
+  // Quantity selector state for multi-quantity dibs
+  const [showQuantitySelector, setShowQuantitySelector] = useState(false);
+  const [quantitySelectorItem, setQuantitySelectorItem] = useState<WishlistItem | null>(null);
+  const [selectedDibQuantity, setSelectedDibQuantity] = useState(1);
 
   // Drag-and-drop state
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -207,7 +230,7 @@ export default function WishlistDetailPage() {
 
   // Query comments for the selected item (only if viewing and in group context)
   // IMPORTANT: These queries must be called before any early returns to satisfy React's Rules of Hooks
-  const { data: comments } = trpc.comment.listByItem.useQuery(
+  const { data: commentsData, refetch: refetchComments } = trpc.comment.listByItem.useQuery(
     {
       itemId: selectedItemForViewComments || '',
       groupId: groupId || '',
@@ -216,6 +239,9 @@ export default function WishlistDetailPage() {
       enabled: !!selectedItemForViewComments && !!groupId,
     }
   );
+  // Extract comments and isWishlistOwner from the response
+  const comments = commentsData?.comments;
+  const isViewingOwnWishlistComments = commentsData?.isWishlistOwner ?? false;
 
   // Query reactions for the selected item (only if viewing and in group context)
   const { data: reactions } = trpc.reaction.listByItem.useQuery(
@@ -225,6 +251,78 @@ export default function WishlistDetailPage() {
     },
     {
       enabled: !!selectedItemForViewReactions && !!groupId,
+    }
+  );
+
+  // Get item IDs for fetching comment previews and reaction summaries
+  const itemIds = useMemo(() => items?.map((item) => item.id) || [], [items]);
+
+  // Query comments for inline expanded view - we'll use the existing listByItem query
+  // but track which items are expanded
+  const expandedItemIds = Object.entries(expandedComments)
+    .filter(([, isExpanded]) => isExpanded)
+    .map(([id]) => id);
+
+  // Store comments per item - using a record to track multiple expanded items
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [inlineCommentsCache, setInlineCommentsCache] = useState<Record<string, any[]>>({});
+
+  // Query comments for the first expanded item (we'll cycle through on expansion)
+  const currentExpandedItemId = expandedItemIds[0] || '';
+  const { data: inlineCommentsData, refetch: refetchInlineComments } = trpc.comment.listByItem.useQuery(
+    {
+      itemId: currentExpandedItemId,
+      groupId: groupId || '',
+    },
+    {
+      enabled: !!currentExpandedItemId && !!groupId,
+    }
+  );
+
+  // Cache comments when they are fetched
+  useEffect(() => {
+    if (currentExpandedItemId && inlineCommentsData?.comments) {
+      setInlineCommentsCache((prev) => ({
+        ...prev,
+        [currentExpandedItemId]: inlineCommentsData.comments,
+      }));
+    }
+  }, [currentExpandedItemId, inlineCommentsData?.comments]);
+
+  // Query comment previews for all items (in group context)
+  const isOwnWishlistCheck = wishlist?.owner?.email === session?.user?.email;
+  const wishlistOwnerId = wishlist?.owner?.id;
+  const { data: commentPreviews, refetch: refetchCommentPreviews } = trpc.comment.getPreviewsForItems.useQuery(
+    {
+      itemIds,
+      groupId: groupId || '',
+      wishlistOwnerId: wishlistOwnerId,
+    },
+    {
+      enabled: itemIds.length > 0 && !!groupId,
+    }
+  );
+
+  // Query reaction summaries for all items (only in group context and not own wishlist)
+  const { data: reactionSummaries, refetch: refetchReactionSummaries } = trpc.reaction.getSummariesForItems.useQuery(
+    {
+      itemIds,
+      groupId: groupId || '',
+    },
+    {
+      enabled: itemIds.length > 0 && !!groupId && !isOwnWishlistCheck,
+    }
+  );
+
+  // Query unread comment counts for all items (in group context)
+  const { data: unreadCounts, refetch: refetchUnreadCounts } = trpc.comment.getUnreadCounts.useQuery(
+    {
+      itemIds,
+      groupId: groupId || '',
+      wishlistOwnerId: wishlistOwnerId,
+    },
+    {
+      enabled: itemIds.length > 0 && !!groupId,
     }
   );
 
@@ -317,7 +415,7 @@ export default function WishlistDetailPage() {
   // Helper: Fetch metadata from URL for Add Item
   const handleFetchMetadataForNewItem = async () => {
     if (!newItem.url) {
-      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'error' });
+      notifications.error('Please enter a URL first');
       return;
     }
 
@@ -331,20 +429,12 @@ export default function WishlistDetailPage() {
         if (result.data.image) updates.thumbnailUrl = result.data.image;
 
         setNewItem({ ...newItem, ...updates });
-        notifications.show({
-          title: 'Success',
-          message: 'Fetched item details from URL!',
-          color: 'success',
-        });
+        notifications.success('Fetched item details from URL!');
       } else {
-        notifications.show({
-          title: 'Error',
-          message: 'Could not fetch details from URL',
-          color: 'error',
-        });
+        notifications.error('Could not fetch details from URL');
       }
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'error' });
+      notifications.error('Failed to fetch URL metadata');
     } finally {
       setIsFetchingMetadata(false);
     }
@@ -353,7 +443,7 @@ export default function WishlistDetailPage() {
   // Helper: Fetch metadata from URL for Edit Item
   const handleFetchMetadataForEditItem = async () => {
     if (!editItemData.url) {
-      notifications.show({ title: 'Error', message: 'Please enter a URL first', color: 'error' });
+      notifications.error('Please enter a URL first');
       return;
     }
 
@@ -367,20 +457,12 @@ export default function WishlistDetailPage() {
         if (result.data.image) updates.thumbnailUrl = result.data.image;
 
         setEditItemData({ ...editItemData, ...updates });
-        notifications.show({
-          title: 'Success',
-          message: 'Fetched item details from URL!',
-          color: 'success',
-        });
+        notifications.success('Fetched item details from URL!');
       } else {
-        notifications.show({
-          title: 'Error',
-          message: 'Could not fetch details from URL',
-          color: 'error',
-        });
+        notifications.error('Could not fetch details from URL');
       }
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to fetch URL metadata', color: 'error' });
+      notifications.error('Failed to fetch URL metadata');
     } finally {
       setIsFetchingEditMetadata(false);
     }
@@ -391,9 +473,9 @@ export default function WishlistDetailPage() {
     try {
       const dataUrl = await fileToDataUrl(file);
       setNewItem({ ...newItem, thumbnailUrl: dataUrl });
-      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'success' });
+      notifications.success('Image uploaded!');
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'error' });
+      notifications.error('Failed to upload image');
     }
   };
 
@@ -402,9 +484,9 @@ export default function WishlistDetailPage() {
     try {
       const dataUrl = await fileToDataUrl(file);
       setEditItemData({ ...editItemData, thumbnailUrl: dataUrl });
-      notifications.show({ title: 'Success', message: 'Image uploaded!', color: 'success' });
+      notifications.success('Image uploaded!');
     } catch {
-      notifications.show({ title: 'Error', message: 'Failed to upload image', color: 'error' });
+      notifications.error('Failed to upload image');
     }
   };
 
@@ -435,9 +517,9 @@ export default function WishlistDetailPage() {
         color: '',
       });
       refetchItems();
-      notifications.show({ title: 'Success', message: 'Item added successfully!', color: 'success' });
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to add item', color: 'error' });
+      notifications.success('Item added!');
+    } catch (error) {
+      notifications.error('Failed to add item', error);
     }
   };
 
@@ -476,17 +558,9 @@ export default function WishlistDetailPage() {
       setShowEditItemDialog(false);
       setEditingItem(null);
       refetchItems();
-      notifications.show({
-        title: 'Success',
-        message: 'Item updated successfully!',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to update item',
-        color: 'error',
-      });
+      notifications.success('Item updated!');
+    } catch (error) {
+      notifications.error('Failed to update item', error);
     }
   };
 
@@ -503,35 +577,58 @@ export default function WishlistDetailPage() {
       setShowDeleteDialog(false);
       setItemToDelete(null);
       refetchItems();
-      notifications.show({
-        title: 'Success',
-        message: 'Item deleted successfully!',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to delete item',
-        color: 'error',
-      });
+      notifications.success('Item deleted!');
+    } catch (error) {
+      notifications.error('Failed to delete item', error);
     }
   };
 
-  const handleCallDibs = async (itemId: string) => {
+  // Helper to calculate available quantity for an item
+  const getAvailableQuantity = (item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    const claimedQuantity = dibsArray.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0);
+    return item.quantity - claimedQuantity;
+  };
+
+  // Helper to convert number to written word (for 1-100)
+  const numberToWord = (n: number): string => {
+    if (n > 100) return n.toString();
+    const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+      'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+    const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+    if (n < 20) return ones[n];
+    if (n < 100) {
+      const ten = Math.floor(n / 10);
+      const one = n % 10;
+      return one === 0 ? tens[ten] : `${tens[ten]}-${ones[one]}`;
+    }
+    return 'one hundred';
+  };
+
+  const handleCallDibs = async (itemId: string, quantity?: number) => {
     try {
-      await callDibs.mutateAsync({ itemId });
+      await callDibs.mutateAsync({ itemId, quantity });
       refetchItems();
-      notifications.show({
-        title: 'Success',
-        message: 'Dibs called successfully!',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to call dibs',
-        color: 'error',
-      });
+      notifications.success(quantity && quantity > 1 ? `Dibbed ${quantity} items!` : 'Dibbed!');
+      setShowQuantitySelector(false);
+      setQuantitySelectorItem(null);
+      setSelectedDibQuantity(1);
+    } catch (error) {
+      notifications.error('Failed to call dibs', error);
+    }
+  };
+
+  // Handle dib button click - show selector for multi-quantity items
+  const handleDibButtonClick = (item: WishlistItem) => {
+    const availableQty = getAvailableQuantity(item);
+    if (availableQty === 1) {
+      // Single item or only 1 remaining - dib immediately
+      handleCallDibs(item.id, 1);
+    } else {
+      // Multi-quantity - show selector
+      setQuantitySelectorItem(item);
+      setSelectedDibQuantity(1);
+      setShowQuantitySelector(true);
     }
   };
 
@@ -539,17 +636,9 @@ export default function WishlistDetailPage() {
     try {
       await undoDibs.mutateAsync({ itemId });
       refetchItems();
-      notifications.show({
-        title: 'Success',
-        message: 'Dibs removed successfully!',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to undo dibs',
-        color: 'error',
-      });
+      notifications.success('Dibs removed!');
+    } catch (error) {
+      notifications.error('Failed to undo dibs', error);
     }
   };
 
@@ -565,11 +654,7 @@ export default function WishlistDetailPage() {
     const eventWithGroup = wishlist?.event as { group?: { id: string } } | undefined;
     const groupId = eventWithGroup?.group?.id;
     if (!groupId) {
-      notifications.show({
-        title: 'Error',
-        message: 'Comments are only available for event wishlists',
-        color: 'error',
-      });
+      notifications.error('Comments are only available for event wishlists');
       return;
     }
 
@@ -582,64 +667,220 @@ export default function WishlistDetailPage() {
       setShowCommentDialog(false);
       setCommentText('');
       setSelectedItemForComment(null);
-      notifications.show({
-        title: 'Success',
-        message: 'Comment added successfully!',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to add comment',
-        color: 'error',
-      });
+      // Refetch comment previews to update the UI
+      refetchCommentPreviews();
+      notifications.success('Comment added!');
+    } catch (error) {
+      notifications.error('Failed to add comment', error);
     }
   };
 
-  // Handler for viewing comments (reserved for future use)
-  // const handleViewComments = (itemId: string) => {
-  //   setSelectedItemForViewComments(itemId);
-  // };
+  // Handler for viewing comments (modal - legacy, keeping for now)
+  const handleViewComments = (itemId: string) => {
+    setSelectedItemForViewComments(itemId);
+    setInlineCommentText('');
+    setEditingCommentId(null);
+    setShareWithOwner(false);
+    setReplyingToCommentId(null);
+    setReplyingToUserName(null);
+  };
 
-  const handleAddReaction = async (itemId: string, emoji: string) => {
+  // Toggle inline comments expansion - only one item expanded at a time
+  const handleToggleExpandComments = (itemId: string) => {
+    const isCurrentlyExpanded = expandedComments[itemId];
+
+    if (isCurrentlyExpanded) {
+      // Collapsing - just close this item
+      setExpandedComments((prev) => ({ ...prev, [itemId]: false }));
+    } else {
+      // Expanding - close all others and open this one
+      setExpandedComments({ [itemId]: true });
+      // Mark as read in database when expanding (only in group context)
+      if (groupId) {
+        markCommentsAsRead.mutateAsync({ itemId, groupId }).then(() => {
+          refetchUnreadCounts();
+        });
+      }
+      // Initialize display limit
+      setCommentsDisplayLimit((limits) => ({
+        ...limits,
+        [itemId]: COMMENTS_PER_PAGE,
+      }));
+    }
+  };
+
+  // Handle loading more comments
+  const handleLoadMoreComments = (itemId: string) => {
+    setCommentsDisplayLimit((limits) => ({
+      ...limits,
+      [itemId]: (limits[itemId] || COMMENTS_PER_PAGE) + COMMENTS_PER_PAGE,
+    }));
+  };
+
+  // Handle inline comment submission (for expanded inline comments)
+  const handleInlineExpandedCommentSubmit = async (itemId: string) => {
+    const text = inlineCommentInputs[itemId]?.trim();
+    if (!text || !groupId) return;
+
+    const replyTo = inlineReplyingTo[itemId];
+    // Force visibility if replying to visible comment or owner
+    const shouldBeVisible = replyTo?.isVisible || inlineShareWithOwner[itemId] || false;
+
+    try {
+      const result = await createComment.mutateAsync({
+        itemId,
+        groupId,
+        content: text,
+        visibleToOwner: shouldBeVisible,
+        parentCommentId: replyTo?.commentId,
+      });
+      // Clear the input and reply state
+      setInlineCommentInputs((prev) => ({ ...prev, [itemId]: '' }));
+      setInlineShareWithOwner((prev) => ({ ...prev, [itemId]: false }));
+      setInlineReplyingTo((prev) => ({ ...prev, [itemId]: null }));
+
+      // Refetch to get updated comments with replies
+      refetchInlineComments();
+      // Refetch comment previews to update counts
+      refetchCommentPreviews();
+    } catch (error) {
+      notifications.error('Failed to add comment', error);
+    }
+  };
+
+  // Get unread count for an item from database query
+  const getUnreadCount = (itemId: string) => {
+    return unreadCounts?.[itemId] || 0;
+  };
+
+  // Handler for inline comment submission in View Comments dialog
+  const handleInlineCommentSubmit = async () => {
+    if (!selectedItemForViewComments || !inlineCommentText.trim() || !groupId) return;
+
+    try {
+      await createComment.mutateAsync({
+        itemId: selectedItemForViewComments,
+        groupId,
+        content: inlineCommentText,
+        visibleToOwner: shareWithOwner,
+        parentCommentId: replyingToCommentId || undefined,
+      });
+      setInlineCommentText('');
+      setShareWithOwner(false);
+      setReplyingToCommentId(null);
+      setReplyingToUserName(null);
+      // Refetch comments and previews
+      refetchCommentPreviews();
+      refetchComments();
+    } catch (error) {
+      notifications.error('Failed to add comment', error);
+    }
+  };
+
+  // Handler for starting a reply
+  const handleStartReply = (commentId: string, userName: string, isFromOwner: boolean) => {
+    setReplyingToCommentId(commentId);
+    setReplyingToUserName(userName);
+    // If replying to owner's comment, automatically share with owner
+    if (isFromOwner) {
+      setShareWithOwner(true);
+    }
+  };
+
+  // Handler for canceling a reply
+  const handleCancelReply = () => {
+    setReplyingToCommentId(null);
+    setReplyingToUserName(null);
+  };
+
+  // Handler for starting comment edit
+  const handleStartEditComment = (commentId: string, currentContent: string) => {
+    setEditingCommentId(commentId);
+    setEditCommentText(currentContent);
+  };
+
+  // Handler for saving comment edit
+  const handleSaveEditComment = async () => {
+    if (!editingCommentId || !editCommentText.trim()) return;
+
+    try {
+      await updateComment.mutateAsync({
+        id: editingCommentId,
+        content: editCommentText,
+      });
+      setEditingCommentId(null);
+      setEditCommentText('');
+      refetchCommentPreviews();
+      notifications.success('Comment updated!');
+    } catch (error) {
+      notifications.error('Failed to update comment', error);
+    }
+  };
+
+  // Handler for deleting comment
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      await deleteComment.mutateAsync({ id: commentId });
+      refetchCommentPreviews();
+      notifications.success('Comment deleted');
+    } catch (error) {
+      notifications.error('Failed to delete comment', error);
+    }
+  };
+
+  // Helper for relative timestamps
+  const getRelativeTime = (date: Date | string) => {
+    const now = new Date();
+    const then = new Date(date);
+    const diffMs = now.getTime() - then.getTime();
+    const diffSec = Math.floor(diffMs / 1000);
+    const diffMin = Math.floor(diffSec / 60);
+    const diffHour = Math.floor(diffMin / 60);
+    const diffDay = Math.floor(diffHour / 24);
+
+    if (diffSec < 60) return 'just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffHour < 24) return `${diffHour}h ago`;
+    if (diffDay === 1) return 'yesterday';
+    if (diffDay < 7) return `${diffDay}d ago`;
+    return then.toLocaleDateString();
+  };
+
+  // Toggle reaction: adds if no reaction, removes if same emoji, replaces if different emoji
+  const handleToggleReaction = async (itemId: string, emoji: string) => {
     if (!groupId) return;
 
     try {
-      await addReaction.mutateAsync({
+      await toggleReaction.mutateAsync({
         itemId,
         groupId,
         emoji,
       });
-      setShowReactionPicker(null);
+      // Refetch reaction summaries to update the UI
+      refetchReactionSummaries();
       // Refetch reactions if viewing them
       if (selectedItemForViewReactions === itemId) {
         // Trigger refetch by toggling the state
         setSelectedItemForViewReactions(null);
         setTimeout(() => setSelectedItemForViewReactions(itemId), 50);
       }
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to add reaction',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to update reaction', error);
     }
   };
 
   const handleRemoveReaction = async (reactionId: string, itemId: string) => {
     try {
       await removeReaction.mutateAsync({ id: reactionId });
+      // Refetch reaction summaries to update the UI
+      refetchReactionSummaries();
       // Refetch reactions if viewing them
       if (selectedItemForViewReactions === itemId) {
         setSelectedItemForViewReactions(null);
         setTimeout(() => setSelectedItemForViewReactions(itemId), 50);
       }
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to remove reaction',
-        color: 'error',
-      });
+    } catch (error) {
+      notifications.error('Failed to remove reaction', error);
     }
   };
 
@@ -735,6 +976,33 @@ export default function WishlistDetailPage() {
 
   // Drag handlers
   const handleDragStart = (event: DragStartEvent) => {
+    // Check for unsaved comment text before allowing drag
+    const itemWithUnsavedComment = Object.entries(inlineCommentInputs).find(
+      ([, text]) => text.trim().length > 0
+    );
+
+    if (itemWithUnsavedComment) {
+      // Block the drag, scroll to the comment input, shake it
+      const [itemId] = itemWithUnsavedComment;
+      const element = document.getElementById(`comment-input-${itemId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setShakeCommentInput(itemId);
+        setTimeout(() => setShakeCommentInput(null), 1000);
+      }
+      return; // Don't start the drag
+    }
+
+    // Also prevent drag if editing a comment
+    if (editingCommentId) {
+      return; // Don't start drag while editing
+    }
+
+    // Collapse all expanded comments when starting a drag
+    setExpandedComments({});
+    // Clear any inline reply state
+    setInlineReplyingTo({});
+
     setActiveItemId(event.active.id as string);
   };
 
@@ -794,17 +1062,9 @@ export default function WishlistDetailPage() {
         newIndex: targetIndex,
       });
       await refetchItems();
-      notifications.show({
-        title: 'Success',
-        message: 'Item reordered successfully',
-        color: 'success',
-      });
-    } catch (error: unknown) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to reorder item',
-        color: 'error',
-      });
+      notifications.success('Item reordered!');
+    } catch (error) {
+      notifications.error('Failed to reorder item', error);
     }
   };
 
@@ -834,7 +1094,7 @@ export default function WishlistDetailPage() {
           <div className="mb-4 flex items-start justify-between gap-6">
             <div className="flex items-start gap-4">
               <Avatar
-                src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.avatarUrl}
+                src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
                 alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
                 fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
                 size="xl"
@@ -885,23 +1145,23 @@ export default function WishlistDetailPage() {
                   setSortBy(value as 'priority' | 'price-low' | 'price-high')
                 }
               >
-                <Tabs.List className="relative w-full rounded-lg border border-border bg-base-100 p-1 flex">
+                <Tabs.List className="relative w-full rounded-lg border border-base-300 bg-base-100 p-1 flex">
                   {/* Sliding background indicator */}
                   <div
-                    className="absolute top-1 bottom-1 rounded-md bg-primary shadow-sm transition-all duration-300 ease-out"
+                    className="absolute top-1 bottom-1 rounded-md bg-base-300 shadow-sm transition-all duration-300 ease-out"
                     style={{
                       width: 'calc(33.333% - 0.375rem)',
                       left: `calc(${sortBy === 'priority' ? 0 : sortBy === 'price-low' ? 33.333 : 66.666}% + 0.25rem)`,
                     }}
                   />
                   <Tabs.Tab value="priority" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'priority' ? 'text-primary-content' : ''}>Priority</span>
+                    <span className={sortBy === 'priority' ? 'text-base-content font-medium' : ''}>Priority</span>
                   </Tabs.Tab>
                   <Tabs.Tab value="price-low" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'price-low' ? 'text-primary-content' : ''}>Price ↑</span>
+                    <span className={sortBy === 'price-low' ? 'text-base-content font-medium' : ''}>Price ↑</span>
                   </Tabs.Tab>
                   <Tabs.Tab value="price-high" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'price-high' ? 'text-primary-content' : ''}>Price ↓</span>
+                    <span className={sortBy === 'price-high' ? 'text-base-content font-medium' : ''}>Price ↓</span>
                   </Tabs.Tab>
                 </Tabs.List>
               </Tabs>
@@ -995,184 +1255,692 @@ export default function WishlistDetailPage() {
                         isDragDisabled={sortBy !== 'priority'}
                         hasMixedPriorities={hasMixedPriorities}
                       >
-                        <div
-                          className={`${isOwnWishlist || (!isOwnWishlist && item.url) ? 'cursor-pointer' : ''}`}
-                          onClick={handleCardClick}
-                        >
-                          <div className="flex gap-4">
+                        <div>
+                          {/* Main item row */}
+                          <div
+                            className={`flex gap-4 ${isOwnWishlist || (!isOwnWishlist && item.url) ? 'cursor-pointer' : ''}`}
+                            onClick={handleCardClick}
+                          >
                             {/* Item thumbnail */}
-                            <div className="bg-base-200 relative flex h-24 w-24 flex-shrink-0 items-center justify-center rounded">
+                            <div className="bg-base-200 relative flex h-24 w-24 shrink-0 items-center justify-center rounded">
                               {item.thumbnailUrl ? (
-                                <>
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={item.thumbnailUrl}
-                                    alt={item.name}
-                                    className="h-full w-full rounded object-cover"
-                                  />
-                                </>
+                                <img
+                                  src={item.thumbnailUrl}
+                                  alt={item.name}
+                                  className="h-full w-full rounded object-cover"
+                                />
                               ) : (
                                 <span className="text-base-content/60 text-sm">No image</span>
                               )}
                             </div>
 
-                            {/* Item details */}
-                            <div className="flex-1">
-                              <div className="mb-3 flex items-start justify-between">
-                                <div className="flex-1">
-                                  <h3 className="text-lg font-medium">{item.name}</h3>
-                                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                            {/* Item details - middle section */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-lg font-medium truncate">
+                                    {item.quantity > 1 && <span className="text-sm text-base-content/40 font-normal mr-2">×{item.quantity}</span>}
+                                    {item.name}
+                                  </h3>
+                                  <div className="mt-1 flex flex-wrap items-center gap-2">
                                     {item.price && (
-                                      <span className="text-sm font-medium text-base-content">
+                                      <span className="text-sm font-semibold text-base-content">
                                         ${item.price.toFixed(2)}
                                       </span>
                                     )}
-                                    {/* Quantity - always visible and prominent */}
-                                    <Badge variant="default">
-                                      Qty: {item.quantity}
-                                    </Badge>
-                                    {/* Has/Claims count - only visible to group members, not the wishlist owner */}
-                                    {!isOwnWishlist &&
-                                      (() => {
-                                        const dibsCount = item.dibs?.length || 0;
-                                        const isFulfilled = dibsCount >= item.quantity;
-                                        const isPartial =
-                                          dibsCount > 0 && dibsCount < item.quantity;
-
-                                        return (
-                                          <Badge
-                                            variant={
-                                              isFulfilled
-                                                ? 'default'
-                                                : isPartial
-                                                  ? 'secondary'
-                                                  : 'outline'
-                                            }
-                                            className={`font-normal ${isFulfilled ? 'bg-success hover:bg-success/90 text-success-foreground' : isPartial ? 'bg-warning hover:bg-warning/90 text-warning-foreground' : ''}`}
-                                          >
-                                            Has: {dibsCount}
-                                          </Badge>
-                                        );
-                                      })()}
-                                    {/* Size and Color */}
-                                    {item.size && (
-                                      <Badge variant="outline" className="font-normal">Size: {item.size}</Badge>
-                                    )}
-                                    {item.color && (
-                                      <Badge variant="outline" className="font-normal">Color: {item.color}</Badge>
-                                    )}
+                                    {item.size && <Badge variant="outline" className="text-xs">Size: {item.size}</Badge>}
+                                    {item.color && <Badge variant="outline" className="text-xs">Color: {item.color}</Badge>}
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  {/* Actions menu - only show for own wishlist */}
-                                  {isOwnWishlist && (
-                                    <Menu shadow="md" position="bottom-end" withinPortal zIndex={300}>
-                                      <Menu.Target>
-                                        <Button
-                                          variant="outline"
-                                          size="icon"
-                                          className="h-9 w-9 p-0"
-                                          title="Item actions"
-                                        >
-                                          <MoreVertical className="h-4 w-4" />
-                                        </Button>
-                                      </Menu.Target>
-                                      <Menu.Dropdown className="min-w-[150px]">
-                                        <Menu.Item
-                                          onClick={() => handleOpenEditDialog(item)}
-                                          className="[&>div]:flex [&>div]:items-center [&>div]:gap-2"
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <Pencil className="h-4 w-4 flex-shrink-0" />
-                                            <span>Edit</span>
-                                          </div>
-                                        </Menu.Item>
-                                        <Menu.Divider />
-                                        <Menu.Item
-                                          onClick={() => handleOpenDeleteDialog(item)}
-                                          color="red"
-                                          className="[&>div]:flex [&>div]:items-center [&>div]:gap-2"
-                                        >
-                                          <div className="flex items-center gap-2">
-                                            <Trash2 className="h-4 w-4 flex-shrink-0" />
-                                            <span>Delete</span>
-                                          </div>
-                                        </Menu.Item>
-                                      </Menu.Dropdown>
-                                    </Menu>
-                                  )}
-                                </div>
+                                {/* Actions menu for owner */}
+                                {isOwnWishlist && (
+                                  <Menu shadow="md" position="bottom-end" withinPortal zIndex={300}>
+                                    <Menu.Target>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 p-0" title="Item actions">
+                                        <MoreVertical className="h-4 w-4" />
+                                      </Button>
+                                    </Menu.Target>
+                                    <Menu.Dropdown className="min-w-[150px]">
+                                      <Menu.Item onClick={() => handleOpenEditDialog(item)}>
+                                        <div className="flex items-center gap-2">
+                                          <Pencil className="h-4 w-4" />
+                                          <span>Edit</span>
+                                        </div>
+                                      </Menu.Item>
+                                      <Menu.Divider />
+                                      <Menu.Item onClick={() => handleOpenDeleteDialog(item)} color="red">
+                                        <div className="flex items-center gap-2">
+                                          <Trash2 className="h-4 w-4" />
+                                          <span>Delete</span>
+                                        </div>
+                                      </Menu.Item>
+                                    </Menu.Dropdown>
+                                  </Menu>
+                                )}
                               </div>
 
                               {item.notes && (
-                                <p className="text-base-content/60 mb-2 text-sm">{item.notes}</p>
+                                <p className="text-base-content/60 mt-1 text-sm line-clamp-2">{item.notes}</p>
                               )}
 
-                              {/* Dib status indicator */}
-                              {isItemDibbed(item) && (
-                                <div className="mb-3">
-                                  {isItemDibbedByCurrentUser(item) ? (
-                                    <Badge variant="default" className="font-normal">You called dibs!</Badge>
-                                  ) : (
-                                    <Badge variant="secondary" className="font-normal">Claimed</Badge>
-                                  )}
-                                </div>
-                              )}
-
-                              <div className="mt-4 flex flex-wrap gap-2">
-                                {item.url && (
-                                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                                    <Button variant="default" size="sm" className="gap-2">
-                                      View Product
-                                    </Button>
-                                  </a>
-                                )}
-                                {/* Dibs buttons - only show if not viewing own wishlist */}
-                                {!isOwnWishlist && (
-                                  <>
-                                    {isItemDibbedByCurrentUser(item) ? (
-                                      <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        onClick={() => handleUndoDibs(item.id)}
-                                        disabled={undoDibs.isPending}
-                                      >
-                                        Undo Dibs
-                                      </Button>
-                                    ) : !isItemDibbed(item) ? (
-                                      <Button
-                                        variant="default"
-                                        size="sm"
-                                        onClick={() => handleCallDibs(item.id)}
-                                        disabled={callDibs.isPending}
-                                      >
-                                        Call Dibs
-                                      </Button>
-                                    ) : null}
-                                  </>
-                                )}
-                                {/* Comment button - only show if in group context and not viewing own wishlist */}
+                              {/* Bottom row: Reactions + See comments link */}
+                              <div className="mt-2 flex items-center gap-3 flex-wrap">
+                                {/* Reaction badges - compact */}
                                 {isGroupContext && !isOwnWishlist && (
-                                  <>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handleOpenCommentDialog(item.id)}
-                                    >
-                                      Comment
-                                    </Button>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => setShowReactionPicker(item.id)}
-                                    >
-                                      React
-                                    </Button>
-                                  </>
+                                  <div className="flex items-center gap-1">
+                                    {reactionSummaries?.[item.id] && reactionSummaries[item.id].total > 0 ? (
+                                      /* When there are reactions, show badges that expand to picker on hover */
+                                      <div className="group/react relative inline-flex items-center gap-1">
+                                        {Object.entries(reactionSummaries[item.id].summary).map(([emoji, count]) => {
+                                          const ReactionIcon = availableReactions.find(r => r.emoji === emoji)?.icon || ThumbsUp;
+                                          const isUserReaction = reactionSummaries[item.id].userReaction?.emoji === emoji;
+                                          return (
+                                            <button
+                                              key={emoji}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleToggleReaction(item.id, emoji);
+                                              }}
+                                              disabled={toggleReaction.isPending}
+                                              className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs transition-all group-hover/react:opacity-0 group-hover/react:scale-0 group-hover/react:pointer-events-none ${
+                                                isUserReaction
+                                                  ? 'bg-primary/20 text-primary border border-primary/30'
+                                                  : 'bg-base-200 text-base-content/70 hover:bg-base-300'
+                                              }`}
+                                            >
+                                              <ReactionIcon className="h-3 w-3" />
+                                              <span>{count}</span>
+                                            </button>
+                                          );
+                                        })}
+                                        {/* Expanded reaction picker - appears on hover */}
+                                        <div className="absolute left-0 -top-1 flex items-center gap-0.5 rounded-full bg-base-200 p-0.5 opacity-0 scale-75 pointer-events-none transition-all duration-200 group-hover/react:opacity-100 group-hover/react:scale-100 group-hover/react:pointer-events-auto shadow-lg border border-base-300 z-10">
+                                          {availableReactions.map(({ emoji, icon: Icon, label }) => {
+                                            const isSelected = reactionSummaries?.[item.id]?.userReaction?.emoji === emoji;
+                                            return (
+                                              <button
+                                                key={emoji}
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleToggleReaction(item.id, emoji);
+                                                }}
+                                                disabled={toggleReaction.isPending}
+                                                className={`rounded-full p-1 transition-all hover:scale-110 ${
+                                                  isSelected
+                                                    ? 'bg-primary text-primary-content'
+                                                    : 'text-base-content/70 hover:bg-base-300'
+                                                }`}
+                                                title={label}
+                                              >
+                                                <Icon className="h-3.5 w-3.5" />
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      /* When there are no reactions, show smile icon that expands to picker */
+                                      <div className="group/react relative inline-flex w-fit">
+                                        <button
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="inline-flex items-center justify-center rounded-full bg-base-200 p-1 text-base-content/50 transition-all hover:bg-base-300 group-hover/react:opacity-0 group-hover/react:scale-0 group-hover/react:pointer-events-none"
+                                        >
+                                          <Smile className="h-3.5 w-3.5" />
+                                        </button>
+                                        <div className="absolute left-0 -top-1 flex items-center gap-0.5 rounded-full bg-base-200 p-0.5 opacity-0 scale-75 pointer-events-none transition-all duration-200 group-hover/react:opacity-100 group-hover/react:scale-100 group-hover/react:pointer-events-auto shadow-lg border border-base-300 z-10">
+                                          {availableReactions.map(({ emoji, icon: Icon, label }) => {
+                                            const isSelected = reactionSummaries?.[item.id]?.userReaction?.emoji === emoji;
+                                            return (
+                                              <button
+                                                key={emoji}
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleToggleReaction(item.id, emoji);
+                                                }}
+                                                disabled={toggleReaction.isPending}
+                                                className={`rounded-full p-1 transition-all hover:scale-110 ${
+                                                  isSelected
+                                                    ? 'bg-primary text-primary-content'
+                                                    : 'text-base-content/70 hover:bg-base-300'
+                                                }`}
+                                                title={label}
+                                              >
+                                                <Icon className="h-3.5 w-3.5" />
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* See comments link */}
+                                {isGroupContext && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleExpandComments(item.id);
+                                    }}
+                                    className="inline-flex items-center gap-1 text-xs text-base-content/60 hover:text-base-content transition-colors"
+                                  >
+                                    <MessageCircle className="h-3 w-3" />
+                                    <span>
+                                      {expandedComments[item.id]
+                                        ? 'Hide comments'
+                                        : commentPreviews?.[item.id]?.count
+                                          ? 'See comments'
+                                          : 'Add comment'
+                                      }
+                                    </span>
+                                    {/* Unread badge */}
+                                    {!expandedComments[item.id] && getUnreadCount(item.id) > 0 && (
+                                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-content">
+                                        {getUnreadCount(item.id)}
+                                      </span>
+                                    )}
+                                  </button>
+                                )}
+
+                                {item.url && (
+                                  <a
+                                    href={item.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-xs text-primary hover:underline"
+                                  >
+                                    View Product →
+                                  </a>
                                 )}
                               </div>
                             </div>
+
+                            {/* Right section: Dibs button (prominent) - same size as thumbnail */}
+                            {!isOwnWishlist && (
+                              <div className="shrink-0 flex flex-col items-center">
+                                {isItemDibbedByCurrentUser(item) ? (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleUndoDibs(item.id);
+                                    }}
+                                    disabled={undoDibs.isPending}
+                                    className="h-24 w-24 rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-1 transition-all hover:bg-success/30"
+                                  >
+                                    <Check className="h-8 w-8 text-success" />
+                                    <span className="text-xs font-medium text-success">dibbed!</span>
+                                  </button>
+                                ) : !isItemDibbed(item) ? (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDibButtonClick(item);
+                                    }}
+                                    disabled={callDibs.isPending}
+                                    className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90"
+                                  >
+                                    <Gift className="h-8 w-8 text-primary-content" />
+                                    <span className="text-xs font-semibold text-primary-content">dib gift</span>
+                                  </button>
+                                ) : (
+                                  <div className="h-24 w-24 rounded bg-base-200 flex flex-col items-center justify-center gap-1">
+                                    <Check className="h-8 w-8 text-base-content/40" />
+                                    <span className="text-xs text-base-content/50">claimed</span>
+                                  </div>
+                                )}
+                                {/* Claimed count indicator */}
+                                {(() => {
+                                  const dibsCount = item.dibs?.length || 0;
+                                  if (dibsCount > 0 && item.quantity > 1) {
+                                    return (
+                                      <span className="mt-1 text-xs text-base-content/50">
+                                        {dibsCount}/{item.quantity}
+                                      </span>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </div>
+                            )}
                           </div>
+
+                          {/* Expandable inline comments section */}
+                          {isGroupContext && expandedComments[item.id] && (
+                            <div className="mt-3 rounded-lg bg-base-200/70 p-3">
+                              {/* Comments list */}
+                              <div className="space-y-2 mb-3">
+                                {(() => {
+                                  // Get comments from cache or current query data
+                                  const itemComments = inlineCommentsCache[item.id] ||
+                                    (currentExpandedItemId === item.id ? inlineCommentsData?.comments : null) || [];
+
+                                  if (itemComments.length > 0) {
+                                    const displayLimit = commentsDisplayLimit[item.id] || COMMENTS_PER_PAGE;
+                                    const visibleComments = itemComments.slice(0, displayLimit);
+                                    const remainingCount = itemComments.length - displayLimit;
+
+                                    return (
+                                      <>
+                                        {visibleComments.map((comment) => (
+                                          <div key={comment.id} className="flex gap-2 group/comment">
+                                            <Avatar
+                                              src={comment.userEffectiveAvatarUrl}
+                                              alt={comment.userEffectiveDisplayName}
+                                              fallback={comment.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
+                                              size="sm"
+                                              className="shrink-0 w-6! h-6!"
+                                            />
+                                            <div className="flex-1 min-w-0">
+                                              {editingCommentId === comment.id ? (
+                                                /* Edit mode */
+                                                <div className="flex flex-col gap-1">
+                                                  <textarea
+                                                    value={editCommentText}
+                                                    onChange={(e) => setEditCommentText(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                                        e.preventDefault();
+                                                        handleSaveEditComment();
+                                                      } else if (e.key === 'Escape') {
+                                                        setEditingCommentId(null);
+                                                        setEditCommentText('');
+                                                      }
+                                                    }}
+                                                    className="textarea textarea-bordered textarea-sm w-full min-h-[60px]"
+                                                    autoFocus
+                                                  />
+                                                  <div className="flex gap-1 justify-end">
+                                                    <button
+                                                      onClick={() => {
+                                                        setEditingCommentId(null);
+                                                        setEditCommentText('');
+                                                      }}
+                                                      className="btn btn-ghost btn-xs"
+                                                    >
+                                                      Cancel
+                                                    </button>
+                                                    <button
+                                                      onClick={async () => {
+                                                        try {
+                                                          await updateComment.mutateAsync({ id: comment.id, content: editCommentText });
+                                                          setEditingCommentId(null);
+                                                          setEditCommentText('');
+                                                          refetchInlineComments();
+                                                          // Update cache
+                                                          setInlineCommentsCache((prev) => {
+                                                            const updated = { ...prev };
+                                                            if (updated[item.id]) {
+                                                              updated[item.id] = updated[item.id].map((c: typeof comment) =>
+                                                                c.id === comment.id ? { ...c, content: editCommentText, isEdited: true } : c
+                                                              );
+                                                            }
+                                                            return updated;
+                                                          });
+                                                          notifications.success('Comment updated');
+                                                        } catch (error) {
+                                                          notifications.error('Failed to update comment', error);
+                                                        }
+                                                      }}
+                                                      disabled={!editCommentText.trim() || updateComment.isPending}
+                                                      className="btn btn-primary btn-xs"
+                                                    >
+                                                      Save
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              ) : (
+                                                /* View mode */
+                                                <>
+                                                  <p className="text-sm">
+                                                    <span className="font-semibold">{comment.userEffectiveDisplayName}</span>
+                                                    {comment.visibleToOwner && !comment.isFromOwner && (
+                                                      <span title="Visible to list owner">
+                                                        <UserCheck className="inline h-3 w-3 ml-1 text-success" />
+                                                      </span>
+                                                    )}
+                                                    <span className="text-base-content/80 ml-1">{comment.content}</span>
+                                                  </p>
+                                                  <div className="flex items-center gap-1">
+                                                    <span className="text-xs text-base-content/50">{getRelativeTime(comment.createdAt)}</span>
+                                                    {comment.isEdited && (
+                                                      <span className="text-xs text-base-content/40">· edited</span>
+                                                    )}
+                                                    {/* Reply/Edit/Delete actions */}
+                                                    <div className="opacity-0 group-hover/comment:opacity-100 transition-opacity flex gap-1">
+                                                      {/* Reply button - not shown to owner viewing their own wishlist */}
+                                                      {!isOwnWishlistCheck && (
+                                                        <>
+                                                          <button
+                                                            onClick={(e) => {
+                                                              e.stopPropagation();
+                                                              // Set reply state with visibility info
+                                                              const isVisibleComment = comment.visibleToOwner || comment.isFromOwner;
+                                                              setInlineReplyingTo((prev) => ({
+                                                                ...prev,
+                                                                [item.id]: {
+                                                                  commentId: comment.id,
+                                                                  userName: comment.userEffectiveDisplayName,
+                                                                  isVisible: isVisibleComment,
+                                                                },
+                                                              }));
+                                                              // Auto-force public if replying to visible comment
+                                                              if (isVisibleComment) {
+                                                                setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }));
+                                                              }
+                                                            }}
+                                                            className="text-xs text-primary hover:underline"
+                                                          >
+                                                            Reply
+                                                          </button>
+                                                          {comment.isOwnComment && <span className="text-base-content/30">·</span>}
+                                                        </>
+                                                      )}
+                                                      {/* Edit/Delete actions - only for own comments */}
+                                                      {comment.isOwnComment && (
+                                                        <>
+                                                        <button
+                                                          onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setEditingCommentId(comment.id);
+                                                            setEditCommentText(comment.content);
+                                                          }}
+                                                          className="text-xs text-primary hover:underline"
+                                                        >
+                                                          Edit
+                                                        </button>
+                                                        <span className="text-base-content/30">·</span>
+                                                        <button
+                                                          onClick={async (e) => {
+                                                            e.stopPropagation();
+                                                            if (confirm('Delete this comment?')) {
+                                                              try {
+                                                                await deleteComment.mutateAsync({ id: comment.id });
+                                                                refetchInlineComments();
+                                                                // Update cache
+                                                                setInlineCommentsCache((prev) => {
+                                                                  const updated = { ...prev };
+                                                                  if (updated[item.id]) {
+                                                                    updated[item.id] = updated[item.id].filter((c: typeof comment) => c.id !== comment.id);
+                                                                  }
+                                                                  return updated;
+                                                                });
+                                                                notifications.success('Comment deleted');
+                                                              } catch (error) {
+                                                                notifications.error('Failed to delete comment', error);
+                                                              }
+                                                            }
+                                                          }}
+                                                          className="text-xs text-error hover:underline"
+                                                        >
+                                                          Delete
+                                                        </button>
+                                                      </div>
+                                                    )}
+                                                  </div>
+                                                  {/* Nested replies */}
+                                                  {comment.replies && comment.replies.length > 0 && (
+                                                    <div className="mt-2 ml-4 pl-2 border-l-2 border-base-300 space-y-2">
+                                                      {comment.replies.map((reply: typeof comment) => (
+                                                        <div key={reply.id} className="flex gap-2 group/reply">
+                                                          <Avatar
+                                                            src={reply.userEffectiveAvatarUrl}
+                                                            alt={reply.userEffectiveDisplayName}
+                                                            fallback={reply.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
+                                                            size="sm"
+                                                            className="shrink-0 w-5! h-5!"
+                                                          />
+                                                          <div className="flex-1 min-w-0">
+                                                            <p className="text-sm">
+                                                              <span className="font-semibold text-xs">{reply.userEffectiveDisplayName}</span>
+                                                              {reply.visibleToOwner && (
+                                                                <span title="Visible to list owner">
+                                                                  <UserCheck className="inline h-2.5 w-2.5 ml-0.5 text-success" />
+                                                                </span>
+                                                              )}
+                                                              <span className="text-base-content/80 ml-1 text-xs">{reply.content}</span>
+                                                            </p>
+                                                            <div className="flex items-center gap-1">
+                                                              <span className="text-[10px] text-base-content/50">{getRelativeTime(reply.createdAt)}</span>
+                                                              {reply.isEdited && (
+                                                                <span className="text-[10px] text-base-content/40">· edited</span>
+                                                              )}
+                                                              {/* Edit/Delete for own replies */}
+                                                              {reply.isOwnComment && (
+                                                                <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1">
+                                                                  <button
+                                                                    onClick={(e) => {
+                                                                      e.stopPropagation();
+                                                                      setEditingCommentId(reply.id);
+                                                                      setEditCommentText(reply.content);
+                                                                    }}
+                                                                    className="text-[10px] text-primary hover:underline"
+                                                                  >
+                                                                    Edit
+                                                                  </button>
+                                                                  <span className="text-base-content/30">·</span>
+                                                                  <button
+                                                                    onClick={async (e) => {
+                                                                      e.stopPropagation();
+                                                                      if (confirm('Delete this reply?')) {
+                                                                        try {
+                                                                          await deleteComment.mutateAsync({ id: reply.id });
+                                                                          refetchInlineComments();
+                                                                          notifications.success('Reply deleted');
+                                                                        } catch (error) {
+                                                                          notifications.error('Failed to delete reply', error);
+                                                                        }
+                                                                      }
+                                                                    }}
+                                                                    className="text-[10px] text-error hover:underline"
+                                                                  >
+                                                                    Delete
+                                                                  </button>
+                                                                </div>
+                                                              )}
+                                                            </div>
+                                                          </div>
+                                                        </div>
+                                                      ))}
+                                                    </div>
+                                                  )}
+                                                  {/* Inline reply input - shows under the comment being replied to */}
+                                                  {inlineReplyingTo[item.id]?.commentId === comment.id && (
+                                                    <div className="mt-2 ml-4 pl-2 border-l-2 border-primary/50">
+                                                      <div className="flex items-center gap-1 text-xs text-base-content/60 mb-1">
+                                                        <Reply className="h-2.5 w-2.5" />
+                                                        <span>Replying to <strong>{inlineReplyingTo[item.id]?.userName}</strong></span>
+                                                        {inlineReplyingTo[item.id]?.isVisible && (
+                                                          <span className="text-success">(public)</span>
+                                                        )}
+                                                        <button
+                                                          onClick={() => {
+                                                            setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
+                                                            setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
+                                                          }}
+                                                          className="ml-auto text-base-content/50 hover:text-error text-xs"
+                                                        >
+                                                          ✕
+                                                        </button>
+                                                      </div>
+                                                      <div className="flex gap-2 items-start">
+                                                        <Avatar
+                                                          src={session?.user?.image}
+                                                          alt={session?.user?.name || 'You'}
+                                                          fallback={session?.user?.name?.charAt(0).toUpperCase() || 'Y'}
+                                                          size="sm"
+                                                          className="shrink-0 w-5! h-5! mt-1"
+                                                        />
+                                                        <div className="flex-1">
+                                                          <textarea
+                                                            value={inlineCommentInputs[item.id] || ''}
+                                                            onChange={(e) => {
+                                                              setInlineCommentInputs((prev) => ({ ...prev, [item.id]: e.target.value }));
+                                                              e.target.style.height = 'auto';
+                                                              e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                                                            }}
+                                                            onKeyDown={(e) => {
+                                                              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                                                handleInlineExpandedCommentSubmit(item.id);
+                                                              } else if (e.key === 'Escape') {
+                                                                setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
+                                                                setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
+                                                              }
+                                                            }}
+                                                            placeholder={`Reply to ${inlineReplyingTo[item.id]?.userName}...`}
+                                                            className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                                            rows={1}
+                                                            style={{ minHeight: '32px' }}
+                                                            autoFocus
+                                                          />
+                                                          <div className="mt-1 flex items-center justify-end gap-2">
+                                                            {/* Secret/Public toggle - disabled when replying to visible comment */}
+                                                            {!isOwnWishlistCheck && !inlineReplyingTo[item.id]?.isVisible && (
+                                                              <div className="flex items-center gap-1 rounded-full bg-base-300 p-0.5">
+                                                                <button
+                                                                  type="button"
+                                                                  onClick={() => setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }))}
+                                                                  className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] transition-all ${
+                                                                    !inlineShareWithOwner[item.id]
+                                                                      ? 'bg-base-100 text-base-content shadow-sm'
+                                                                      : 'text-base-content/50'
+                                                                  }`}
+                                                                >
+                                                                  <EyeOff className="h-2 w-2" />
+                                                                  <span>Secret</span>
+                                                                </button>
+                                                                <button
+                                                                  type="button"
+                                                                  onClick={() => setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }))}
+                                                                  className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] transition-all ${
+                                                                    inlineShareWithOwner[item.id]
+                                                                      ? 'bg-success/20 text-success shadow-sm'
+                                                                      : 'text-base-content/50'
+                                                                  }`}
+                                                                >
+                                                                  <Eye className="h-2 w-2" />
+                                                                  <span>Public</span>
+                                                                </button>
+                                                              </div>
+                                                            )}
+                                                            <Button
+                                                              size="sm"
+                                                              onClick={() => handleInlineExpandedCommentSubmit(item.id)}
+                                                              disabled={!inlineCommentInputs[item.id]?.trim() || createComment.isPending}
+                                                              className="h-6 px-2 text-[10px]"
+                                                            >
+                                                              <Send className="h-2.5 w-2.5" />
+                                                            </Button>
+                                                          </div>
+                                                        </div>
+                                                      </div>
+                                                    </div>
+                                                  )}
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
+                                        ))}
+                                        {/* See more link */}
+                                        {remainingCount > 0 && (
+                                          <button
+                                            onClick={() => handleLoadMoreComments(item.id)}
+                                            className="text-xs text-primary hover:underline ml-8"
+                                          >
+                                            See {remainingCount} more comment{remainingCount !== 1 ? 's' : ''}...
+                                          </button>
+                                        )}
+                                      </>
+                                    );
+                                  }
+                                  return <p className="text-sm text-base-content/50 text-center py-2">No comments yet. Be the first!</p>;
+                                })()}
+                              </div>
+
+                              {/* Comment input - auto-growing textarea (only shown when NOT replying) */}
+                              {!inlineReplyingTo[item.id] && (
+                              <div
+                                id={`comment-input-${item.id}`}
+                                className={`flex gap-2 items-start transition-all ${
+                                  shakeCommentInput === item.id
+                                    ? 'animate-shake ring-2 ring-error rounded-lg p-1'
+                                    : ''
+                                }`}
+                              >
+                                <Avatar
+                                  src={session?.user?.image}
+                                  alt={session?.user?.name || 'You'}
+                                  fallback={session?.user?.name?.charAt(0).toUpperCase() || 'Y'}
+                                  size="sm"
+                                  className="shrink-0 w-6! h-6! mt-1"
+                                />
+                                <div className="flex-1">
+                                  <textarea
+                                    value={inlineCommentInputs[item.id] || ''}
+                                    onChange={(e) => {
+                                      setInlineCommentInputs((prev) => ({ ...prev, [item.id]: e.target.value }));
+                                      // Auto-grow
+                                      e.target.style.height = 'auto';
+                                      e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                        handleInlineExpandedCommentSubmit(item.id);
+                                      } else if (e.key === 'Escape' && inlineReplyingTo[item.id]) {
+                                        setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
+                                        setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
+                                      }
+                                    }}
+                                    placeholder={inlineReplyingTo[item.id] ? `Reply to ${inlineReplyingTo[item.id]?.userName}...` : "Write a comment..."}
+                                    className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                                    rows={1}
+                                    style={{ minHeight: '36px' }}
+                                  />
+                                  <div className="mt-1 flex items-center justify-between">
+                                    {/* Secret/Public toggle - disabled when replying to visible comment */}
+                                    {!isOwnWishlistCheck && (
+                                      <div className={`flex items-center gap-1 rounded-full bg-base-300 p-0.5 ${inlineReplyingTo[item.id]?.isVisible ? 'opacity-50' : ''}`}>
+                                        <button
+                                          type="button"
+                                          onClick={() => !inlineReplyingTo[item.id]?.isVisible && setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }))}
+                                          disabled={inlineReplyingTo[item.id]?.isVisible}
+                                          className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] transition-all ${
+                                            !inlineShareWithOwner[item.id]
+                                              ? 'bg-base-100 text-base-content shadow-sm'
+                                              : 'text-base-content/50'
+                                          }`}
+                                        >
+                                          <EyeOff className="h-2.5 w-2.5" />
+                                          <span>Secret</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }))}
+                                          className={`flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] transition-all ${
+                                            inlineShareWithOwner[item.id]
+                                              ? 'bg-success/20 text-success shadow-sm'
+                                              : 'text-base-content/50'
+                                          }`}
+                                        >
+                                          <Eye className="h-2.5 w-2.5" />
+                                          <span>Public</span>
+                                        </button>
+                                      </div>
+                                    )}
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handleInlineExpandedCommentSubmit(item.id)}
+                                      disabled={!inlineCommentInputs[item.id]?.trim() || createComment.isPending}
+                                      className="h-7 px-2 text-xs"
+                                    >
+                                      <Send className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </DraggableItemCard>
                     );
@@ -1242,7 +2010,7 @@ export default function WishlistDetailPage() {
           onClose={() => setShowAddItemDialog(false)}
           title="Add New Item"
           size="xl"
-          styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
+          className="max-h-[80vh] overflow-y-auto"
         >
           <Stack gap="md">
             <Text size="sm" variant="muted">
@@ -1256,7 +2024,7 @@ export default function WishlistDetailPage() {
                   className={`relative flex h-32 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                     isDraggingNewItem
                       ? 'border-primary bg-primary/10'
-                      : 'border-muted-foreground/25 hover:border-primary/50'
+                      : 'border-base-content/25 hover:border-primary/50'
                   }`}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -1377,15 +2145,14 @@ export default function WishlistDetailPage() {
                     <Select
                       id="itemPriority"
                       value={newItem.priority}
-                      onChange={(value) =>
-                        setNewItem({ ...newItem, priority: value as 'LOW' | 'MEDIUM' | 'HIGH' })
+                      onChange={(e) =>
+                        setNewItem({ ...newItem, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
                       }
                       data={[
                         { value: 'LOW', label: 'Low' },
                         { value: 'MEDIUM', label: 'Medium' },
                         { value: 'HIGH', label: 'High' },
                       ]}
-                      comboboxProps={{ withinPortal: false }}
                     />
                   </div>
                   <div>
@@ -1475,81 +2242,308 @@ export default function WishlistDetailPage() {
         {/* View Comments Dialog */}
         <Modal
           opened={!!selectedItemForViewComments}
-          onClose={() => setSelectedItemForViewComments(null)}
+          onClose={() => {
+            setSelectedItemForViewComments(null);
+            setEditingCommentId(null);
+            setInlineCommentText('');
+            setShareWithOwner(false);
+            setReplyingToCommentId(null);
+            setReplyingToUserName(null);
+          }}
           title="Comments"
+          size="lg"
         >
-          <Stack gap="md">
-            <Text size="sm" variant="muted">
-              Group comments about this item
-            </Text>
-
-            <div className="max-h-96 space-y-4 overflow-y-auto">
+          <div className="flex h-[500px] flex-col">
+            {/* Comments list - scrollable */}
+            <div className="flex-1 space-y-3 overflow-y-auto pb-4">
               {comments && comments.length > 0 ? (
-                comments.map((comment: CommentData) => (
-                  <div key={comment.id} className="border-b pb-3">
-                    <div className="mb-1 flex items-start justify-between">
-                      <span className="text-sm font-semibold">
-                        {comment.user.displayName || comment.user.email}
-                      </span>
-                      <span className="text-base-content/60 text-xs">
-                        {new Date(comment.createdAt).toLocaleDateString()}
-                      </span>
+                comments.map((comment) => (
+                  <div key={comment.id}>
+                    {/* Main comment */}
+                    <div
+                      className="group flex gap-3 rounded-lg p-2 transition-colors hover:bg-base-200/50"
+                    >
+                      <Avatar
+                        src={comment.userEffectiveAvatarUrl}
+                        alt={comment.userEffectiveDisplayName}
+                        fallback={comment.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
+                        size="sm"
+                        className="shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold">
+                            {comment.userEffectiveDisplayName}
+                          </span>
+                          {comment.isFromOwner && (
+                            <Badge variant="secondary" className="text-xs px-1.5 py-0">
+                              List Owner
+                            </Badge>
+                          )}
+                          {comment.visibleToOwner && !comment.isFromOwner && (
+                            <span className="text-xs text-success flex items-center gap-0.5" title="Visible to list owner">
+                              <UserCheck className="h-3 w-3" />
+                            </span>
+                          )}
+                          {editingCommentId === comment.id ? (
+                            <span className="text-xs text-warning">Editing...</span>
+                          ) : (
+                            <>
+                              <span className="text-base-content/50 text-xs">
+                                {getRelativeTime(comment.createdAt)}
+                              </span>
+                              {comment.isEdited && (
+                                <span className="text-base-content/40 text-xs ml-1">· edited</span>
+                              )}
+                            </>
+                          )}
+                          {/* Action buttons - only visible on hover */}
+                          <div className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            {/* Reply button - not shown to owner viewing their own wishlist */}
+                            {!isViewingOwnWishlistComments && (
+                              <button
+                                onClick={() => handleStartReply(comment.id, comment.userEffectiveDisplayName, comment.isFromOwner)}
+                                className="rounded p-1 text-base-content/50 hover:bg-base-300 hover:text-base-content"
+                                title="Reply"
+                              >
+                                <Reply className="h-3 w-3" />
+                              </button>
+                            )}
+                            {/* Edit/Delete buttons - only for own comments */}
+                            {comment.isOwnComment && editingCommentId !== comment.id && (
+                              <>
+                                <button
+                                  onClick={() => handleStartEditComment(comment.id, comment.content)}
+                                  className="rounded p-1 text-base-content/50 hover:bg-base-300 hover:text-base-content"
+                                  title="Edit"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    if (confirm('Delete this comment?')) {
+                                      handleDeleteComment(comment.id);
+                                    }
+                                  }}
+                                  className="rounded p-1 text-base-content/50 hover:bg-error/20 hover:text-error"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        {editingCommentId === comment.id ? (
+                          <div className="mt-2">
+                            <Textarea
+                              value={editCommentText}
+                              onChange={(e) => setEditCommentText(e.target.value)}
+                              rows={2}
+                              className="text-sm"
+                              autoFocus
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                  e.preventDefault();
+                                  handleSaveEditComment();
+                                } else if (e.key === 'Escape') {
+                                  setEditingCommentId(null);
+                                  setEditCommentText('');
+                                }
+                              }}
+                            />
+                            <div className="mt-2 flex gap-2">
+                              <Button
+                                size="sm"
+                                onClick={handleSaveEditComment}
+                                disabled={!editCommentText.trim() || updateComment.isPending}
+                              >
+                                <Check className="mr-1 h-3 w-3" />
+                                Save
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setEditingCommentId(null);
+                                  setEditCommentText('');
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-base-content/80">
+                            {comment.content}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-sm">{comment.content}</p>
+
+                    {/* Replies - nested under parent comment */}
+                    {comment.replies && comment.replies.length > 0 && (
+                      <div className="ml-10 mt-1 space-y-1 border-l-2 border-base-300 pl-3">
+                        {comment.replies.map((reply) => (
+                          <div
+                            key={reply.id}
+                            className="group flex gap-2 rounded-lg p-2 transition-colors hover:bg-base-200/50"
+                          >
+                            <Avatar
+                              src={reply.userEffectiveAvatarUrl}
+                              alt={reply.userEffectiveDisplayName}
+                              fallback={reply.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
+                              size="sm"
+                              className="shrink-0 w-6! h-6!"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold">
+                                  {reply.userEffectiveDisplayName}
+                                </span>
+                                {reply.visibleToOwner && (
+                                  <span className="text-xs text-success flex items-center gap-0.5" title="Visible to list owner">
+                                    <UserCheck className="h-2.5 w-2.5" />
+                                  </span>
+                                )}
+                                <span className="text-base-content/50 text-xs">
+                                  {getRelativeTime(reply.createdAt)}
+                                </span>
+                                {reply.isEdited && (
+                                  <span className="text-base-content/40 text-xs ml-1">· edited</span>
+                                )}
+                                {/* Edit/Delete for own replies */}
+                                {reply.isOwnComment && (
+                                  <div className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                    <button
+                                      onClick={() => handleStartEditComment(reply.id, reply.content)}
+                                      className="rounded p-0.5 text-base-content/50 hover:bg-base-300 hover:text-base-content"
+                                      title="Edit"
+                                    >
+                                      <Pencil className="h-2.5 w-2.5" />
+                                    </button>
+                                    <button
+                                      onClick={() => {
+                                        if (confirm('Delete this reply?')) {
+                                          handleDeleteComment(reply.id);
+                                        }
+                                      }}
+                                      className="rounded p-0.5 text-base-content/50 hover:bg-error/20 hover:text-error"
+                                      title="Delete"
+                                    >
+                                      <Trash2 className="h-2.5 w-2.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                              <p className="mt-0.5 whitespace-pre-wrap text-xs text-base-content/80">
+                                {reply.content}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               ) : (
-                <p className="text-base-content/60 py-4 text-center">No comments yet</p>
+                <div className="flex h-full items-center justify-center">
+                  <p className="text-base-content/60 text-center">
+                    No comments yet. Start the conversation!
+                  </p>
+                </div>
               )}
             </div>
 
-            <Group justify="end" className="mt-4">
-              <Button onClick={() => setSelectedItemForViewComments(null)}>Close</Button>
-            </Group>
-          </Stack>
-        </Modal>
-
-        {/* Reaction Picker Dialog */}
-        <Modal
-          opened={!!showReactionPicker}
-          onClose={() => setShowReactionPicker(null)}
-          title="Add Reaction"
-        >
-          <Stack gap="md">
-            <Text size="sm" variant="muted">
-              Choose a reaction for this item
-            </Text>
-
-            <div className="flex justify-center gap-4 py-6">
-              {availableReactions.map(({ emoji, icon: Icon, label }) => (
-                <button
-                  key={emoji}
-                  onClick={() => showReactionPicker && handleAddReaction(showReactionPicker, emoji)}
-                  className="text-base-content/60 hover:bg-accent focus:ring-ring flex flex-col items-center gap-2 rounded-lg p-4 transition-colors transition-transform hover:scale-110 focus:ring-2 focus:ring-offset-2 focus:outline-none"
-                  disabled={addReaction.isPending}
-                  title={label}
-                >
-                  <Icon className="h-8 w-8" />
-                  <span className="text-xs">{label}</span>
-                </button>
-              ))}
+            {/* Inline comment input - always visible at bottom */}
+            <div className="border-t border-base-200 pt-4">
+              {/* Reply indicator */}
+              {replyingToUserName && (
+                <div className="mb-2 flex items-center gap-2 text-sm text-base-content/70">
+                  <Reply className="h-3 w-3" />
+                  <span>Replying to <strong>{replyingToUserName}</strong></span>
+                  <button
+                    onClick={handleCancelReply}
+                    className="ml-auto text-base-content/50 hover:text-base-content"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-3">
+                <Avatar
+                  src={session?.user?.image}
+                  alt={session?.user?.name || 'You'}
+                  fallback={session?.user?.name?.charAt(0).toUpperCase() || 'Y'}
+                  size="sm"
+                  className="shrink-0"
+                />
+                <div className="flex-1">
+                  <Textarea
+                    value={inlineCommentText}
+                    onChange={(e) => setInlineCommentText(e.target.value)}
+                    placeholder={replyingToUserName ? `Reply to ${replyingToUserName}...` : "Add a comment..."}
+                    rows={2}
+                    className="text-sm"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                        handleInlineCommentSubmit();
+                      }
+                      if (e.key === 'Escape' && replyingToUserName) {
+                        handleCancelReply();
+                      }
+                    }}
+                  />
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      {/* Share with owner toggle - only show if not the owner */}
+                      {!isViewingOwnWishlistComments && (
+                        <div className="flex items-center gap-1 rounded-full bg-base-200 p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setShareWithOwner(false)}
+                            className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs transition-all ${
+                              !shareWithOwner
+                                ? 'bg-base-100 text-base-content shadow-sm'
+                                : 'text-base-content/50 hover:text-base-content/70'
+                            }`}
+                            title="Only visible to other gift-givers (not the list owner)"
+                          >
+                            <EyeOff className="h-3 w-3" />
+                            <span>Secret</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShareWithOwner(true)}
+                            className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs transition-all ${
+                              shareWithOwner
+                                ? 'bg-success/20 text-success shadow-sm'
+                                : 'text-base-content/50 hover:text-base-content/70'
+                            }`}
+                            title="Visible to the list owner"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>Public</span>
+                          </button>
+                        </div>
+                      )}
+                      <span className="text-xs text-base-content/50">
+                        ⌘+Enter
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={handleInlineCommentSubmit}
+                      disabled={!inlineCommentText.trim() || createComment.isPending}
+                    >
+                      <Send className="mr-1 h-3 w-3" />
+                      Send
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
-
-            <Group justify="end" className="mt-4">
-              <Button variant="outline" onClick={() => setShowReactionPicker(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setSelectedItemForViewReactions(showReactionPicker);
-                  setShowReactionPicker(null);
-                }}
-              >
-                View All Reactions
-              </Button>
-            </Group>
-          </Stack>
+          </div>
         </Modal>
 
         {/* View Reactions Dialog */}
@@ -1617,7 +2611,6 @@ export default function WishlistDetailPage() {
           onClose={() => setShowEditItemDialog(false)}
           title="Edit Item"
           size="xl"
-          styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
         >
           <Stack gap="md">
             <Text size="sm" variant="muted">
@@ -1631,7 +2624,7 @@ export default function WishlistDetailPage() {
                   className={`relative flex h-32 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                     isDraggingEditItem
                       ? 'border-primary bg-primary/10'
-                      : 'border-muted-foreground/25 hover:border-primary/50'
+                      : 'border-base-content/25 hover:border-primary/50'
                   }`}
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -1758,10 +2751,10 @@ export default function WishlistDetailPage() {
                     <Select
                       id="editItemPriority"
                       value={editItemData.priority}
-                      onChange={(value) =>
+                      onChange={(e) =>
                         setEditItemData({
                           ...editItemData,
-                          priority: value as 'LOW' | 'MEDIUM' | 'HIGH',
+                          priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH',
                         })
                       }
                       data={[
@@ -1769,7 +2762,6 @@ export default function WishlistDetailPage() {
                         { value: 'MEDIUM', label: 'Medium' },
                         { value: 'HIGH', label: 'High' },
                       ]}
-                      comboboxProps={{ withinPortal: false }}
                     />
                   </div>
                   <div>
@@ -1816,6 +2808,80 @@ export default function WishlistDetailPage() {
               </Button>
             </Group>
           </Stack>
+        </Modal>
+
+        {/* Quantity Selector Modal for Multi-Quantity Dibs */}
+        <Modal
+          opened={showQuantitySelector}
+          onClose={() => {
+            setShowQuantitySelector(false);
+            setQuantitySelectorItem(null);
+            setSelectedDibQuantity(1);
+          }}
+          title="How many would you like to dib?"
+          size="sm"
+        >
+          {quantitySelectorItem && (
+            <Stack gap="md">
+              <div className="flex items-center gap-3 p-3 bg-base-200 rounded-lg">
+                {quantitySelectorItem.thumbnailUrl ? (
+                  <img
+                    src={quantitySelectorItem.thumbnailUrl}
+                    alt={quantitySelectorItem.name}
+                    className="h-16 w-16 rounded object-cover"
+                  />
+                ) : (
+                  <div className="h-16 w-16 rounded bg-base-300 flex items-center justify-center">
+                    <Package className="h-6 w-6 text-base-content/40" />
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-medium">{quantitySelectorItem.name}</h4>
+                  <p className="text-sm text-base-content/60">
+                    {quantitySelectorItem.quantity} requested
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-4">
+                <button
+                  onClick={() => setSelectedDibQuantity(Math.max(1, selectedDibQuantity - 1))}
+                  disabled={selectedDibQuantity <= 1}
+                  className="btn btn-circle btn-outline"
+                >
+                  −
+                </button>
+                <span className="text-3xl font-bold min-w-[3rem] text-center">{selectedDibQuantity}</span>
+                <button
+                  onClick={() => setSelectedDibQuantity(Math.min(getAvailableQuantity(quantitySelectorItem), selectedDibQuantity + 1))}
+                  disabled={selectedDibQuantity >= getAvailableQuantity(quantitySelectorItem)}
+                  className="btn btn-circle btn-outline"
+                >
+                  +
+                </button>
+              </div>
+
+              <Group justify="end" className="mt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowQuantitySelector(false);
+                    setQuantitySelectorItem(null);
+                    setSelectedDibQuantity(1);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => handleCallDibs(quantitySelectorItem.id, selectedDibQuantity)}
+                  disabled={callDibs.isPending}
+                >
+                  <Gift className="mr-2 h-4 w-4" />
+                  dib {numberToWord(selectedDibQuantity)}
+                </Button>
+              </Group>
+            </Stack>
+          )}
         </Modal>
 
         {/* Delete Confirmation Dialog */}

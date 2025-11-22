@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { EventQuickLookPopover } from './EventQuickLookPopover';
 import { ActivityFeed, type ActivityItemData } from './ActivityFeed';
 import { cn } from '@/lib/utils/cn';
+import { trpc } from '@/lib/trpc/client';
+import { NotificationType } from '@/shared/types/notification';
+import { formatDistanceToNow } from 'date-fns';
 
 interface EventData {
   id: string;
@@ -19,106 +22,54 @@ interface EventData {
   }>;
 }
 
-const mockEvents: EventData[] = [
-  {
-    id: 'wishlist',
-    name: 'new wishlist items',
-    type: 'wishlist',
-    icon: '🎁',
-    count: 3,
-    details: [
-      {
-        title: 'Christmas 2024',
-        description: 'Blue Wireless Headphones, Coffee Maker, Yoga Mat',
-        date: 'Dec 25, 2024',
-      },
-      {
-        title: 'Birthday - Sarah',
-        description: 'Novel - The Midnight Library added',
-        date: 'Dec 15, 2024',
-        recipient: 'Sarah',
-      },
-      {
-        title: "Mom's Birthday",
-        description: 'Perfume Gift Set added',
-        date: 'Jan 8, 2025',
-        recipient: 'Mom',
-      },
-    ],
-  },
-  {
-    id: 'dib',
-    name: 'dibs claimed',
-    type: 'dib',
-    icon: '✓',
-    count: 2,
-    details: [
-      {
-        title: 'Christmas 2024',
-        description: 'You claimed the Blue Wireless Headphones and Desk Lamp',
-        date: 'Dec 20, 2024',
-      },
-      {
-        title: 'Birthday - Sarah',
-        description: 'You claimed the Coffee Maker',
-        date: 'Dec 10, 2024',
-        recipient: 'Sarah',
-      },
-    ],
-  },
-  {
-    id: 'invitation',
-    name: 'group invitation waiting',
-    type: 'invitation',
-    icon: '👥',
-    count: 1,
-    details: [
-      {
-        title: 'Holiday Planning Group',
-        description: 'Invited by John Adams to join the family holiday planning group',
-        date: 'Today',
-      },
-    ],
-  },
-];
+// Transform notification to activity item
+const notificationToActivity = (notification: {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  createdAt: Date;
+  metadata?: Record<string, unknown>;
+}): ActivityItemData => {
+  const metadata = notification.metadata || {};
+  const actorName = (metadata.actorName as string) || 'Someone';
 
-const mockGroupActivities: ActivityItemData[] = [
-  {
-    id: 'act1',
-    type: 'group_invite',
-    actor: { name: 'John Adams', avatar: 'JA' },
-    action: 'invited you to join',
-    subject: 'Holiday Planning Group',
-    timestamp: 'Today',
-  },
-  {
-    id: 'act2',
-    type: 'member_joined',
-    actor: { name: 'Sarah Adams', avatar: 'SA' },
-    action: 'joined',
-    subject: 'Christmas Planning',
-    context: 'with 3 items in their wishlist',
-    timestamp: '2 hours ago',
-  },
-  {
-    id: 'act3',
-    type: 'item_added',
-    actor: { name: 'Mom Adams', avatar: 'MA' },
-    action: 'added',
-    subject: 'Perfume Gift Set',
-    context: 'to her birthday wishlist',
-    timestamp: '5 hours ago',
-  },
-  {
-    id: 'act4',
-    type: 'dib',
-    actor: { name: 'Gray Adams', avatar: 'GA' },
-    action: 'dibs on',
-    subject: 'Blue Wireless Headphones',
-    context: 'from Christmas 2024',
-    timestamp: '1 day ago',
-  },
-];
+  const typeMap: Record<NotificationType, ActivityItemData['type']> = {
+    [NotificationType.GROUP_INVITE]: 'group_invite',
+    [NotificationType.NEW_MEMBER_JOINED]: 'member_joined',
+    [NotificationType.OFFLIST_IDEA_ADDED]: 'item_added',
+    [NotificationType.ITEM_CLAIMED]: 'dib',
+    [NotificationType.ITEM_COMMENT]: 'comment',
+    [NotificationType.GROUP_DISBANDED]: 'action',
+    [NotificationType.GROUP_DIB_FILLED]: 'dib',
+    [NotificationType.EVENT_STARTING]: 'action',
+    [NotificationType.MAGIC_LINK]: 'action',
+    [NotificationType.SUPER_ADMIN_ASSIGNED]: 'action',
+  };
+
+  const actionMap: Record<NotificationType, string> = {
+    [NotificationType.GROUP_INVITE]: 'invited you to join',
+    [NotificationType.NEW_MEMBER_JOINED]: 'joined',
+    [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested',
+    [NotificationType.ITEM_CLAIMED]: 'called dibs on',
+    [NotificationType.ITEM_COMMENT]: 'commented on',
+    [NotificationType.GROUP_DISBANDED]: 'Group disbanded:',
+    [NotificationType.GROUP_DIB_FILLED]: 'Gift goal reached for',
+    [NotificationType.EVENT_STARTING]: 'Event starting:',
+    [NotificationType.MAGIC_LINK]: 'signed in',
+    [NotificationType.SUPER_ADMIN_ASSIGNED]: 'You are now admin of',
+  };
+
+  return {
+    id: notification.id,
+    type: typeMap[notification.type] || 'action',
+    actor: { name: actorName },
+    action: actionMap[notification.type] || notification.title,
+    subject: (metadata.groupName as string) || (metadata.itemName as string) || notification.title,
+    context: notification.message,
+    timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
+  };
+};
 
 interface YouveGotSectionProps {
   firstName?: string;
@@ -127,6 +78,89 @@ interface YouveGotSectionProps {
 export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) {
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
 
+  // Fetch real notification data
+  const { data: activityData } = trpc.notification.getRecentActivity.useQuery(
+    undefined,
+    { refetchInterval: 30000 }
+  );
+
+  // Build events from real data
+  const events: EventData[] = useMemo(() => {
+    if (!activityData) return [];
+
+    const result: EventData[] = [];
+
+    // Add wishlist items (offlist ideas)
+    if (activityData.wishlistItems.count > 0) {
+      result.push({
+        id: 'wishlist',
+        name: activityData.wishlistItems.count === 1 ? 'new wishlist suggestion' : 'new wishlist suggestions',
+        type: 'wishlist',
+        icon: '🎁',
+        count: activityData.wishlistItems.count,
+        details: activityData.wishlistItems.items.map((item) => ({
+          title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
+          description: item.message,
+          date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
+        })),
+      });
+    }
+
+    // Add dibs claimed
+    if (activityData.dibsClaimed.count > 0) {
+      result.push({
+        id: 'dib',
+        name: activityData.dibsClaimed.count === 1 ? 'dib claimed' : 'dibs claimed',
+        type: 'dib',
+        icon: '✓',
+        count: activityData.dibsClaimed.count,
+        details: activityData.dibsClaimed.items.map((item) => ({
+          title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
+          description: item.message,
+          date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
+        })),
+      });
+    }
+
+    // Add group invitations
+    if (activityData.groupInvites.count > 0) {
+      result.push({
+        id: 'invitation',
+        name: activityData.groupInvites.count === 1 ? 'group invitation waiting' : 'group invitations waiting',
+        type: 'invitation',
+        icon: '👥',
+        count: activityData.groupInvites.count,
+        details: activityData.groupInvites.items.map((item) => ({
+          title: (item.metadata as Record<string, unknown>)?.groupName as string || item.title,
+          description: item.message,
+          date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
+        })),
+      });
+    }
+
+    return result;
+  }, [activityData]);
+
+  // Transform recent activity to ActivityItemData format for the ActivityFeed
+  const groupActivities: ActivityItemData[] = useMemo(() => {
+    if (!activityData?.recentActivity) return [];
+    return activityData.recentActivity.map(notificationToActivity);
+  }, [activityData]);
+
+  // If no notifications, show a simple welcome message
+  if (!activityData || activityData.totalUnread === 0) {
+    return (
+      <div className="mb-8">
+        <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
+          Welcome back, {firstName}!
+        </h1>
+        <div className="text-lg text-base-content/60">
+          <span>You&apos;re all caught up! No new notifications.</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mb-8">
       <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
@@ -134,11 +168,11 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
       </h1>
       <div className="text-lg text-base-content/60">
         <span>You&apos;ve got{' '}</span>
-        {mockEvents.map((event, idx) => (
+        {events.map((event, idx) => (
           <React.Fragment key={event.id}>
             {idx > 0 && (
               <span className="text-base-content/60">
-                {idx === mockEvents.length - 1 ? ', and ' : ', '}
+                {idx === events.length - 1 ? ', and ' : ', '}
               </span>
             )}
             {event.type === 'invitation' ? (
@@ -146,8 +180,8 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
                 title="Group Activity"
                 icon="👥"
                 type="group"
-                count={mockGroupActivities.length}
-                activities={mockGroupActivities}
+                count={groupActivities.length}
+                activities={groupActivities}
                 isOpen={openPopoverId === event.id}
                 onOpenChange={(isOpen) =>
                   setOpenPopoverId(isOpen ? event.id : null)

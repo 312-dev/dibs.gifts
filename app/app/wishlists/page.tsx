@@ -69,13 +69,9 @@ export default function WishlistsPage() {
       setNewWishlistName('');
       setNewWishlistType('CUSTOM');
       refetch();
-      notifications.show({
-        title: 'Success',
-        message: 'Wishlist created successfully!',
-        color: 'success',
-      });
-    } catch {
-      notifications.show({ title: 'Error', message: 'Failed to create wishlist', color: 'error' });
+      notifications.success('Wishlist created!');
+    } catch (error) {
+      notifications.error('Failed to create wishlist', error);
     }
   };
 
@@ -149,14 +145,11 @@ export default function WishlistsPage() {
 
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
-          <div className="mb-6 flex gap-2 border-b border-base-300">
+          <div role="tablist" className="tabs tabs-border mb-6">
             <button
+              role="tab"
               onClick={() => setActiveTab('upcoming')}
-              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
-                currentTab === 'upcoming'
-                  ? 'text-primary'
-                  : 'text-base-content/60 hover:text-base-content'
-              }`}
+              className={`tab ${currentTab === 'upcoming' ? 'tab-active' : ''}`}
               disabled={upcomingWishlists.length === 0}
             >
               Upcoming
@@ -165,17 +158,11 @@ export default function WishlistsPage() {
                   {upcomingWishlists.length}
                 </Badge>
               )}
-              {currentTab === 'upcoming' && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
-              )}
             </button>
             <button
+              role="tab"
               onClick={() => setActiveTab('past')}
-              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
-                currentTab === 'past'
-                  ? 'text-primary'
-                  : 'text-base-content/60 hover:text-base-content'
-              }`}
+              className={`tab ${currentTab === 'past' ? 'tab-active' : ''}`}
               disabled={pastWishlists.length === 0}
             >
               Past
@@ -183,9 +170,6 @@ export default function WishlistsPage() {
                 <Badge className="ml-2 bg-base-200 text-base-content/60 border-base-300">
                   {pastWishlists.length}
                 </Badge>
-              )}
-              {currentTab === 'past' && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
               )}
             </button>
           </div>
@@ -407,8 +391,9 @@ export default function WishlistsPage() {
               <Select
                 id="wishlistType"
                 value={newWishlistType}
-                onChange={(value) => {
-                  if (value && (value === 'BIRTHDAY' || value === 'CUSTOM' || value === 'EVENT')) {
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === 'BIRTHDAY' || value === 'CUSTOM' || value === 'EVENT') {
                     setNewWishlistType(value);
                   }
                 }}

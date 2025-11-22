@@ -44,7 +44,7 @@ export const ConfettiTestButton: React.FC<ConfettiTestButtonProps> = ({ classNam
         <ConfettiEffect
           variant={activeEffect}
           duration={activeEffect === 'leaves' ? 3000 : 3000}
-          buttonRect={buttonRect}
+          buttonRect={buttonRect || undefined}
         />
       )}
 

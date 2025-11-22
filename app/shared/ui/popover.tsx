@@ -11,16 +11,18 @@ import { cn } from '@/lib/utils/cn';
 
 export interface PopoverProps {
   children: React.ReactNode;
-  position?: 'top' | 'bottom' | 'left' | 'right' | 'bottom-end';
+  position?: 'top' | 'bottom' | 'left' | 'right' | 'bottom-end' | 'bottom-start';
   shadow?: string;
   withinPortal?: boolean;
+  width?: string | number;
   opened?: boolean;
   onChange?: (opened: boolean) => void;
 }
 
-const positionMap = {
+const positionMap: Record<string, string> = {
   top: 'dropdown-top',
   bottom: 'dropdown-bottom',
+  'bottom-start': 'dropdown-bottom dropdown-start',
   'bottom-end': 'dropdown-end',
   left: 'dropdown-left',
   right: 'dropdown-right',
@@ -97,7 +99,7 @@ const PopoverTargetComponent: React.FC<PopoverTargetProps> = ({ children }) => {
     setOpened(!opened);
   }, [opened, setOpened]);
 
-  return React.cloneElement(children, {
+  return React.cloneElement(children as React.ReactElement<{ onClick?: () => void }>, {
     onClick: handleClick,
   });
 };

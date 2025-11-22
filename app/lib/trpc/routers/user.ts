@@ -7,11 +7,34 @@ import { Comment } from '../../../entities/comment/Comment.entity';
 import { Reaction } from '../../../entities/reaction/Reaction.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
+import { NotificationType } from '../../../entities/notification/Notification.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage/local';
 import { TRPCError } from '@trpc/server';
 import { randomUUID } from 'crypto';
+
+// All notification types that users can configure
+const CONFIGURABLE_NOTIFICATION_TYPES = [
+  NotificationType.GROUP_INVITE,
+  NotificationType.NEW_MEMBER_JOINED,
+  NotificationType.ITEM_CLAIMED,
+  NotificationType.OFFLIST_IDEA_ADDED,
+  NotificationType.ITEM_COMMENT,
+  NotificationType.GROUP_DISBANDED,
+  NotificationType.GROUP_DIB_FILLED,
+  NotificationType.EVENT_STARTING,
+  NotificationType.SUPER_ADMIN_ASSIGNED,
+] as const;
+
+// Default email preferences
+const DEFAULT_EMAIL_ENABLED: NotificationType[] = [
+  NotificationType.GROUP_INVITE,
+  NotificationType.OFFLIST_IDEA_ADDED,
+  NotificationType.GROUP_DISBANDED,
+  NotificationType.EVENT_STARTING,
+  NotificationType.SUPER_ADMIN_ASSIGNED,
+];
 
 const addressSchema = z.object({
   street: z.string(),
@@ -389,5 +412,124 @@ export const userRouter = router({
     await ctx.em.persistAndFlush(user);
 
     return user;
+  }),
+
+  // ============================================
+  // Notification Preferences
+  // ============================================
+
+  getNotificationPreferences: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    // Return current preferences or defaults
+    const prefs = user.notificationPreferences ?? {
+      email: DEFAULT_EMAIL_ENABLED,
+      push: [], // Push not implemented yet
+    };
+
+    return {
+      preferences: prefs,
+      availableTypes: CONFIGURABLE_NOTIFICATION_TYPES,
+      defaults: {
+        email: DEFAULT_EMAIL_ENABLED,
+        push: [],
+      },
+    };
+  }),
+
+  updateNotificationPreferences: protectedProcedure
+    .input(
+      z.object({
+        email: z.array(z.nativeEnum(NotificationType)),
+        push: z.array(z.nativeEnum(NotificationType)).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      user.notificationPreferences = {
+        email: input.email,
+        push: input.push ?? [],
+      };
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, preferences: user.notificationPreferences };
+    }),
+
+  toggleEmailNotification: protectedProcedure
+    .input(
+      z.object({
+        type: z.nativeEnum(NotificationType),
+        enabled: z.boolean(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // Initialize preferences if not set
+      if (!user.notificationPreferences) {
+        user.notificationPreferences = {
+          email: [...DEFAULT_EMAIL_ENABLED],
+          push: [],
+        };
+      }
+
+      const currentEmail = user.notificationPreferences.email;
+
+      if (input.enabled) {
+        // Add type if not already present
+        if (!currentEmail.includes(input.type)) {
+          user.notificationPreferences.email = [...currentEmail, input.type];
+        }
+      } else {
+        // Remove type
+        user.notificationPreferences.email = currentEmail.filter((t) => t !== input.type);
+      }
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, preferences: user.notificationPreferences };
+    }),
+
+  disableAllEmailNotifications: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    user.notificationPreferences = {
+      email: [],
+      push: user.notificationPreferences?.push ?? [],
+    };
+
+    await ctx.em.persistAndFlush(user);
+
+    return { success: true };
+  }),
+
+  resetNotificationPreferences: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    user.notificationPreferences = {
+      email: [...DEFAULT_EMAIL_ENABLED],
+      push: [],
+    };
+
+    await ctx.em.persistAndFlush(user);
+
+    return { success: true, preferences: user.notificationPreferences };
   }),
 });

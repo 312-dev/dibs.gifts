@@ -60,10 +60,7 @@ export default function OnboardingPage() {
     },
     onError: (error) => {
       console.error('Onboarding error:', error);
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to complete onboarding. Please try again.',
-      });
+      notifications.error('Failed to complete onboarding', 'Please try again');
     },
   });
 

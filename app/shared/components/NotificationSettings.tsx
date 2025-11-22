@@ -1,0 +1,236 @@
+'use client';
+
+import { useState } from 'react';
+import { trpc } from '@/lib/trpc/client';
+import { Switch, Button, Badge } from '@/shared/ui';
+import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle } from 'lucide-react';
+import { notifications } from '@/shared/lib/toast';
+
+// Notification type display info
+const NOTIFICATION_TYPE_INFO: Record<
+  string,
+  { label: string; description: string; icon: React.ReactNode; category: string }
+> = {
+  GROUP_INVITE: {
+    label: 'Group Invitations',
+    description: 'When someone invites you to join a group',
+    icon: <Users className="h-4 w-4" />,
+    category: 'Groups',
+  },
+  NEW_MEMBER_JOINED: {
+    label: 'New Members',
+    description: 'When someone joins a group you admin',
+    icon: <Users className="h-4 w-4" />,
+    category: 'Groups',
+  },
+  GROUP_DISBANDED: {
+    label: 'Group Disbanded',
+    description: 'When a group you belong to is deleted',
+    icon: <AlertCircle className="h-4 w-4" />,
+    category: 'Groups',
+  },
+  SUPER_ADMIN_ASSIGNED: {
+    label: 'Admin Role Changes',
+    description: 'When you are promoted to admin',
+    icon: <Shield className="h-4 w-4" />,
+    category: 'Groups',
+  },
+  OFFLIST_IDEA_ADDED: {
+    label: 'Gift Suggestions',
+    description: 'When someone suggests a gift for your wishlist',
+    icon: <Gift className="h-4 w-4" />,
+    category: 'Wishlists',
+  },
+  ITEM_CLAIMED: {
+    label: 'Dibs Claimed',
+    description: 'When someone dibs on an item',
+    icon: <Gift className="h-4 w-4" />,
+    category: 'Wishlists',
+  },
+  ITEM_COMMENT: {
+    label: 'Item Comments',
+    description: 'When someone comments on an item',
+    icon: <MessageSquare className="h-4 w-4" />,
+    category: 'Wishlists',
+  },
+  GROUP_DIB_FILLED: {
+    label: 'Group Dibs Filled',
+    description: 'When a group gift reaches its goal',
+    icon: <Gift className="h-4 w-4" />,
+    category: 'Wishlists',
+  },
+  EVENT_STARTING: {
+    label: 'Event Reminders',
+    description: 'Reminders about upcoming events',
+    icon: <Calendar className="h-4 w-4" />,
+    category: 'Events',
+  },
+};
+
+// Group notification types by category
+const CATEGORIES = ['Groups', 'Wishlists', 'Events'];
+
+export function NotificationSettings() {
+  const utils = trpc.useUtils();
+  const { data, isLoading } = trpc.user.getNotificationPreferences.useQuery();
+  const toggleMutation = trpc.user.toggleEmailNotification.useMutation({
+    onSuccess: () => {
+      utils.user.getNotificationPreferences.invalidate();
+    },
+  });
+  const resetMutation = trpc.user.resetNotificationPreferences.useMutation({
+    onSuccess: () => {
+      utils.user.getNotificationPreferences.invalidate();
+      notifications.success('Notification preferences reset to defaults');
+    },
+  });
+  const disableAllMutation = trpc.user.disableAllEmailNotifications.useMutation({
+    onSuccess: () => {
+      utils.user.getNotificationPreferences.invalidate();
+      notifications.success('All email notifications disabled');
+    },
+  });
+
+  const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="skeleton h-8 w-48" />
+        <div className="skeleton h-24 w-full" />
+        <div className="skeleton h-24 w-full" />
+      </div>
+    );
+  }
+
+  const currentPrefs = data?.preferences ?? { email: [], push: [] };
+  const availableTypes = data?.availableTypes ?? [];
+
+  const isEmailEnabled = (type: string) => {
+    if (pendingToggles[type] !== undefined) {
+      return pendingToggles[type];
+    }
+    return currentPrefs.email.includes(type);
+  };
+
+  const handleToggle = async (type: string, enabled: boolean) => {
+    setPendingToggles((prev) => ({ ...prev, [type]: enabled }));
+    try {
+      await toggleMutation.mutateAsync({ type: type as never, enabled });
+    } finally {
+      setPendingToggles((prev) => {
+        const { [type]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
+
+  const enabledCount = currentPrefs.email.length;
+  const totalCount = availableTypes.length;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="rounded-full bg-primary/10 p-2">
+            <Bell className="h-5 w-5 text-primary" />
+          </div>
+          <div>
+            <h3 className="font-semibold">Email Notifications</h3>
+            <p className="text-sm text-base-content/60">
+              {enabledCount} of {totalCount} notification types enabled
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => disableAllMutation.mutate()}
+            disabled={disableAllMutation.isPending || enabledCount === 0}
+          >
+            Disable All
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => resetMutation.mutate()}
+            disabled={resetMutation.isPending}
+          >
+            <RotateCcw className="mr-1 h-4 w-4" />
+            Reset
+          </Button>
+        </div>
+      </div>
+
+      {/* Categories */}
+      {CATEGORIES.map((category) => {
+        const typesInCategory = availableTypes.filter(
+          (type) => NOTIFICATION_TYPE_INFO[type]?.category === category
+        );
+
+        if (typesInCategory.length === 0) return null;
+
+        return (
+          <div key={category} className="space-y-3">
+            <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+            <div className="space-y-2">
+              {typesInCategory.map((type) => {
+                const info = NOTIFICATION_TYPE_INFO[type];
+                if (!info) return null;
+
+                const enabled = isEmailEnabled(type);
+                const isPending = pendingToggles[type] !== undefined;
+
+                return (
+                  <div
+                    key={type}
+                    className="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="rounded-lg bg-base-200 p-2 text-base-content/70">
+                        {info.icon}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{info.label}</span>
+                          {data?.defaults.email.includes(type) && (
+                            <Badge size="sm" variant="outline">
+                              Default On
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-base-content/60">{info.description}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2 text-sm text-base-content/60">
+                        <Mail className="h-4 w-4" />
+                        <span>Email</span>
+                      </div>
+                      <Switch
+                        checked={enabled}
+                        onCheckedChange={(checked) => handleToggle(type, checked)}
+                        disabled={isPending}
+                        className={enabled ? 'toggle-primary' : ''}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Info note */}
+      <div className="rounded-lg bg-base-200 p-4 text-sm text-base-content/70">
+        <p>
+          <strong>Note:</strong> In-app notifications are always enabled and cannot be turned off.
+          Email notifications are optional and can be customized per notification type.
+        </p>
+      </div>
+    </div>
+  );
+}

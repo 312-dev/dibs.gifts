@@ -34,52 +34,36 @@ export function InviteMembersDialog({
   const handleGenerateCode = async () => {
     try {
       const result = await generateCode.mutateAsync({ groupId });
-      notifications.show({ title: 'Success', message: 'Join code generated!', color: 'green' });
+      notifications.success('Join code generated!');
       refetch();
       // Auto-copy the code
       await navigator.clipboard.writeText(result.code);
     } catch (error) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to generate code',
-        color: 'red',
-      });
+      notifications.error('Failed to generate code', error);
     }
   };
 
   const handleRegenerateCode = async () => {
     try {
       const result = await regenerateCode.mutateAsync({ groupId });
-      notifications.show({
-        title: 'Success',
-        message: 'New join code generated! Old code is now disabled.',
-        color: 'green',
-      });
+      notifications.success('Code regenerated', 'Old code is now disabled');
       refetch();
       // Auto-copy the new code
       await navigator.clipboard.writeText(result.code);
     } catch (error) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to regenerate code',
-        color: 'red',
-      });
+      notifications.error('Failed to regenerate code', error);
     }
   };
 
   const handleGenerateLink = async () => {
     try {
       const result = await generateLink.mutateAsync({ groupId });
-      notifications.show({ title: 'Success', message: 'Invite link generated!', color: 'green' });
+      notifications.success('Invite link generated!');
       refetch();
       // Auto-copy the link
       await navigator.clipboard.writeText(result.url);
     } catch (error) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to generate link',
-        color: 'red',
-      });
+      notifications.error('Failed to generate link', error);
     }
   };
 
@@ -88,14 +72,10 @@ export function InviteMembersDialog({
   const handleDisableInvite = async (inviteId: string) => {
     try {
       await disableInvite.mutateAsync({ inviteId });
-      notifications.show({ title: 'Success', message: 'Invite disabled', color: 'green' });
+      notifications.success('Invite disabled');
       refetch();
     } catch (error) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to disable invite',
-        color: 'red',
-      });
+      notifications.error('Failed to disable invite', error);
     }
   };
 
@@ -105,7 +85,6 @@ export function InviteMembersDialog({
       onClose={onClose}
       title={`Invite Members to ${groupName}`}
       size="lg"
-      styles={{ body: { maxHeight: '80vh', overflowY: 'auto' } }}
     >
       <Stack gap="md">
         <Text size="sm" variant="muted">
@@ -138,11 +117,7 @@ export function InviteMembersDialog({
                       onClick={async () => {
                         if (!codeInvite.code) return;
                         await navigator.clipboard.writeText(codeInvite.code);
-                        notifications.show({
-                          title: 'Copied!',
-                          message: 'Join code copied to clipboard',
-                          color: 'green',
-                        });
+                        notifications.success('Copied!', 'Join code copied to clipboard');
                       }}
                       title="Click to copy"
                     >
@@ -182,7 +157,7 @@ export function InviteMembersDialog({
           )}
         </div>
 
-        <Divider my="md" />
+        <Divider className="my-4" />
 
         {/* Invite Link Section */}
         <div className="space-y-4">
@@ -218,11 +193,7 @@ export function InviteMembersDialog({
                   className="shrink-0"
                   onClick={async () => {
                     await navigator.clipboard.writeText(linkInvite.url!);
-                    notifications.show({
-                      title: 'Copied!',
-                      message: 'Invite link copied to clipboard',
-                      color: 'green',
-                    });
+                    notifications.success('Copied!', 'Invite link copied to clipboard');
                   }}
                 >
                   <Copy className="h-4 w-4" />

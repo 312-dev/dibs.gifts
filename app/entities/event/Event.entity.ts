@@ -47,6 +47,9 @@ export class Event {
   @Property({ default: true })
   isActive: boolean = true;
 
+  @Property({ default: false })
+  showSpendingRatioBar: boolean = false;
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 

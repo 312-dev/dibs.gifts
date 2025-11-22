@@ -55,17 +55,13 @@ export function AvatarUploadDialog({
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      notifications.show({ title: 'Error', message: 'Please select an image file', color: 'red' });
+      notifications.error('Please select an image file');
       return;
     }
 
     // Validate file size (5MB max)
     if (file.size > 5 * 1024 * 1024) {
-      notifications.show({
-        title: 'Error',
-        message: 'File size must be less than 5MB',
-        color: 'red',
-      });
+      notifications.error('File size must be less than 5MB');
       return;
     }
 
@@ -103,11 +99,7 @@ export function AvatarUploadDialog({
       onOpenChange(false);
     } catch (error) {
       console.error('Upload failed:', error);
-      notifications.show({
-        title: 'Error',
-        message: 'Upload failed. Please try again.',
-        color: 'red',
-      });
+      notifications.error('Upload failed', 'Please try again');
     } finally {
       setUploading(false);
     }
@@ -171,7 +163,7 @@ export function AvatarUploadDialog({
                   min={1}
                   max={3}
                   step={0.1}
-                  onChange={(value) => setZoom(value)}
+                  onChange={(e) => setZoom(parseFloat(e.target.value))}
                   className="flex-1"
                 />
                 <ZoomIn className="text-base-content/60 h-4 w-4 flex-shrink-0" />
@@ -185,7 +177,7 @@ export function AvatarUploadDialog({
         )}
 
         {/* Footer Buttons */}
-        <Group justify="flex-end" gap="sm">
+        <Group justify="end" gap="sm">
           <Button variant="default" onClick={handleCancel} disabled={uploading}>
             Cancel
           </Button>

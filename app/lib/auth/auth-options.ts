@@ -115,42 +115,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   },
 });
 
-// Dev mode: use existing user account
-const DEV_USER_EMAIL = 'gray@grayada.ms';
-
-// Wrapper around auth() that auto-logins as existing user in development
-export async function auth() {
-  if (process.env.NODE_ENV !== 'production') {
-    const { getORM } = await import('../db/orm');
-    const { User } = await import('../../entities/user/User.entity');
-
-    const orm = await getORM();
-    const em = orm.em.fork();
-    const devUser = await em.findOne(User, { email: DEV_USER_EMAIL });
-
-    if (!devUser) {
-      throw new Error(`Dev user ${DEV_USER_EMAIL} not found in database. Please ensure the user exists.`);
-    }
-
-    // Return mocked session for dev mode
-    return {
-      user: {
-        id: devUser.id,
-        email: devUser.email,
-        name: devUser.displayName,
-        image: devUser.customAvatarUrl || devUser.generatedAvatarUrl || null,
-        customAvatarUrl: devUser.customAvatarUrl,
-        generatedAvatarUrl: devUser.generatedAvatarUrl,
-        avatarStyle: devUser.avatarStyle,
-        avatarSeed: devUser.avatarSeed,
-        profileColor: devUser.profileColor,
-      },
-      expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    };
-  }
-
-  // Production mode: use real authentication
-  return nextAuthAuth();
-}
+// Use real authentication in all environments
+export const auth = nextAuthAuth;
 
 export { handlers, signIn, signOut };

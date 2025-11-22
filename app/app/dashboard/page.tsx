@@ -50,7 +50,7 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent className="relative z-10">
               <Link href="/wishlists" className="block">
-                <Button className="w-full bg-gradient-to-r from-primary via-primary/85 to-primary/70 text-white font-black" size="lg">
+                <Button variant="default" size="lg" className="w-full">
                   View Wishlists
                 </Button>
               </Link>
@@ -84,7 +84,7 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent className="relative z-10">
               <Link href="/account" className="block">
-                <Button className="w-full bg-accent/15 hover:bg-accent/25 text-accent font-black border-2 border-accent" size="lg">
+                <Button variant="outline" size="lg" className="w-full btn-accent">
                   Edit Profile
                 </Button>
               </Link>

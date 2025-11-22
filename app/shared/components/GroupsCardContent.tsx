@@ -65,7 +65,7 @@ export function GroupsCardContent() {
         className="w-full"
       >
         <Link href="/groups" className="block">
-          <Button className="w-full bg-secondary hover:bg-secondary/90 text-white font-black border-2 border-secondary/50 flex items-center justify-center relative" size="lg">
+          <Button variant="secondary" size="lg" className="w-full relative">
             <style>{`
               @keyframes intensePulse {
                 0%, 100% {
@@ -83,12 +83,12 @@ export function GroupsCardContent() {
             <span>View Groups</span>
             <div className="absolute right-4 w-2 h-2">
               <div
-                className="absolute inset-0 bg-white rounded-full"
+                className="absolute inset-0 bg-secondary-content rounded-full"
                 style={{
                   animation: 'intensePulse 1.2s ease-in-out infinite'
                 }}
               />
-              <div className="absolute inset-0 bg-white rounded-full opacity-40" />
+              <div className="absolute inset-0 bg-secondary-content rounded-full opacity-40" />
             </div>
           </Button>
         </Link>

@@ -36,12 +36,16 @@ export class Dib {
   @Property({ default: true })
   isAnonymousToOutsiders: boolean = true;
 
+  @Property({ default: 1 })
+  quantity: number = 1;
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  constructor(item: Item, user: User, type: DibType = DibType.INDIVIDUAL) {
+  constructor(item: Item, user: User, type: DibType = DibType.INDIVIDUAL, quantity: number = 1) {
     this.item = item;
     this.user = user;
     this.type = type;
+    this.quantity = quantity;
   }
 }

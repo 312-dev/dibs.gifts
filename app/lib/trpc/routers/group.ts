@@ -18,6 +18,7 @@ import {
 import { getAvatarUrl } from '../../utils/avatar';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage/local';
+import { NotificationService } from '../../services/notification.service';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -102,6 +103,7 @@ export const groupRouter = router({
             dibsLockoutDays: z.number().optional(),
             groupDibsEnabled: z.boolean().optional(),
             groupDibsMinPrice: z.number().optional(),
+            enableSpendingRatioBar: z.boolean().optional(),
           })
           .optional(),
       })
@@ -298,7 +300,22 @@ export const groupRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
 
+      // Get all members before deletion to notify them
+      const memberships = await ctx.em.find(GroupMembership, { group });
+      const memberUserIds = memberships
+        .map((m) => m.user.id)
+        .filter((id) => id !== user.id); // Don't notify the super admin who is deleting
+
+      const groupName = group.name;
+      const adminName = user.displayName;
+
       await ctx.em.removeAndFlush(group);
+
+      // Notify all members that the group was disbanded (after deletion to avoid FK issues)
+      if (memberUserIds.length > 0) {
+        await NotificationService.notifyGroupDisbanded(ctx.em, memberUserIds, groupName, adminName);
+      }
+
       return { success: true };
     }),
 
@@ -806,6 +823,25 @@ export const groupRouter = router({
 
       await ctx.em.persistAndFlush([membership, invite, ...wishlists]);
 
+      // Send notification to group admins about the new member
+      const adminMemberships = await ctx.em.find(GroupMembership, {
+        group: invite.group,
+        role: GroupRole.ADMIN,
+      });
+      const adminUserIds = adminMemberships
+        .map((m) => m.user.id)
+        .filter((id) => id !== user.id); // Don't notify the user who just joined
+
+      if (adminUserIds.length > 0) {
+        await NotificationService.notifyNewMemberJoined(
+          ctx.em,
+          adminUserIds,
+          user.displayName,
+          invite.group.name,
+          invite.group.id
+        );
+      }
+
       // Return group details
       return {
         group: invite.group,
@@ -1087,9 +1123,21 @@ export const groupRouter = router({
       }
 
       // Update the role
+      const previousRole = membership.role;
       membership.role = input.role === 'ADMIN' ? GroupRole.ADMIN : GroupRole.MEMBER;
 
       await ctx.em.persistAndFlush(membership);
+
+      // Notify user if they were promoted to admin
+      if (previousRole === GroupRole.MEMBER && membership.role === GroupRole.ADMIN) {
+        await NotificationService.notifySuperAdminAssigned(
+          ctx.em,
+          membership.user.id,
+          group.name,
+          group.id,
+          requestingUser.displayName
+        );
+      }
 
       return { success: true, membership };
     }),

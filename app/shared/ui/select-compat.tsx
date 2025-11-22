@@ -58,7 +58,7 @@ export function SelectTrigger({ children, className, id }: { children?: React.Re
           'flex h-10 w-full items-center justify-between rounded-md border border-base-300 bg-base-100 px-3 py-2',
           'text-base ring-offset-base-100',
           'placeholder:text-base-content/60',
-          'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+          'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
           'disabled:cursor-not-allowed disabled:opacity-50',
           'md:text-sm',
           className

@@ -3,9 +3,12 @@ import { router, protectedProcedure } from '../init';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
-import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { Group } from '../../../entities/group/Group.entity';
+import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { Event } from '../../../entities/event/Event.entity';
 import { TRPCError } from '@trpc/server';
+import { getEffectiveUserDisplay } from '../../utils/identity';
 
 export const spendRouter = router({
   /**
@@ -155,4 +158,138 @@ export const spendRouter = router({
 
     return Object.values(spendingByOwner);
   }),
+
+  /**
+   * Get current user's spending breakdown by recipient for a specific event
+   * Used for the spending ratio visualization bar
+   */
+  getCurrentUserEventSpending: protectedProcedure
+    .input(
+      z.object({
+        eventId: z.string(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!currentUser) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Get the event with its group
+      const event = await ctx.em.findOne(
+        Event,
+        { id: input.eventId },
+        { populate: ['group'] }
+      );
+      if (!event) throw new TRPCError({ code: 'NOT_FOUND', message: 'Event not found' });
+
+      // Get all active wishlists for this event
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        {
+          event: { id: input.eventId },
+          type: WishlistType.EVENT,
+          status: WishlistStatus.ACTIVE,
+        },
+        { populate: ['owner'] }
+      );
+
+      // Get all items from these wishlists with dibs
+      const wishlistIds = wishlists.map((wl) => wl.id);
+      const items = await ctx.em.find(
+        Item,
+        { wishlist: { id: { $in: wishlistIds } } },
+        { populate: ['dibs', 'dibs.user', 'wishlist', 'wishlist.owner'] }
+      );
+
+      // Get group memberships for effective display names
+      const memberships = await ctx.em.find(
+        GroupMembership,
+        { group: event.group },
+        { populate: ['user'] }
+      );
+      const membershipMap = new Map(memberships.map((m) => [m.user.id, m]));
+
+      // Calculate spending by recipient (wishlist owner)
+      const spendingByRecipient: {
+        [ownerId: string]: {
+          userId: string;
+          displayName: string;
+          avatarUrl: string | null;
+          totalSpent: number;
+          itemCount: number;
+          wishlistId: string;
+        };
+      } = {};
+
+      let totalEventSpending = 0;
+
+      for (const item of items) {
+        // Check if current user has dibbed this item
+        const dibsArray = Array.from(item.dibs.getItems());
+        const userDib = dibsArray.find((dib) => dib.user.id === currentUser.id);
+
+        if (userDib) {
+          const wishlist = item.wishlist as Wishlist & { owner: User };
+          const owner = wishlist.owner;
+
+          // Don't include spending on own wishlist
+          if (owner.id === currentUser.id) continue;
+
+          if (!spendingByRecipient[owner.id]) {
+            const membership = membershipMap.get(owner.id);
+            const effectiveDisplay = getEffectiveUserDisplay(owner, membership);
+
+            spendingByRecipient[owner.id] = {
+              userId: owner.id,
+              displayName: effectiveDisplay.effectiveDisplayName,
+              avatarUrl: effectiveDisplay.effectiveAvatarUrl,
+              totalSpent: 0,
+              itemCount: 0,
+              wishlistId: wishlist.id,
+            };
+          }
+
+          if (item.price) {
+            const quantity = item.quantity || 1;
+            const itemTotal = item.price * quantity;
+            spendingByRecipient[owner.id].totalSpent += itemTotal;
+            totalEventSpending += itemTotal;
+          }
+          spendingByRecipient[owner.id].itemCount++;
+        }
+      }
+
+      // Convert to array and sort by spending (highest first)
+      const spendingData = Object.values(spendingByRecipient).sort(
+        (a, b) => b.totalSpent - a.totalSpent
+      );
+
+      // Calculate percentages and assign colors
+      const colors = [
+        '#10b981', // emerald-500
+        '#3b82f6', // blue-500
+        '#8b5cf6', // violet-500
+        '#f59e0b', // amber-500
+        '#ec4899', // pink-500
+        '#06b6d4', // cyan-500
+        '#84cc16', // lime-500
+        '#f97316', // orange-500
+        '#6366f1', // indigo-500
+        '#14b8a6', // teal-500
+      ];
+
+      const spendingWithPercentages = spendingData.map((recipient, index) => ({
+        ...recipient,
+        percentage:
+          totalEventSpending > 0
+            ? (recipient.totalSpent / totalEventSpending) * 100
+            : 0,
+        color: colors[index % colors.length],
+      }));
+
+      return {
+        totalEventSpending,
+        spendingByRecipient: spendingWithPercentages,
+        eventId: input.eventId,
+      };
+    }),
 });

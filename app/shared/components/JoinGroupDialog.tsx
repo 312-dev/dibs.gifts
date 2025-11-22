@@ -18,7 +18,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
 
   const handleJoin = async () => {
     if (!joinCode.trim()) {
-      notifications.show({ title: 'Error', message: 'Please enter a join code', color: 'red' });
+      notifications.error('Please enter a join code');
       return;
     }
 
@@ -27,11 +27,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
         code: joinCode.toUpperCase().trim(),
       });
 
-      notifications.show({
-        title: 'Success',
-        message: `Welcome to ${result.group.name}!`,
-        color: 'green',
-      });
+      notifications.success('Welcome!', `You've joined ${result.group.name}`);
       setJoinCode('');
       onClose();
 
@@ -39,11 +35,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
         onSuccess();
       }
     } catch (error) {
-      notifications.show({
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to join group',
-        color: 'red',
-      });
+      notifications.error('Failed to join group', error);
     }
   };
 
@@ -75,7 +67,7 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
           </Text>
         </Stack>
 
-        <Group justify="flex-end" mt="md">
+        <Group justify="end" className="mt-4">
           <Button
             variant="outline"
             onClick={() => {

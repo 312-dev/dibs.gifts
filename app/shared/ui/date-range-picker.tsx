@@ -212,6 +212,7 @@ export function DateRangePicker({
             </div>
           )}
           <div className="p-3">
+            {/* @ts-expect-error - DayPicker type inference is complex with dynamic mode */}
             <DayPicker
               mode={isRangeMode ? 'range' : 'single'}
               selected={getPickerValue()}

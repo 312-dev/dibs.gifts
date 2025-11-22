@@ -36,7 +36,7 @@ export const ConfettiEffect: React.FC<ConfettiEffectProps> = ({
   const effectDuration = duration ?? (variant === 'leaves' ? 3000 : 3000);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
-  const animationIdRef = useRef<number>();
+  const animationIdRef = useRef<number | undefined>(undefined);
   const startTimeRef = useRef<number>(Date.now());
 
   const getParticleConfig = useCallback(

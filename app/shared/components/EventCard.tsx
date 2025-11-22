@@ -126,8 +126,9 @@ export function EventCard({
 
             {/* View Button */}
             <Button
-              variant="default"
-              className="flex-shrink-0 bg-info text-white hover:bg-info/90 px-8 py-5 text-base font-medium rounded-lg"
+              variant="outline"
+              size="lg"
+              className="flex-shrink-0 btn-info"
             >
               View Event
             </Button>
