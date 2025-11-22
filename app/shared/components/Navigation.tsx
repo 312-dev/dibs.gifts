@@ -26,7 +26,6 @@ interface NavigationProps {
     generatedAvatarUrl?: string | null;
     avatarStyle?: 'thumbs' | 'avataaars' | 'bottts' | 'lorelei';
     avatarSeed?: string | null;
-    profileColor?: string | null;
   };
 }
 

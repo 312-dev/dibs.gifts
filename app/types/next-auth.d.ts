@@ -8,7 +8,6 @@ declare module 'next-auth' {
       generatedAvatarUrl?: string | null;
       avatarStyle?: string | null;
       avatarSeed?: string | null;
-      profileColor?: string | null;
     } & DefaultSession['user'];
   }
 
@@ -17,7 +16,6 @@ declare module 'next-auth' {
     generatedAvatarUrl?: string | null;
     avatarStyle?: string | null;
     avatarSeed?: string | null;
-    profileColor?: string | null;
   }
 }
 
@@ -28,6 +26,5 @@ declare module 'next-auth/jwt' {
     generatedAvatarUrl?: string | null;
     avatarStyle?: string | null;
     avatarSeed?: string | null;
-    profileColor?: string | null;
   }
 }

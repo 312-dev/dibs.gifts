@@ -51,9 +51,11 @@ export class Wishlist {
   settings: {
     allowOfflistIdeas?: boolean;
     allowGroupDibs?: boolean;
+    showShippingAddress?: boolean; // Only applies to personal (non-group) lists
   } = {
     allowOfflistIdeas: true,
     allowGroupDibs: false,
+    showShippingAddress: false,
   };
 
   @Property({ onCreate: () => new Date() })

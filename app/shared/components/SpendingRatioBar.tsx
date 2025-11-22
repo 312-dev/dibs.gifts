@@ -1,9 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Card, CardHeader, CardTitle, CardContent } from '@/shared/ui';
+import { Card, CardContent } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
-import { ShoppingBag } from 'lucide-react';
 
 interface SpendingRecipient {
   userId: string;
@@ -95,59 +94,66 @@ export function SpendingRatioBar({
   }
 
   return (
-    <Card className={cn('', className)}>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-medium">Your Spending Distribution</CardTitle>
-          <span className="text-sm text-base-content/60">
-            Total: {formatCurrency(totalEventSpending)}
-          </span>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Main stacked bar - wrapper without overflow hidden for tooltips */}
+    <div className={cn('', className)}>
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-medium">Your Spending Distribution</span>
+        <span className="text-sm text-base-content/60">
+          Total: {formatCurrency(totalEventSpending)}
+        </span>
+      </div>
+      {/* Main stacked bar - wrapper without overflow hidden for tooltips */}
+      {!isEmpty && (
         <div className="relative h-6 w-full">
           {/* Background track */}
           <div className="absolute inset-0 rounded-full bg-base-200" />
           {/* Segments */}
           <div className="relative flex h-full w-full">
-            {isEmpty ? (
-              <div className="h-full w-full" />
-            ) : (
-              spendingByRecipient.map((recipient, index) => (
-                <div
-                  key={recipient.userId}
-                  className="tooltip tooltip-top h-full"
-                  data-tip={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
-                  style={{
-                    width: `${recipient.percentage}%`,
-                    minWidth: recipient.percentage > 0 ? '8px' : '0',
-                  }}
-                >
-                  <button
-                    onClick={() => handleSegmentClick(recipient.wishlistId)}
-                    className={cn(
-                      'h-full w-full transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
-                      index === 0 && 'rounded-l-full',
-                      index === spendingByRecipient.length - 1 && 'rounded-r-full'
-                    )}
-                    style={{ backgroundColor: recipient.color }}
-                    aria-label={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)}`}
-                  />
-                </div>
-              ))
-            )}
+            {spendingByRecipient.map((recipient, index) => (
+              <div
+                key={recipient.userId}
+                className="tooltip tooltip-top h-full"
+                data-tip={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
+                style={{
+                  width: `${recipient.percentage}%`,
+                  minWidth: recipient.percentage > 0 ? '8px' : '0',
+                }}
+              >
+                <button
+                  onClick={() => handleSegmentClick(recipient.wishlistId)}
+                  className={cn(
+                    'h-full w-full transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
+                    index === 0 && 'rounded-l-full',
+                    index === spendingByRecipient.length - 1 && 'rounded-r-full'
+                  )}
+                  style={{ backgroundColor: recipient.color }}
+                  aria-label={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)}`}
+                />
+              </div>
+            ))}
           </div>
         </div>
+      )}
 
-        {/* Empty state message */}
-        {isEmpty && (
-          <div className="flex items-center justify-center gap-2 py-2 text-base-content/60">
-            <ShoppingBag className="h-4 w-4" />
-            <span className="text-sm">Dib some items to see your spending breakdown</span>
+      {/* Empty state - greyed out dummy bar with hover tooltip */}
+      {isEmpty && (
+        <div className="group relative cursor-help">
+          {/* Dummy greyed out bar */}
+          <div className="relative h-6 w-full opacity-40">
+            <div className="absolute inset-0 flex h-full w-full">
+              <div className="h-full rounded-l-full bg-base-content/20" style={{ width: '35%' }} />
+              <div className="h-full bg-base-content/15" style={{ width: '25%' }} />
+              <div className="h-full bg-base-content/25" style={{ width: '20%' }} />
+              <div className="h-full rounded-r-full bg-base-content/10" style={{ width: '20%' }} />
+            </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+          {/* Tooltip text - appears on hover */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <span className="text-xs text-base-content/60 bg-base-100/80 px-2 py-0.5 rounded">
+              Dib items to see spending breakdown
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

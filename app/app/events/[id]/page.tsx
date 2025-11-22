@@ -3,6 +3,7 @@
 import { AppLayout } from '@/shared/components/AppLayout';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
+import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import {
   Card,
   CardHeader,
@@ -10,25 +11,35 @@ import {
   CardDescription,
   CardContent,
   Button,
-  Input,
   Textarea,
   Label,
   Avatar,
   AvatarStack,
   Empty,
   Skeleton,
-  DateRangePicker,
   Modal,
   Checkbox,
+  Badge,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
-import { ListChecks, UserPlus, UserMinus } from 'lucide-react';
+import {
+  ListChecks,
+  UserPlus,
+  UserMinus,
+  Gift,
+  List,
+  CheckCircle2,
+  Sparkles,
+  Settings,
+  Trash2,
+  ArrowLeft,
+} from 'lucide-react';
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -50,10 +61,10 @@ export default function EventDetailPage() {
   });
   const { data: myMemberships } = trpc.group.list.useQuery();
 
-  // Fetch spending data for the spending ratio bar (only when event has it enabled)
+  // Fetch spending data for the spending ratio bar
   const { data: spendingData } = trpc.spend.getCurrentUserEventSpending.useQuery(
     { eventId },
-    { enabled: !!event?.showSpendingRatioBar }
+    { enabled: !!event }
   );
 
   const updateEvent = trpc.event.update.useMutation();
@@ -69,7 +80,6 @@ export default function EventDetailPage() {
   const [editIcon, setEditIcon] = useState('');
   const [editStartDate, setEditStartDate] = useState<Date | undefined>();
   const [editEndDate, setEditEndDate] = useState<Date | undefined>();
-  const [editShowSpendingRatioBar, setEditShowSpendingRatioBar] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
@@ -77,6 +87,15 @@ export default function EventDetailPage() {
   // Check if current user is admin
   const currentMembership = event ? myMemberships?.find((m: any) => m.group.id === event.group.id) : null;
   const isAdmin = currentMembership?.role === 'ADMIN';
+
+  // Compute stats
+  const stats = useMemo(() => {
+    if (!wishlists) return { totalWishlists: 0, totalWishes: 0, totalClaimed: 0 };
+    const totalWishlists = wishlists.length;
+    const totalWishes = wishlists.reduce((sum, w) => sum + (w.totalItems || 0), 0);
+    const totalClaimed = wishlists.reduce((sum, w) => sum + (w.claimedItems || 0), 0);
+    return { totalWishlists, totalWishes, totalClaimed };
+  }, [wishlists]);
 
   if (!session?.user) return null;
 
@@ -90,7 +109,6 @@ export default function EventDetailPage() {
         icon: editIcon || undefined,
         startDate: editStartDate,
         endDate: editEndDate || undefined,
-        showSpendingRatioBar: editShowSpendingRatioBar,
       });
       setShowEditDialog(false);
       notifications.success('Event updated!');
@@ -110,27 +128,11 @@ export default function EventDetailPage() {
     }
   };
 
-  // Normalize date to avoid timezone issues
-  // Extract year/month/day using UTC methods and create new Date in local timezone
-  const normalizeDate = (date: Date | null | undefined): Date | undefined => {
-    if (!date) return undefined;
-    // Ensure we have a proper Date object
-    const dateObj = date instanceof Date ? date : new Date(date);
-    if (isNaN(dateObj.getTime())) return undefined;
-
-    // Use UTC methods to extract date components to avoid timezone shifts
-    const year = dateObj.getUTCFullYear();
-    const month = dateObj.getUTCMonth();
-    const day = dateObj.getUTCDate();
-    return new Date(year, month, day, 12, 0, 0, 0);
-  };
-
   const openEditDialog = () => {
     if (event) {
       setEditName(event.name);
       setEditDescription(event.description || '');
       setEditIcon(event.icon || '🎁');
-      // For dates from database, parse as local date at noon to avoid timezone issues
       const startDate = new Date(event.startDate);
       startDate.setHours(12, 0, 0, 0);
       setEditStartDate(startDate);
@@ -142,7 +144,6 @@ export default function EventDetailPage() {
       } else {
         setEditEndDate(undefined);
       }
-      setEditShowSpendingRatioBar(event.showSpendingRatioBar || false);
       setShowEditDialog(true);
     }
   };
@@ -184,39 +185,53 @@ export default function EventDetailPage() {
     });
   };
 
+  // Loading state with new layout
   if (eventLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl">
-          {/* Header skeleton */}
-          <div className="mb-8">
-            <div className="mb-4 flex items-start justify-between">
-              <div className="flex-1">
-                <Skeleton className="mb-2 h-10 w-[300px]" />
-                <Skeleton className="h-5 w-[200px]" />
+        <div className="mx-auto max-w-6xl">
+          {/* Hero Skeleton */}
+          <Card className="overflow-hidden mb-8">
+            <CardHeader className="bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 pb-8">
+              <div className="flex flex-col md:flex-row md:items-start gap-6">
+                <Skeleton className="h-32 w-32 rounded-full shrink-0" />
+                <div className="flex-1 space-y-3">
+                  <Skeleton className="h-10 w-[300px]" />
+                  <Skeleton className="h-5 w-[200px]" />
+                  <Skeleton className="h-4 w-[150px]" />
+                </div>
+                <Skeleton className="h-24 w-24 rounded-xl shrink-0" />
               </div>
-              <div className="flex gap-2">
-                <Skeleton className="h-10 w-[100px]" />
-                <Skeleton className="h-10 w-[120px]" />
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="stats stats-horizontal shadow-md w-full bg-base-100">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="stat p-4">
+                    <Skeleton className="h-4 w-16 mb-2" />
+                    <Skeleton className="h-8 w-12" />
+                    <Skeleton className="h-3 w-20 mt-1" />
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
-          {/* Wishlists skeleton */}
-          <div className="mb-8">
-            <Skeleton className="mb-4 h-8 w-[150px]" />
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {[...Array(3)].map((_, i) => (
-                <Card key={i}>
-                  <CardHeader>
-                    <Skeleton className="mb-2 h-6 w-[150px]" />
-                    <Skeleton className="h-4 w-[120px]" />
-                  </CardHeader>
-                  <CardContent>
-                    <Skeleton className="h-10 w-full" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            </CardContent>
+          </Card>
+
+          {/* Wishlists Skeleton */}
+          <Skeleton className="mb-4 h-8 w-[150px]" />
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[...Array(3)].map((_, i) => (
+              <Card key={i} className="p-6">
+                <div className="flex flex-col items-center space-y-4">
+                  <Skeleton className="h-16 w-16 rounded-full" />
+                  <Skeleton className="h-5 w-24" />
+                  <div className="w-full space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-2 w-full mt-2" />
+                  </div>
+                </div>
+              </Card>
+            ))}
           </div>
         </div>
       </AppLayout>
@@ -238,73 +253,168 @@ export default function EventDetailPage() {
     );
   }
 
+  const eventDate = new Date(event.startDate);
+  const eventIcon = event.icon || '🎁';
+
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl">
-        {/* Event Header */}
-        <div className="mb-8">
-          <div className="mb-4 flex items-start justify-between">
-            <div className="flex-1">
-              <h1 className="mb-2 text-4xl font-bold flex items-center gap-3">
-                {event.icon && <span className="text-5xl">{event.icon}</span>}
-                {event.name}
-              </h1>
-              {event.description && (
-                <p className="text-base-content mb-2">{event.description}</p>
-              )}
-              <p className="text-base-content/60">
-                {new Date(event.startDate).toLocaleDateString()}
-                {event.endDate && ` - ${new Date(event.endDate).toLocaleDateString()}`}
-              </p>
+      <div className="mx-auto max-w-6xl">
+        {/* Top Row: Back Link with Avatars + Action Buttons */}
+        <div className="flex items-center justify-between mb-3">
+          <Link
+            href={`/groups/${event.group.id}`}
+            className="inline-flex items-center gap-3 text-sm text-base-content/60 hover:text-base-content transition-colors group"
+          >
+            <div className="flex items-center gap-2">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Back to {event.group.name}</span>
             </div>
-            <div className="flex items-start gap-4">
-              {'members' in event && event.members && event.members.length > 0 && (
-                <AvatarStack members={event.members} maxVisible={5} size="md" />
-              )}
-              <div className="flex gap-2">
-                {isAdmin && 'membershipMode' in event && event.membershipMode === 'SELECTED_USERS' && (
-                  <Button variant="outline" onClick={() => setShowManageWishlistsDialog(true)}>
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Manage Wishlists
-                  </Button>
-                )}
-                <Button variant="outline" onClick={openEditDialog}>
-                  Edit Event
-                </Button>
-                <Button variant="destructive" onClick={() => setShowDeleteDialog(true)}>
-                  Delete Event
-                </Button>
-              </div>
-            </div>
+            {'members' in event && event.members && event.members.length > 0 && (
+              <AvatarStack members={event.members} maxVisible={4} size="sm" />
+            )}
+          </Link>
+
+          <div className="flex gap-2">
+            {isAdmin && 'membershipMode' in event && event.membershipMode === 'SELECTED_USERS' && (
+              <Button variant="ghost" size="sm" onClick={() => setShowManageWishlistsDialog(true)}>
+                <UserPlus className="h-4 w-4" />
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={openEditDialog}>
+              <Settings className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" className="text-error hover:bg-error/10" onClick={() => setShowDeleteDialog(true)}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
           </div>
         </div>
 
-        {/* Spending Ratio Bar - show if feature is enabled (empty state handled by component) */}
-        {event?.showSpendingRatioBar && (
-          <div className="mb-8">
+        {/* Hero Card */}
+        <Card className="overflow-hidden mb-8 bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/20">
+          <CardHeader className="bg-gradient-to-r from-accent/15 to-accent/5 border-b border-accent/20 pb-6">
+            <div className="flex flex-col md:flex-row md:items-center gap-6">
+              {/* Emoji Avatar */}
+              <div className="shrink-0 self-start md:self-center">
+                <div className="flex items-center justify-center h-28 w-28 md:h-32 md:w-32 rounded-full bg-base-100 ring-4 ring-accent/30 shadow-lg">
+                  <span className="text-6xl md:text-7xl">{eventIcon}</span>
+                </div>
+              </div>
+
+              {/* Event Info */}
+              <div className="flex-1 min-w-0 self-center">
+                <div className="flex items-center gap-2 mb-2">
+                  <Badge className="badge bg-accent text-accent-content">
+                    <Sparkles className="h-3 w-3 mr-1" />
+                    Event
+                  </Badge>
+                </div>
+                <CardTitle className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
+                  {event.name}
+                </CardTitle>
+                {event.description && (
+                  <CardDescription className="text-base-content/70 text-base mb-3 max-w-2xl">
+                    {event.description}
+                  </CardDescription>
+                )}
+                {/* Member Avatars */}
+                {'members' in event && event.members && event.members.length > 0 && (
+                  <div className="mt-4">
+                    <AvatarStack members={event.members} maxVisible={6} size="sm" />
+                  </div>
+                )}
+              </div>
+
+              {/* Calendar Badge with Countdown */}
+              <div className="shrink-0 hidden md:block self-center">
+                <div className="rounded-xl bg-base-100 shadow-lg px-5 py-4 text-center border-2 border-accent/30">
+                  <div className="text-xs font-bold text-accent/80 uppercase tracking-wide mb-1">
+                    {eventDate.toLocaleDateString('en-US', { month: 'short' })}
+                  </div>
+                  <div className="text-5xl font-black leading-none text-accent">
+                    {eventDate.getDate()}
+                  </div>
+                  <div className="text-xs font-semibold text-accent mt-2">
+                    <AnimatedCountdown targetDate={eventDate} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+
+          {/* Spending Ratio Bar - always visible */}
+          <div className="px-6 pt-6">
             <SpendingRatioBar
               totalEventSpending={spendingData?.totalEventSpending ?? 0}
               spendingByRecipient={spendingData?.spendingByRecipient ?? []}
               eventId={eventId}
             />
           </div>
-        )}
+
+          {/* Stats Section */}
+          <CardContent className="pt-6 pb-6">
+            <div className="stats stats-horizontal shadow-md w-full bg-base-100">
+              <div className="stat p-4">
+                <div className="stat-figure text-accent">
+                  <List className="h-6 w-6" />
+                </div>
+                <div className="stat-title text-xs">Wishlists</div>
+                <div className="stat-value text-3xl text-accent">{stats.totalWishlists}</div>
+                <div className="stat-desc font-medium">
+                  {stats.totalWishlists === 1 ? 'list' : 'lists'} created
+                </div>
+              </div>
+
+              <div className="stat p-4">
+                <div className="stat-figure text-secondary">
+                  <Gift className="h-6 w-6" />
+                </div>
+                <div className="stat-title text-xs">Total Wishes</div>
+                <div className="stat-value text-3xl text-secondary">{stats.totalWishes}</div>
+                <div className="stat-desc font-medium">
+                  {stats.totalWishes === 1 ? 'item' : 'items'} added
+                </div>
+              </div>
+
+              <div className="stat p-4">
+                <div className="stat-figure text-success">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div className="stat-title text-xs">Claimed</div>
+                <div className="stat-value text-3xl text-success">{stats.totalClaimed}</div>
+                <div className="stat-desc font-medium">
+                  {stats.totalWishes > 0
+                    ? `${Math.round((stats.totalClaimed / stats.totalWishes) * 100)}% complete`
+                    : 'no items yet'}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Wishlists Section */}
         <div className="mb-8">
-          <h2 className="mb-4 text-2xl font-bold">Wishlists</h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold font-heading flex items-center gap-2">
+              <ListChecks className="h-6 w-6 text-accent" />
+              Wishlists
+              {wishlists && wishlists.length > 0 && (
+                <span className="badge badge-accent ml-2">{wishlists.length}</span>
+              )}
+            </h2>
+          </div>
 
           {wishlistsLoading ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {[...Array(3)].map((_, i) => (
-                <Card key={i}>
-                  <CardHeader>
-                    <Skeleton className="mb-2 h-6 w-[150px]" />
-                    <Skeleton className="h-4 w-[120px]" />
-                  </CardHeader>
-                  <CardContent>
-                    <Skeleton className="h-10 w-full" />
-                  </CardContent>
+                <Card key={i} className="p-6">
+                  <div className="flex flex-col items-center space-y-4">
+                    <Skeleton className="h-16 w-16 rounded-full" />
+                    <Skeleton className="h-5 w-24" />
+                    <div className="w-full space-y-2">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-full" />
+                    </div>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -315,70 +425,75 @@ export default function EventDetailPage() {
                 const claimedItems = wishlist.claimedItems || 0;
                 const remainingItems = wishlist.remainingItems || 0;
                 const claimedPercentage = totalItems > 0 ? Math.round((claimedItems / totalItems) * 100) : 0;
-
-                // Check if current user is the wishlist owner
                 const isOwner = session?.user?.email === wishlist.owner.email;
-
-                // For now, we'll show claimed counts to everyone.
-                // TODO: Add group setting to hide claimed counts from owners
                 const showClaimedCounts = true;
 
                 return (
-                  <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block">
-                    <Card className="p-6 hover:shadow-lg">
-                      <div className="flex flex-col items-center space-y-4">
+                  <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block group">
+                    <Card className="p-6 hover:shadow-xl hover:border-accent/30 hover:-translate-y-1 transition-all duration-300 h-full">
+                      <div className="flex flex-col items-center space-y-4 h-full">
                         {/* Avatar */}
-                        <Avatar
-                          src={wishlist.ownerEffectiveAvatarUrl}
-                          alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
-                          fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
-                          className="h-16 w-16"
-                        />
-
-                        {/* User Name */}
-                        <div className="text-center">
-                          <h3 className="font-heading text-lg font-semibold">
-                            {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
-                          </h3>
-                        </div>
-
-                        {/* Stats */}
-                        <div className="w-full space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-base-content/60">Total Items:</span>
-                            <span className="font-semibold">{totalItems}</span>
-                          </div>
-
-                          {showClaimedCounts && !isOwner && (
-                            <>
-                              <div className="flex justify-between text-sm">
-                                <span className="text-base-content/60">Claimed:</span>
-                                <span className="font-semibold text-success">{claimedItems}</span>
-                              </div>
-                              <div className="flex justify-between text-sm">
-                                <span className="text-base-content/60">Remaining:</span>
-                                <span className="font-semibold text-primary">{remainingItems}</span>
-                              </div>
-
-                              {/* Progress Bar */}
-                              <div className="pt-2">
-                                <div className="mb-1 flex justify-between text-xs">
-                                  <span className="text-base-content/60">Progress</span>
-                                  <span className="font-semibold">{claimedPercentage}%</span>
-                                </div>
-                                <div className="h-2 w-full overflow-hidden rounded-full bg-base-200">
-                                  <div
-                                    className="h-full rounded-full bg-gradient-to-r from-success to-accent transition-all duration-300"
-                                    style={{ width: `${claimedPercentage}%` }}
-                                  />
-                                </div>
-                              </div>
-                            </>
+                        <div className="relative">
+                          <Avatar
+                            src={wishlist.ownerEffectiveAvatarUrl}
+                            alt={wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
+                            fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email || '?').charAt(0).toUpperCase()}
+                            className="h-20 w-20 ring-4 ring-base-200 group-hover:ring-accent/30 transition-all"
+                          />
+                          {claimedPercentage === 100 && totalItems > 0 && (
+                            <div className="absolute -bottom-1 -right-1 bg-success text-success-content rounded-full p-1">
+                              <CheckCircle2 className="h-4 w-4" />
+                            </div>
                           )}
                         </div>
 
+                        {/* User Name */}
+                        <div className="text-center">
+                          <h3 className="font-heading text-lg font-semibold group-hover:text-accent transition-colors">
+                            {wishlist.ownerEffectiveDisplayName || wishlist.owner.displayName || wishlist.owner.email}
+                          </h3>
+                          <p className="text-sm text-base-content/50">
+                            {totalItems} {totalItems === 1 ? 'item' : 'items'}
+                          </p>
+                        </div>
+
+                        {/* Progress Section */}
+                        {showClaimedCounts && !isOwner && totalItems > 0 && (
+                          <div className="w-full space-y-3 flex-1 flex flex-col justify-end">
+                            {/* Progress Bar */}
+                            <div>
+                              <div className="mb-1.5 flex justify-between text-xs">
+                                <span className="text-base-content/60">
+                                  {claimedItems} claimed
+                                </span>
+                                <span className="font-semibold text-accent">{claimedPercentage}%</span>
+                              </div>
+                              <div className="h-2.5 w-full overflow-hidden rounded-full bg-base-200">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-accent to-success transition-all duration-500"
+                                  style={{ width: `${claimedPercentage}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Stats Row */}
+                            <div className="flex justify-center gap-4 text-xs">
+                              <span className="text-success font-medium">{claimedItems} claimed</span>
+                              <span className="text-base-content/40">·</span>
+                              <span className="text-primary font-medium">{remainingItems} remaining</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Owner view - just item count */}
+                        {isOwner && (
+                          <div className="w-full flex-1 flex items-end justify-center">
+                            <p className="text-sm text-base-content/50">Your wishlist</p>
+                          </div>
+                        )}
+
                         {/* View Button */}
-                        <Button className="w-full" variant="outline">
+                        <Button className="w-full mt-auto" variant="outline">
                           View Wishlist
                         </Button>
                       </div>
@@ -388,11 +503,15 @@ export default function EventDetailPage() {
               })}
             </div>
           ) : (
-            <Empty
-              icon={ListChecks}
-              title="No wishlists yet"
-              description="Group members haven't created wishlists for this event yet."
-            />
+            <Card className="border-2 border-dashed border-base-300">
+              <CardContent className="py-16">
+                <Empty
+                  icon={ListChecks}
+                  title="No wishlists yet"
+                  description="Group members haven't created wishlists for this event yet."
+                />
+              </CardContent>
+            </Card>
           )}
         </div>
 
@@ -428,41 +547,36 @@ export default function EventDetailPage() {
             </div>
 
             {/* Event Date */}
-            <div>
-              <Label htmlFor="editEventDate">Event Date</Label>
-              <DateRangePicker
-                value={editStartDate || null}
-                rangeValue={[editStartDate || null, editEndDate || null]}
-                onChange={(date) => setEditStartDate(normalizeDate(date))}
-                onRangeChange={([start, end]) => {
-                  setEditStartDate(normalizeDate(start));
-                  setEditEndDate(normalizeDate(end));
-                }}
-                placeholder="Select event date"
-                rangePlaceholder="Select event date range"
-                rangeLabel="Multi-day event"
-                defaultRangeMode={false}
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="editEventStartDate">Start Date</Label>
+                <input
+                  type="date"
+                  id="editEventStartDate"
+                  value={editStartDate ? editStartDate.toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
+                    setEditStartDate(date);
+                  }}
+                  className="input w-full"
+                />
+              </div>
+              <div>
+                <Label htmlFor="editEventEndDate">End Date (optional)</Label>
+                <input
+                  type="date"
+                  id="editEventEndDate"
+                  value={editEndDate ? editEndDate.toISOString().split('T')[0] : ''}
+                  onChange={(e) => {
+                    const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
+                    setEditEndDate(date);
+                  }}
+                  min={editStartDate ? editStartDate.toISOString().split('T')[0] : undefined}
+                  className="input w-full"
+                />
+              </div>
             </div>
 
-            {/* Spending Ratio Bar Toggle (Admin only) */}
-            {isAdmin && (
-              <div className="border-t border-base-300 pt-4">
-                <label className="flex items-start gap-3 cursor-pointer">
-                  <Checkbox
-                    checked={editShowSpendingRatioBar}
-                    onChange={(e) => setEditShowSpendingRatioBar(e.target.checked)}
-                    className="mt-1"
-                  />
-                  <div>
-                    <span className="font-medium text-base-content">Show Spending Ratio Bar</span>
-                    <p className="text-sm text-base-content/60 mt-1">
-                      Display a visualization showing how spending is distributed across recipients based on your dibs
-                    </p>
-                  </div>
-                </label>
-              </div>
-            )}
           </div>
 
           {/* Action Buttons */}
@@ -523,7 +637,6 @@ export default function EventDetailPage() {
                   {event && 'members' in event && event.members
                     ? event.members
                         .filter((member: any) => {
-                          // Filter out members who already have wishlists
                           return !wishlists?.some((w: any) => w.owner.id === member.id);
                         })
                         .map((member: any) => (

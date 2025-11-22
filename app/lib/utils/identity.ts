@@ -36,7 +36,7 @@ export function getEffectiveDisplayName(
  * 1. Per-group avatar URL (if set via GroupMembership)
  * 2. Global custom avatar URL
  * 3. Global generated avatar URL
- * 4. Fallback: generate on-the-fly from user ID + style + color
+ * 4. Fallback: generate on-the-fly from user ID + style
  *
  * This protects user identity by showing group-specific avatars instead of
  * exposing the true global identity.
@@ -52,7 +52,6 @@ export function getEffectiveAvatarUrl(
     avatarStyle?: AvatarStyle;
     avatarSeed?: string | null;
     id: string;
-    profileColor?: string | null;
   },
   membership?: GroupMembership | null
 ): string {
@@ -79,7 +78,6 @@ export function getEffectiveUserDisplay(
     generatedAvatarUrl?: string | null;
     avatarStyle?: AvatarStyle;
     avatarSeed?: string | null;
-    profileColor?: string | null;
   },
   membership?: GroupMembership | null
 ) {

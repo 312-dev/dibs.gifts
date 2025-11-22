@@ -3,30 +3,11 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import { DatePicker } from '@/shared/ui/date-picker';
-
-// Generate a pleasant random primary color
-function generateRandomPrimaryColor(): string {
-  const pleasantColors = [
-    '#3b82f6', // Blue
-    '#8b5cf6', // Purple
-    '#ec4899', // Pink
-    '#f59e0b', // Amber
-    '#10b981', // Emerald
-    '#06b6d4', // Cyan
-    '#6366f1', // Indigo
-    '#14b8a6', // Teal
-    '#f43f5e', // Rose
-    '#84cc16', // Lime
-  ];
-  return pleasantColors[Math.floor(Math.random() * pleasantColors.length)];
-}
 
 interface ProfileSetupStepProps {
   initialData: {
     displayName: string;
     birthDate: string;
-    profileColor?: string;
     giftPreferences?: string;
     allowOfflistIdeas: boolean;
   };
@@ -38,9 +19,6 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
   const [displayName, setDisplayName] = useState(initialData.displayName);
   const [birthDate, setBirthDate] = useState<Date | undefined>(
     initialData.birthDate ? new Date(initialData.birthDate) : undefined
-  );
-  const [profileColor, setProfileColor] = useState(
-    initialData.profileColor || generateRandomPrimaryColor()
   );
   const [giftPreferences, setGiftPreferences] = useState(initialData.giftPreferences || '');
   const [errors, setErrors] = useState<{ displayName?: string; birthDate?: string }>({});
@@ -66,7 +44,6 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
     onComplete({
       displayName,
       birthDate: birthDate ? birthDate.toISOString().split('T')[0] : '',
-      profileColor,
       giftPreferences,
       allowOfflistIdeas: initialData.allowOfflistIdeas,
     });
@@ -98,33 +75,21 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
         <div className="space-y-2">
           <Label htmlFor="birthDate">Birth Date *</Label>
-          <DatePicker
-            value={birthDate || null}
-            onChange={(date) => {
-              setBirthDate(date || undefined);
+          <input
+            type="date"
+            id="birthDate"
+            value={birthDate ? birthDate.toISOString().split('T')[0] : ''}
+            onChange={(e) => {
+              const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
+              setBirthDate(date);
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });
             }}
-            className={errors.birthDate ? 'border-error' : ''}
-            placeholder="Pick your birthday"
+            className={`input w-full ${errors.birthDate ? 'border-error' : ''}`}
           />
           {errors.birthDate && <p className="text-error text-sm">{errors.birthDate}</p>}
           <p className="text-base-content/60 text-xs">
             We&apos;ll automatically create your birthday wishlist
           </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="profileColor">Profile Color</Label>
-          <div className="flex items-center gap-3">
-            <Input
-              id="profileColor"
-              type="color"
-              value={profileColor}
-              onChange={(e) => setProfileColor(e.target.value)}
-              className="h-10 w-20 cursor-pointer"
-            />
-            <span className="text-base-content/60 text-sm">Choose your accent color</span>
-          </div>
         </div>
 
         <div className="space-y-2">

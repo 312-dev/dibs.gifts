@@ -45,9 +45,15 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
     return name.substring(0, 2).toUpperCase();
   };
 
+  const overlapClasses = {
+    sm: '-space-x-1.5',
+    md: '-space-x-2',
+    lg: '-space-x-2.5',
+  };
+
   return (
     <div className={cn('flex items-center', className)}>
-      <div className="flex -space-x-3">
+      <div className={cn('flex', overlapClasses[size])}>
         {visibleMembers.map((member, index) => {
           const displayName = getDisplayName(member);
           const avatarUrl = getAvatarUrl(member);
@@ -56,10 +62,15 @@ export function AvatarStack({ members, maxVisible = 5, size = 'md', className }:
           return (
             <Tooltip key={member.id} label={displayName}>
               <div
-                className={cn('ring-base-100 relative rounded-full ring-2', sizeClasses[size])}
+                className={cn('relative rounded-full', sizeClasses[size])}
                 style={{ zIndex: visibleMembers.length - index }}
               >
-                <Avatar src={avatarUrl} alt={displayName} className="cursor-default" fallback={initials} />
+                <Avatar
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="cursor-default border-2 border-base-300"
+                  fallback={initials}
+                />
               </div>
             </Tooltip>
           );

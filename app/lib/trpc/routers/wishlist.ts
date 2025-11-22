@@ -13,6 +13,7 @@ import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
+import { decryptAddress } from '../../utils/encryption';
 
 export const wishlistRouter = router({
   getById: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
@@ -76,11 +77,28 @@ export const wishlistRouter = router({
         : mostRecentItem.createdAt;
     }
 
+    // Determine if viewer is the owner
+    const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
+    const isOwner = viewer?.id === wishlist.owner.id;
+
+    // Determine if shipping address should be shown
+    // For personal lists (non-group): show if showShippingAddress setting is enabled
+    // For group/event lists: shipping address is handled at group level, not shown here
+    const isPersonalList = !wishlist.event;
+    const showShippingAddress = isPersonalList && wishlist.settings.showShippingAddress === true;
+
+    let ownerShippingAddress = null;
+    if (isOwner || showShippingAddress) {
+      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
+    }
+
     return {
       ...wishlist,
       ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
       ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
       ownerGiftPreferences: wishlist.owner.giftPreferences ?? null,
+      ownerShippingAddress,
+      isOwner,
       lastItemActivity,
     };
   }),
@@ -182,6 +200,51 @@ export const wishlistRouter = router({
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
       const wishlist = new Wishlist(user, input.type as WishlistType, input.name);
+
+      await ctx.em.persistAndFlush(wishlist);
+      return wishlist;
+    }),
+
+  updateSettings: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        settings: z.object({
+          allowOfflistIdeas: z.boolean().optional(),
+          allowGroupDibs: z.boolean().optional(),
+          showShippingAddress: z.boolean().optional(),
+        }),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only owner can update wishlist settings
+      if (wishlist.owner.id !== user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the owner can update wishlist settings' });
+      }
+
+      // showShippingAddress only applies to personal (non-event) lists
+      if (input.settings.showShippingAddress !== undefined && wishlist.event) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'showShippingAddress setting is only available for personal lists, not event/group lists',
+        });
+      }
+
+      // Merge settings
+      wishlist.settings = {
+        ...wishlist.settings,
+        ...input.settings,
+      };
 
       await ctx.em.persistAndFlush(wishlist);
       return wishlist;

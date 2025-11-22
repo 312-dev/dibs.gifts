@@ -24,7 +24,7 @@ async function createUser() {
 
     // Create new user
     const user = new User(email, displayName, birthDate);
-    user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle, user.profileColor);
+    user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
     user.shippingAddress = { encrypted: '' };
 
     await em.persistAndFlush(user);

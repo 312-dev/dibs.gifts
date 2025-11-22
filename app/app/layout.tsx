@@ -59,7 +59,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased`}>
+      <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased bg-base-100 text-base-content`}>
         <SessionProvider>
           <TRPCProvider>
             <ToastProvider>{children}</ToastProvider>

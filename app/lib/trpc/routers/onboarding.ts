@@ -7,7 +7,6 @@ import { TRPCError } from '@trpc/server';
 const onboardingDataSchema = z.object({
   displayName: z.string().min(1, 'Display name is required'),
   birthDate: z.string().min(1, 'Birth date is required'),
-  profileColor: z.string().optional(),
   customAvatarUrl: z.string().optional(),
   giftPreferences: z.string().optional(),
   allowOfflistIdeas: z.boolean().default(true),
@@ -35,7 +34,6 @@ export const onboardingRouter = router({
       user.shippingAddress = encryptAddress(input.shippingAddress);
       user.hasCompletedOnboarding = true;
 
-      if (input.profileColor) user.profileColor = input.profileColor;
       if (input.customAvatarUrl) user.customAvatarUrl = input.customAvatarUrl;
       if (input.giftPreferences) user.giftPreferences = input.giftPreferences;
       user.allowOfflistIdeas = input.allowOfflistIdeas;

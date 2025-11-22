@@ -64,6 +64,58 @@ export const dibRouter = router({
       return dib;
     }),
 
+  startGroupDib: protectedProcedure
+    .input(z.object({ itemId: z.string(), targetParticipants: z.number().min(2).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.itemId },
+        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs'] }
+      );
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Check if item is already claimed
+      const existingDibs = await ctx.em.find(Dib, { item });
+      if (existingDibs.length > 0) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item already has a dib' });
+      }
+
+      // Create group dib as initiator
+      const groupDibId = `group_${Date.now()}_${user.id}`;
+      const dib = new Dib(item, user, DibType.GROUP_INITIATOR, 1);
+      dib.groupDibId = groupDibId;
+      dib.targetParticipants = input.targetParticipants || 2;
+      dib.group = item.wishlist.event?.group;
+
+      await ctx.em.persistAndFlush(dib);
+
+      // Send notifications to other group members
+      const group = item.wishlist.event?.group;
+      if (group) {
+        const memberships = await ctx.em.find(GroupMembership, { group });
+        const recipientIds = memberships
+          .map((m) => m.user.id)
+          .filter((id) => id !== user.id && id !== item.wishlist.owner.id);
+
+        if (recipientIds.length > 0) {
+          await NotificationService.notifyItemClaimed(
+            ctx.em,
+            recipientIds,
+            user.displayName,
+            item.name,
+            item.wishlist.owner.displayName,
+            group.id,
+            item.id
+          );
+        }
+      }
+
+      return dib;
+    }),
+
   undoDibs: protectedProcedure
     .input(z.object({ itemId: z.string() }))
     .mutation(async ({ ctx, input }) => {

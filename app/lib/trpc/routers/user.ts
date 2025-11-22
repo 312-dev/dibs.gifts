@@ -36,6 +36,25 @@ const DEFAULT_EMAIL_ENABLED: NotificationType[] = [
   NotificationType.SUPER_ADMIN_ASSIGNED,
 ];
 
+// Notification types grouped by category
+const NOTIFICATION_CATEGORIES: Record<string, NotificationType[]> = {
+  Groups: [
+    NotificationType.GROUP_INVITE,
+    NotificationType.NEW_MEMBER_JOINED,
+    NotificationType.GROUP_DISBANDED,
+    NotificationType.SUPER_ADMIN_ASSIGNED,
+  ],
+  Wishlists: [
+    NotificationType.OFFLIST_IDEA_ADDED,
+    NotificationType.ITEM_CLAIMED,
+    NotificationType.ITEM_COMMENT,
+    NotificationType.GROUP_DIB_FILLED,
+  ],
+  Events: [
+    NotificationType.EVENT_STARTING,
+  ],
+};
+
 const addressSchema = z.object({
   street: z.string(),
   city: z.string(),
@@ -59,8 +78,8 @@ export const userRouter = router({
 
       user = new User(email, displayName, birthDate);
 
-      // Generate default avatar with default style and color
-      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle, user.profileColor);
+      // Generate default avatar with default style
+      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
       user.shippingAddress = { encrypted: '' };
 
       await ctx.em.persistAndFlush(user);
@@ -70,63 +89,21 @@ export const userRouter = router({
   }),
 
   getById: publicProcedure
-    .input(z.object({ id: z.string(), groupId: z.string().optional() }))
+    .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { id: input.id });
       if (!user) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
 
-      // Get viewer info if authenticated
-      const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
-      const isOwnProfile = viewer?.id === user.id;
-
-      // Always allow viewing own profile
-      if (isOwnProfile) {
-        const decryptedAddress = decryptAddress(user.shippingAddress);
-        if (input.groupId) {
-          // Viewing own profile in group context
-          return {
-            ...user,
-            viewMode: 'group' as const,
-            decryptedShippingAddress: decryptedAddress,
-          };
-        }
-        return {
-          ...user,
-          viewMode: 'public' as const,
-          decryptedShippingAddress: decryptedAddress,
-        };
-      }
-
-      // Check if viewing as group member
-      if (input.groupId && viewer) {
-        // Verify both users are in the same group
-        const viewerMembership = await ctx.em.findOne(GroupMembership, {
-          user: viewer,
-          group: { id: input.groupId },
-        });
-        const targetMembership = await ctx.em.findOne(GroupMembership, {
-          user: user,
-          group: { id: input.groupId },
-        });
-
-        if (viewerMembership && targetMembership) {
-          // Return full profile with group context including decrypted address
-          const decryptedAddress = decryptAddress(user.shippingAddress);
-          return {
-            ...user,
-            viewMode: 'group' as const,
-            decryptedShippingAddress: decryptedAddress,
-          };
-        }
-      }
-
-      // Public view - requires profile to be public
-      if (!user.isProfilePublic) {
-        throw new TRPCError({ code: 'NOT_FOUND' });
-      }
-      return { ...user, viewMode: 'public' as const };
+      // Return basic display info only (no sensitive data like shipping address)
+      return {
+        id: user.id,
+        displayName: user.displayName,
+        customAvatarUrl: user.customAvatarUrl,
+        generatedAvatarUrl: user.generatedAvatarUrl,
+        giftPreferences: user.giftPreferences,
+      };
     }),
 
   updateProfile: protectedProcedure
@@ -134,13 +111,11 @@ export const userRouter = router({
       z.object({
         displayName: z.string().optional(),
         birthDate: z.string().optional(), // ISO date string YYYY-MM-DD
-        profileColor: z.string().optional(),
         giftPreferences: z.string().optional(),
         customAvatarUrl: z.string().optional(),
-        bannerImageUrl: z.string().optional(),
-        isProfilePublic: z.boolean().optional(),
         avatarStyle: z.enum(['thumbs', 'avataaars', 'bottts', 'lorelei']).optional(),
         themePreference: z.enum(['light', 'dark', 'system']).optional(),
+        showAge: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -151,31 +126,19 @@ export const userRouter = router({
 
       if (input.displayName !== undefined) user.displayName = input.displayName;
       if (input.birthDate !== undefined) user.birthDate = new Date(input.birthDate);
-      if (input.profileColor !== undefined) {
-        user.profileColor = input.profileColor;
-        // Regenerate avatar with new color
-        user.generatedAvatarUrl = generateAvatar(
-          user.id,
-          user.avatarStyle,
-          input.profileColor,
-          user.avatarSeed
-        );
-      }
       if (input.avatarStyle !== undefined) {
         user.avatarStyle = input.avatarStyle;
         // Regenerate avatar with new style
         user.generatedAvatarUrl = generateAvatar(
           user.id,
           input.avatarStyle,
-          user.profileColor,
           user.avatarSeed
         );
       }
       if (input.giftPreferences !== undefined) user.giftPreferences = input.giftPreferences;
       if (input.customAvatarUrl !== undefined) user.customAvatarUrl = input.customAvatarUrl;
-      if (input.bannerImageUrl !== undefined) user.bannerImageUrl = input.bannerImageUrl;
-      if (input.isProfilePublic !== undefined) user.isProfilePublic = input.isProfilePublic;
       if (input.themePreference !== undefined) user.themePreference = input.themePreference;
+      if (input.showAge !== undefined) user.showAge = input.showAge;
 
       await ctx.em.persistAndFlush(user);
       return user;
@@ -208,7 +171,7 @@ export const userRouter = router({
       user = new User(email, displayName, birthDate);
 
       // Generate default avatar
-      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle, user.profileColor);
+      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
       user.shippingAddress = { encrypted: '' };
 
       await ctx.em.persistAndFlush(user);
@@ -318,66 +281,6 @@ export const userRouter = router({
       return { url: croppedUploaded.url, originalUrl: originalUploaded.url };
     }),
 
-  uploadBanner: protectedProcedure
-    .input(
-      z.object({
-        imageData: z.string(), // base64 encoded image
-        filename: z.string(),
-        cropArea: z
-          .object({
-            x: z.number(),
-            y: z.number(),
-            width: z.number(),
-            height: z.number(),
-          })
-          .optional(),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const user = await ctx.em.findOne(User, { email: ctx.user.email });
-      if (!user) {
-        throw new TRPCError({ code: 'NOT_FOUND' });
-      }
-
-      // Convert base64 to buffer
-      const base64Data = input.imageData.replace(/^data:image\/\w+;base64,/, '');
-      const buffer = Buffer.from(base64Data, 'base64');
-
-      // Upload original (full size) for repositioning later
-      const originalUploaded = await uploadImage(buffer, 'banner-original', input.filename);
-
-      // Upload cropped display version
-      const croppedUploaded = await uploadImage(buffer, 'banner', input.filename, input.cropArea);
-
-      // Update user's banner image URLs and set default centered position
-      user.bannerImageUrl = croppedUploaded.url;
-      user.bannerImageOriginalUrl = originalUploaded.url;
-      user.bannerPosition = { y: 50 }; // Default center position
-
-      await ctx.em.persistAndFlush(user);
-
-      return { url: croppedUploaded.url, originalUrl: originalUploaded.url };
-    }),
-
-  repositionBanner: protectedProcedure
-    .input(
-      z.object({
-        y: z.number().min(0).max(100), // Vertical offset percentage
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const user = await ctx.em.findOne(User, { email: ctx.user.email });
-      if (!user) {
-        throw new TRPCError({ code: 'NOT_FOUND' });
-      }
-
-      // Update banner position
-      user.bannerPosition = { y: input.y };
-      await ctx.em.persistAndFlush(user);
-
-      return { success: true, position: user.bannerPosition };
-    }),
-
   removeCustomAvatar: protectedProcedure.mutation(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) {
@@ -405,7 +308,6 @@ export const userRouter = router({
     user.generatedAvatarUrl = generateAvatar(
       user.id,
       user.avatarStyle,
-      user.profileColor,
       user.avatarSeed
     );
 
@@ -532,4 +434,43 @@ export const userRouter = router({
 
     return { success: true, preferences: user.notificationPreferences };
   }),
+
+  resetCategoryNotificationPreferences: protectedProcedure
+    .input(z.object({ category: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      const categoryTypes = NOTIFICATION_CATEGORIES[input.category];
+      if (!categoryTypes) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid category' });
+      }
+
+      // Initialize preferences if not set
+      if (!user.notificationPreferences) {
+        user.notificationPreferences = {
+          email: [...DEFAULT_EMAIL_ENABLED],
+          push: [],
+        };
+      }
+
+      // Get current enabled types, excluding those in this category
+      const otherCategoryTypes = user.notificationPreferences.email.filter(
+        (type) => !categoryTypes.includes(type as NotificationType)
+      );
+
+      // Get default types for this category
+      const defaultCategoryTypes = categoryTypes.filter((type) =>
+        DEFAULT_EMAIL_ENABLED.includes(type)
+      );
+
+      // Combine: keep other categories as-is, reset this category to defaults
+      user.notificationPreferences.email = [...otherCategoryTypes, ...defaultCategoryTypes];
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, preferences: user.notificationPreferences };
+    }),
 });

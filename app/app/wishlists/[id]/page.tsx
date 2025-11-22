@@ -24,11 +24,12 @@ import {
   Avatar,
   Switch,
   Tabs,
+  Tooltip,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { formatRelativeTime } from '@/shared/lib/date-utils';
@@ -54,6 +55,9 @@ import {
   Reply,
   UserCheck,
   Gift,
+  Lightbulb,
+  Users,
+  Settings,
 } from 'lucide-react';
 import {
   DndContext,
@@ -125,14 +129,17 @@ export default function WishlistDetailPage() {
   const deleteItem = trpc.item.delete.useMutation();
   const callDibs = trpc.dib.callDibs.useMutation();
   const undoDibs = trpc.dib.undoDibs.useMutation();
+  const startGroupDib = trpc.dib.startGroupDib.useMutation();
   const createComment = trpc.comment.create.useMutation();
   const updateComment = trpc.comment.update.useMutation();
   const deleteComment = trpc.comment.delete.useMutation();
   const markCommentsAsRead = trpc.comment.markAsRead.useMutation();
   const toggleReaction = trpc.reaction.toggle.useMutation();
   const removeReaction = trpc.reaction.remove.useMutation();
+  const updateWishlistSettings = trpc.wishlist.updateSettings.useMutation();
 
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
+  const [showSettingsDialog, setShowSettingsDialog] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
     notes: '',
@@ -199,6 +206,21 @@ export default function WishlistDetailPage() {
 
   const [sortBy, setSortBy] = useState<'priority' | 'price-low' | 'price-high'>('priority');
   const [hideClaimedItems, setHideClaimedItems] = useState(false);
+
+  // Gift preferences ref and shake state
+  const giftPreferencesRef = useRef<HTMLDivElement>(null);
+  const [shakeGiftPreferences, setShakeGiftPreferences] = useState(false);
+
+  const scrollToGiftPreferences = () => {
+    if (giftPreferencesRef.current) {
+      giftPreferencesRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Trigger shake after scroll completes
+      setTimeout(() => {
+        setShakeGiftPreferences(true);
+        setTimeout(() => setShakeGiftPreferences(false), 600);
+      }, 400);
+    }
+  };
 
   // Quantity selector state for multi-quantity dibs
   const [showQuantitySelector, setShowQuantitySelector] = useState(false);
@@ -336,6 +358,14 @@ export default function WishlistDetailPage() {
     return getItemDib(item) !== null;
   }, [getItemDib]);
 
+  // Check if item is fully claimed (all quantity has been dibbed)
+  const isItemFullyClaimed = useCallback((item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    if (dibsArray.length === 0) return false;
+    const claimedQuantity = dibsArray.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0);
+    return claimedQuantity >= item.quantity;
+  }, []);
+
   const isItemDibbedByCurrentUser = (item: WishlistItem) => {
     const dib = getItemDib(item);
     return dib && dib.user && dib.user.email === session?.user?.email;
@@ -347,8 +377,9 @@ export default function WishlistDetailPage() {
     // Sort and filter items
     const filteredItems = items
       ? items.filter((item) => {
-          // Filter out claimed items if hideClaimedItems is true
-          if (hideClaimedItems && isItemDibbed(item)) {
+          // Filter out fully claimed items if hideClaimedItems is true
+          // Only hide if all quantity has been dibbed
+          if (hideClaimedItems && isItemFullyClaimed(item)) {
             return false;
           }
           return true;
@@ -378,7 +409,7 @@ export default function WishlistDetailPage() {
     });
 
     return grouped;
-  }, [items, hideClaimedItems, sortBy, isItemDibbed]);
+  }, [items, hideClaimedItems, sortBy, isItemFullyClaimed]);
 
   // Create base sorted items
   const baseSortedItems = useMemo(
@@ -640,6 +671,16 @@ export default function WishlistDetailPage() {
       notifications.success('Dibs removed!');
     } catch (error) {
       notifications.error('Failed to undo dibs', error);
+    }
+  };
+
+  const handleStartGroupDib = async (itemId: string) => {
+    try {
+      await startGroupDib.mutateAsync({ itemId });
+      refetchItems();
+      notifications.success('Group dib started! Others can now join in.');
+    } catch (error) {
+      notifications.error('Failed to start group dib', error);
     }
   };
 
@@ -1094,24 +1135,21 @@ export default function WishlistDetailPage() {
         <div className="mb-8">
           <div className="mb-4 flex items-start justify-between gap-6">
             <div className="flex items-start gap-4">
-              <Link href={`/profile/${wishlist.owner?.id}`} className="flex-shrink-0 transition-transform hover:scale-105">
+              <div className="flex-shrink-0">
                 <Avatar
                   src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
                   alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
                   fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
                   size="xl"
                 />
-              </Link>
+              </div>
               <div>
                 <h1 className="mb-1 text-4xl font-bold">
                   {wishlist.event ? (
                     <>
-                      <Link
-                        href={`/profile/${wishlist.owner?.id}`}
-                        className="hover:text-primary transition-colors"
-                      >
+                      <span>
                         {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
-                      </Link>
+                      </span>
                       &apos;s List
                     </>
                   ) : (
@@ -1131,22 +1169,101 @@ export default function WishlistDetailPage() {
             {isOwnWishlist && (
               <div className="flex gap-2">
                 <Button onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+                <Button variant="outline" onClick={() => setShowSettingsDialog(true)}>
+                  <Settings className="h-4 w-4" />
+                </Button>
               </div>
             )}
           </div>
 
-          {/* Gift Preferences */}
-          {wishlist.ownerGiftPreferences && !isOwnWishlist && (
-            <div className="mb-6 rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
+          {/* Gift Preferences - Show to viewers, or to owner with edit link */}
+          {(wishlist.ownerGiftPreferences || isOwnWishlist) && (
+            <div
+              ref={giftPreferencesRef}
+              className={`mb-6 rounded-xl border-2 border-primary/30 bg-primary/5 p-5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+            >
               <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20">
-                  <Gift className="h-5 w-5 text-primary" />
+                  <Lightbulb className="h-5 w-5 text-primary" />
                 </div>
                 <div className="flex-1">
-                  <p className="mb-2 font-semibold text-base-content">
-                    Going off-list?
-                  </p>
-                  <p className="text-base-content/80 whitespace-pre-wrap">{wishlist.ownerGiftPreferences}</p>
+                  {isOwnWishlist ? (
+                    <>
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="font-semibold text-base-content">Your Gift Preferences</p>
+                        <Link href="/account#gift-preferences" className="text-sm text-primary hover:underline">
+                          Edit
+                        </Link>
+                      </div>
+                      {wishlist.ownerGiftPreferences ? (
+                        <blockquote className="border-l-4 border-primary/40 pl-4 italic text-base-content/80 whitespace-pre-wrap">
+                          {wishlist.ownerGiftPreferences}
+                        </blockquote>
+                      ) : (
+                        <p className="text-base-content/60 italic">
+                          No gift preferences set yet.{' '}
+                          <Link href="/account#gift-preferences" className="text-primary hover:underline">
+                            Add some to help gift-givers
+                          </Link>
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p className="mb-2 font-semibold text-base-content">
+                        Going off-list? Here&apos;s what {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName} has to say:
+                      </p>
+                      <blockquote className="border-l-4 border-primary/40 pl-4 italic text-base-content/80 whitespace-pre-wrap">
+                        {wishlist.ownerGiftPreferences}
+                      </blockquote>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Shipping Address - Show to owner with edit link, or to viewers if enabled */}
+          {(isOwnWishlist || wishlist.ownerShippingAddress) && (
+            <div className="mb-6 rounded-xl border-2 border-base-300 bg-base-200/50 p-5">
+              <div className="flex items-start gap-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-base-300">
+                  <Package className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div className="flex-1">
+                  {isOwnWishlist ? (
+                    <>
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="font-semibold text-base-content">Your Shipping Address</p>
+                        <Link href="/account#shipping-address" className="text-sm text-primary hover:underline">
+                          Edit
+                        </Link>
+                      </div>
+                      {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
+                        <p className="text-base-content/80">
+                          {wishlist.ownerShippingAddress.street}<br />
+                          {wishlist.ownerShippingAddress.city}, {wishlist.ownerShippingAddress.state} {wishlist.ownerShippingAddress.zipCode}<br />
+                          {wishlist.ownerShippingAddress.country}
+                        </p>
+                      ) : (
+                        <p className="text-base-content/60 italic">
+                          No shipping address set yet.{' '}
+                          <Link href="/account#shipping-address" className="text-primary hover:underline">
+                            Add one for gift deliveries
+                          </Link>
+                        </p>
+                      )}
+                    </>
+                  ) : wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
+                    <>
+                      <p className="mb-2 font-semibold text-base-content">Shipping Address</p>
+                      <p className="text-base-content/80">
+                        {wishlist.ownerShippingAddress.street}<br />
+                        {wishlist.ownerShippingAddress.city}, {wishlist.ownerShippingAddress.state} {wishlist.ownerShippingAddress.zipCode}<br />
+                        {wishlist.ownerShippingAddress.country}
+                      </p>
+                    </>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1318,9 +1435,9 @@ export default function WishlistDetailPage() {
                                   </h3>
                                   <div className="mt-1 flex flex-wrap items-center gap-2">
                                     {item.price && (
-                                      <span className="text-sm font-semibold text-base-content">
+                                      <Badge className="bg-success/15 text-success border-success/30 font-semibold">
                                         ${item.price.toFixed(2)}
-                                      </span>
+                                      </Badge>
                                     )}
                                     {item.size && <Badge variant="outline" className="text-xs">Size: {item.size}</Badge>}
                                     {item.color && <Badge variant="outline" className="text-xs">Color: {item.color}</Badge>}
@@ -1506,17 +1623,58 @@ export default function WishlistDetailPage() {
                                     <span className="text-xs font-medium text-success">dibbed!</span>
                                   </button>
                                 ) : !isItemDibbed(item) ? (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDibButtonClick(item);
-                                    }}
-                                    disabled={callDibs.isPending}
-                                    className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90"
-                                  >
-                                    <Gift className="h-8 w-8 text-primary-content" />
-                                    <span className="text-xs font-semibold text-primary-content">dib gift</span>
-                                  </button>
+                                  item.quantity === 1 ? (
+                                    /* Single quantity item - show dib button + group dib row below */
+                                    <div className="h-24 w-24 flex flex-col gap-1">
+                                      {/* Main dib button */}
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDibButtonClick(item);
+                                        }}
+                                        disabled={callDibs.isPending}
+                                        className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90"
+                                      >
+                                        <Gift className="h-6 w-6 text-primary-content" />
+                                        <span className="text-[11px] font-semibold text-primary-content">dib gift</span>
+                                      </button>
+                                      {/* Group dib row with help link */}
+                                      <div className="flex flex-row gap-1.5 h-7 items-center">
+                                        <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleStartGroupDib(item.id);
+                                          }}
+                                          disabled={startGroupDib.isPending}
+                                          className="flex-1 h-full rounded bg-secondary/80 flex items-center justify-center gap-1 transition-all hover:bg-secondary"
+                                        >
+                                          <Users className="h-3.5 w-3.5 text-secondary-content" />
+                                          <span className="text-[10px] font-medium text-secondary-content">group dib</span>
+                                        </button>
+                                        <Tooltip label="Group dibs let multiple people chip in together for expensive gifts!" position="left">
+                                          <button
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="flex h-4 w-4 items-center justify-center rounded-full bg-base-content/15 text-[10px] font-bold text-base-content hover:bg-base-content/25"
+                                          >
+                                            ?
+                                          </button>
+                                        </Tooltip>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    /* Multi-quantity item - show regular dib button */
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDibButtonClick(item);
+                                      }}
+                                      disabled={callDibs.isPending}
+                                      className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90"
+                                    >
+                                      <Gift className="h-8 w-8 text-primary-content" />
+                                      <span className="text-xs font-semibold text-primary-content">dib gift</span>
+                                    </button>
+                                  )
                                 ) : (
                                   <div className="h-24 w-24 rounded bg-base-200 flex flex-col items-center justify-center gap-1">
                                     <Check className="h-8 w-8 text-base-content/40" />
@@ -1525,11 +1683,12 @@ export default function WishlistDetailPage() {
                                 )}
                                 {/* Claimed count indicator */}
                                 {(() => {
-                                  const dibsCount = item.dibs?.length || 0;
-                                  if (dibsCount > 0 && item.quantity > 1) {
+                                  const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+                                  const claimedQuantity = dibsArray.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0);
+                                  if (claimedQuantity > 0 && item.quantity > 1) {
                                     return (
                                       <span className="mt-1 text-xs text-base-content/50">
-                                        {dibsCount}/{item.quantity}
+                                        {claimedQuantity}/{item.quantity}
                                       </span>
                                     );
                                   }
@@ -2013,9 +2172,9 @@ export default function WishlistDetailPage() {
                             <div className="flex-1">
                               <h3 className="text-lg font-semibold">{item.name}</h3>
                               {item.price && (
-                                <span className="text-base-content/60 text-sm">
+                                <Badge className="bg-success/15 text-success border-success/30 font-semibold mt-1">
                                   ${item.price.toFixed(2)}
-                                </span>
+                                </Badge>
                               )}
                             </div>
                           </>
@@ -2034,7 +2193,22 @@ export default function WishlistDetailPage() {
               <Empty
                 icon={EyeOff}
                 title="All items are hidden"
-                description="All items in this wishlist have been claimed. Turn off 'Hide claimed items' to see them."
+                description={
+                  !isOwnWishlist && wishlist.ownerGiftPreferences ? (
+                    <span>
+                      All items have been claimed.{' '}
+                      <button
+                        onClick={scrollToGiftPreferences}
+                        className="text-primary underline hover:text-primary/80"
+                      >
+                        Check their gift preferences
+                      </button>{' '}
+                      if you&apos;re thinking of going off-list.
+                    </span>
+                  ) : (
+                    "All items in this wishlist have been claimed. Turn off 'Hide claimed items' to see them."
+                  )
+                }
                 action={{
                   label: 'Show Claimed Items',
                   onClick: () => setHideClaimedItems(false),
@@ -2044,28 +2218,29 @@ export default function WishlistDetailPage() {
               <Empty
                 icon={Package}
                 title="No items yet"
-                description={isOwnWishlist ? "Add your first item to start building your wishlist." : "This wishlist doesn't have any items yet."}
+                description={
+                  isOwnWishlist ? (
+                    "Add your first item to start building your wishlist."
+                  ) : !isOwnWishlist && wishlist.ownerGiftPreferences ? (
+                    <span>
+                      This wishlist doesn&apos;t have any items yet.{' '}
+                      <button
+                        onClick={scrollToGiftPreferences}
+                        className="text-primary underline hover:text-primary/80"
+                      >
+                        Check their gift preferences
+                      </button>{' '}
+                      if you&apos;re thinking of going off-list.
+                    </span>
+                  ) : (
+                    "This wishlist doesn't have any items yet."
+                  )
+                }
                 action={isOwnWishlist ? {
                   label: 'Add Item',
                   onClick: () => setShowAddItemDialog(true),
                 } : undefined}
               />
-            )}
-            {/* Show gift preferences prominently when list appears empty (for viewers) */}
-            {!isOwnWishlist && wishlist.ownerGiftPreferences && (
-              <div className="mx-auto max-w-md rounded-xl border-2 border-primary/30 bg-primary/5 p-5">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20">
-                    <Gift className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="mb-2 font-semibold text-base-content">
-                      Going off-list?
-                    </p>
-                    <p className="text-base-content/80 whitespace-pre-wrap">{wishlist.ownerGiftPreferences}</p>
-                  </div>
-                </div>
-              </div>
             )}
           </div>
         )}
@@ -2948,6 +3123,83 @@ export default function WishlistDetailPage() {
               </Group>
             </Stack>
           )}
+        </Modal>
+
+        {/* Wishlist Settings Dialog */}
+        <Modal
+          opened={showSettingsDialog}
+          onClose={() => setShowSettingsDialog(false)}
+          title="Wishlist Settings"
+        >
+          <Stack gap="md">
+            <Text size="sm" variant="muted">
+              Configure settings for this wishlist
+            </Text>
+
+            <div className="space-y-6 py-4">
+              {/* Off-list toggle */}
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <p className="font-medium">Accept off-list gift ideas</p>
+                  <p className="text-sm text-base-content/60">
+                    Allow others to suggest gifts not on your list
+                  </p>
+                </div>
+                <Switch
+                  checked={wishlist?.settings?.allowOfflistIdeas ?? true}
+                  onCheckedChange={(checked) => {
+                    updateWishlistSettings.mutate({
+                      wishlistId,
+                      settings: { allowOfflistIdeas: checked },
+                    }, {
+                      onSuccess: () => {
+                        utils.wishlist.getById.invalidate({ id: wishlistId });
+                        notifications.success('Settings updated');
+
+                        // If enabling off-list and no gift preferences, prompt to set them
+                        if (checked && !wishlist?.ownerGiftPreferences) {
+                          notifications.info(
+                            'Consider adding gift preferences',
+                            'Help gift-givers know what you like when going off-list'
+                          );
+                        }
+                      },
+                    });
+                  }}
+                />
+              </div>
+
+              {/* Shipping address toggle - only for personal lists */}
+              {!wishlist?.event && (
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <p className="font-medium">Show shipping address</p>
+                    <p className="text-sm text-base-content/60">
+                      Display your shipping address to viewers of this list
+                    </p>
+                  </div>
+                  <Switch
+                    checked={wishlist?.settings?.showShippingAddress ?? false}
+                    onCheckedChange={(checked) => {
+                      updateWishlistSettings.mutate({
+                        wishlistId,
+                        settings: { showShippingAddress: checked },
+                      }, {
+                        onSuccess: () => {
+                          utils.wishlist.getById.invalidate({ id: wishlistId });
+                          notifications.success('Settings updated');
+                        },
+                      });
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <Group justify="end" className="mt-4">
+              <Button onClick={() => setShowSettingsDialog(false)}>Done</Button>
+            </Group>
+          </Stack>
         </Modal>
 
         {/* Delete Confirmation Dialog */}

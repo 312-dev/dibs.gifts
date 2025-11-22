@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { trpc } from '@/lib/trpc/client';
-import { Switch, Button, Badge } from '@/shared/ui';
+import { Switch, Button } from '@/shared/ui';
 import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
@@ -82,6 +82,12 @@ export function NotificationSettings() {
     onSuccess: () => {
       utils.user.getNotificationPreferences.invalidate();
       notifications.success('Notification preferences reset to defaults');
+    },
+  });
+  const resetCategoryMutation = trpc.user.resetCategoryNotificationPreferences.useMutation({
+    onSuccess: (_, variables) => {
+      utils.user.getNotificationPreferences.invalidate();
+      notifications.success(`${variables.category} notifications reset to defaults`);
     },
   });
   const disableAllMutation = trpc.user.disableAllEmailNotifications.useMutation({
@@ -172,9 +178,34 @@ export function NotificationSettings() {
 
         if (typesInCategory.length === 0) return null;
 
+        // Check if category has any non-default settings
+        const categoryDefaults = typesInCategory.filter((type) =>
+          data?.defaults.email.includes(type)
+        );
+        const categoryEnabled = typesInCategory.filter((type) =>
+          isEmailEnabled(type)
+        );
+        const isCategoryAtDefault =
+          categoryDefaults.length === categoryEnabled.length &&
+          categoryDefaults.every((type) => categoryEnabled.includes(type));
+
         return (
           <div key={category} className="space-y-3">
-            <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+              {!isCategoryAtDefault && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => resetCategoryMutation.mutate({ category })}
+                  disabled={resetCategoryMutation.isPending}
+                  className="text-xs h-7 px-2"
+                >
+                  <RotateCcw className="mr-1 h-3 w-3" />
+                  Reset to default
+                </Button>
+              )}
+            </div>
             <div className="space-y-2">
               {typesInCategory.map((type) => {
                 const info = NOTIFICATION_TYPE_INFO[type];
@@ -195,11 +226,6 @@ export function NotificationSettings() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{info.label}</span>
-                          {data?.defaults.email.includes(type) && (
-                            <Badge size="sm" variant="outline">
-                              Default On
-                            </Badge>
-                          )}
                         </div>
                         <p className="text-sm text-base-content/60">{info.description}</p>
                       </div>

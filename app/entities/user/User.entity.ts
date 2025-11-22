@@ -27,9 +27,6 @@ export class User {
   };
 
   @Property({ nullable: true })
-  profileColor?: string;
-
-  @Property({ nullable: true })
   customAvatarUrl?: string;
 
   @Property({ nullable: true })
@@ -44,31 +41,20 @@ export class User {
   @Property({ nullable: true })
   avatarSeed?: string; // Random seed for avatar generation
 
-  @Property({ nullable: true })
-  bannerImageUrl?: string;
-
-  @Property({ nullable: true })
-  bannerImageOriginalUrl?: string; // Full uncropped banner for repositioning
-
-  @Property({ type: 'jsonb', nullable: true })
-  bannerPosition?: {
-    y: number; // Vertical offset percentage (0-100)
-  };
-
   @Property({ default: 'system' })
   themePreference: 'light' | 'dark' | 'system' = 'system';
 
   @Property({ type: 'text', nullable: true })
   giftPreferences?: string;
 
-  @Property({ default: false })
-  isProfilePublic: boolean = false;
-
   @Property({ default: true })
   allowOfflistIdeas: boolean = true;
 
   @Property({ default: false })
   hasCompletedOnboarding: boolean = false;
+
+  @Property({ default: false })
+  showAge: boolean = false;
 
   @Property({ type: 'jsonb', nullable: true })
   notificationPreferences?: {

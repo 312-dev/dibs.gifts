@@ -16,7 +16,6 @@ type OnboardingStep = 'welcome' | 'profile' | 'shipping' | 'completion';
 interface OnboardingData {
   displayName: string;
   birthDate: string;
-  profileColor?: string;
   customAvatarUrl?: string;
   giftPreferences?: string;
   allowOfflistIdeas: boolean;

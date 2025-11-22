@@ -31,11 +31,11 @@ export function EventNameInput({
   return (
     <div className="relative">
       <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start">
-        <div className="flex items-stretch rounded-lg border border-base-300 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
+        <div className="flex items-stretch rounded-lg border border-base-content/20 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-base-100">
           <Popover.Target>
             <button
               type="button"
-              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-300/50 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70"
+              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-content/10 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70"
               onClick={() => setEmojiOpen((o) => !o)}
               title="Choose event icon"
             >
@@ -56,7 +56,7 @@ export function EventNameInput({
             <button
               type="button"
               onClick={() => onEventIconChange('')}
-              className="flex min-h-10 min-w-10 items-center justify-center border-l border-base-300/50 text-base-content/60 transition-colors hover:bg-base-200/30 hover:text-base-content"
+              className="flex min-h-10 min-w-10 items-center justify-center border-l border-base-content/10 text-base-content/60 transition-colors hover:bg-base-200/30 hover:text-base-content"
               title="Clear icon"
             >
               ✕

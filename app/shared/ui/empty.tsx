@@ -6,7 +6,7 @@ import { Button } from './button';
 export interface EmptyProps extends React.HTMLAttributes<HTMLDivElement> {
   icon?: LucideIcon;
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   action?: {
     label: string;
     onClick: () => void;

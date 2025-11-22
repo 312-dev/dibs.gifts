@@ -61,8 +61,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           mikroUser = new User(email, displayName, birthDate);
           mikroUser.generatedAvatarUrl = generateAvatar(
             mikroUser.id,
-            mikroUser.avatarStyle,
-            mikroUser.profileColor
+            mikroUser.avatarStyle
           );
           mikroUser.shippingAddress = { encrypted: '' };
 
@@ -101,7 +100,6 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             session.user.generatedAvatarUrl = mikroUser.generatedAvatarUrl;
             session.user.avatarStyle = mikroUser.avatarStyle;
             session.user.avatarSeed = mikroUser.avatarSeed;
-            session.user.profileColor = mikroUser.profileColor;
           }
         } catch (error) {
           console.error('Error fetching MikroORM user in session callback:', error);

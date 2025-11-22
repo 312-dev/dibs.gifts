@@ -26,13 +26,12 @@ async function main() {
 
     let updated = 0;
     for (const user of users) {
-      // Generate avatar with user's profile color and style
-      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle, user.profileColor);
+      // Generate avatar with user's style (color is determined by seed)
+      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
       updated++;
 
       console.log(`✅ Generated avatar for ${user.displayName} (${user.email})`);
       console.log(`   Style: ${user.avatarStyle || 'thumbs'}`);
-      console.log(`   Color: ${user.profileColor || 'default'}`);
       console.log(`   Avatar: ${user.generatedAvatarUrl}\n`);
     }
 

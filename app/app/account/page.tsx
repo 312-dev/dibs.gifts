@@ -15,12 +15,9 @@ import {
   Label,
   Avatar,
   FloatingSaveIndicator,
-  Checkbox,
   Skeleton,
   Modal,
   Menu,
-  Tooltip,
-  DatePicker,
 } from '@/shared/ui';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
@@ -28,14 +25,13 @@ import { NotificationSettings } from '@/shared/components/NotificationSettings';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
-import { redirect, useRouter } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Eye, Users, Globe } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2 } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
 export default function AccountPage() {
-  const router = useRouter();
   const { data: session } = useSession({
     required: true,
     onUnauthenticated() {
@@ -45,28 +41,22 @@ export default function AccountPage() {
 
   const utils = trpc.useUtils();
   const { data: user, isLoading } = trpc.user.me.useQuery();
-  const { data: myGroups } = trpc.group.list.useQuery();
   const updateProfile = trpc.user.updateProfile.useMutation();
   const updateAddress = trpc.user.updateShippingAddress.useMutation();
   const { data: shippingAddress } = trpc.user.getShippingAddress.useQuery();
   const uploadAvatar = trpc.user.uploadAvatar.useMutation();
-  const uploadBanner = trpc.user.uploadBanner.useMutation();
   const removeCustomAvatar = trpc.user.removeCustomAvatar.useMutation();
   const regenerateAvatar = trpc.user.regenerateAvatar.useMutation();
 
   const [displayName, setDisplayName] = useState('');
   const [birthDate, setBirthDate] = useState<Date | undefined>(undefined);
-  const [profileColor, setProfileColor] = useState('#3b82f6');
-  const [bannerImageUrl, setBannerImageUrl] = useState('');
   const [giftPreferences, setGiftPreferences] = useState('');
   const [avatarStyle, setAvatarStyle] = useState<'thumbs' | 'avataaars' | 'bottts' | 'lorelei'>(
     'thumbs'
   );
-  const [isProfilePublic, setIsProfilePublic] = useState(false);
   const [themePreference, setThemePreference] = useState<'light' | 'dark' | 'system'>('system');
-  const [showPublicWarning, setShowPublicWarning] = useState(false);
+  const [showAge, setShowAge] = useState(false);
   const [showAvatarUpload, setShowAvatarUpload] = useState(false);
-  const [showBannerUpload, setShowBannerUpload] = useState(false);
   const [showRemoveAvatarDialog, setShowRemoveAvatarDialog] = useState(false);
   const [recropMode, setRecropMode] = useState(false);
   const [isRegeneratingAvatar, setIsRegeneratingAvatar] = useState(false);
@@ -93,12 +83,10 @@ export default function AccountPage() {
           : user.birthDate;
         setBirthDate(date);
       }
-      setProfileColor(user.profileColor || '#3b82f6');
-      setBannerImageUrl(user.bannerImageUrl || '');
       setGiftPreferences(user.giftPreferences || '');
       setAvatarStyle(user.avatarStyle || 'thumbs');
-      setIsProfilePublic(user.isProfilePublic || false);
       setThemePreference(user.themePreference || 'system');
+      setShowAge(user.showAge || false);
       setHasLoadedProfile(true);
     }
   }, [user, hasLoadedProfile]);
@@ -114,19 +102,21 @@ export default function AccountPage() {
   const profileData = {
     displayName,
     birthDate,
-    profileColor,
-    bannerImageUrl,
     giftPreferences,
     avatarStyle,
-    isProfilePublic,
     themePreference,
+    showAge,
   };
 
   const saveProfile = useCallback(
     async (data: typeof profileData) => {
       await updateProfile.mutateAsync({
-        ...data,
+        displayName: data.displayName,
         birthDate: data.birthDate ? data.birthDate.toISOString().split('T')[0] : undefined,
+        giftPreferences: data.giftPreferences,
+        avatarStyle: data.avatarStyle,
+        themePreference: data.themePreference,
+        showAge: data.showAge,
       });
       await utils.user.me.invalidate();
     },
@@ -144,19 +134,6 @@ export default function AccountPage() {
       await utils.user.me.invalidate();
     },
     [uploadAvatar, utils]
-  );
-
-  // Handle banner upload
-  const handleBannerUpload = useCallback(
-    async (
-      imageData: string,
-      filename: string,
-      cropArea: { x: number; y: number; width: number; height: number }
-    ) => {
-      await uploadBanner.mutateAsync({ imageData, filename, cropArea });
-      await utils.user.me.invalidate();
-    },
-    [uploadBanner, utils]
   );
 
   // Handle remove custom avatar
@@ -217,19 +194,6 @@ export default function AccountPage() {
       setIsRegeneratingAvatar(false);
     }
   }, [profileSaveStatus.status, isRegeneratingAvatar]);
-
-  const handleProfileVisibilityChange = (checked: boolean) => {
-    if (checked && !isProfilePublic) {
-      setShowPublicWarning(true);
-    } else {
-      setIsProfilePublic(checked);
-    }
-  };
-
-  const confirmPublicProfile = () => {
-    setIsProfilePublic(true);
-    setShowPublicWarning(false);
-  };
 
   // Determine avatar URL with proper fallback chain
   const avatarUrl = user ? getAvatarUrl(user) : '';
@@ -307,169 +271,59 @@ export default function AccountPage() {
         <div className="space-y-6">
           {/* Identity Section */}
           <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Identity</CardTitle>
-                  <CardDescription>Customize how you appear to others</CardDescription>
-                </div>
-                <Menu withinPortal zIndex={300}>
-                  <Menu.Target>
-                    <Button variant="outline">
-                      <Eye className="mr-2 h-4 w-4" />
-                      View Profile
-                    </Button>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Label>Preview As</Menu.Label>
-                    <Menu.Divider />
-                    <Menu.Item
-                      onClick={() => {
-                        const firstGroupId = myGroups?.[0]?.group.id;
-                        const url = firstGroupId
-                          ? `/profile/${user?.id}?mode=group&groupId=${firstGroupId}`
-                          : `/profile/${user?.id}?mode=group`;
-                        router.push(url);
-                      }}
-                      leftSection={<Users className="h-4 w-4" />}
-                    >
-                      View as Group Member
-                    </Menu.Item>
-                    {isProfilePublic ? (
-                      <Menu.Item
-                        onClick={() => router.push(`/profile/${user?.id}?mode=public`)}
-                        disabled={!isProfilePublic}
-                        leftSection={<Globe className="h-4 w-4" />}
-                      >
-                        View as Public
-                      </Menu.Item>
-                    ) : (
-                      <Tooltip
-                        label="Enable public profile first"
-                        position="right"
-                      >
-                        <Menu.Item
-                          onClick={() => router.push(`/profile/${user?.id}?mode=public`)}
-                          disabled={!isProfilePublic}
-                          leftSection={<Globe className="h-4 w-4" />}
-                        >
-                          View as Public
-                        </Menu.Item>
-                      </Tooltip>
-                    )}
-                  </Menu.Dropdown>
-                </Menu>
-              </div>
+            <CardHeader className="pb-4">
+              <CardTitle>Identity</CardTitle>
+              <CardDescription>Customize how you appear to others</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div>
-                <Label htmlFor="displayName" className="text-base font-semibold">
-                  Display Name
-                </Label>
-                <Input
-                  id="displayName"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Enter your full name or display name"
-                  className="mt-2"
-                />
-                <p className="text-helper text-base-content/60 mt-2 text-sm">
-                  This is how you'll appear to other members in groups
-                </p>
-              </div>
-
-              <div className="divider my-4" />
-
-              <div>
-                <Label htmlFor="birthDate" className="text-base font-semibold">
-                  Birthday
-                </Label>
-                <DatePicker
-                  value={birthDate || null}
-                  onChange={(date) => setBirthDate(date || undefined)}
-                  placeholder="Pick your birthday"
-                  className="mt-2"
-                />
-                <p className="text-helper text-base-content/60 mt-2 text-sm">
-                  Your birthday helps create your Birthday wishlist and lets groups celebrate with you. Your age won't be displayed.
-                </p>
-              </div>
-
-              <div className="divider my-4" />
-
-              <div>
-                <Label htmlFor="profileColor" className="text-base font-semibold">
-                  Profile Color
-                </Label>
-                <div className="flex items-center gap-3 mt-2">
-                  <input
-                    id="profileColor"
-                    type="color"
-                    value={profileColor}
-                    onChange={(e) => setProfileColor(e.target.value)}
-                    className="h-11 w-20 cursor-pointer rounded border border-base-300 transition-all hover:border-primary hover:shadow-md"
-                    title="Click to pick a color"
+            <CardContent className="space-y-4">
+              {/* Avatar Row */}
+              <div className="flex items-center gap-4">
+                <div className="relative inline-block shrink-0">
+                  <Avatar
+                    src={avatarUrl}
+                    alt={displayName}
+                    fallback={displayName?.[0] || '?'}
+                    className="h-20 w-20 text-2xl"
                   />
-                  <Input
-                    value={profileColor}
-                    onChange={(e) => setProfileColor(e.target.value)}
-                    placeholder="#3b82f6"
-                    className="flex-1 font-mono text-sm"
-                  />
-                </div>
-                <p className="text-helper text-base-content/60 mt-2 text-sm">
-                  This color is used for your profile theme and generated avatar
-                </p>
-              </div>
-
-              <div className="divider my-4" />
-
-              <div>
-                <Label className="mb-4 block text-base font-semibold">Avatar</Label>
-                <div className="flex items-start gap-6 rounded-lg border border-base-300 bg-base-200/30 p-4">
-                  <div className="relative flex-shrink-0">
-                    <Avatar
-                      src={avatarUrl}
-                      alt={displayName}
-                      fallback={displayName?.[0] || '?'}
-                      className="h-40 w-40 text-5xl"
-                    />
-                    {/* Floating Edit Icon Button */}
+                  <div className="absolute bottom-0 right-0">
                     <Menu withinPortal zIndex={300}>
                       <Menu.Target>
                         <button
-                          className="absolute bottom-0 right-0 rounded-full bg-primary p-3 text-primary-content shadow-lg transition-all hover:scale-110 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
+                          className="rounded-full bg-primary p-1.5 text-primary-content shadow-md transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                           title="Edit avatar"
                         >
-                          <Pencil className="h-5 w-5" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                       </Menu.Target>
                       <Menu.Dropdown>
                         <Menu.Label>Avatar Options</Menu.Label>
                         <Menu.Divider />
                         <Menu.Item
+                          leftSection={<Upload className="h-4 w-4" />}
                           onClick={() => {
                             setRecropMode(false);
                             setShowAvatarUpload(true);
                           }}
                         >
-                          <Upload className="mr-2 h-4 w-4" />
                           {user?.customAvatarUrl ? 'Change Photo' : 'Upload Photo'}
                         </Menu.Item>
                         {user?.customAvatarUrl && user?.originalAvatarUrl && (
                           <>
                             <Menu.Item
+                              leftSection={<Crop className="h-4 w-4" />}
                               onClick={() => {
                                 setRecropMode(true);
                                 setShowAvatarUpload(true);
                               }}
                             >
-                              <Crop className="mr-2 h-4 w-4" />
                               Re-crop Photo
                             </Menu.Item>
                             <Menu.Divider />
-                            <Menu.Item onClick={() => setShowRemoveAvatarDialog(true)} color="red">
-                              <Trash2 className="mr-2 h-4 w-4" />
+                            <Menu.Item
+                              leftSection={<Trash2 className="h-4 w-4" />}
+                              onClick={() => setShowRemoveAvatarDialog(true)}
+                              color="red"
+                            >
                               Remove Photo
                             </Menu.Item>
                           </>
@@ -477,153 +331,124 @@ export default function AccountPage() {
                       </Menu.Dropdown>
                     </Menu>
                   </div>
-                  <div className="flex-1 space-y-4">
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {user?.customAvatarUrl
-                          ? 'Custom Photo'
-                          : `Generated Avatar (${avatarStyle} style)`}
-                      </p>
-                      <p className="text-helper text-base-content/60 text-sm mt-1">
-                        {user?.customAvatarUrl
-                          ? 'You can change or re-crop your uploaded photo'
-                          : 'Your auto-generated avatar based on your style preference'}
-                      </p>
-                    </div>
-                    {!user?.customAvatarUrl && (
-                      <div className="space-y-2 pt-2 border-t border-base-300">
-                        <Label htmlFor="avatarStyle" className="text-sm font-medium">
-                          Avatar Style
-                        </Label>
-                        <div className="flex items-center gap-2">
-                          <select
-                            id="avatarStyle"
-                            value={avatarStyle}
-                            onChange={(e) => {
-                              const value = e.target.value as typeof avatarStyle;
-                              setAvatarStyle(value);
-                              setIsRegeneratingAvatar(true);
-                            }}
-                            disabled={isRegeneratingAvatar}
-                            className="select select-bordered h-10 max-w-xs flex-1"
-                          >
-                            <option value="thumbs">Thumbs (Geometric)</option>
-                            <option value="avataaars">Avataaars (Cartoon)</option>
-                            <option value="bottts">Bottts (Robots)</option>
-                            <option value="lorelei">Lorelei (Illustrated)</option>
-                          </select>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleRegenerateAvatar}
-                            disabled={isRegeneratingAvatar}
-                            className="flex-shrink-0 gap-2"
-                            title="Generate a new random avatar with this style"
-                          >
-                            {isRegeneratingAvatar ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-4 w-4" />
-                            )}
-                            {isRegeneratingAvatar ? 'Generating...' : 'Regenerate'}
-                          </Button>
-                        </div>
-                        {isRegeneratingAvatar && (
-                          <p className="text-helper text-base-content/60 text-sm flex items-center gap-2">
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                            Generating new avatar...
-                          </p>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-base-content">
+                    {user?.customAvatarUrl ? 'Custom Photo' : `${avatarStyle.charAt(0).toUpperCase() + avatarStyle.slice(1)} Avatar`}
+                  </p>
+                  {!user?.customAvatarUrl && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <select
+                        id="avatarStyle"
+                        value={avatarStyle}
+                        onChange={(e) => {
+                          const value = e.target.value as typeof avatarStyle;
+                          setAvatarStyle(value);
+                          setIsRegeneratingAvatar(true);
+                        }}
+                        disabled={isRegeneratingAvatar}
+                        className="select select-bordered select-sm flex-1 max-w-[180px]"
+                      >
+                        <option value="thumbs">Thumbs</option>
+                        <option value="avataaars">Avataaars</option>
+                        <option value="bottts">Bottts</option>
+                        <option value="lorelei">Lorelei</option>
+                      </select>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRegenerateAvatar}
+                        disabled={isRegeneratingAvatar}
+                        className="shrink-0 gap-1.5 px-2"
+                        title="Generate a new random avatar"
+                      >
+                        {isRegeneratingAvatar ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-4 w-4" />
                         )}
-                      </div>
-                    )}
-                  </div>
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="divider my-4" />
+              {/* Display Name */}
+              <div>
+                <Label htmlFor="displayName" className="text-sm font-medium">
+                  Display Name
+                </Label>
+                <Input
+                  id="displayName"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Your name"
+                  className="mt-1"
+                />
+              </div>
 
-              <div className="space-y-3">
-                <Label className="text-base font-semibold">Banner Image</Label>
-                {bannerImageUrl && (
-                  <div className="relative h-32 w-full overflow-hidden rounded-lg border border-base-300">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={bannerImageUrl}
-                      alt="Banner preview"
-                      className="h-full w-full object-cover"
+              {/* Birthday */}
+              <div>
+                <Label htmlFor="birthDate" className="text-sm font-medium">
+                  Birthday
+                </Label>
+                <div className="mt-1 flex items-center gap-3">
+                  <input
+                    type="date"
+                    id="birthDate"
+                    value={birthDate ? birthDate.toISOString().split('T')[0] : ''}
+                    onChange={(e) => {
+                      const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
+                      setBirthDate(date);
+                    }}
+                    className="input flex-1"
+                  />
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-base-content/70">
+                    <input
+                      type="checkbox"
+                      checked={showAge}
+                      onChange={(e) => setShowAge(e.target.checked)}
+                      className="toggle toggle-sm toggle-primary"
                     />
-                  </div>
-                )}
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowBannerUpload(true)}
-                    className="gap-2"
-                  >
-                    <Upload className="h-4 w-4" />
-                    {bannerImageUrl ? 'Change Banner' : 'Upload Banner'}
-                  </Button>
-                  {bannerImageUrl && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setBannerImageUrl('')}
-                      className="text-error hover:text-error gap-2"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      Remove
-                    </Button>
-                  )}
+                    <span className="whitespace-nowrap">Show age</span>
+                  </label>
                 </div>
-                <p className="text-helper text-base-content/60 text-sm">
-                  {bannerImageUrl
-                    ? 'This banner image appears at the top of your profile'
-                    : 'Add a banner image to personalize your profile (optional)'}
+                <p className="text-base-content/50 mt-1 text-xs">
+                  {showAge ? 'Your age will be visible on birthday lists' : 'Only your birthday (not age) will be shown'}
                 </p>
               </div>
             </CardContent>
           </Card>
 
           {/* Gift Preferences */}
-          <Card>
-            <CardHeader>
+          <Card id="gift-preferences">
+            <CardHeader className="pb-4">
               <CardTitle>Gift Preferences</CardTitle>
               <CardDescription>Help others choose gifts you'll love</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="giftPreferences" className="text-base font-semibold">
-                  Gift Preferences
-                </Label>
-                <Textarea
-                  id="giftPreferences"
-                  value={giftPreferences}
-                  onChange={(e) => setGiftPreferences(e.target.value)}
-                  placeholder="E.g., Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
-                  rows={5}
-                  className="mt-2"
-                />
-                <p className="text-base-content/60 mt-2 text-sm">
-                  Share your tastes, preferences, and any helpful information for gift-givers. This is visible to group members.
-                </p>
-              </div>
+            <CardContent>
+              <Textarea
+                id="giftPreferences"
+                value={giftPreferences}
+                onChange={(e) => setGiftPreferences(e.target.value)}
+                placeholder="Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
+                rows={4}
+              />
+              <p className="text-base-content/50 mt-1 text-xs">
+                Visible to group members
+              </p>
             </CardContent>
           </Card>
 
           {/* Shipping Address */}
-          <Card>
-            <CardHeader>
+          <Card id="shipping-address">
+            <CardHeader className="pb-4">
               <CardTitle>Shipping Address</CardTitle>
-              <CardDescription>
-                Your address is encrypted and only shared with group members
-              </CardDescription>
+              <CardDescription>Encrypted and only visible to group members</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-3">
               <div>
-                <Label htmlFor="street" className="text-sm font-semibold">
-                  Street Address
-                </Label>
+                <Label htmlFor="street" className="text-sm font-medium">Street</Label>
                 <Input
                   id="street"
                   value={address.street}
@@ -632,11 +457,9 @@ export default function AccountPage() {
                   className="mt-1"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="city" className="text-sm font-semibold">
-                    City
-                  </Label>
+                  <Label htmlFor="city" className="text-sm font-medium">City</Label>
                   <Input
                     id="city"
                     value={address.city}
@@ -646,9 +469,7 @@ export default function AccountPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="state" className="text-sm font-semibold">
-                    State / Province
-                  </Label>
+                  <Label htmlFor="state" className="text-sm font-medium">State</Label>
                   <Input
                     id="state"
                     value={address.state}
@@ -658,11 +479,9 @@ export default function AccountPage() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="zipCode" className="text-sm font-semibold">
-                    ZIP / Postal Code
-                  </Label>
+                  <Label htmlFor="zipCode" className="text-sm font-medium">ZIP</Label>
                   <Input
                     id="zipCode"
                     value={address.zipCode}
@@ -672,9 +491,7 @@ export default function AccountPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="country" className="text-sm font-semibold">
-                    Country
-                  </Label>
+                  <Label htmlFor="country" className="text-sm font-medium">Country</Label>
                   <Input
                     id="country"
                     value={address.country}
@@ -689,11 +506,9 @@ export default function AccountPage() {
 
           {/* Notifications */}
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-4">
               <CardTitle>Notifications</CardTitle>
-              <CardDescription>
-                Manage how you receive notifications about activity in your groups
-              </CardDescription>
+              <CardDescription>Manage how you receive updates</CardDescription>
             </CardHeader>
             <CardContent>
               <NotificationSettings />
@@ -702,56 +517,15 @@ export default function AccountPage() {
 
           {/* Appearance */}
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-4">
               <CardTitle>Appearance</CardTitle>
-              <CardDescription>Customize how the app looks for you</CardDescription>
+              <CardDescription>Customize how the app looks</CardDescription>
             </CardHeader>
             <CardContent>
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
             </CardContent>
           </Card>
 
-          {/* Profile Visibility */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Privacy & Visibility</CardTitle>
-              <CardDescription>Control who can view your profile</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="hover:bg-base-200/50 flex items-center justify-between rounded-lg border border-base-300 p-4 transition-colors">
-                <div className="flex-1">
-                  <Label className="text-base font-semibold">Make Profile Public</Label>
-                  <p className="text-base-content/60 text-sm mt-1">
-                    Allow anyone with the link to view your profile and wishlist
-                  </p>
-                </div>
-                <Checkbox
-                  checked={isProfilePublic}
-                  onCheckedChange={handleProfileVisibilityChange}
-                  className="ml-4"
-                />
-              </div>
-              {showPublicWarning && (
-                <div className="border-warning bg-warning/10 animate-scale-in rounded-lg border-2 p-4">
-                  <p className="mb-3 flex items-center gap-2 font-semibold text-warning">
-                    <span className="text-lg">⚠️</span> Public Profile Warning
-                  </p>
-                  <p className="mb-4 text-sm">
-                    Making your profile public will also share your birthday and wishlist with anyone who has the link.
-                    Your shipping address remains private.
-                  </p>
-                  <div className="flex gap-2">
-                    <Button onClick={confirmPublicProfile} size="sm" className="btn-sm">
-                      I Understand, Make Public
-                    </Button>
-                    <Button onClick={() => setShowPublicWarning(false)} variant="outline" size="sm">
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         {/* Floating save indicators */}
@@ -779,13 +553,6 @@ export default function AccountPage() {
         type="avatar"
         title={recropMode ? 'Re-crop Avatar' : 'Upload Avatar'}
         existingImageUrl={recropMode ? user?.originalAvatarUrl : undefined}
-      />
-      <AvatarUploadDialog
-        open={showBannerUpload}
-        onOpenChange={setShowBannerUpload}
-        onUpload={handleBannerUpload}
-        type="banner"
-        title="Upload Banner"
       />
 
       {/* Remove Avatar Confirmation */}

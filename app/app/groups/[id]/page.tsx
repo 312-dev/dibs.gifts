@@ -719,28 +719,26 @@ export default function GroupDetailPage() {
                       {upcomingBirthdays.length > 0 ? (
                         <div className="space-y-2">
                           {upcomingBirthdays.map(({ member, daysUntil }) => (
-                            <Link key={member.id} href={`/profile/${member.user.id}`}>
-                              <div className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100 hover:shadow-md hover:border-warning/30 transition-all duration-200 cursor-pointer">
-                                <Avatar
-                                  src={member.user.avatarUrl || undefined}
-                                  alt={member.user.displayName}
-                                  fallback={member.user.displayName?.charAt(0) || '?'}
-                                  size="sm"
-                                  className="h-10 w-10 ring-2 ring-warning/20"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <p className="font-semibold text-sm text-base-content truncate">
-                                    {member.user.displayName}
+                            <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100">
+                              <Avatar
+                                src={member.user.avatarUrl || undefined}
+                                alt={member.user.displayName}
+                                fallback={member.user.displayName?.charAt(0) || '?'}
+                                size="sm"
+                                className="h-10 w-10 ring-2 ring-warning/20"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-sm text-base-content truncate">
+                                  {member.user.displayName}
+                                </p>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  {daysUntil === 0 && <span className="text-xs">🎉</span>}
+                                  <p className="text-xs font-medium text-warning">
+                                    {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
                                   </p>
-                                  <div className="flex items-center gap-1.5 mt-0.5">
-                                    {daysUntil === 0 && <span className="text-xs">🎉</span>}
-                                    <p className="text-xs font-medium text-warning">
-                                      {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
-                                    </p>
-                                  </div>
                                 </div>
                               </div>
-                            </Link>
+                            </div>
                           ))}
                         </div>
                       ) : (
@@ -768,38 +766,36 @@ export default function GroupDetailPage() {
                     {adminMembers.length > 0 ? (
                       <div className="space-y-2">
                         {adminMembers.map((member) => (
-                          <Link key={member.id} href={`/profile/${member.user.id}`}>
-                            <div className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300 hover:bg-base-200/70 hover:border-info/30 transition-all duration-200 cursor-pointer">
-                              <div className="relative">
-                                <Avatar
-                                  src={member.user.avatarUrl || undefined}
-                                  alt={member.user.displayName}
-                                  fallback={member.user.displayName?.charAt(0) || '?'}
-                                  size="sm"
-                                  className="h-10 w-10 ring-2 ring-info/20"
-                                />
-                                <div className="absolute -bottom-1 -right-1 bg-base-100 rounded-full p-0.5">
-                                  {member.isSuperAdmin ? (
-                                    <Crown className="h-3 w-3 text-warning" />
-                                  ) : (
-                                    <Star className="h-3 w-3 text-info" />
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-sm text-base-content truncate">
-                                  {member.user.displayName}
-                                </p>
-                                <p className="text-xs font-medium flex items-center gap-1">
-                                  {member.isSuperAdmin ? (
-                                    <span className="text-warning">Owner</span>
-                                  ) : (
-                                    <span className="text-info">Admin</span>
-                                  )}
-                                </p>
+                          <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300">
+                            <div className="relative">
+                              <Avatar
+                                src={member.user.avatarUrl || undefined}
+                                alt={member.user.displayName}
+                                fallback={member.user.displayName?.charAt(0) || '?'}
+                                size="sm"
+                                className="h-10 w-10 ring-2 ring-info/20"
+                              />
+                              <div className="absolute -bottom-1 -right-1 bg-base-100 rounded-full p-0.5">
+                                {member.isSuperAdmin ? (
+                                  <Crown className="h-3 w-3 text-warning" />
+                                ) : (
+                                  <Star className="h-3 w-3 text-info" />
+                                )}
                               </div>
                             </div>
-                          </Link>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-sm text-base-content truncate">
+                                {member.user.displayName}
+                              </p>
+                              <p className="text-xs font-medium flex items-center gap-1">
+                                {member.isSuperAdmin ? (
+                                  <span className="text-warning">Owner</span>
+                                ) : (
+                                  <span className="text-info">Admin</span>
+                                )}
+                              </p>
+                            </div>
+                          </div>
                         ))}
                       </div>
                     ) : (
@@ -1152,32 +1148,30 @@ export default function GroupDetailPage() {
                     };
 
                     return (
-                      <Link key={member.id} href={`/profile/${member.user.id}`}>
-                        <Card className={`border-l-4 ${colorClass} bg-gradient-to-br ${gradientClass} via-base-200 to-base-200 h-full transition-all duration-200 hover:shadow-md card-twist-hover cursor-pointer`}>
-                          <CardContent className="flex flex-col items-center p-4 h-full">
-                            <div className="relative mb-3">
-                              <Avatar
-                                src={member.user.avatarUrl || undefined}
-                                alt={member.user.displayName}
-                                fallback={member.user.displayName?.charAt(0) || '?'}
-                                size="lg"
-                                className="h-20 w-20 border-2! border-base-300"
-                              />
-                              <div className="absolute -bottom-1 -right-1 bg-base-100 border-2 border-base-300 rounded-full p-1.5">
-                                {getRoleIcon()}
-                              </div>
+                      <Card key={member.id} className={`border-l-4 ${colorClass} bg-gradient-to-br ${gradientClass} via-base-200 to-base-200 h-full`}>
+                        <CardContent className="flex flex-col items-center p-4 h-full">
+                          <div className="relative mb-3">
+                            <Avatar
+                              src={member.user.avatarUrl || undefined}
+                              alt={member.user.displayName}
+                              fallback={member.user.displayName?.charAt(0) || '?'}
+                              size="lg"
+                              className="h-20 w-20 border-2! border-base-300"
+                            />
+                            <div className="absolute -bottom-1 -right-1 bg-base-100 border-2 border-base-300 rounded-full p-1.5">
+                              {getRoleIcon()}
                             </div>
-                            <div className="text-center w-full">
-                              <p className="font-bold text-sm text-base-content line-clamp-2 leading-tight mb-1">
-                                {member.user.displayName}
-                              </p>
-                              <p className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">
-                                {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
-                              </p>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </Link>
+                          </div>
+                          <div className="text-center w-full">
+                            <p className="font-bold text-sm text-base-content line-clamp-2 leading-tight mb-1">
+                              {member.user.displayName}
+                            </p>
+                            <p className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">
+                              {member.isSuperAdmin ? 'Owner' : member.role === 'ADMIN' ? 'Admin' : 'Member'}
+                            </p>
+                          </div>
+                        </CardContent>
+                      </Card>
                     );
                   })}
                 </div>
