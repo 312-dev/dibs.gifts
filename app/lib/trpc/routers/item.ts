@@ -103,6 +103,7 @@ export const itemRouter = router({
         thumbnailUrl: z.string().optional(),
         size: z.string().optional(),
         color: z.string().optional(),
+        shipDirectlyToOwner: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -126,6 +127,7 @@ export const itemRouter = router({
       if (input.thumbnailUrl) item.thumbnailUrl = input.thumbnailUrl;
       if (input.size) item.size = input.size;
       if (input.color) item.color = input.color;
+      if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
       await ctx.em.persistAndFlush(item);
       return item;
@@ -144,6 +146,7 @@ export const itemRouter = router({
         thumbnailUrl: z.string().optional().nullable(),
         size: z.string().optional().nullable(),
         color: z.string().optional().nullable(),
+        shipDirectlyToOwner: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -168,6 +171,7 @@ export const itemRouter = router({
       if (input.thumbnailUrl !== undefined) item.thumbnailUrl = input.thumbnailUrl || undefined;
       if (input.size !== undefined) item.size = input.size || undefined;
       if (input.color !== undefined) item.color = input.color || undefined;
+      if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
       await ctx.em.flush();
       return item;

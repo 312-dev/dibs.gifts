@@ -8,11 +8,18 @@ import { Reaction } from '../../../entities/reaction/Reaction.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { NotificationType } from '../../../entities/notification/Notification.entity';
+import { EmailChangeRequest } from '../../../entities/email-change-request/EmailChangeRequest.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage/local';
+import {
+  sendEmailChangeVerificationEmail,
+  sendEmailChangeNotificationEmail,
+} from '../../email/templates/email-change-verification';
 import { TRPCError } from '@trpc/server';
-import { randomUUID } from 'crypto';
+import { randomUUID, randomBytes } from 'crypto';
+
+const EMAIL_CHANGE_EXPIRY_HOURS = 24;
 
 // All notification types that users can configure
 const CONFIGURABLE_NOTIFICATION_TYPES = [
@@ -473,4 +480,171 @@ export const userRouter = router({
 
       return { success: true, preferences: user.notificationPreferences };
     }),
+
+  // ============================================
+  // Email Change
+  // ============================================
+
+  initiateEmailChange: protectedProcedure
+    .input(z.object({ newEmail: z.string().email() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      const newEmail = input.newEmail.toLowerCase().trim();
+
+      // Check if new email is same as current
+      if (user.email === newEmail) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'New email is the same as your current email',
+        });
+      }
+
+      // Check if new email is already taken
+      const existingUser = await ctx.em.findOne(User, { email: newEmail });
+      if (existingUser) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'This email address is already in use',
+        });
+      }
+
+      // Cancel any existing pending requests for this user
+      const existingRequests = await ctx.em.find(EmailChangeRequest, {
+        user,
+        isUsed: false,
+        expiresAt: { $gt: new Date() },
+      });
+      for (const request of existingRequests) {
+        request.isUsed = true;
+      }
+
+      // Create new verification token
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + EMAIL_CHANGE_EXPIRY_HOURS);
+
+      const request = new EmailChangeRequest(user, newEmail, token, expiresAt);
+      ctx.em.persist(request);
+      await ctx.em.flush();
+
+      // Send verification email to new address
+      const baseUrl = process.env.NEXTAUTH_URL || 'https://dib.gifts';
+      const verificationUrl = `${baseUrl}/verify-email-change?token=${token}`;
+
+      await sendEmailChangeVerificationEmail({
+        to: newEmail,
+        userName: user.displayName,
+        verificationUrl,
+        newEmail,
+        expiresInHours: EMAIL_CHANGE_EXPIRY_HOURS,
+      });
+
+      return { success: true };
+    }),
+
+  verifyEmailChange: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const request = await ctx.em.findOne(
+        EmailChangeRequest,
+        { token: input.token },
+        { populate: ['user'] }
+      );
+
+      if (!request) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Invalid or expired verification link',
+        });
+      }
+
+      if (request.isUsed) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This verification link has already been used',
+        });
+      }
+
+      if (request.expiresAt < new Date()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This verification link has expired',
+        });
+      }
+
+      // Check if new email is still available
+      const existingUser = await ctx.em.findOne(User, { email: request.newEmail });
+      if (existingUser) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'This email address is no longer available',
+        });
+      }
+
+      const oldEmail = request.user.email;
+
+      // Update user's email
+      request.user.email = request.newEmail;
+      request.user.emailVerified = new Date();
+      request.isUsed = true;
+
+      await ctx.em.flush();
+
+      // Send notification to old email address
+      await sendEmailChangeNotificationEmail({
+        to: oldEmail,
+        userName: request.user.displayName,
+        newEmail: request.newEmail,
+      });
+
+      return { success: true, newEmail: request.newEmail };
+    }),
+
+  getPendingEmailChange: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    const pendingRequest = await ctx.em.findOne(EmailChangeRequest, {
+      user,
+      isUsed: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!pendingRequest) {
+      return null;
+    }
+
+    return {
+      newEmail: pendingRequest.newEmail,
+      expiresAt: pendingRequest.expiresAt,
+      createdAt: pendingRequest.createdAt,
+    };
+  }),
+
+  cancelEmailChange: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    const pendingRequests = await ctx.em.find(EmailChangeRequest, {
+      user,
+      isUsed: false,
+      expiresAt: { $gt: new Date() },
+    });
+
+    for (const request of pendingRequests) {
+      request.isUsed = true;
+    }
+
+    await ctx.em.flush();
+
+    return { success: true };
+  }),
 });

@@ -38,6 +38,9 @@ export class Wishlist {
   @Property()
   name!: string;
 
+  @Property({ type: 'text', nullable: true })
+  description?: string;
+
   @Enum(() => WishlistVisibility)
   visibility: WishlistVisibility = WishlistVisibility.PRIVATE;
 

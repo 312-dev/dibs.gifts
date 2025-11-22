@@ -31,7 +31,7 @@ export default async function DashboardPage() {
 
   return (
     <AppLayout user={session.user}>
-      <PageContainer>
+      <PageContainer size="md">
         {/* Greeting Header */}
         <header className="mb-8">
           <YouveGotSection firstName={firstName} />

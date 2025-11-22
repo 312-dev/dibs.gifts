@@ -50,12 +50,35 @@ export default function OnboardingPage() {
     allowOfflistIdeas: true,
   });
 
+  // Check for pending invites when onboarding completes
+  const { refetch: fetchPendingInvites } = trpc.group.listPendingInvitesForUser.useQuery(undefined, {
+    enabled: false, // Don't fetch automatically, we'll trigger it manually
+  });
+
   const completeOnboardingMutation = trpc.onboarding.completeOnboarding.useMutation({
-    onSuccess: () => {
+    onSuccess: async () => {
       setCurrentStep('completion');
-      setTimeout(() => {
-        router.push('/dashboard');
-      }, 2000);
+
+      // Check for pending invites
+      try {
+        const result = await fetchPendingInvites();
+        const hasPendingInvites = result.data && result.data.length > 0;
+
+        setTimeout(() => {
+          if (hasPendingInvites) {
+            // Redirect to groups page so they can see and accept their invites
+            notifications.success('You have pending group invites!', 'Check them out on the Groups page');
+            router.push('/groups');
+          } else {
+            router.push('/dashboard');
+          }
+        }, 2000);
+      } catch {
+        // On error, just go to dashboard
+        setTimeout(() => {
+          router.push('/dashboard');
+        }, 2000);
+      }
     },
     onError: (error) => {
       console.error('Onboarding error:', error);

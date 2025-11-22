@@ -22,32 +22,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         position="top-right"
         gutter={12}
         containerStyle={{
-          top: 16,
+          top: 80,
           right: 16,
         }}
         toastOptions={{
           duration: 4000,
           style: {
-            background: 'oklch(var(--b1))',
-            color: 'oklch(var(--bc))',
-            border: '1px solid oklch(var(--b3))',
+            background: 'oklch(var(--n))',
+            color: 'oklch(var(--nc))',
+            border: 'none',
             borderRadius: 'var(--radius-box, 0.5rem)',
             padding: '12px 16px',
             fontSize: '0.9375rem',
             fontFamily: 'var(--font-nunito)',
             maxWidth: '380px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
           },
           success: {
+            style: {
+              background: 'oklch(var(--su))',
+              color: 'oklch(var(--suc))',
+            },
             iconTheme: {
-              primary: 'oklch(var(--su))',
-              secondary: 'oklch(var(--suc))',
+              primary: 'oklch(var(--suc))',
+              secondary: 'oklch(var(--su))',
             },
           },
           error: {
+            style: {
+              background: 'oklch(var(--er))',
+              color: 'oklch(var(--erc))',
+            },
             iconTheme: {
-              primary: 'oklch(var(--er))',
-              secondary: 'oklch(var(--erc))',
+              primary: 'oklch(var(--erc))',
+              secondary: 'oklch(var(--er))',
             },
           },
         }}

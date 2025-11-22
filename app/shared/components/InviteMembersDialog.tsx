@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { Modal, Stack, Text, Divider, Switch, Button, Label, Badge, Input } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@/shared/lib/toast';
-import { RefreshCw, Loader2, Copy, Link } from 'lucide-react';
+import { RefreshCw, Loader2, Copy, Link, Mail, Send } from 'lucide-react';
 
 interface InviteMembersDialogProps {
   opened: boolean;
@@ -27,6 +28,9 @@ export function InviteMembersDialog({
   const generateLink = trpc.group.generateInviteLink.useMutation();
   const regenerateCode = trpc.group.regenerateJoinCode.useMutation();
   const disableInvite = trpc.group.disableInvite.useMutation();
+  const sendEmailInvite = trpc.group.sendEmailInvite.useMutation();
+
+  const [emailToInvite, setEmailToInvite] = useState('');
 
   const codeInvite = invites?.find((inv) => inv.type === 'CODE');
   const linkInvite = invites?.find((inv) => inv.type === 'LINK');
@@ -76,6 +80,26 @@ export function InviteMembersDialog({
       refetch();
     } catch (error) {
       notifications.error('Failed to disable invite', error);
+    }
+  };
+
+  const handleSendEmailInvite = async () => {
+    if (!emailToInvite.trim()) return;
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(emailToInvite)) {
+      notifications.error('Invalid email', 'Please enter a valid email address');
+      return;
+    }
+
+    try {
+      await sendEmailInvite.mutateAsync({ groupId, email: emailToInvite });
+      notifications.success('Invitation sent!', `An email has been sent to ${emailToInvite}`);
+      setEmailToInvite('');
+      refetch();
+    } catch (error) {
+      notifications.error('Failed to send invite', error);
     }
   };
 
@@ -213,6 +237,55 @@ export function InviteMembersDialog({
               </p>
             </div>
           )}
+        </div>
+
+        <Divider className="my-4" />
+
+        {/* Email Invite Section */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Mail className="h-5 w-5 text-primary" />
+            <h3 className="font-heading text-lg font-semibold">Invite by Email</h3>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <Input
+                  type="email"
+                  value={emailToInvite}
+                  onChange={(e) => setEmailToInvite(e.target.value)}
+                  placeholder="Enter email address"
+                  leftIcon={<Mail className="h-4 w-4" />}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSendEmailInvite();
+                    }
+                  }}
+                />
+              </div>
+              <Button
+                onClick={handleSendEmailInvite}
+                disabled={sendEmailInvite.isPending || !emailToInvite.trim()}
+                className="shrink-0"
+              >
+                {sendEmailInvite.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Send className="h-4 w-4 mr-2" />
+                    Send
+                  </>
+                )}
+              </Button>
+            </div>
+
+            <p className="text-base-content/60 text-sm">
+              Send a direct invitation to someone&apos;s email. They&apos;ll receive a link to join
+              the group, even if they don&apos;t have an account yet.
+            </p>
+          </div>
         </div>
       </Stack>
     </Modal>

@@ -136,7 +136,7 @@ export default function WishlistsPage() {
 
   return (
     <AppLayout user={session.user}>
-      <PageContainer>
+      <PageContainer size="md">
         <PageHeader
           title="My Wishlists"
           description="Create and manage your wishlists"
@@ -270,7 +270,11 @@ export default function WishlistsPage() {
                             <div className="flex items-center gap-2">
                               <span className="text-2xl">{config.icon}</span>
                               <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
-                                {wishlist.event ? wishlist.event.name : wishlist.name}
+                                {wishlist.event
+                                  ? wishlist.event.name
+                                  : wishlist.type === 'BIRTHDAY'
+                                    ? `${effectiveDisplayName || 'My'}'s Birthday Wishlist`
+                                    : wishlist.name}
                               </h3>
                             </div>
                             {eventDateToUse && (

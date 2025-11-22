@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { Bell, LogOut, Menu as MenuIcon } from 'lucide-react';
-import { DashboardIcon, WishlistIcon, GroupIcon, ProfileIcon } from './CardIcons';
+import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
 import { trpc } from '@/lib/trpc/client';
@@ -157,7 +157,6 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
     { href: '/wishlists', label: 'Wishlists', icon: WishlistIcon },
     { href: '/groups', label: 'Groups', icon: GroupIcon, alsoMatchPaths: ['/events'] },
-    { href: '/account', label: 'Profile', icon: ProfileIcon },
   ];
 
   // Helper to check if a nav item is active
@@ -185,9 +184,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 </summary>
                 <div className="absolute left-0 top-full mt-2 w-48 rounded-lg border border-base-200 bg-base-100 shadow-lg">
                   <nav className="flex flex-col py-2">
-                    {navItems
-                      .filter((item) => item.label !== 'Profile')
-                      .map((item) => {
+                    {navItems.map((item) => {
                         const IconComponent = item.icon;
                         const isActive = isNavItemActive(item);
                         return (

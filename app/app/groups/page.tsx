@@ -38,6 +38,9 @@ import {
   Trash2,
   Eye,
   UserCog,
+  Shield,
+  Crown,
+  Mail,
 } from 'lucide-react';
 
 export default function GroupsPage() {
@@ -50,31 +53,18 @@ export default function GroupsPage() {
   });
 
   const { data: groups, isLoading, refetch } = trpc.group.list.useQuery();
+  const { data: pendingInvites = [], refetch: refetchInvites } = trpc.group.listPendingInvitesForUser.useQuery();
   const createGroup = trpc.group.create.useMutation();
   const leaveGroup = trpc.group.leaveGroup.useMutation();
   const deleteGroup = trpc.group.delete.useMutation();
+  const acceptInvite = trpc.group.acceptEmailInvite.useMutation();
+  const declineInvite = trpc.group.declineEmailInvite.useMutation();
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showJoinDialog, setShowJoinDialog] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupDescription, setNewGroupDescription] = useState('');
   const [deletingGroupId, setDeletingGroupId] = useState<string | null>(null);
-  const [pendingInvites, setPendingInvites] = useState([
-    {
-      id: 'invite-1',
-      groupName: 'Adams Family',
-      groupAvatar: '👨‍👩‍👧‍👦',
-      invitedBy: 'Morticia Adams',
-      invitedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-    },
-    {
-      id: 'invite-2',
-      groupName: 'Book Club Squad',
-      groupAvatar: '📚',
-      invitedBy: 'Sarah Wilson',
-      invitedAt: new Date(Date.now() - 5 * 60 * 60 * 1000),
-    },
-  ]);
   const [acceptingInviteId, setAcceptingInviteId] = useState<string | null>(null);
   const [decliningInviteId, setDecliningInviteId] = useState<string | null>(null);
 
@@ -83,9 +73,14 @@ export default function GroupsPage() {
   const handleAcceptInvite = async (inviteId: string) => {
     setAcceptingInviteId(inviteId);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      setPendingInvites(pendingInvites.filter((invite) => invite.id !== inviteId));
-      notifications.success('You have joined the group!');
+      const result = await acceptInvite.mutateAsync({ inviteId });
+      refetchInvites();
+      refetch(); // Refresh the groups list
+      if (result.alreadyMember) {
+        notifications.success('Already a member', `You're already a member of ${result.group.name}`);
+      } else {
+        notifications.success('You have joined the group!', `Welcome to ${result.group.name}`);
+      }
     } catch (error) {
       notifications.error('Failed to accept invite', error);
     } finally {
@@ -103,8 +98,8 @@ export default function GroupsPage() {
       onConfirm: async () => {
         setDecliningInviteId(inviteId);
         try {
-          await new Promise((resolve) => setTimeout(resolve, 600));
-          setPendingInvites(pendingInvites.filter((invite) => invite.id !== inviteId));
+          await declineInvite.mutateAsync({ inviteId });
+          refetchInvites();
           notifications.success('Invite declined', `You have declined the invite to ${groupName}`);
         } catch (error) {
           notifications.error('Failed to decline invite', error);
@@ -142,9 +137,13 @@ export default function GroupsPage() {
       confirmVariant: 'destructive',
       onConfirm: async () => {
         try {
-          await leaveGroup.mutateAsync({ groupId });
+          const result = await leaveGroup.mutateAsync({ groupId });
           refetch();
-          notifications.success('Left group', `You have left ${groupName}`);
+          if (result.groupDeleted) {
+            notifications.success('Group deleted', `"${groupName}" was deleted because you were the last member`);
+          } else {
+            notifications.success('Left group', `You have left ${groupName}`);
+          }
         } catch (error) {
           notifications.error('Failed to leave group', error);
         }
@@ -176,7 +175,7 @@ export default function GroupsPage() {
 
   return (
     <AppLayout user={session.user}>
-      <PageContainer>
+      <PageContainer size="md">
         <PageHeader
           title="My Groups"
           description="Manage your family and friend groups"
@@ -205,12 +204,13 @@ export default function GroupsPage() {
 
         {/* Pending Invites Section */}
         {pendingInvites.length > 0 && (
-          <div className="mb-8">
+          <div className="mb-8 rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
             <div className="mb-4 flex items-center gap-2">
-              <span className="text-sm font-black uppercase tracking-wide text-base-content/60">
-                📬 Pending Invites
+              <Mail className="h-5 w-5 text-primary" />
+              <span className="text-sm font-black uppercase tracking-wide text-primary">
+                Pending Invites
               </span>
-              <Badge className="bg-primary/20 text-primary font-semibold">
+              <Badge className="bg-primary/20 text-primary border-primary/30 font-semibold">
                 {pendingInvites.length}
               </Badge>
             </div>
@@ -229,9 +229,12 @@ export default function GroupsPage() {
                   <div className="flex flex-col sm:flex-row items-stretch">
                     {/* Left section - Avatar and Group Name */}
                     <div className="flex-1 px-6 py-5 flex items-center gap-4">
-                      <div className="h-14 w-14 shrink-0 flex items-center justify-center rounded-full bg-primary/10 border-2 border-primary/20 text-2xl">
-                        {invite.groupAvatar}
-                      </div>
+                      <Avatar
+                        src={invite.groupAvatar || undefined}
+                        alt={invite.groupName}
+                        fallback={invite.groupName.charAt(0).toUpperCase()}
+                        className="h-14 w-14 shrink-0 border-2 border-primary/20"
+                      />
                       <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-black font-heading text-base-content mb-1">
                           {invite.groupName}
@@ -245,21 +248,16 @@ export default function GroupsPage() {
                     {/* Middle section - Time (Desktop only) */}
                     <div className="hidden md:flex items-center px-6 py-5 border-l border-primary/10">
                       <span className="text-sm text-base-content/60">
-                        {Math.floor(
-                          (Date.now() - invite.invitedAt.getTime()) / (1000 * 60 * 60)
-                        ) < 24
-                          ? Math.floor(
-                              (Date.now() - invite.invitedAt.getTime()) / (1000 * 60)
-                            ) < 60
-                            ? `${Math.floor(
-                                (Date.now() - invite.invitedAt.getTime()) / (1000 * 60)
-                              )}m ago`
-                            : `${Math.floor(
-                                (Date.now() - invite.invitedAt.getTime()) / (1000 * 60 * 60)
-                              )}h ago`
-                          : `${Math.floor(
-                              (Date.now() - invite.invitedAt.getTime()) / (1000 * 60 * 60 * 24)
-                            )}d ago`}
+                        {(() => {
+                          const invitedAt = new Date(invite.invitedAt);
+                          const diffMs = Date.now() - invitedAt.getTime();
+                          const diffMins = Math.floor(diffMs / (1000 * 60));
+                          const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+                          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                          if (diffMins < 60) return `${diffMins}m ago`;
+                          if (diffHours < 24) return `${diffHours}h ago`;
+                          return `${diffDays}d ago`;
+                        })()}
                       </span>
                     </div>
 
@@ -368,17 +366,21 @@ export default function GroupsPage() {
                           <h3 className="text-lg font-black font-heading text-base-content">
                             {group.name}
                           </h3>
-                          <Badge
-                            className={`shrink-0 font-semibold ${
-                              isSuperAdmin
-                                ? 'bg-primary/20 text-primary border-primary/30'
-                                : role === 'ADMIN'
-                                ? 'bg-secondary/20 text-secondary border-secondary/30'
-                                : 'bg-accent/20 text-accent border-accent/30'
-                            }`}
-                          >
-                            {config.icon} {isSuperAdmin ? 'SUPER ADMIN' : role === 'ADMIN' ? 'ADMIN' : 'MEMBER'}
-                          </Badge>
+                          {/* Only show role indicator for admins - regular members get no badge */}
+                          {isSuperAdmin && (
+                            <Tooltip label="You created this group">
+                              <span className="flex items-center justify-center h-6 w-6 rounded-full bg-primary/20 text-primary">
+                                <Crown className="h-3.5 w-3.5" />
+                              </span>
+                            </Tooltip>
+                          )}
+                          {!isSuperAdmin && role === 'ADMIN' && (
+                            <Tooltip label="You are an admin of this group">
+                              <span className="flex items-center justify-center h-6 w-6 rounded-full bg-secondary/20 text-secondary">
+                                <Shield className="h-3.5 w-3.5" />
+                              </span>
+                            </Tooltip>
+                          )}
                         </div>
                         {group.description && (
                           <p className="text-sm text-base-content/60 line-clamp-2 leading-snug">
@@ -389,42 +391,25 @@ export default function GroupsPage() {
                     </div>
 
                     {/* Middle section - Stats (Desktop only) */}
-                    <div className="hidden md:flex items-center gap-10 px-6 py-5 flex-1 border-l border-base-300/50">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-base-200/50">
-                          <Users className="h-5 w-5 text-base-content/60" />
+                    <div className="hidden md:flex items-center gap-6 px-4 py-4 border-l border-base-300/50">
+                      <Tooltip label={`${stats.memberCount} ${stats.memberCount === 1 ? 'member' : 'members'}`}>
+                        <div className="flex items-center gap-1.5">
+                          <Users className="h-4 w-4 text-base-content/50" />
+                          <span className="font-bold text-base-content">{stats.memberCount}</span>
                         </div>
-                        <div>
-                          <div className="font-black text-base-content text-base">{stats.memberCount}</div>
-                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
-                            {stats.memberCount === 1 ? 'member' : 'members'}
-                          </div>
+                      </Tooltip>
+                      <Tooltip label={`${stats.activeEventCount} active ${stats.activeEventCount === 1 ? 'event' : 'events'}`}>
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="h-4 w-4 text-base-content/50" />
+                          <span className="font-bold text-base-content">{stats.activeEventCount}</span>
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-base-200/50">
-                          <Calendar className="h-5 w-5 text-base-content/60" />
+                      </Tooltip>
+                      <Tooltip label={`${stats.listCount} ${stats.listCount === 1 ? 'wishlist' : 'wishlists'}`}>
+                        <div className="flex items-center gap-1.5">
+                          <List className={`h-4 w-4 ${config.accent}`} />
+                          <span className={`font-bold ${config.accent}`}>{stats.listCount}</span>
                         </div>
-                        <div>
-                          <div className="font-black text-base-content text-base">{stats.activeEventCount}</div>
-                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
-                            {stats.activeEventCount === 1 ? 'event' : 'events'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
-                          <List className={`h-5 w-5 ${config.accent}`} />
-                        </div>
-                        <div>
-                          <div className={`font-black text-base ${config.accent}`}>{stats.listCount}</div>
-                          <div className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
-                            {stats.listCount === 1 ? 'list' : 'lists'}
-                          </div>
-                        </div>
-                      </div>
+                      </Tooltip>
                     </div>
 
                     {/* Right section - Actions */}

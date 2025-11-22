@@ -47,6 +47,7 @@ import {
   MessageCircleQuestion,
   MessageCircle,
   ArrowUpDown,
+  ArrowLeft,
   Eye,
   EyeOff,
   Smile,
@@ -58,6 +59,10 @@ import {
   Lightbulb,
   Users,
   Settings,
+  Calendar,
+  Share2,
+  Copy,
+  Link as LinkIcon,
 } from 'lucide-react';
 import {
   DndContext,
@@ -140,6 +145,8 @@ export default function WishlistDetailPage() {
 
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
+  const [showShareDropdown, setShowShareDropdown] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
     notes: '',
@@ -150,6 +157,7 @@ export default function WishlistDetailPage() {
     thumbnailUrl: '',
     size: '',
     color: '',
+    shipDirectlyToOwner: false,
   });
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
@@ -166,6 +174,7 @@ export default function WishlistDetailPage() {
     thumbnailUrl: '',
     size: '',
     color: '',
+    shipDirectlyToOwner: false,
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
@@ -535,6 +544,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: newItem.thumbnailUrl || undefined,
         size: newItem.size || undefined,
         color: newItem.color || undefined,
+        shipDirectlyToOwner: newItem.shipDirectlyToOwner,
       });
       setShowAddItemDialog(false);
       setNewItem({
@@ -547,6 +557,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: '',
         size: '',
         color: '',
+        shipDirectlyToOwner: false,
       });
       refetchItems();
       notifications.success('Item added!');
@@ -555,7 +566,7 @@ export default function WishlistDetailPage() {
     }
   };
 
-  const handleOpenEditDialog = (item: WishlistItem) => {
+  const handleOpenEditDialog = (item: WishlistItem & { shipDirectlyToOwner?: boolean }) => {
     setEditingItem(item);
     setEditItemData({
       name: item.name,
@@ -567,6 +578,7 @@ export default function WishlistDetailPage() {
       thumbnailUrl: item.thumbnailUrl || '',
       size: item.size || '',
       color: item.color || '',
+      shipDirectlyToOwner: item.shipDirectlyToOwner || false,
     });
     setShowEditItemDialog(true);
   };
@@ -586,6 +598,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: editItemData.thumbnailUrl || null,
         size: editItemData.size || null,
         color: editItemData.color || null,
+        shipDirectlyToOwner: editItemData.shipDirectlyToOwner,
       });
       setShowEditItemDialog(false);
       setEditingItem(null);
@@ -1128,150 +1141,260 @@ export default function WishlistDetailPage() {
   //   }
   // };
 
+  // Extract event and group info for the backlink
+  const eventInfo = wishlist.event as { id: string; name: string; icon?: string; startDate?: string | Date; group?: { id: string; name: string } } | null;
+  const groupInfo = eventInfo?.group;
+
+  // Format shipping address as single line
+  const formatAddressOneLine = (addr: { street?: string; city?: string; state?: string; zipCode?: string; country?: string } | null) => {
+    if (!addr || !addr.street) return null;
+    return `${addr.street}, ${addr.city}, ${addr.state} ${addr.zipCode}`;
+  };
+
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-4xl">
-        {/* Wishlist Header */}
-        <div className="mb-8">
-          <div className="mb-4 flex items-start justify-between gap-6">
-            <div className="flex items-start gap-4">
-              <div className="flex-shrink-0">
-                <Avatar
-                  src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
-                  alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
-                  fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
-                  size="xl"
-                />
-              </div>
-              <div>
-                <h1 className="mb-1 text-4xl font-bold">
-                  {wishlist.event ? (
-                    <>
-                      <span>
-                        {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
-                      </span>
-                      &apos;s List
-                    </>
-                  ) : (
-                    wishlist.name
-                  )}
-                </h1>
-                <p className="text-base-content/60">
-                  {wishlist.event ? `Event: ${wishlist.event.name}` : 'Personal wishlist'}
-                </p>
-                {wishlist.lastItemActivity && (
-                  <p className="mt-1 text-sm text-base-content/50">
-                    Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
-                  </p>
-                )}
-              </div>
+        {/* Navigation Bar: Back Link + Actions */}
+        <div className="mb-6 flex items-center justify-between">
+          {/* Back Navigation - Event is primary, Group is secondary context */}
+          {eventInfo && groupInfo ? (
+            <div className="flex flex-col gap-0.5">
+              <Link
+                href={`/events/${eventInfo.id}`}
+                className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="flex items-center gap-1">
+                  {eventInfo.icon && <span>{eventInfo.icon}</span>}
+                  <span>{eventInfo.name}</span>
+                </span>
+              </Link>
+              <Link
+                href={`/groups/${groupInfo.id}`}
+                className="ml-5 text-xs text-base-content/40 hover:text-base-content/60 transition-colors"
+              >
+                {groupInfo.name}
+              </Link>
             </div>
+          ) : (
+            <Link
+              href="/wishlists"
+              className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              My Wishlists
+            </Link>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex gap-2">
             {isOwnWishlist && (
-              <div className="flex gap-2">
-                <Button onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
-                <Button variant="outline" onClick={() => setShowSettingsDialog(true)}>
+              <>
+                <Button size="sm" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+                <Button size="sm" variant="ghost" onClick={() => setShowSettingsDialog(true)}>
                   <Settings className="h-4 w-4" />
                 </Button>
+              </>
+            )}
+            {/* Share Button */}
+            <div className="relative">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const url = `${window.location.origin}/wishlists/${wishlistId}`;
+                  navigator.clipboard.writeText(url);
+                  setCopiedShareLink(true);
+                  setShowShareDropdown(true);
+                  setTimeout(() => setCopiedShareLink(false), 2000);
+                }}
+              >
+                <Share2 className="h-4 w-4" />
+              </Button>
+              {showShareDropdown && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowShareDropdown(false)}
+                  />
+                  <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-lg border border-base-300 bg-base-100 p-3 shadow-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      {copiedShareLink ? (
+                        <Check className="h-4 w-4 text-success" />
+                      ) : (
+                        <LinkIcon className="h-4 w-4 text-base-content/50" />
+                      )}
+                      <span className="text-sm font-medium">
+                        {copiedShareLink ? 'Link copied!' : 'Share this list'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <input
+                        type="text"
+                        readOnly
+                        value={`${typeof window !== 'undefined' ? window.location.origin : ''}/wishlists/${wishlistId}`}
+                        className="input input-sm input-bordered flex-1 text-xs bg-base-200/50"
+                        onClick={(e) => (e.target as HTMLInputElement).select()}
+                      />
+                      <button
+                        onClick={() => {
+                          const url = `${window.location.origin}/wishlists/${wishlistId}`;
+                          navigator.clipboard.writeText(url);
+                          setCopiedShareLink(true);
+                          setTimeout(() => setCopiedShareLink(false), 2000);
+                        }}
+                        className="btn btn-sm btn-ghost"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {/* Privacy notice - show for group/event wishlists */}
+                    {wishlist.event?.group && (
+                      <p className="text-xs text-base-content/50 flex items-center gap-1.5">
+                        <Users className="h-3 w-3" />
+                        Only members of {wishlist.event.group.name} can view this list
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Wishlist Header */}
+        <div className="mb-8 rounded-xl border border-base-300 bg-base-200/30 p-6">
+          <div className="flex items-center gap-4">
+            <Avatar
+              src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
+              alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
+              fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
+              size="lg"
+            />
+            <div className="flex-1 min-w-0">
+              <h1 className="text-3xl font-bold truncate">
+                {wishlist.event ? (
+                  <>
+                    {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
+                  </>
+                ) : wishlist.type === 'BIRTHDAY' ? (
+                  <span className="inline-flex items-center gap-3">
+                    {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'My'}&apos;s Birthday Wishlist
+                    {wishlist.ownerShowAge && wishlist.ownerBirthDate && (() => {
+                      const birthDate = new Date(wishlist.ownerBirthDate);
+                      const now = new Date();
+                      const thisYearBirthday = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+                      const age = thisYearBirthday <= now
+                        ? now.getFullYear() - birthDate.getFullYear()
+                        : now.getFullYear() - birthDate.getFullYear() - 1;
+                      const turningAge = age + 1;
+                      return (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-3 py-1 text-sm font-semibold text-white shadow-sm">
+                          🎂 Turning {turningAge}
+                        </span>
+                      );
+                    })()}
+                  </span>
+                ) : (
+                  wishlist.name
+                )}
+              </h1>
+              {wishlist.lastItemActivity && (
+                <p className="mt-1 text-sm text-base-content/50">
+                  Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Description */}
+          {wishlist.description && (
+            <p className="mt-4 text-base-content/70">{wishlist.description}</p>
+          )}
+
+          {/* Compact Info Cards */}
+          <div className="mt-6 space-y-3">
+            {/* Gift Preferences - Compact (hidden for non-owners if allowOfflistIdeas is disabled) */}
+            {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
+              <div
+                ref={giftPreferencesRef}
+                className={`flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+              >
+                <Lightbulb className="h-4 w-4 text-primary shrink-0" />
+                <div className="flex-1 min-w-0">
+                  {wishlist.ownerGiftPreferences ? (
+                    <p className="text-sm text-base-content/80 line-clamp-2">
+                      <span className="font-medium text-base-content">
+                        {isOwnWishlist ? 'Your preferences: ' : 'Gift preferences: '}
+                      </span>
+                      {wishlist.ownerGiftPreferences}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-base-content/50 italic">
+                      No gift preferences set
+                    </p>
+                  )}
+                </div>
+                {isOwnWishlist && (
+                  <Link href="/account#gift-preferences" className="text-xs text-primary hover:underline shrink-0">
+                    Edit
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {/* Shipping Address - Only show to owner OR viewers when enabled */}
+            {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
+              <div className="flex items-center gap-3 rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
+                <Package className="h-4 w-4 text-base-content/50 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
+                    <p className="text-sm text-base-content/80 truncate">
+                      <span className="font-medium text-base-content">Shipping Address: </span>
+                      {formatAddressOneLine(wishlist.ownerShippingAddress)}
+                    </p>
+                  ) : isOwnWishlist ? (
+                    <p className="text-sm text-base-content/50 italic">
+                      No shipping address set
+                    </p>
+                  ) : null}
+                </div>
+                {isOwnWishlist && (
+                  <div className="flex items-center gap-3 shrink-0">
+                    <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateWishlistSettings.mutate({
+                            wishlistId,
+                            settings: { showShippingAddress: !wishlist.settings?.showShippingAddress },
+                          }, {
+                            onSuccess: () => {
+                              utils.wishlist.getById.invalidate({ id: wishlistId });
+                            },
+                          });
+                        }}
+                        className={`btn btn-ghost btn-xs btn-circle ${wishlist.settings?.showShippingAddress ? 'text-success' : 'text-base-content/40'}`}
+                      >
+                        {wishlist.settings?.showShippingAddress ? (
+                          <Eye className="h-4 w-4" />
+                        ) : (
+                          <EyeOff className="h-4 w-4" />
+                        )}
+                      </button>
+                    </Tooltip>
+                    <Link href="/account#shipping-address" className="text-xs text-primary hover:underline">
+                      Edit
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Gift Preferences - Show to viewers, or to owner with edit link */}
-          {(wishlist.ownerGiftPreferences || isOwnWishlist) && (
-            <div
-              ref={giftPreferencesRef}
-              className={`mb-6 rounded-xl border-2 border-primary/30 bg-primary/5 p-5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
-            >
-              <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20">
-                  <Lightbulb className="h-5 w-5 text-primary" />
-                </div>
-                <div className="flex-1">
-                  {isOwnWishlist ? (
-                    <>
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="font-semibold text-base-content">Your Gift Preferences</p>
-                        <Link href="/account#gift-preferences" className="text-sm text-primary hover:underline">
-                          Edit
-                        </Link>
-                      </div>
-                      {wishlist.ownerGiftPreferences ? (
-                        <blockquote className="border-l-4 border-primary/40 pl-4 italic text-base-content/80 whitespace-pre-wrap">
-                          {wishlist.ownerGiftPreferences}
-                        </blockquote>
-                      ) : (
-                        <p className="text-base-content/60 italic">
-                          No gift preferences set yet.{' '}
-                          <Link href="/account#gift-preferences" className="text-primary hover:underline">
-                            Add some to help gift-givers
-                          </Link>
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <p className="mb-2 font-semibold text-base-content">
-                        Going off-list? Here&apos;s what {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName} has to say:
-                      </p>
-                      <blockquote className="border-l-4 border-primary/40 pl-4 italic text-base-content/80 whitespace-pre-wrap">
-                        {wishlist.ownerGiftPreferences}
-                      </blockquote>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Shipping Address - Show to owner with edit link, or to viewers if enabled */}
-          {(isOwnWishlist || wishlist.ownerShippingAddress) && (
-            <div className="mb-6 rounded-xl border-2 border-base-300 bg-base-200/50 p-5">
-              <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-base-300">
-                  <Package className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div className="flex-1">
-                  {isOwnWishlist ? (
-                    <>
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="font-semibold text-base-content">Your Shipping Address</p>
-                        <Link href="/account#shipping-address" className="text-sm text-primary hover:underline">
-                          Edit
-                        </Link>
-                      </div>
-                      {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                        <p className="text-base-content/80">
-                          {wishlist.ownerShippingAddress.street}<br />
-                          {wishlist.ownerShippingAddress.city}, {wishlist.ownerShippingAddress.state} {wishlist.ownerShippingAddress.zipCode}<br />
-                          {wishlist.ownerShippingAddress.country}
-                        </p>
-                      ) : (
-                        <p className="text-base-content/60 italic">
-                          No shipping address set yet.{' '}
-                          <Link href="/account#shipping-address" className="text-primary hover:underline">
-                            Add one for gift deliveries
-                          </Link>
-                        </p>
-                      )}
-                    </>
-                  ) : wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                    <>
-                      <p className="mb-2 font-semibold text-base-content">Shipping Address</p>
-                      <p className="text-base-content/80">
-                        {wishlist.ownerShippingAddress.street}<br />
-                        {wishlist.ownerShippingAddress.city}, {wishlist.ownerShippingAddress.state} {wishlist.ownerShippingAddress.zipCode}<br />
-                        {wishlist.ownerShippingAddress.country}
-                      </p>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Spend-O-Meter Widget */}
           {spendingData && spendingData.hasLimit && spendingData.spendLimit && !isOwnWishlist && (
-            <div className="mb-6">
+            <div className="mt-6">
               <SpendOMeter
                 totalSpent={spendingData.totalSpent}
                 spendLimit={spendingData.spendLimit}
@@ -1281,61 +1404,48 @@ export default function WishlistDetailPage() {
               />
             </div>
           )}
+        </div>
 
-          {/* Filters and Sorting */}
-          <div className="mt-12 mb-4 space-y-4">
-            {/* Sort Options */}
-            <div className="space-y-2 border-l-4 border-primary pl-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <ArrowUpDown className="h-4 w-4 text-primary" />
-                <span>Sort by</span>
-              </div>
-              <Tabs
-                value={sortBy}
-                onValueChange={(value) =>
-                  setSortBy(value as 'priority' | 'price-low' | 'price-high')
-                }
-              >
-                <Tabs.List className="relative w-full rounded-lg border border-base-300 bg-base-100 p-1 flex">
-                  {/* Sliding background indicator */}
-                  <div
-                    className="absolute top-1 bottom-1 rounded-md bg-base-300 shadow-sm transition-all duration-300 ease-out"
-                    style={{
-                      width: 'calc(33.333% - 0.375rem)',
-                      left: `calc(${sortBy === 'priority' ? 0 : sortBy === 'price-low' ? 33.333 : 66.666}% + 0.25rem)`,
-                    }}
-                  />
-                  <Tabs.Tab value="priority" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'priority' ? 'text-base-content font-medium' : ''}>Priority</span>
-                  </Tabs.Tab>
-                  <Tabs.Tab value="price-low" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'price-low' ? 'text-base-content font-medium' : ''}>Price ↑</span>
-                  </Tabs.Tab>
-                  <Tabs.Tab value="price-high" className="flex-1 text-sm transition-colors relative z-10">
-                    <span className={sortBy === 'price-high' ? 'text-base-content font-medium' : ''}>Price ↓</span>
-                  </Tabs.Tab>
-                </Tabs.List>
-              </Tabs>
+        {/* Filters, Sorting, and Share - Above items list */}
+        <div className="mb-4 flex items-center justify-between gap-4 flex-wrap">
+          {/* Sort Pills */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-base-content/50 uppercase tracking-wide">Sort</span>
+            <div className="flex rounded-full bg-base-200/50 p-0.5">
+              {[
+                { value: 'priority', label: 'Priority' },
+                { value: 'price-low', label: 'Price ↑' },
+                { value: 'price-high', label: 'Price ↓' },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => setSortBy(option.value as 'priority' | 'price-low' | 'price-high')}
+                  className={`px-3 py-1 text-xs font-medium rounded-full transition-all ${
+                    sortBy === option.value
+                      ? 'bg-base-content text-base-100 shadow-sm'
+                      : 'text-base-content/60 hover:text-base-content'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
+          </div>
 
-            {/* Hide Claimed Items Toggle */}
-            <div className="flex items-center justify-between border-l-4 border-accent pl-4">
-              <div className="flex items-center gap-2">
-                {hideClaimedItems ? (
-                  <EyeOff className="h-4 w-4 text-accent" />
-                ) : (
-                  <Eye className="h-4 w-4 text-accent" />
-                )}
-                <span className="text-sm font-semibold">
-                  {hideClaimedItems ? 'Hiding claimed items' : 'Showing all items'}
-                </span>
-              </div>
-              <Switch
-                id="hideClaimedItems"
+          {/* Right side controls */}
+          <div className="flex items-center gap-4">
+            {/* Hide Dibbed Toggle */}
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <span className="text-xs text-base-content/60">
+                {hideClaimedItems ? 'Dibbed hidden' : 'Showing all'}
+              </span>
+              <input
+                type="checkbox"
                 checked={hideClaimedItems}
-                onCheckedChange={setHideClaimedItems}
+                onChange={(e) => setHideClaimedItems(e.target.checked)}
+                className="toggle toggle-xs toggle-primary"
               />
-            </div>
+            </label>
           </div>
         </div>
 
@@ -1385,15 +1495,16 @@ export default function WishlistDetailPage() {
                         target.closest('button') ||
                         target.tagName === 'A' ||
                         target.closest('a') ||
-                        target.tagName === 'INPUT'
+                        target.tagName === 'INPUT' ||
+                        target.closest('[data-mantine-menu]') ||
+                        target.closest('[role="menu"]')
                       ) {
                         return;
                       }
 
-                      // Single tap - edit for owners, open URL for viewers
-                      if (isOwnWishlist) {
-                        handleOpenEditDialog(item);
-                      } else if (item.url) {
+                      // For owners, only open edit dialog if clicking on a specific "edit" area
+                      // Not on the general card anymore - use the menu instead
+                      if (!isOwnWishlist && item.url) {
                         window.open(item.url, '_blank', 'noopener,noreferrer');
                       }
                     };
@@ -1409,7 +1520,7 @@ export default function WishlistDetailPage() {
                         <div>
                           {/* Main item row */}
                           <div
-                            className={`flex gap-4 ${isOwnWishlist || (!isOwnWishlist && item.url) ? 'cursor-pointer' : ''}`}
+                            className={`flex gap-4 ${!isOwnWishlist && item.url ? 'cursor-pointer' : ''}`}
                             onClick={handleCardClick}
                           >
                             {/* Item thumbnail */}
@@ -1441,6 +1552,14 @@ export default function WishlistDetailPage() {
                                     )}
                                     {item.size && <Badge variant="outline" className="text-xs">Size: {item.size}</Badge>}
                                     {item.color && <Badge variant="outline" className="text-xs">Color: {item.color}</Badge>}
+                                    {item.shipDirectlyToOwner && (
+                                      <Tooltip label="Ship directly to owner">
+                                        <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30">
+                                          <Package className="h-3 w-3" />
+                                          Ship to me
+                                        </Badge>
+                                      </Tooltip>
+                                    )}
                                   </div>
                                 </div>
                                 {/* Actions menu for owner */}
@@ -1581,7 +1700,7 @@ export default function WishlistDetailPage() {
                                         ? 'Hide comments'
                                         : commentPreviews?.[item.id]?.count
                                           ? 'See comments'
-                                          : 'Add comment'
+                                          : 'Add a comment'
                                       }
                                     </span>
                                     {/* Unread badge */}
@@ -1678,7 +1797,7 @@ export default function WishlistDetailPage() {
                                 ) : (
                                   <div className="h-24 w-24 rounded bg-base-200 flex flex-col items-center justify-center gap-1">
                                     <Check className="h-8 w-8 text-base-content/40" />
-                                    <span className="text-xs text-base-content/50">claimed</span>
+                                    <span className="text-xs text-base-content/50">dibbed</span>
                                   </div>
                                 )}
                                 {/* Claimed count indicator */}
@@ -2196,7 +2315,7 @@ export default function WishlistDetailPage() {
                 description={
                   !isOwnWishlist && wishlist.ownerGiftPreferences ? (
                     <span>
-                      All items have been claimed.{' '}
+                      All items have been dibbed.{' '}
                       <button
                         onClick={scrollToGiftPreferences}
                         className="text-primary underline hover:text-primary/80"
@@ -2206,11 +2325,11 @@ export default function WishlistDetailPage() {
                       if you&apos;re thinking of going off-list.
                     </span>
                   ) : (
-                    "All items in this wishlist have been claimed. Turn off 'Hide claimed items' to see them."
+                    "All items in this wishlist have been dibbed. Turn off 'Hide dibbed items' to see them."
                   )
                 }
                 action={{
-                  label: 'Show Claimed Items',
+                  label: 'Show Dibbed Items',
                   onClick: () => setHideClaimedItems(false),
                 }}
               />
@@ -2425,6 +2544,19 @@ export default function WishlistDetailPage() {
                     rows={2}
                   />
                 </div>
+                {/* Ship Directly To Me */}
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={newItem.shipDirectlyToOwner}
+                    onChange={(e) => setNewItem({ ...newItem, shipDirectlyToOwner: e.target.checked })}
+                    className="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Ship directly to me</span>
+                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                  </div>
+                </label>
               </div>
             </div>
 
@@ -2963,14 +3095,19 @@ export default function WishlistDetailPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="editItemPrice">Price</Label>
-                    <Input
-                      id="editItemPrice"
-                      type="number"
-                      step="0.01"
-                      value={editItemData.price}
-                      onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
-                      placeholder="0.00"
-                    />
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50">$</span>
+                      <Input
+                        id="editItemPrice"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editItemData.price}
+                        onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
+                        placeholder="0.00"
+                        className="pl-7"
+                      />
+                    </div>
                   </div>
                   <div>
                     <Label htmlFor="editItemQuantity">Quantity</Label>
@@ -3034,6 +3171,19 @@ export default function WishlistDetailPage() {
                     rows={2}
                   />
                 </div>
+                {/* Ship Directly To Me */}
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={editItemData.shipDirectlyToOwner}
+                    onChange={(e) => setEditItemData({ ...editItemData, shipDirectlyToOwner: e.target.checked })}
+                    className="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Ship directly to me</span>
+                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                  </div>
+                </label>
               </div>
             </div>
 
@@ -3137,6 +3287,36 @@ export default function WishlistDetailPage() {
             </Text>
 
             <div className="space-y-6 py-4">
+              {/* Description */}
+              <div className="space-y-2">
+                <Label htmlFor="wishlistDescription" className="font-medium">List description</Label>
+                <Textarea
+                  id="wishlistDescription"
+                  defaultValue={wishlist?.description ?? ''}
+                  placeholder="Add a description for this list (e.g., 'Items I'd love for my birthday!')"
+                  rows={3}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim();
+                    if (value !== (wishlist?.description ?? '')) {
+                      updateWishlistSettings.mutate({
+                        wishlistId,
+                        description: value || null,
+                        settings: {},
+                      }, {
+                        onSuccess: () => {
+                          utils.wishlist.getById.invalidate({ id: wishlistId });
+                          notifications.success('Description updated');
+                        },
+                      });
+                    }
+                  }}
+                  className="resize-none"
+                />
+                <p className="text-xs text-base-content/60">
+                  This description will be shown at the top of your wishlist
+                </p>
+              </div>
+
               {/* Off-list toggle */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
@@ -3169,31 +3349,6 @@ export default function WishlistDetailPage() {
                 />
               </div>
 
-              {/* Shipping address toggle - only for personal lists */}
-              {!wishlist?.event && (
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1">
-                    <p className="font-medium">Show shipping address</p>
-                    <p className="text-sm text-base-content/60">
-                      Display your shipping address to viewers of this list
-                    </p>
-                  </div>
-                  <Switch
-                    checked={wishlist?.settings?.showShippingAddress ?? false}
-                    onCheckedChange={(checked) => {
-                      updateWishlistSettings.mutate({
-                        wishlistId,
-                        settings: { showShippingAddress: checked },
-                      }, {
-                        onSuccess: () => {
-                          utils.wishlist.getById.invalidate({ id: wishlistId });
-                          notifications.success('Settings updated');
-                        },
-                      });
-                    }}
-                  />
-                </div>
-              )}
             </div>
 
             <Group justify="end" className="mt-4">
@@ -3220,7 +3375,7 @@ export default function WishlistDetailPage() {
               </p>
               {Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && (
                 <p className="text-error mt-2 text-sm">
-                  ⚠️ This item has been claimed by someone. Deleting it will remove their claim.
+                  ⚠️ This item has been dibbed by someone. Deleting it will remove their dib.
                 </p>
               )}
             </div>

@@ -16,7 +16,9 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { decryptAddress } from '../../utils/encryption';
 
 export const wishlistRouter = router({
-  getById: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+  getById: publicProcedure
+    .input(z.object({ id: z.string(), includeGroupMembers: z.boolean().optional() }))
+    .query(async ({ ctx, input }) => {
     const wishlist = await ctx.em.findOne(
       Wishlist,
       { id: input.id },
@@ -77,6 +79,12 @@ export const wishlistRouter = router({
         : mostRecentItem.createdAt;
     }
 
+    // Check if any item has shipDirectlyToOwner enabled
+    const hasDirectShipItems = await ctx.em.count(Item, {
+      wishlist: { id: wishlist.id },
+      shipDirectlyToOwner: true,
+    }) > 0;
+
     // Determine if viewer is the owner
     const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
     const isOwner = viewer?.id === wishlist.owner.id;
@@ -92,14 +100,45 @@ export const wishlistRouter = router({
       ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
     }
 
+    // Optionally fetch group members for avatar stack (similar to event.getById pattern)
+    let members: Array<{
+      id: string;
+      displayName: string | null;
+      email: string;
+      avatarUrl: string | null;
+      perGroupDisplayName: string | null;
+      perGroupAvatarUrl: string | null;
+    }> | null = null;
+
+    if (input.includeGroupMembers && wishlist.event?.group) {
+      const memberships = await ctx.em.find(
+        GroupMembership,
+        { group: wishlist.event.group },
+        { populate: ['user'] }
+      );
+
+      members = memberships.map((m) => ({
+        id: m.user.id,
+        displayName: m.user.displayName ?? null,
+        email: m.user.email,
+        avatarUrl: m.user.customAvatarUrl || m.user.generatedAvatarUrl || null,
+        perGroupDisplayName: m.perGroupDisplayName ?? null,
+        perGroupAvatarUrl: m.perGroupAvatarUrl ?? null,
+      }));
+    }
+
     return {
       ...wishlist,
       ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
       ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
       ownerGiftPreferences: wishlist.owner.giftPreferences ?? null,
       ownerShippingAddress,
+      ownerBirthDate: wishlist.owner.birthDate ?? null,
+      ownerShowAge: wishlist.owner.showAge ?? false,
       isOwner,
       lastItemActivity,
+      hasDirectShipItems,
+      members,
     };
   }),
 
@@ -209,6 +248,7 @@ export const wishlistRouter = router({
     .input(
       z.object({
         wishlistId: z.string(),
+        description: z.string().optional().nullable(),
         settings: z.object({
           allowOfflistIdeas: z.boolean().optional(),
           allowGroupDibs: z.boolean().optional(),
@@ -238,6 +278,11 @@ export const wishlistRouter = router({
           code: 'BAD_REQUEST',
           message: 'showShippingAddress setting is only available for personal lists, not event/group lists',
         });
+      }
+
+      // Update description if provided
+      if (input.description !== undefined) {
+        wishlist.description = input.description || undefined;
       }
 
       // Merge settings

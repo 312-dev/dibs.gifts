@@ -65,6 +65,9 @@ export class Item {
   @Property({ default: false })
   allowGroupDibs: boolean = false;
 
+  @Property({ default: false })
+  shipDirectlyToOwner: boolean = false;
+
   @Property({ default: 0 })
   viewCount: number = 0;
 

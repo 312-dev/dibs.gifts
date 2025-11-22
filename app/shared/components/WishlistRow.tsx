@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, Avatar, Badge } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { ArrowRight, Star, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 
 interface WishlistRowProps {
   wishlist: {
@@ -133,11 +133,6 @@ export function WishlistRow({
           <div className="flex items-center">
             {/* Avatar and Name Section */}
             <div className="flex-1 px-4 py-3 flex items-center gap-3">
-              {/* Star indicator for current user */}
-              {isCurrentUser && (
-                <Star className="h-4 w-4 text-accent fill-accent flex-shrink-0" />
-              )}
-
               <div className="relative flex-shrink-0">
                 <Avatar
                   src={avatarSrc}

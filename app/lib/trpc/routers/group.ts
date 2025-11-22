@@ -19,6 +19,7 @@ import { getAvatarUrl } from '../../utils/avatar';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage/local';
 import { NotificationService } from '../../services/notification.service';
+import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -657,6 +658,301 @@ export const groupRouter = router({
       return { code: plainCode, expiresAt };
     }),
 
+  // ========== EMAIL INVITES ==========
+
+  sendEmailInvite: protectedProcedure
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        email: z.string().email(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const group = await ctx.em.findOne(Group, { id: input.groupId });
+      if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'Group not found' });
+
+      // Check if user is admin
+      const adminMembership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group,
+        role: GroupRole.ADMIN,
+      });
+
+      if (!adminMembership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can send email invites' });
+      }
+
+      // Check if the invited email is already a member
+      const existingUser = await ctx.em.findOne(User, { email: input.email });
+      if (existingUser) {
+        const existingMembership = await ctx.em.findOne(GroupMembership, {
+          user: existingUser,
+          group,
+        });
+
+        if (existingMembership) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'This user is already a member of the group',
+          });
+        }
+      }
+
+      // Check if there's already an active email invite for this email
+      const existingInvite = await ctx.em.findOne(GroupInvite, {
+        group,
+        type: InviteType.EMAIL,
+        emailInvitedUser: input.email,
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+      });
+
+      if (existingInvite) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'An active invitation already exists for this email',
+        });
+      }
+
+      // Generate invite token
+      const plainToken = generateInviteToken();
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
+
+      // Create EMAIL type invite
+      const invite = new GroupInvite(group, plainToken, InviteType.EMAIL, user, expiresAt);
+      invite.emailInvitedUser = input.email;
+      invite.maxUses = 1; // Email invites are single-use
+
+      await ctx.em.persistAndFlush(invite);
+
+      // Send the invitation email
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const inviteUrl = `${baseUrl}/invite?token=${plainToken}`;
+
+      try {
+        await sendGroupInviteEmail({
+          to: input.email,
+          inviterName: user.displayName,
+          groupName: group.name,
+          inviteUrl,
+        });
+      } catch (error) {
+        console.error('Failed to send email invite:', error);
+        // Don't fail the mutation, the invite is created and user can still use the link
+      }
+
+      // If the invited user already has an account, also create an in-app notification
+      if (existingUser) {
+        await NotificationService.notifyGroupInvite(
+          ctx.em,
+          existingUser.id,
+          group.name,
+          user.displayName,
+          group.id
+        );
+      }
+
+      return { success: true, inviteId: invite.id };
+    }),
+
+  listPendingInvitesForUser: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+    // Find all active EMAIL type invites for this user's email
+    const invites = await ctx.em.find(
+      GroupInvite,
+      {
+        type: InviteType.EMAIL,
+        emailInvitedUser: user.email,
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+      },
+      { populate: ['group', 'createdBy'], orderBy: { createdAt: 'DESC' } }
+    );
+
+    return invites.map((invite) => ({
+      id: invite.id,
+      groupId: invite.group.id,
+      groupName: invite.group.name,
+      groupAvatar: invite.group.avatarUrl,
+      invitedBy: invite.createdBy.displayName,
+      invitedAt: invite.createdAt,
+      expiresAt: invite.expiresAt,
+    }));
+  }),
+
+  acceptEmailInvite: protectedProcedure
+    .input(z.object({ inviteId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const invite = await ctx.em.findOne(
+        GroupInvite,
+        { id: input.inviteId },
+        { populate: ['group'] }
+      );
+
+      if (!invite) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Invite not found' });
+      }
+
+      // Verify this invite is for this user
+      if (invite.emailInvitedUser?.toLowerCase() !== user.email.toLowerCase()) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
+      }
+
+      // Verify invite is still valid
+      if (!invite.isActive || invite.expiresAt < new Date()) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This invite has expired' });
+      }
+
+      // Check if user is already a member
+      const existingMembership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: invite.group,
+      });
+
+      if (existingMembership) {
+        // Mark invite as used and return success
+        invite.isActive = false;
+        invite.usedCount += 1;
+        invite.lastUsedAt = new Date();
+        await ctx.em.persistAndFlush(invite);
+
+        return {
+          success: true,
+          alreadyMember: true,
+          group: invite.group,
+        };
+      }
+
+      // Check user not blocked
+      const blockRecord = await ctx.em.findOne(GroupBlock, {
+        group: invite.group,
+        blockedUser: user,
+      });
+
+      if (blockRecord) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You are not allowed to join this group',
+        });
+      }
+
+      // Check group member limit
+      const maxMembers = invite.group.settings.maxMembers || 50;
+      const currentMemberCount = await ctx.em.count(GroupMembership, { group: invite.group });
+
+      if (currentMemberCount >= maxMembers) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This group has reached its maximum member limit',
+        });
+      }
+
+      // Check user's group limit
+      const userGroupCount = await ctx.em.count(GroupMembership, { user });
+      if (userGroupCount >= 10) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You have reached the maximum number of groups (10)',
+        });
+      }
+
+      // Create membership
+      const membership = new GroupMembership(user, invite.group, GroupRole.MEMBER);
+
+      // Get active events and create wishlists
+      const activeEvents = await ctx.em.find(Event, {
+        group: invite.group,
+        isActive: true,
+        membershipMode: EventMembershipMode.ALL_MEMBERS,
+      });
+
+      const wishlists: Wishlist[] = [];
+      for (const event of activeEvents) {
+        const existingWishlist = await ctx.em.findOne(Wishlist, {
+          owner: user,
+          event,
+          type: WishlistType.EVENT,
+        });
+
+        if (existingWishlist) {
+          if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+            existingWishlist.status = WishlistStatus.ACTIVE;
+            existingWishlist.archivedAt = undefined;
+            wishlists.push(existingWishlist);
+          }
+        } else {
+          const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+          wishlist.event = event;
+          wishlists.push(wishlist);
+        }
+      }
+
+      // Mark invite as used
+      invite.isActive = false;
+      invite.usedCount += 1;
+      invite.lastUsedAt = new Date();
+
+      await ctx.em.persistAndFlush([membership, invite, ...wishlists]);
+
+      // Notify group admins
+      const adminMemberships = await ctx.em.find(GroupMembership, {
+        group: invite.group,
+        role: GroupRole.ADMIN,
+      });
+      const adminUserIds = adminMemberships
+        .map((m) => m.user.id)
+        .filter((id) => id !== user.id);
+
+      if (adminUserIds.length > 0) {
+        await NotificationService.notifyNewMemberJoined(
+          ctx.em,
+          adminUserIds,
+          user.displayName,
+          invite.group.name,
+          invite.group.id
+        );
+      }
+
+      return {
+        success: true,
+        alreadyMember: false,
+        group: invite.group,
+        wishlistsCreated: wishlists.length,
+      };
+    }),
+
+  declineEmailInvite: protectedProcedure
+    .input(z.object({ inviteId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const invite = await ctx.em.findOne(GroupInvite, { id: input.inviteId });
+
+      if (!invite) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Invite not found' });
+      }
+
+      // Verify this invite is for this user
+      if (invite.emailInvitedUser?.toLowerCase() !== user.email.toLowerCase()) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
+      }
+
+      // Mark as inactive (declined)
+      invite.isActive = false;
+      await ctx.em.persistAndFlush(invite);
+
+      return { success: true };
+    }),
+
   // ========== JOINING GROUPS (PUBLIC) ==========
 
   joinGroup: protectedProcedure
@@ -1062,6 +1358,7 @@ export const groupRouter = router({
             displayName: effectiveDisplay.effectiveDisplayName,
             avatarUrl: effectiveDisplay.effectiveAvatarUrl,
             birthDate: shareBirthdays ? membership.user.birthDate : undefined,
+            showAge: shareBirthdays ? membership.user.showAge : undefined,
             // IMPORTANT: Do NOT expose email to other group members for privacy
             // Only expose to the requesting user if it's their own membership
             ...(membership.user.id === requestingUser.id && { email: membership.user.email }),
@@ -1155,14 +1452,6 @@ export const groupRouter = router({
       );
       if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'Group not found' });
 
-      // Cannot leave if you are the Super Admin
-      if (group.superAdmin.id === requestingUser.id) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Super Admin cannot leave the group. Delete the group instead.',
-        });
-      }
-
       const membership = await ctx.em.findOne(GroupMembership, {
         user: requestingUser,
         group,
@@ -1170,6 +1459,23 @@ export const groupRouter = router({
 
       if (!membership) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'You are not a member of this group' });
+      }
+
+      // Count current members
+      const memberCount = await ctx.em.count(GroupMembership, { group });
+
+      // If this is the last member, delete the group entirely
+      if (memberCount === 1) {
+        await ctx.em.removeAndFlush(group);
+        return { success: true, groupDeleted: true };
+      }
+
+      // Cannot leave if you are the Super Admin (unless you're the last member, handled above)
+      if (group.superAdmin.id === requestingUser.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Super Admin cannot leave without transferring ownership first. Go to Group Settings to assign a new Super Admin.',
+        });
       }
 
       // Archive the user's event wishlists (as per requirements)
@@ -1187,7 +1493,7 @@ export const groupRouter = router({
       await ctx.em.removeAndFlush(membership);
       await ctx.em.persistAndFlush(userWishlists);
 
-      return { success: true };
+      return { success: true, groupDeleted: false };
     }),
 
   uploadGroupBanner: protectedProcedure

@@ -93,7 +93,9 @@ function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
       const nextYear = new Date(now.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
       const next = thisYear >= now ? thisYear : nextYear;
       const daysUntil = Math.ceil((next.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-      return { member: m, daysUntil };
+      // Calculate age they'll be turning on their next birthday
+      const turningAge = next.getFullYear() - birthDate.getFullYear();
+      return { member: m, daysUntil, turningAge };
     })
     .filter((x) => x.daysUntil <= days)
     .sort((a, b) => a.daysUntil - b.daysUntil);
@@ -403,7 +405,7 @@ export default function GroupDetailPage() {
           )}
 
           {/* Overlapping Avatar - positioned to float at midpoint */}
-          <div className="relative -mt-16 mx-auto max-w-6xl z-10">
+          <div className="relative -mt-16 mx-auto max-w-4xl z-10">
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex justify-start">
                 <div className="ring-8 ring-base-100 rounded-full">
@@ -420,7 +422,7 @@ export default function GroupDetailPage() {
 
           {/* Full-width Content Container with Rounded Top Corners */}
           <div className="relative -mt-16 w-full bg-base-100 rounded-t-3xl shadow-xl pt-20 z-0">
-            <div className="mx-auto max-w-6xl">
+            <div className="mx-auto max-w-4xl">
               {/* Header Bar */}
               <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
@@ -452,7 +454,7 @@ export default function GroupDetailPage() {
 
         {/* Sticky Glass Navigation */}
         <nav className="sticky top-20 z-30 bg-base-100" role="navigation" aria-label="Group navigation">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <div className="tabs tabs-box bg-base-200 gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
               <button
                 onClick={() => setActiveMainTab('overview')}
@@ -495,7 +497,7 @@ export default function GroupDetailPage() {
         </nav>
 
         {/* Tab Content */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 bg-base-100">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 bg-base-100">
           {/* Overview Tab */}
           {activeMainTab === 'overview' && (
             <div role="tabpanel" id="overview-panel" aria-labelledby="overview-tab">
@@ -718,7 +720,7 @@ export default function GroupDetailPage() {
                     <CardContent>
                       {upcomingBirthdays.length > 0 ? (
                         <div className="space-y-2">
-                          {upcomingBirthdays.map(({ member, daysUntil }) => (
+                          {upcomingBirthdays.map(({ member, daysUntil, turningAge }) => (
                             <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100">
                               <Avatar
                                 src={member.user.avatarUrl || undefined}
@@ -738,6 +740,11 @@ export default function GroupDetailPage() {
                                   </p>
                                 </div>
                               </div>
+                              {member.user.showAge && (
+                                <span className="badge badge-warning badge-sm font-bold">
+                                  {turningAge}
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>

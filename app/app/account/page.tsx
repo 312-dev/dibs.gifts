@@ -28,7 +28,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2 } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
 export default function AccountPage() {
@@ -63,6 +63,31 @@ export default function AccountPage() {
   const [lastRegenerateTime, setLastRegenerateTime] = useState<number>(0);
   const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
   const [hasLoadedAddress, setHasLoadedAddress] = useState(false);
+
+  // Email change state
+  const [showEmailChangeDialog, setShowEmailChangeDialog] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const { data: pendingEmailChange, refetch: refetchPendingEmail } = trpc.user.getPendingEmailChange.useQuery();
+  const initiateEmailChange = trpc.user.initiateEmailChange.useMutation({
+    onSuccess: () => {
+      notifications.success('Verification email sent', 'Check your inbox at the new email address');
+      setShowEmailChangeDialog(false);
+      setNewEmail('');
+      refetchPendingEmail();
+    },
+    onError: (error) => {
+      notifications.error('Failed to initiate email change', error.message);
+    },
+  });
+  const cancelEmailChange = trpc.user.cancelEmailChange.useMutation({
+    onSuccess: () => {
+      notifications.success('Email change cancelled');
+      refetchPendingEmail();
+    },
+    onError: (error) => {
+      notifications.error('Failed to cancel', error.message);
+    },
+  });
 
   const [address, setAddress] = useState({
     street: '',
@@ -420,11 +445,80 @@ export default function AccountPage() {
             </CardContent>
           </Card>
 
-          {/* Gift Preferences */}
-          <Card id="gift-preferences">
+          {/* Email & Security */}
+          <Card>
             <CardHeader className="pb-4">
-              <CardTitle>Gift Preferences</CardTitle>
-              <CardDescription>Help others choose gifts you'll love</CardDescription>
+              <CardTitle>Email & Security</CardTitle>
+              <CardDescription>Manage your login email address</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label className="text-sm font-medium">Email Address</Label>
+                <div className="mt-1 flex items-center gap-3">
+                  <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-base-200 rounded-lg">
+                    <Mail className="h-4 w-4 text-base-content/50" />
+                    <span className="text-base-content">{user?.email}</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowEmailChangeDialog(true)}
+                  >
+                    Change
+                  </Button>
+                </div>
+              </div>
+
+              {pendingEmailChange && (
+                <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <Clock className="h-5 w-5 text-warning mt-0.5" />
+                      <div>
+                        <p className="text-sm font-medium text-base-content">
+                          Pending email change
+                        </p>
+                        <p className="text-sm text-base-content/70 mt-1">
+                          Verification email sent to{' '}
+                          <span className="font-medium">{pendingEmailChange.newEmail}</span>
+                        </p>
+                        <p className="text-xs text-base-content/50 mt-1">
+                          Expires {new Date(pendingEmailChange.expiresAt).toLocaleDateString()} at{' '}
+                          {new Date(pendingEmailChange.expiresAt).toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => cancelEmailChange.mutate()}
+                      disabled={cancelEmailChange.isPending}
+                      className="shrink-0"
+                    >
+                      {cancelEmailChange.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <X className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Gift Preferences */}
+          <Card id="gift-preferences" className="border-2 border-primary/30 bg-linear-to-br from-primary/5 via-base-100 to-base-100">
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
+                  <Gift className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <CardTitle>Gift Preferences</CardTitle>
+                  <CardDescription>Help others choose gifts you'll love</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <Textarea
@@ -432,10 +526,11 @@ export default function AccountPage() {
                 value={giftPreferences}
                 onChange={(e) => setGiftPreferences(e.target.value)}
                 placeholder="Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
-                rows={4}
+                rows={5}
+                className="border-primary/20 focus:border-primary/40"
               />
-              <p className="text-base-content/50 mt-1 text-xs">
-                Visible to group members
+              <p className="text-base-content/50 mt-2 text-xs">
+                💡 Tip: Include favorite colors, sizes, hobbies, dietary restrictions, or things to avoid. Visible to group members.
               </p>
             </CardContent>
           </Card>
@@ -574,6 +669,77 @@ export default function AccountPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Change Email Dialog */}
+      <Modal
+        opened={showEmailChangeDialog}
+        onClose={() => {
+          setShowEmailChangeDialog(false);
+          setNewEmail('');
+        }}
+        title="Change Email Address"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (newEmail) {
+              initiateEmailChange.mutate({ newEmail });
+            }
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <Label htmlFor="currentEmail" className="text-sm font-medium">
+              Current Email
+            </Label>
+            <div className="mt-1 px-3 py-2 bg-base-200 rounded-lg text-base-content/70">
+              {user?.email}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="newEmail" className="text-sm font-medium">
+              New Email Address
+            </Label>
+            <Input
+              id="newEmail"
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="Enter new email address"
+              className="mt-1"
+              required
+            />
+          </div>
+          <p className="text-sm text-base-content/60">
+            We'll send a verification link to your new email address. Your email won't change until you click the link.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowEmailChangeDialog(false);
+                setNewEmail('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!newEmail || initiateEmailChange.isPending}
+            >
+              {initiateEmailChange.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                'Send Verification'
+              )}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </AppLayout>
   );
