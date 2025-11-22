@@ -7,6 +7,9 @@ import { Event, EventMembershipMode } from '../../../entities/event/Event.entity
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupInvite, InviteType } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
+import { Item } from '../../../entities/item/Item.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
+import { Comment } from '../../../entities/comment/Comment.entity';
 import { TRPCError } from '@trpc/server';
 import {
   generateJoinCode,
@@ -94,7 +97,6 @@ export const groupRouter = router({
         id: z.string(),
         name: z.string().optional(),
         description: z.string().optional(),
-        themeColor: z.string().optional(),
         avatarUrl: z.string().optional(),
         bannerUrl: z.string().optional(),
         settings: z
@@ -104,6 +106,7 @@ export const groupRouter = router({
             dibsLockoutDays: z.number().optional(),
             groupDibsEnabled: z.boolean().optional(),
             groupDibsMinPrice: z.number().optional(),
+            allowMemberInvites: z.boolean().optional(),
             enableSpendingRatioBar: z.boolean().optional(),
           })
           .optional(),
@@ -127,7 +130,6 @@ export const groupRouter = router({
 
       if (input.name) group.name = input.name;
       if (input.description !== undefined) group.description = input.description;
-      if (input.themeColor) group.themeColor = input.themeColor;
       if (input.avatarUrl) group.avatarUrl = input.avatarUrl;
       if (input.bannerUrl) group.bannerUrl = input.bannerUrl;
       if (input.settings) group.settings = { ...group.settings, ...input.settings };
@@ -1700,7 +1702,323 @@ export const groupRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'You must be a member to view activity' });
       }
 
-      // For now, return empty array - will implement activity tracking later
-      return [];
+      // Get all events for this group
+      const events = await ctx.em.find(Event, { group });
+      const eventIds = events.map((e) => e.id);
+
+      if (eventIds.length === 0) {
+        return [];
+      }
+
+      // Get all wishlists for these events with owner info
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { event: { $in: eventIds } },
+        { populate: ['owner', 'event'] }
+      );
+      const wishlistIds = wishlists.map((w) => w.id);
+      const wishlistMap = new Map(wishlists.map((w) => [w.id, w]));
+
+      if (wishlistIds.length === 0) {
+        return [];
+      }
+
+      // Get time window for activity (last 30 days)
+      const activityWindow = new Date();
+      activityWindow.setDate(activityWindow.getDate() - 30);
+
+      // Collect raw activity from multiple sources
+      type RawActivity = {
+        id: string;
+        type: 'dib' | 'comment' | 'item_added' | 'item_added_own' | 'member_joined' | 'preferences_updated';
+        action: string;
+        target: string;
+        createdAt: Date;
+        actor: {
+          id: string;
+          displayName: string | null;
+          avatarUrl: string | null;
+        } | null;
+        wishlistId?: string;
+        wishlistUrl?: string;
+      };
+
+      const rawActivities: RawActivity[] = [];
+
+      // Get recent dibs on items in this group's wishlists (excluding requesting user's own items)
+      const recentDibs = await ctx.em.find(
+        Dib,
+        {
+          item: { wishlist: { $in: wishlistIds } },
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 50,
+          populate: ['item', 'item.wishlist', 'item.wishlist.owner', 'user'],
+        }
+      );
+
+      for (const dib of recentDibs) {
+        // Don't show dibs on the requesting user's own items (they shouldn't see who claimed their gifts)
+        if (dib.item.wishlist.owner.id === requestingUser.id) continue;
+
+        rawActivities.push({
+          id: `dib-${dib.id}`,
+          type: 'dib',
+          action: 'called dibs on',
+          target: `${dib.item.name} from ${dib.item.wishlist.owner.displayName}'s list`,
+          createdAt: dib.createdAt,
+          actor: {
+            id: dib.user.id,
+            displayName: dib.user.displayName,
+            avatarUrl: dib.user.customAvatarUrl || dib.user.generatedAvatarUrl || null,
+          },
+          wishlistId: dib.item.wishlist.id,
+          wishlistUrl: `/wishlists/${dib.item.wishlist.id}?groupId=${input.groupId}`,
+        });
+      }
+
+      // Get recent comments in this group (not on requesting user's own items unless visibleToOwner)
+      const recentComments = await ctx.em.find(
+        Comment,
+        {
+          group,
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 50,
+          populate: ['item', 'item.wishlist', 'item.wishlist.owner', 'user'],
+        }
+      );
+
+      for (const comment of recentComments) {
+        // Skip own comments
+        if (comment.user.id === requestingUser.id) continue;
+
+        // If this is on the requesting user's item, only show if visibleToOwner
+        if (comment.item.wishlist.owner.id === requestingUser.id && !comment.visibleToOwner) {
+          continue;
+        }
+
+        rawActivities.push({
+          id: `comment-${comment.id}`,
+          type: 'comment',
+          action: 'commented on',
+          target: comment.item.name,
+          createdAt: comment.createdAt,
+          actor: {
+            id: comment.user.id,
+            displayName: comment.user.displayName,
+            avatarUrl: comment.user.customAvatarUrl || comment.user.generatedAvatarUrl || null,
+          },
+          wishlistId: comment.item.wishlist.id,
+          wishlistUrl: `/wishlists/${comment.item.wishlist.id}?groupId=${input.groupId}`,
+        });
+      }
+
+      // Get ALL recent items added to wishlists (both by owners and suggestions)
+      const recentItems = await ctx.em.find(
+        Item,
+        {
+          wishlist: { $in: wishlistIds },
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 100,
+          populate: ['wishlist', 'wishlist.owner', 'addedByUser'],
+        }
+      );
+
+      for (const item of recentItems) {
+        const isOwnItem = !item.addedByUser || item.addedByUser.id === item.wishlist.owner.id;
+        const isRequestingUsersWishlist = item.wishlist.owner.id === requestingUser.id;
+
+        // Don't show items from requesting user's own wishlist
+        if (isRequestingUsersWishlist) continue;
+
+        if (isOwnItem) {
+          // Item added by wishlist owner to their own list
+          rawActivities.push({
+            id: `item-own-${item.id}`,
+            type: 'item_added_own',
+            action: 'added',
+            target: item.name,
+            createdAt: item.createdAt,
+            actor: {
+              id: item.wishlist.owner.id,
+              displayName: item.wishlist.owner.displayName,
+              avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl || null,
+            },
+            wishlistId: item.wishlist.id,
+            wishlistUrl: `/wishlists/${item.wishlist.id}?groupId=${input.groupId}`,
+          });
+        } else if (item.addedByUser) {
+          // Off-list suggestion by another user
+          rawActivities.push({
+            id: `item-suggestion-${item.id}`,
+            type: 'item_added',
+            action: 'suggested',
+            target: `${item.name} for ${item.wishlist.owner.displayName}`,
+            createdAt: item.createdAt,
+            actor: {
+              id: item.addedByUser.id,
+              displayName: item.addedByUser.displayName,
+              avatarUrl: item.addedByUser.customAvatarUrl || item.addedByUser.generatedAvatarUrl || null,
+            },
+            wishlistId: item.wishlist.id,
+            wishlistUrl: `/wishlists/${item.wishlist.id}?groupId=${input.groupId}`,
+          });
+        }
+      }
+
+      // Get recent members who joined this group
+      const recentMemberships = await ctx.em.find(
+        GroupMembership,
+        {
+          group,
+          joinedAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { joinedAt: 'DESC' },
+          limit: 20,
+          populate: ['user'],
+        }
+      );
+
+      for (const membership of recentMemberships) {
+        // Don't show requesting user's own join
+        if (membership.user.id === requestingUser.id) continue;
+
+        rawActivities.push({
+          id: `member-${membership.id}`,
+          type: 'member_joined',
+          action: 'joined',
+          target: group.name,
+          createdAt: membership.joinedAt,
+          actor: {
+            id: membership.user.id,
+            displayName: membership.user.displayName,
+            avatarUrl: membership.user.customAvatarUrl || membership.user.generatedAvatarUrl || null,
+          },
+        });
+      }
+
+      // Check for members who updated their gift preferences recently
+      // Get all group members and check their updatedAt
+      const allMemberships = await ctx.em.find(GroupMembership, { group }, { populate: ['user'] });
+      for (const membership of allMemberships) {
+        if (membership.user.id === requestingUser.id) continue;
+        if (!membership.user.giftPreferences) continue;
+
+        // Check if user was updated recently (within activity window)
+        if (membership.user.updatedAt >= activityWindow) {
+          // Find their wishlist in this group to link to
+          const userWishlist = wishlists.find((w) => w.owner.id === membership.user.id);
+
+          rawActivities.push({
+            id: `prefs-${membership.user.id}`,
+            type: 'preferences_updated',
+            action: 'updated their gift preferences',
+            target: '',
+            createdAt: membership.user.updatedAt,
+            actor: {
+              id: membership.user.id,
+              displayName: membership.user.displayName,
+              avatarUrl: membership.user.customAvatarUrl || membership.user.generatedAvatarUrl || null,
+            },
+            wishlistId: userWishlist?.id,
+            wishlistUrl: userWishlist ? `/wishlists/${userWishlist.id}?groupId=${input.groupId}` : undefined,
+          });
+        }
+      }
+
+      // Sort by date
+      rawActivities.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+      // Consolidate repeated actions by same user within a time window (2 hours)
+      const CONSOLIDATION_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+      type ConsolidatedActivity = {
+        id: string;
+        type: RawActivity['type'];
+        action: string;
+        target: string;
+        createdAt: Date;
+        actor: RawActivity['actor'];
+        wishlistId?: string;
+        wishlistUrl?: string;
+        count?: number;
+        isConsolidated?: boolean;
+      };
+
+      const consolidated: ConsolidatedActivity[] = [];
+      const processedKeys = new Set<string>();
+
+      for (const activity of rawActivities) {
+        if (!activity.actor) {
+          consolidated.push({ ...activity });
+          continue;
+        }
+
+        // Create a key for grouping: actor + type + wishlist (for item adds)
+        const groupKey = `${activity.actor.id}-${activity.type}-${activity.wishlistId || 'none'}`;
+
+        if (processedKeys.has(groupKey)) continue;
+
+        // Find all similar activities within time window
+        const similarActivities = rawActivities.filter((a) => {
+          if (!a.actor) return false;
+          const sameKey = `${a.actor.id}-${a.type}-${a.wishlistId || 'none'}` === groupKey;
+          const withinWindow = Math.abs(a.createdAt.getTime() - activity.createdAt.getTime()) <= CONSOLIDATION_WINDOW_MS;
+          return sameKey && withinWindow;
+        });
+
+        processedKeys.add(groupKey);
+
+        if (similarActivities.length > 1 && (activity.type === 'item_added_own' || activity.type === 'dib')) {
+          // Consolidate multiple items added or multiple dibs
+          const wishlist = activity.wishlistId ? wishlistMap.get(activity.wishlistId) : null;
+          const ownerName = wishlist?.owner.displayName || 'their';
+
+          if (activity.type === 'item_added_own') {
+            consolidated.push({
+              id: `consolidated-items-${activity.actor.id}-${activity.createdAt.getTime()}`,
+              type: 'item_added_own',
+              action: `added ${similarActivities.length} new items to`,
+              target: `${ownerName}'s list`,
+              createdAt: activity.createdAt,
+              actor: activity.actor,
+              wishlistId: activity.wishlistId,
+              wishlistUrl: activity.wishlistUrl,
+              count: similarActivities.length,
+              isConsolidated: true,
+            });
+          } else if (activity.type === 'dib') {
+            consolidated.push({
+              id: `consolidated-dibs-${activity.actor.id}-${activity.createdAt.getTime()}`,
+              type: 'dib',
+              action: `called dibs on ${similarActivities.length} items from`,
+              target: `${ownerName}'s list`,
+              createdAt: activity.createdAt,
+              actor: activity.actor,
+              wishlistId: activity.wishlistId,
+              wishlistUrl: activity.wishlistUrl,
+              count: similarActivities.length,
+              isConsolidated: true,
+            });
+          }
+        } else {
+          // Single activity or type that shouldn't be consolidated
+          consolidated.push({ ...activity });
+        }
+      }
+
+      // Re-sort and limit
+      consolidated.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+      return consolidated.slice(0, input.limit);
     }),
 });

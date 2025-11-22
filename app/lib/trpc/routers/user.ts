@@ -9,6 +9,7 @@ import { Dib } from '../../../entities/dib/Dib.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { NotificationType } from '../../../entities/notification/Notification.entity';
 import { EmailChangeRequest } from '../../../entities/email-change-request/EmailChangeRequest.entity';
+import { PasswordResetRequest } from '../../../entities/password-reset-request/PasswordResetRequest.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage/local';
@@ -16,10 +17,15 @@ import {
   sendEmailChangeVerificationEmail,
   sendEmailChangeNotificationEmail,
 } from '../../email/templates/email-change-verification';
+import { sendPasswordResetEmail } from '../../email/templates/password-reset-email';
 import { TRPCError } from '@trpc/server';
 import { randomUUID, randomBytes } from 'crypto';
+import bcrypt from 'bcrypt';
 
 const EMAIL_CHANGE_EXPIRY_HOURS = 24;
+const PASSWORD_RESET_EXPIRY_HOURS = 1;
+const BCRYPT_ROUNDS = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 // All notification types that users can configure
 const CONFIGURABLE_NOTIFICATION_TYPES = [
@@ -647,4 +653,313 @@ export const userRouter = router({
 
     return { success: true };
   }),
+
+  // ============================================
+  // Home Page Preference
+  // ============================================
+
+  getHomePagePreference: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    return user.homePagePreference ?? { type: 'dashboard' as const };
+  }),
+
+  updateHomePagePreference: protectedProcedure
+    .input(
+      z.object({
+        type: z.enum(['dashboard', 'wishlists', 'groups', 'group']),
+        groupId: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // If type is 'group', validate that groupId is provided and user is a member
+      if (input.type === 'group') {
+        if (!input.groupId) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'groupId is required when type is "group"',
+          });
+        }
+
+        // Import GroupMembership to verify membership
+        const { GroupMembership } = await import(
+          '../../../entities/group/GroupMembership.entity'
+        );
+        const membership = await ctx.em.findOne(GroupMembership, {
+          user,
+          group: { id: input.groupId },
+        });
+
+        if (!membership) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You are not a member of this group',
+          });
+        }
+      }
+
+      user.homePagePreference = {
+        type: input.type,
+        groupId: input.type === 'group' ? input.groupId : undefined,
+      };
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, preference: user.homePagePreference };
+    }),
+
+  // ============================================
+  // Password Authentication
+  // ============================================
+
+  hasPassword: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+    return { hasPassword: !!user.passwordHash };
+  }),
+
+  setPassword: protectedProcedure
+    .input(
+      z.object({
+        password: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+        confirmPassword: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // Check if user already has a password
+      if (user.passwordHash) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You already have a password set. Use change password instead.',
+        });
+      }
+
+      // Validate passwords match
+      if (input.password !== input.confirmPassword) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Passwords do not match',
+        });
+      }
+
+      // Hash and save password
+      user.passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true };
+    }),
+
+  changePassword: protectedProcedure
+    .input(
+      z.object({
+        currentPassword: z.string(),
+        newPassword: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+        confirmPassword: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // Check if user has a password
+      if (!user.passwordHash) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You do not have a password set. Use set password instead.',
+        });
+      }
+
+      // Verify current password
+      const isValid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+      if (!isValid) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Current password is incorrect',
+        });
+      }
+
+      // Validate new passwords match
+      if (input.newPassword !== input.confirmPassword) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'New passwords do not match',
+        });
+      }
+
+      // Hash and save new password
+      user.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true };
+    }),
+
+  removePassword: protectedProcedure
+    .input(
+      z.object({
+        currentPassword: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // Check if user has a password
+      if (!user.passwordHash) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You do not have a password to remove',
+        });
+      }
+
+      // Verify current password
+      const isValid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+      if (!isValid) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Current password is incorrect',
+        });
+      }
+
+      // Remove password - user will need to use magic link
+      user.passwordHash = undefined;
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true };
+    }),
+
+  initiatePasswordReset: publicProcedure
+    .input(z.object({ email: z.string().email() }))
+    .mutation(async ({ ctx, input }) => {
+      const email = input.email.toLowerCase().trim();
+      const user = await ctx.em.findOne(User, { email });
+
+      // Always return success to prevent email enumeration
+      if (!user) {
+        return { success: true };
+      }
+
+      // Cancel any existing pending requests for this user
+      const existingRequests = await ctx.em.find(PasswordResetRequest, {
+        user,
+        isUsed: false,
+        expiresAt: { $gt: new Date() },
+      });
+      for (const request of existingRequests) {
+        request.isUsed = true;
+      }
+
+      // Create new reset token
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + PASSWORD_RESET_EXPIRY_HOURS);
+
+      const request = new PasswordResetRequest(user, token, expiresAt);
+      ctx.em.persist(request);
+      await ctx.em.flush();
+
+      // Send reset email
+      const baseUrl = process.env.NEXTAUTH_URL || 'https://dib.gifts';
+      const resetUrl = `${baseUrl}/auth/reset-password?token=${token}`;
+
+      await sendPasswordResetEmail({
+        to: email,
+        userName: user.displayName,
+        resetUrl,
+        expiresInHours: PASSWORD_RESET_EXPIRY_HOURS,
+      });
+
+      return { success: true };
+    }),
+
+  verifyPasswordReset: publicProcedure
+    .input(
+      z.object({
+        token: z.string(),
+        newPassword: z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+        confirmPassword: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const request = await ctx.em.findOne(
+        PasswordResetRequest,
+        { token: input.token },
+        { populate: ['user'] }
+      );
+
+      if (!request) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Invalid or expired reset link',
+        });
+      }
+
+      if (request.isUsed) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This reset link has already been used',
+        });
+      }
+
+      if (request.expiresAt < new Date()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This reset link has expired',
+        });
+      }
+
+      // Validate passwords match
+      if (input.newPassword !== input.confirmPassword) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Passwords do not match',
+        });
+      }
+
+      // Hash and save new password
+      request.user.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
+      request.isUsed = true;
+
+      await ctx.em.flush();
+
+      return { success: true };
+    }),
+
+  checkPasswordResetToken: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const request = await ctx.em.findOne(PasswordResetRequest, { token: input.token });
+
+      if (!request) {
+        return { valid: false, reason: 'Invalid reset link' };
+      }
+
+      if (request.isUsed) {
+        return { valid: false, reason: 'This reset link has already been used' };
+      }
+
+      if (request.expiresAt < new Date()) {
+        return { valid: false, reason: 'This reset link has expired' };
+      }
+
+      return { valid: true };
+    }),
 });

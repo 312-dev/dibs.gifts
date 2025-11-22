@@ -28,7 +28,7 @@ import {
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { redirect, useParams } from 'next/navigation';
+import { redirect, useParams, useSearchParams } from 'next/navigation';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
@@ -63,6 +63,9 @@ import {
   Share2,
   Copy,
   Link as LinkIcon,
+  Globe,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   DndContext,
@@ -107,7 +110,9 @@ type ReactionData = {
 
 export default function WishlistDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const wishlistId = params.id as string;
+  const shareToken = searchParams.get('token') || undefined;
 
   const { data: session } = useSession({
     required: true,
@@ -119,6 +124,7 @@ export default function WishlistDetailPage() {
   const utils = trpc.useUtils();
   const { data: wishlist, isLoading: wishlistLoading } = trpc.wishlist.getById.useQuery({
     id: wishlistId,
+    shareToken,
   });
   const {
     data: items,
@@ -135,6 +141,7 @@ export default function WishlistDetailPage() {
   const callDibs = trpc.dib.callDibs.useMutation();
   const undoDibs = trpc.dib.undoDibs.useMutation();
   const startGroupDib = trpc.dib.startGroupDib.useMutation();
+  const revealDibbers = trpc.dib.revealDibbers.useMutation();
   const createComment = trpc.comment.create.useMutation();
   const updateComment = trpc.comment.update.useMutation();
   const deleteComment = trpc.comment.delete.useMutation();
@@ -142,6 +149,8 @@ export default function WishlistDetailPage() {
   const toggleReaction = trpc.reaction.toggle.useMutation();
   const removeReaction = trpc.reaction.remove.useMutation();
   const updateWishlistSettings = trpc.wishlist.updateSettings.useMutation();
+  const updateVisibility = trpc.wishlist.updateVisibility.useMutation();
+  const regenerateShareLink = trpc.wishlist.regenerateShareLink.useMutation();
 
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
@@ -178,6 +187,18 @@ export default function WishlistDetailPage() {
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
+
+  // Dib acknowledgment state for editing items with active dibs
+  const [dibAcknowledged, setDibAcknowledged] = useState(false);
+  const [dibbersRevealed, setDibbersRevealed] = useState(false);
+  const [showRevealConfirmModal, setShowRevealConfirmModal] = useState(false);
+  const [revealedDibbers, setRevealedDibbers] = useState<Array<{
+    id: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    quantity: number;
+    type: string;
+  }>>([]);
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<WishlistItem | null>(null);
@@ -580,7 +601,24 @@ export default function WishlistDetailPage() {
       color: item.color || '',
       shipDirectlyToOwner: item.shipDirectlyToOwner || false,
     });
+    // Reset dib acknowledgment state
+    setDibAcknowledged(false);
+    setDibbersRevealed(false);
+    setRevealedDibbers([]);
     setShowEditItemDialog(true);
+  };
+
+  const handleRevealDibbers = async () => {
+    if (!editingItem) return;
+
+    try {
+      const result = await revealDibbers.mutateAsync({ itemId: editingItem.id });
+      setRevealedDibbers(result.dibbers);
+      setDibbersRevealed(true);
+      setShowRevealConfirmModal(false);
+    } catch (error) {
+      notifications.error('Failed to reveal dibbers', error);
+    }
   };
 
   const handleEditItem = async () => {
@@ -1232,13 +1270,22 @@ export default function WishlistDetailPage() {
                       <input
                         type="text"
                         readOnly
-                        value={`${typeof window !== 'undefined' ? window.location.origin : ''}/wishlists/${wishlistId}`}
+                        value={(() => {
+                          const base = typeof window !== 'undefined' ? window.location.origin : '';
+                          if (wishlist.visibility === 'GROUPS_AND_LINK' && wishlist.shareToken) {
+                            return `${base}/wishlists/${wishlistId}?token=${wishlist.shareToken}`;
+                          }
+                          return `${base}/wishlists/${wishlistId}`;
+                        })()}
                         className="input input-sm input-bordered flex-1 text-xs bg-base-200/50"
                         onClick={(e) => (e.target as HTMLInputElement).select()}
                       />
                       <button
                         onClick={() => {
-                          const url = `${window.location.origin}/wishlists/${wishlistId}`;
+                          const base = window.location.origin;
+                          const url = wishlist.visibility === 'GROUPS_AND_LINK' && wishlist.shareToken
+                            ? `${base}/wishlists/${wishlistId}?token=${wishlist.shareToken}`
+                            : `${base}/wishlists/${wishlistId}`;
                           navigator.clipboard.writeText(url);
                           setCopiedShareLink(true);
                           setTimeout(() => setCopiedShareLink(false), 2000);
@@ -1253,6 +1300,157 @@ export default function WishlistDetailPage() {
                       <p className="text-xs text-base-content/50 flex items-center gap-1.5">
                         <Users className="h-3 w-3" />
                         Only members of {wishlist.event.group.name} can view this list
+                      </p>
+                    )}
+                    {/* Visibility toggle - only for personal wishlists owned by current user */}
+                    {!wishlist.event && isOwnWishlist && (
+                      <div className="border-t border-base-300 pt-3 mt-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium">Who can view</span>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="visibility"
+                              className="radio radio-sm radio-primary"
+                              checked={wishlist.visibility === 'ALL_MY_GROUPS'}
+                              onChange={() => {
+                                updateVisibility.mutate(
+                                  { wishlistId, visibility: 'ALL_MY_GROUPS' },
+                                  {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Visibility updated');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error(error.message);
+                                    },
+                                  }
+                                );
+                              }}
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <Users className="h-3.5 w-3.5 text-base-content/70" />
+                                <span className="text-sm font-medium">My groups only</span>
+                              </div>
+                              <p className="text-xs text-base-content/50">Only people in your groups can view</p>
+                            </div>
+                          </label>
+                          <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="visibility"
+                              className="radio radio-sm radio-primary"
+                              checked={wishlist.visibility === 'GROUPS_AND_LINK'}
+                              onChange={() => {
+                                updateVisibility.mutate(
+                                  { wishlistId, visibility: 'GROUPS_AND_LINK' },
+                                  {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Visibility updated');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error(error.message);
+                                    },
+                                  }
+                                );
+                              }}
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <LinkIcon className="h-3.5 w-3.5 text-base-content/70" />
+                                <span className="text-sm font-medium">My groups + anyone with link</span>
+                              </div>
+                              <p className="text-xs text-base-content/50">Groups and anyone with the special link</p>
+                            </div>
+                          </label>
+                          <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="visibility"
+                              className="radio radio-sm radio-primary"
+                              checked={wishlist.visibility === 'PUBLIC'}
+                              onChange={() => {
+                                updateVisibility.mutate(
+                                  { wishlistId, visibility: 'PUBLIC' },
+                                  {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Visibility updated');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error(error.message);
+                                    },
+                                  }
+                                );
+                              }}
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <Globe className="h-3.5 w-3.5 text-base-content/70" />
+                                <span className="text-sm font-medium">Anyone with link</span>
+                              </div>
+                              <p className="text-xs text-base-content/50">Anyone with the link can view</p>
+                            </div>
+                          </label>
+                        </div>
+                        {/* Regenerate link button - only shown for GROUPS_AND_LINK */}
+                        {wishlist.visibility === 'GROUPS_AND_LINK' && (
+                          <div className="mt-3 pt-3 border-t border-base-300">
+                            <button
+                              onClick={() => {
+                                regenerateShareLink.mutate(
+                                  { wishlistId },
+                                  {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Share link regenerated. Old links will no longer work.');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error(error.message);
+                                    },
+                                  }
+                                );
+                              }}
+                              disabled={regenerateShareLink.isPending}
+                              className="btn btn-sm btn-ghost w-full gap-2 text-warning"
+                            >
+                              {regenerateShareLink.isPending ? (
+                                <span className="loading loading-spinner loading-xs" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              )}
+                              Regenerate link
+                            </button>
+                            <p className="text-xs text-base-content/50 mt-1 text-center">
+                              This will invalidate all previous shared links
+                            </p>
+                          </div>
+                        )}
+                        {(updateVisibility.isPending) && (
+                          <div className="flex items-center justify-center py-2">
+                            <span className="loading loading-spinner loading-xs" />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {/* Show current visibility status for personal lists (non-owners viewing) */}
+                    {!wishlist.event && !isOwnWishlist && (
+                      <p className="text-xs text-base-content/50 flex items-center gap-1.5">
+                        {wishlist.visibility === 'PUBLIC' ? (
+                          <>
+                            <Globe className="h-3 w-3" />
+                            This list is publicly viewable
+                          </>
+                        ) : (
+                          <>
+                            <Users className="h-3 w-3" />
+                            Only group members can view this list
+                          </>
+                        )}
                       </p>
                     )}
                   </div>
@@ -1279,7 +1477,7 @@ export default function WishlistDetailPage() {
                   </>
                 ) : wishlist.type === 'BIRTHDAY' ? (
                   <span className="inline-flex items-center gap-3">
-                    {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'My'}&apos;s Birthday Wishlist
+                    {isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`}
                     {wishlist.ownerShowAge && wishlist.ownerBirthDate && (() => {
                       const birthDate = new Date(wishlist.ownerBirthDate);
                       const now = new Date();
@@ -1703,9 +1901,9 @@ export default function WishlistDetailPage() {
                                           : 'Add a comment'
                                       }
                                     </span>
-                                    {/* Unread badge */}
+                                    {/* Unread badge with glow effect */}
                                     {!expandedComments[item.id] && getUnreadCount(item.id) > 0 && (
-                                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-content">
+                                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-content animate-pulse shadow-[0_0_8px_rgba(var(--p)/0.6)]">
                                         {getUnreadCount(item.id)}
                                       </span>
                                     )}
@@ -2978,6 +3176,38 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
+        {/* Reveal Dibbers Confirmation Modal */}
+        <Modal
+          opened={showRevealConfirmModal}
+          onClose={() => setShowRevealConfirmModal(false)}
+          title="Reveal who dibbed this item?"
+          size="sm"
+        >
+          <Stack gap="md">
+            <div className="flex items-start gap-3 p-3 bg-warning/10 border border-warning/30 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-warning">They will be notified</p>
+                <p className="text-sm text-base-content/70 mt-1">
+                  The person(s) who dibbed this item will receive a notification that you viewed their identity.
+                </p>
+              </div>
+            </div>
+            <Group justify="end" className="mt-2">
+              <Button variant="outline" onClick={() => setShowRevealConfirmModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleRevealDibbers}
+                disabled={revealDibbers.isPending}
+                className="btn-warning"
+              >
+                {revealDibbers.isPending ? 'Revealing...' : 'Yes, reveal'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
         {/* Edit Item Dialog */}
         <Modal
           opened={showEditItemDialog}
@@ -2986,11 +3216,82 @@ export default function WishlistDetailPage() {
           size="xl"
         >
           <Stack gap="md">
-            <Text size="sm" variant="muted">
-              Update the details of this item
-            </Text>
+            {/* Dib Acknowledgment Section - only show if item has active dibs */}
+            {editingItem && isItemDibbed(editingItem) && (
+              <div className="rounded-lg border border-warning/30 bg-warning/5 p-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                  <div className="flex-1 space-y-3">
+                    <div>
+                      <p className="font-medium text-warning">This item has active dibs</p>
+                      <p className="text-sm text-base-content/70 mt-1">
+                        Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before making changes.
+                      </p>
+                    </div>
 
-            <div className="flex gap-4">
+                    {/* Blurred/Revealed dibber list */}
+                    <div className="bg-base-200/50 rounded-lg p-3">
+                      <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
+                      {!dibbersRevealed ? (
+                        <>
+                          <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
+                            <div className="h-8 w-8 rounded-full bg-base-300" />
+                            <span className="text-sm">Hidden Member Name</span>
+                          </div>
+                          <button
+                            onClick={() => setShowRevealConfirmModal(true)}
+                            className="btn btn-sm btn-outline btn-warning mt-3 gap-2"
+                          >
+                            <Eye className="h-4 w-4" />
+                            Reveal who dibbed
+                          </button>
+                        </>
+                      ) : (
+                        <div className="space-y-2">
+                          {revealedDibbers.map((dibber) => (
+                            <div key={dibber.id} className="flex items-center gap-2">
+                              <Avatar
+                                src={dibber.avatarUrl}
+                                fallback={dibber.displayName.charAt(0).toUpperCase()}
+                                size="sm"
+                              />
+                              <span className="text-sm font-medium">{dibber.displayName}</span>
+                              {dibber.quantity > 1 && (
+                                <Badge size="sm" className="badge-ghost">×{dibber.quantity}</Badge>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Acknowledgment checkbox - only show after reveal */}
+                    {dibbersRevealed && (
+                      <label className="flex items-start gap-3 cursor-pointer mt-2">
+                        <input
+                          type="checkbox"
+                          checked={dibAcknowledged}
+                          onChange={(e) => setDibAcknowledged(e.target.checked)}
+                          className="checkbox checkbox-sm checkbox-warning mt-0.5"
+                        />
+                        <span className="text-sm">
+                          I have contacted the dibber(s) and confirmed it&apos;s okay to edit this item
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Only show form description if no dibs OR acknowledged */}
+            {(!editingItem || !isItemDibbed(editingItem) || dibAcknowledged) && (
+              <Text size="sm" variant="muted">
+                Update the details of this item
+              </Text>
+            )}
+
+            <div className={`flex gap-4 ${editingItem && isItemDibbed(editingItem) && !dibAcknowledged ? 'opacity-50 pointer-events-none' : ''}`}>
               {/* Thumbnail Sidebar */}
               <div className="w-32 flex-shrink-0">
                 <div
@@ -3193,7 +3494,11 @@ export default function WishlistDetailPage() {
               </Button>
               <Button
                 onClick={handleEditItem}
-                disabled={!editItemData.name.trim() || updateItem.isPending}
+                disabled={
+                  !editItemData.name.trim() ||
+                  updateItem.isPending ||
+                  !!(editingItem && isItemDibbed(editingItem) && !dibAcknowledged)
+                }
               >
                 Save Changes
               </Button>

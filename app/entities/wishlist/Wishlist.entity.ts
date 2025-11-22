@@ -19,6 +19,7 @@ export enum WishlistVisibility {
   PUBLIC = 'PUBLIC',
   SPECIFIC_GROUPS = 'SPECIFIC_GROUPS',
   ALL_MY_GROUPS = 'ALL_MY_GROUPS',
+  GROUPS_AND_LINK = 'GROUPS_AND_LINK', // Groups + anyone with the share token link
 }
 
 @Entity()
@@ -42,10 +43,13 @@ export class Wishlist {
   description?: string;
 
   @Enum(() => WishlistVisibility)
-  visibility: WishlistVisibility = WishlistVisibility.PRIVATE;
+  visibility: WishlistVisibility = WishlistVisibility.ALL_MY_GROUPS;
 
   @Property({ type: 'array', nullable: true })
   sharedWithGroupIds?: string[];
+
+  @Property({ nullable: true })
+  shareToken?: string; // Token for shareable links (regeneratable)
 
   @Enum(() => WishlistStatus)
   status: WishlistStatus = WishlistStatus.ACTIVE;

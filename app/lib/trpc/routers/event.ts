@@ -6,6 +6,7 @@ import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembers
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { getAvatarUrl } from '../../utils/avatar';
 
@@ -100,10 +101,20 @@ export const eventRouter = router({
               }
             });
 
+            // Count items that have at least one dib
+            const dibbedItemCount = await ctx.em.count(Item, {
+              wishlist: {
+                event: { id: event.id },
+                status: WishlistStatus.ACTIVE
+              },
+              dibs: { $some: {} }
+            });
+
             return {
               ...event,
               listCount: wishlists.length, // Number of wishlists/lists in this event
               wishCount: itemCount, // Total number of items/wishes across all lists
+              dibbedCount: dibbedItemCount, // Number of items that have been dibbed
               members: owners.slice(0, 5), // First 5 owners for avatar stack
             };
           })

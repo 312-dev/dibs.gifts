@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { CanvasConfettiEffect } from './CanvasConfettiEffect';
+import { useHomePageUrl } from '@/shared/hooks/useHomePageUrl';
 
 const EightBitCursor = () => (
   <svg
@@ -43,6 +44,7 @@ export const LogoWithCursor = () => {
   const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  const homePageUrl = useHomePageUrl();
 
   const handleMouseEnter = () => {
     setIsHovering(true);
@@ -86,7 +88,7 @@ export const LogoWithCursor = () => {
 
   return (
     <Link
-      href="/dashboard"
+      href={homePageUrl}
       className="shrink-0"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}

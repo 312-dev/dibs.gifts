@@ -4,9 +4,10 @@ interface PageHeaderProps {
   title: string;
   description?: string;
   action?: ReactNode;
+  extra?: ReactNode; // Additional content below header (e.g., toggles, filters)
 }
 
-export function PageHeader({ title, description, action }: PageHeaderProps) {
+export function PageHeader({ title, description, action, extra }: PageHeaderProps) {
   return (
     <div className="mb-8">
       {/* Header with title and optional action */}
@@ -17,6 +18,7 @@ export function PageHeader({ title, description, action }: PageHeaderProps) {
         </div>
         {action && <div className="flex-shrink-0">{action}</div>}
       </div>
+      {extra && <div className="mt-4">{extra}</div>}
     </div>
   );
 }

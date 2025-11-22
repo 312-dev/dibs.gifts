@@ -318,12 +318,12 @@ export default function EventDetailPage() {
 
               {/* Event Info */}
               <div className="flex-1 min-w-0 self-center">
-                <div className="flex items-center gap-2 mb-2">
-                  <Badge className="badge bg-accent text-accent-content">
-                    <Sparkles className="h-3 w-3 mr-1" />
-                    Event
-                  </Badge>
-                </div>
+                <Link
+                  href={`/groups/${event.group.id}`}
+                  className="text-sm font-semibold text-accent hover:text-accent/80 transition-colors mb-1 inline-block"
+                >
+                  {event.group.name}
+                </Link>
                 <CardTitle className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
                   {event.name}
                 </CardTitle>

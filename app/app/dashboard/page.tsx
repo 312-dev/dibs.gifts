@@ -7,6 +7,7 @@ import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIc
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
 import { YouveGotSection } from '@/shared/components/YouveGotSection';
 import { GroupsCardContent } from '@/shared/components/GroupsCardContent';
+import { DashboardHeader } from '@/shared/components/DashboardHeader';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
@@ -32,10 +33,8 @@ export default async function DashboardPage() {
   return (
     <AppLayout user={session.user}>
       <PageContainer size="md">
-        {/* Greeting Header */}
-        <header className="mb-8">
-          <YouveGotSection firstName={firstName} />
-        </header>
+        {/* Greeting Header with Home Page Toggle */}
+        <DashboardHeader firstName={firstName} />
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {/* My Wishlists */}

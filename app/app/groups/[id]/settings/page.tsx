@@ -21,14 +21,16 @@ import {
   Text,
   Stack,
   Avatar,
+  FloatingSaveIndicator,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
+import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { UserPlus, Shield, User as UserIcon, Upload, Trash2 } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
@@ -82,11 +84,11 @@ export default function GroupSettingsPage() {
   // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [themeColor, setThemeColor] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [enableBirthdays, setEnableBirthdays] = useState(false);
   const [enableSnowEffect, setEnableSnowEffect] = useState(false);
+  const [allowMemberInvites, setAllowMemberInvites] = useState(false);
 
   // Per-group identity state
   const [perGroupDisplayName, setPerGroupDisplayName] = useState('');
@@ -113,11 +115,11 @@ export default function GroupSettingsPage() {
     if (group) {
       setName(group.name);
       setDescription(group.description || '');
-      setThemeColor(group.themeColor || '#000000');
       setAvatarUrl(group.avatarUrl || '');
       setBannerUrl(group.bannerUrl || '');
       setEnableBirthdays(group.settings?.enableBirthdays || false);
       setEnableSnowEffect(group.settings?.enableSnowEffect || false);
+      setAllowMemberInvites(group.settings?.allowMemberInvites === true);
     }
   }, [group]);
 
@@ -185,43 +187,82 @@ export default function GroupSettingsPage() {
 
   if (!session?.user) return null;
 
-  const handleSaveSettings = async () => {
-    try {
+  // Check admin status early for auto-save enablement
+  const isSuperAdmin = session.user?.email === group?.superAdmin?.email;
+  const isAdmin = membership?.role === 'ADMIN' || isSuperAdmin;
+
+  // Memoized group settings data for auto-save
+  const groupSettingsData = useMemo(
+    () => ({
+      name,
+      description,
+      avatarUrl,
+      bannerUrl,
+      enableBirthdays,
+      enableSnowEffect,
+      allowMemberInvites,
+    }),
+    [name, description, avatarUrl, bannerUrl, enableBirthdays, enableSnowEffect, allowMemberInvites]
+  );
+
+  // Auto-save callback for group settings
+  const saveGroupSettings = useCallback(
+    async (data: typeof groupSettingsData) => {
+      if (!data.name.trim()) return; // Don't save if name is empty
       await updateGroup.mutateAsync({
         id: groupId,
-        name,
-        description,
-        themeColor,
-        avatarUrl: avatarUrl || undefined,
-        bannerUrl: bannerUrl || undefined,
+        name: data.name,
+        description: data.description,
+        avatarUrl: data.avatarUrl || undefined,
+        bannerUrl: data.bannerUrl || undefined,
         settings: {
-          enableBirthdays,
-          enableSnowEffect,
+          enableBirthdays: data.enableBirthdays,
+          enableSnowEffect: data.enableSnowEffect,
+          allowMemberInvites: data.allowMemberInvites,
         },
       });
-      notifications.success('Settings saved!');
-      refetch();
-    } catch (error) {
-      notifications.error('Failed to save settings', error);
-    }
-  };
+      await refetch();
+    },
+    [updateGroup, groupId, refetch]
+  );
 
-  const handleSaveIdentity = async () => {
-    setIsUpdatingIdentity(true);
-    try {
+  // Auto-save for group settings (admin only)
+  const groupSettingsSaveStatus = useAutoSave({
+    data: groupSettingsData,
+    onSave: saveGroupSettings,
+    delay: 1000,
+    enabled: isAdmin && !!group && !!name.trim(),
+  });
+
+  // Memoized identity data for auto-save
+  const identityData = useMemo(
+    () => ({
+      displayName: perGroupDisplayName,
+      avatarUrl: perGroupAvatarUrl,
+    }),
+    [perGroupDisplayName, perGroupAvatarUrl]
+  );
+
+  // Auto-save callback for identity
+  const saveIdentity = useCallback(
+    async (data: typeof identityData) => {
       await updateMyGroupProfile.mutateAsync({
         groupId,
-        displayName: perGroupDisplayName || null,
-        avatarUrl: perGroupAvatarUrl || null,
+        displayName: data.displayName || null,
+        avatarUrl: data.avatarUrl || null,
       });
-      notifications.success('Your group identity updated!');
-      refetchMembership();
-    } catch (error) {
-      notifications.error('Failed to update identity', error);
-    } finally {
-      setIsUpdatingIdentity(false);
-    }
-  };
+      await refetchMembership();
+    },
+    [updateMyGroupProfile, groupId, refetchMembership]
+  );
+
+  // Auto-save for per-group identity
+  const identitySaveStatus = useAutoSave({
+    data: identityData,
+    onSave: saveIdentity,
+    delay: 1000,
+    enabled: !!membership,
+  });
 
   const handleClearIdentity = async () => {
     setIsUpdatingIdentity(true);
@@ -370,9 +411,6 @@ export default function GroupSettingsPage() {
     );
   }
 
-  const isSuperAdmin = session.user?.email === group.superAdmin.email;
-  const isAdmin = membership?.role === 'ADMIN' || isSuperAdmin;
-
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-4xl">
@@ -492,23 +530,6 @@ export default function GroupSettingsPage() {
                     Upload a custom banner for your group (recommended: 1200x400px)
                   </p>
                 </div>
-                <div>
-                  <Label htmlFor="themeColor">Theme Color</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="themeColor"
-                      type="color"
-                      value={themeColor}
-                      onChange={(e) => setThemeColor(e.target.value)}
-                      className="h-10 w-20"
-                    />
-                    <Input
-                      value={themeColor}
-                      onChange={(e) => setThemeColor(e.target.value)}
-                      placeholder="#000000"
-                    />
-                  </div>
-                </div>
               </CardContent>
             </Card>
           )}
@@ -545,6 +566,19 @@ export default function GroupSettingsPage() {
                     id="enableSnowEffect"
                     checked={enableSnowEffect}
                     onCheckedChange={(checked) => setEnableSnowEffect(checked === true)}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="allowMemberInvites">Allow Member Invites</Label>
+                    <p className="text-base-content/60 text-sm">
+                      Allow all members to invite new people. When disabled, only admins can send invites.
+                    </p>
+                  </div>
+                  <Checkbox
+                    id="allowMemberInvites"
+                    checked={allowMemberInvites}
+                    onCheckedChange={(checked) => setAllowMemberInvites(checked === true)}
                   />
                 </div>
               </CardContent>
@@ -606,11 +640,8 @@ export default function GroupSettingsPage() {
                 </p>
               </div>
 
-              <div className="flex gap-3 pt-2">
-                <Button onClick={handleSaveIdentity} disabled={isUpdatingIdentity}>
-                  {isUpdatingIdentity ? 'Saving...' : 'Save My Identity'}
-                </Button>
-                {(perGroupDisplayName || perGroupAvatarUrl) && (
+              {(perGroupDisplayName || perGroupAvatarUrl) && (
+                <div className="flex gap-3 pt-2">
                   <Button
                     variant="outline"
                     onClick={() => setShowClearIdentityDialog(true)}
@@ -618,8 +649,8 @@ export default function GroupSettingsPage() {
                   >
                     Clear Custom Identity
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -742,18 +773,6 @@ export default function GroupSettingsPage() {
               )}
             </CardContent>
           </Card>
-
-          {/* Save Button - Admin Only */}
-          {isAdmin && (
-            <div className="flex justify-end gap-3">
-              <Link href={`/groups/${groupId}`}>
-                <Button variant="outline">Cancel</Button>
-              </Link>
-              <Button onClick={handleSaveSettings} disabled={!name.trim()}>
-                Save Settings
-              </Button>
-            </div>
-          )}
 
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
@@ -943,6 +962,19 @@ export default function GroupSettingsPage() {
 
         {/* Confirm Modal Component */}
         {ConfirmModalComponent}
+
+        {/* Floating save indicators */}
+        {isAdmin && (
+          <FloatingSaveIndicator
+            status={groupSettingsSaveStatus.status}
+            error={groupSettingsSaveStatus.error}
+            className="bottom-20"
+          />
+        )}
+        <FloatingSaveIndicator
+          status={identitySaveStatus.status}
+          error={identitySaveStatus.error}
+        />
       </div>
     </AppLayout>
   );

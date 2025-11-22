@@ -3,17 +3,15 @@
 import { Card, CardContent, Button, AvatarStack, Text } from '@/shared/ui';
 import { AnimatedCountdown } from './AnimatedCountdown';
 import Link from 'next/link';
-import { Gift, List, Users, Clock } from 'lucide-react';
+import { Gift, Users, Clock } from 'lucide-react';
 
 interface EventCardProps {
   id: string;
   name: string;
   icon?: string;
   startDate: Date;
-  endDate?: Date | null;
-  groupName: string;
-  listCount: number;
   wishCount: number;
+  dibbedCount?: number;
   members?: Array<{
     id: string;
     displayName: string | null;
@@ -22,16 +20,6 @@ interface EventCardProps {
     perGroupDisplayName?: string | null;
     perGroupAvatarUrl?: string | null;
   }>;
-}
-
-function getDaysUntil(date: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const targetDate = new Date(date);
-  targetDate.setHours(0, 0, 0, 0);
-  const diffTime = targetDate.getTime() - today.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
 }
 
 function formatEventDate(date: Date): string {
@@ -55,14 +43,11 @@ export function EventCard({
   name,
   icon,
   startDate,
-  endDate,
-  groupName,
-  listCount,
   wishCount,
+  dibbedCount = 0,
   members,
 }: EventCardProps) {
   const eventDate = new Date(startDate);
-  const daysUntil = getDaysUntil(eventDate);
   const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
   const day = eventDate.getDate();
 
@@ -72,7 +57,7 @@ export function EventCard({
         <CardContent className="p-6">
           <div className="flex gap-6 items-center">
             {/* Calendar Badge */}
-            <div className="flex-shrink-0">
+            <div className="shrink-0">
               <div className="flex flex-col items-center justify-center w-28 h-28 rounded-lg bg-warning text-warning-content shadow-sm">
                 <div className="text-xs font-bold uppercase tracking-wide">
                   {month}
@@ -96,30 +81,31 @@ export function EventCard({
 
               {/* Date, Time & People Count */}
               <div className="flex items-center gap-2 text-base-content/60">
-                <Clock className="h-4 w-4 flex-shrink-0" />
+                <Clock className="h-4 w-4 shrink-0" />
                 <Text size="md">
                   {formatEventDate(eventDate)} · {formatEventTime(eventDate)}
                 </Text>
-                <Users className="h-4 w-4 flex-shrink-0 ml-2" />
+                <Users className="h-4 w-4 shrink-0 ml-2" />
                 <Text size="md">
                   {members?.length || 0} {members?.length === 1 ? 'person' : 'people'}
                 </Text>
               </div>
 
-              {/* Members & Wishes/Lists Count */}
+              {/* Members & Gift Stats */}
               <div className="flex items-center gap-4">
                 {members && members.length > 0 && (
                   <AvatarStack members={members} maxVisible={4} size="sm" />
                 )}
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5 text-sm text-base-content/60">
-                    <Gift className="h-4 w-4 flex-shrink-0" />
-                    <span>{wishCount} {wishCount === 1 ? 'wish' : 'wishes'}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-sm text-base-content/60">
-                    <List className="h-4 w-4 flex-shrink-0" />
-                    <span>{listCount} {listCount === 1 ? 'list' : 'lists'}</span>
-                  </div>
+                <div className="flex items-center gap-1.5 text-sm text-base-content/60">
+                  <Gift className="h-4 w-4 shrink-0" />
+                  <span>
+                    {wishCount} {wishCount === 1 ? 'gift' : 'gifts'}
+                    {wishCount > 0 && (
+                      <span className="text-base-content/40">
+                        {' · '}{Math.round((dibbedCount / wishCount) * 100)}% dibbed
+                      </span>
+                    )}
+                  </span>
                 </div>
               </div>
             </div>
@@ -128,7 +114,7 @@ export function EventCard({
             <Button
               variant="outline"
               size="lg"
-              className="flex-shrink-0 btn-info"
+              className="shrink-0 btn-info"
             >
               View Event
             </Button>

@@ -57,14 +57,14 @@ export const spendRouter = router({
       let itemsClaimed = 0;
 
       for (const item of dibbedItems) {
-        if (item.price) {
+        // Parse price as number (MikroORM returns decimal as string)
+        const price = item.price != null ? Number(item.price) : null;
+        if (price != null && price > 0) {
           const quantity = item.quantity || 1;
-          totalSpent += item.price * quantity;
-          itemsClaimed++;
-        } else {
-          // Items without prices still count as claimed but don't add to spending
-          itemsClaimed++;
+          totalSpent += price * quantity;
         }
+        // Items without prices still count as claimed but don't add to spending
+        itemsClaimed++;
       }
 
       // Determine spend limit (priority: group per-member > group default > user personal > null)
@@ -140,9 +140,11 @@ export const spendRouter = router({
         };
       }
 
-      if (item.price) {
+      // Parse price as number (MikroORM returns decimal as string)
+      const price = item.price != null ? Number(item.price) : null;
+      if (price != null && price > 0) {
         const quantity = item.quantity || 1;
-        spendingByOwner[owner.id].totalSpent += item.price * quantity;
+        spendingByOwner[owner.id].totalSpent += price * quantity;
       }
       spendingByOwner[owner.id].itemsClaimed++;
     }
@@ -194,6 +196,16 @@ export const spendRouter = router({
 
       // Get all items from these wishlists with dibs
       const wishlistIds = wishlists.map((wl) => wl.id);
+
+      // If no wishlists, return early with empty data
+      if (wishlistIds.length === 0) {
+        return {
+          totalEventSpending: 0,
+          spendingByRecipient: [],
+          eventId: input.eventId,
+        };
+      }
+
       const items = await ctx.em.find(
         Item,
         { wishlist: { id: { $in: wishlistIds } } },
@@ -248,9 +260,11 @@ export const spendRouter = router({
             };
           }
 
-          if (item.price) {
+          // Parse price as number (MikroORM returns decimal as string)
+          const price = item.price != null ? Number(item.price) : null;
+          if (price != null && price > 0) {
             const quantity = item.quantity || 1;
-            const itemTotal = item.price * quantity;
+            const itemTotal = price * quantity;
             spendingByRecipient[owner.id].totalSpent += itemTotal;
             totalEventSpending += itemTotal;
           }

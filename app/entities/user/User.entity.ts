@@ -71,6 +71,12 @@ export class User {
     };
   };
 
+  @Property({ type: 'jsonb', nullable: true })
+  homePagePreference?: {
+    type: 'dashboard' | 'wishlists' | 'groups' | 'group';
+    groupId?: string; // Only used when type is 'group'
+  };
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 
@@ -79,6 +85,10 @@ export class User {
 
   @Property({ nullable: true, type: 'timestamp' })
   emailVerified?: Date;
+
+  // Optional password authentication - users can set a password or use magic link
+  @Property({ nullable: true, type: 'text' })
+  passwordHash?: string;
 
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;

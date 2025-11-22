@@ -15,6 +15,7 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.EVENT_STARTING]: true,
   [NotificationType.MAGIC_LINK]: false, // Never send extra emails for magic links
   [NotificationType.SUPER_ADMIN_ASSIGNED]: true,
+  [NotificationType.DIB_REVEALED]: true, // Notify dibbers when their identity is revealed
 };
 
 export interface NotificationMetadata {
@@ -168,7 +169,8 @@ export class NotificationService {
         groupId,
         groupName,
         actorName: inviterName,
-        actionUrl: `/groups/${groupId}`,
+        // Link to groups page where user can accept/decline the invite
+        actionUrl: `/groups`,
       },
     });
   }
@@ -236,7 +238,8 @@ export class NotificationService {
     adderName: string,
     itemName: string,
     wishlistId: string,
-    wishlistName: string
+    wishlistName: string,
+    groupId?: string
   ): Promise<Notification> {
     return this.create({
       em,
@@ -246,6 +249,7 @@ export class NotificationService {
       message: `${adderName} suggested "${itemName}" for your ${wishlistName}`,
       priority: NotificationPriority.MEDIUM,
       metadata: {
+        groupId,
         wishlistId,
         wishlistName,
         itemName,
@@ -264,7 +268,8 @@ export class NotificationService {
     commenterName: string,
     itemName: string,
     comment: string,
-    itemId: string
+    itemId: string,
+    groupId?: string
   ): Promise<Notification[]> {
     const truncatedComment = comment.length > 50 ? comment.slice(0, 50) + '...' : comment;
     return this.createBulk(
@@ -275,6 +280,7 @@ export class NotificationService {
       `${commenterName} commented on "${itemName}": "${truncatedComment}"`,
       NotificationPriority.LOW,
       {
+        groupId,
         itemId,
         itemName,
         actorName: commenterName,
@@ -380,5 +386,31 @@ export class NotificationService {
         actionUrl: `/groups/${groupId}/settings`,
       },
     });
+  }
+
+  /**
+   * Notify dibbers when the wishlist owner reveals their identity while editing an item
+   */
+  static async notifyDibRevealed(
+    em: EntityManager,
+    dibberUserIds: string[],
+    ownerName: string,
+    itemName: string,
+    wishlistId: string
+  ): Promise<Notification[]> {
+    return this.createBulk(
+      em,
+      dibberUserIds,
+      NotificationType.DIB_REVEALED,
+      'Your Dib Was Viewed',
+      `${ownerName} viewed who dibbed "${itemName}" while editing their wishlist`,
+      NotificationPriority.MEDIUM,
+      {
+        wishlistId,
+        itemName,
+        actorName: ownerName,
+        actionUrl: `/wishlists/${wishlistId}`,
+      }
+    );
   }
 }

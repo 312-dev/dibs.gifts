@@ -1,6 +1,26 @@
 @import 'tailwindcss';
 @plugin 'daisyui';
 
+/* Light mode contrast fix - only override semantic colors that are hard to read */
+[data-theme="light"],
+:root:not([data-theme="dark"]) {
+  /* Slightly deeper accent teal - still playful but more readable */
+  --color-accent: oklch(55% 0.14 175);
+  --color-accent-content: oklch(98% 0.01 175);
+
+  /* Deeper info blue for better contrast on light backgrounds */
+  --color-info: oklch(45% 0.2 240);
+  --color-info-content: oklch(98% 0.01 240);
+
+  /* Deeper success green for better contrast */
+  --color-success: oklch(42% 0.15 160);
+  --color-success-content: oklch(98% 0.01 160);
+
+  /* Deeper error red for better contrast */
+  --color-error: oklch(48% 0.22 25);
+  --color-error-content: oklch(98% 0.01 25);
+}
+
 @layer base, components, utilities;
 
 @layer components {

@@ -23,6 +23,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.EVENT_STARTING]: '📅',
   [NotificationType.MAGIC_LINK]: '🔑',
   [NotificationType.SUPER_ADMIN_ASSIGNED]: '👑',
+  [NotificationType.DIB_REVEALED]: '👀',
 };
 
 // Map notification types to colors
@@ -37,6 +38,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.EVENT_STARTING]: '#4F46E5', // Primary
   [NotificationType.MAGIC_LINK]: '#4F46E5', // Primary
   [NotificationType.SUPER_ADMIN_ASSIGNED]: '#F59E0B', // Amber
+  [NotificationType.DIB_REVEALED]: '#8B5CF6', // Purple
 };
 
 function generateNotificationEmailHtml(params: NotificationEmailParams): string {

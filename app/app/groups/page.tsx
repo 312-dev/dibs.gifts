@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { JoinGroupDialog } from '@/shared/components/JoinGroupDialog';
+import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import {
   Card,
   CardContent,
@@ -179,6 +180,7 @@ export default function GroupsPage() {
         <PageHeader
           title="My Groups"
           description="Manage your family and friend groups"
+          extra={<HomePageToggle pageType="groups" />}
           action={
             <div className="flex gap-3">
               <Button

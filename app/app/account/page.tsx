@@ -28,7 +28,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
 export default function AccountPage() {
@@ -47,6 +47,17 @@ export default function AccountPage() {
   const uploadAvatar = trpc.user.uploadAvatar.useMutation();
   const removeCustomAvatar = trpc.user.removeCustomAvatar.useMutation();
   const regenerateAvatar = trpc.user.regenerateAvatar.useMutation();
+  const { data: groups } = trpc.group.list.useQuery();
+  const { data: homePagePreference } = trpc.user.getHomePagePreference.useQuery();
+  const updateHomePagePreference = trpc.user.updateHomePagePreference.useMutation({
+    onSuccess: () => {
+      utils.user.getHomePagePreference.invalidate();
+      notifications.success('Landing page updated');
+    },
+    onError: (error) => {
+      notifications.error('Failed to update landing page', error.message);
+    },
+  });
 
   const [displayName, setDisplayName] = useState('');
   const [birthDate, setBirthDate] = useState<Date | undefined>(undefined);
@@ -86,6 +97,52 @@ export default function AccountPage() {
     },
     onError: (error) => {
       notifications.error('Failed to cancel', error.message);
+    },
+  });
+
+  // Password state
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [showChangePasswordDialog, setShowChangePasswordDialog] = useState(false);
+  const [showRemovePasswordDialog, setShowRemovePasswordDialog] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ password: '', confirmPassword: '' });
+  const [changePasswordForm, setChangePasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [removePasswordForm, setRemovePasswordForm] = useState({ currentPassword: '' });
+  const [showPasswords, setShowPasswords] = useState({ current: false, new: false, confirm: false });
+
+  const { data: passwordStatus, refetch: refetchPasswordStatus } = trpc.user.hasPassword.useQuery();
+
+  const setPassword = trpc.user.setPassword.useMutation({
+    onSuccess: () => {
+      notifications.success('Password set successfully');
+      setShowPasswordDialog(false);
+      setPasswordForm({ password: '', confirmPassword: '' });
+      refetchPasswordStatus();
+    },
+    onError: (error) => {
+      notifications.error('Failed to set password', error.message);
+    },
+  });
+
+  const changePassword = trpc.user.changePassword.useMutation({
+    onSuccess: () => {
+      notifications.success('Password changed successfully');
+      setShowChangePasswordDialog(false);
+      setChangePasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    },
+    onError: (error) => {
+      notifications.error('Failed to change password', error.message);
+    },
+  });
+
+  const removePassword = trpc.user.removePassword.useMutation({
+    onSuccess: () => {
+      notifications.success('Password removed', 'You can now only sign in with a magic link');
+      setShowRemovePasswordDialog(false);
+      setRemovePasswordForm({ currentPassword: '' });
+      refetchPasswordStatus();
+    },
+    onError: (error) => {
+      notifications.error('Failed to remove password', error.message);
     },
   });
 
@@ -504,6 +561,55 @@ export default function AccountPage() {
                   </div>
                 </div>
               )}
+
+              {/* Password Authentication */}
+              <div className="border-t border-base-300 pt-4">
+                <Label className="text-sm font-medium">Password Authentication</Label>
+                <div className="mt-1">
+                  {passwordStatus?.hasPassword ? (
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-success/10 rounded-lg">
+                        <Key className="h-4 w-4 text-success" />
+                        <span className="text-base-content text-sm">Password is set</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowChangePasswordDialog(true)}
+                      >
+                        Change
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowRemovePasswordDialog(true)}
+                        className="text-error hover:text-error"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-base-200 rounded-lg">
+                        <Key className="h-4 w-4 text-base-content/50" />
+                        <span className="text-base-content/70 text-sm">Magic link only</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowPasswordDialog(true)}
+                      >
+                        Set Password
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-base-content/50 mt-2 text-xs">
+                  {passwordStatus?.hasPassword
+                    ? 'You can sign in with email + password or use a magic link.'
+                    : 'Add a password to sign in without waiting for email.'}
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -618,6 +724,105 @@ export default function AccountPage() {
             </CardHeader>
             <CardContent>
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
+            </CardContent>
+          </Card>
+
+          {/* Landing Page */}
+          <Card>
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Home className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Landing Page</CardTitle>
+                  <CardDescription>Choose where to land when you open the app</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="grid gap-2">
+                  {/* Dashboard option */}
+                  <label className="flex items-center gap-3 p-3 rounded-lg border border-base-300 cursor-pointer hover:bg-base-200/50 transition-colors has-checked:border-primary has-checked:bg-primary/5">
+                    <input
+                      type="radio"
+                      name="landingPage"
+                      className="radio radio-primary radio-sm"
+                      checked={homePagePreference?.type === 'dashboard' || !homePagePreference}
+                      onChange={() => updateHomePagePreference.mutate({ type: 'dashboard' })}
+                    />
+                    <div>
+                      <p className="font-medium text-sm">Dashboard</p>
+                      <p className="text-xs text-base-content/60">Overview of wishlists, groups, and activity</p>
+                    </div>
+                  </label>
+
+                  {/* My Wishlists option */}
+                  <label className="flex items-center gap-3 p-3 rounded-lg border border-base-300 cursor-pointer hover:bg-base-200/50 transition-colors has-checked:border-primary has-checked:bg-primary/5">
+                    <input
+                      type="radio"
+                      name="landingPage"
+                      className="radio radio-primary radio-sm"
+                      checked={homePagePreference?.type === 'wishlists'}
+                      onChange={() => updateHomePagePreference.mutate({ type: 'wishlists' })}
+                    />
+                    <div>
+                      <p className="font-medium text-sm">My Wishlists</p>
+                      <p className="text-xs text-base-content/60">Go directly to your wishlists</p>
+                    </div>
+                  </label>
+
+                  {/* My Groups option */}
+                  <div className={`rounded-lg border transition-colors ${
+                    homePagePreference?.type === 'groups' || homePagePreference?.type === 'group'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-base-300'
+                  }`}>
+                    <label className="flex items-center gap-3 p-3 cursor-pointer hover:bg-base-200/50 transition-colors">
+                      <input
+                        type="radio"
+                        name="landingPage"
+                        className="radio radio-primary radio-sm"
+                        checked={homePagePreference?.type === 'groups' || homePagePreference?.type === 'group'}
+                        onChange={() => updateHomePagePreference.mutate({ type: 'groups' })}
+                      />
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">My Groups</p>
+                        <p className="text-xs text-base-content/60">See all your groups at a glance</p>
+                      </div>
+                    </label>
+
+                    {/* Specific group dropdown - only show when My Groups is selected */}
+                    {(homePagePreference?.type === 'groups' || homePagePreference?.type === 'group') && groups && groups.length > 0 && (
+                      <div className="px-3 pb-3 pt-1 border-t border-base-300/50">
+                        <label className="text-xs text-base-content/60 mb-1.5 block">
+                          Or go directly to a specific group:
+                        </label>
+                        <select
+                          className="select select-bordered select-sm w-full"
+                          value={homePagePreference?.type === 'group' ? homePagePreference.groupId : ''}
+                          onChange={(e) => {
+                            const groupId = e.target.value;
+                            if (groupId) {
+                              updateHomePagePreference.mutate({ type: 'group', groupId });
+                            } else {
+                              updateHomePagePreference.mutate({ type: 'groups' });
+                            }
+                          }}
+                        >
+                          <option value="">All groups (default)</option>
+                          {groups.map((membership) => (
+                            <option key={membership.group.id} value={membership.group.id}>
+                              {membership.group.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
@@ -736,6 +941,284 @@ export default function AccountPage() {
                 </>
               ) : (
                 'Send Verification'
+              )}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Set Password Dialog */}
+      <Modal
+        opened={showPasswordDialog}
+        onClose={() => {
+          setShowPasswordDialog(false);
+          setPasswordForm({ password: '', confirmPassword: '' });
+          setShowPasswords({ current: false, new: false, confirm: false });
+        }}
+        title="Set Password"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPassword.mutate(passwordForm);
+          }}
+          className="space-y-4"
+        >
+          <p className="text-sm text-base-content/60">
+            Add a password to your account for faster sign-in. You can still use magic links.
+          </p>
+          <div>
+            <Label htmlFor="setPassword" className="text-sm font-medium">
+              Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="setPassword"
+                type={showPasswords.new ? 'text' : 'password'}
+                value={passwordForm.password}
+                onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })}
+                placeholder="Enter password (min 8 characters)"
+                required
+                minLength={8}
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, new: !showPasswords.new })}
+              >
+                {showPasswords.new ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="confirmSetPassword" className="text-sm font-medium">
+              Confirm Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="confirmSetPassword"
+                type={showPasswords.confirm ? 'text' : 'password'}
+                value={passwordForm.confirmPassword}
+                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                placeholder="Confirm password"
+                required
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, confirm: !showPasswords.confirm })}
+              >
+                {showPasswords.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowPasswordDialog(false);
+                setPasswordForm({ password: '', confirmPassword: '' });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!passwordForm.password || !passwordForm.confirmPassword || setPassword.isPending}
+            >
+              {setPassword.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Setting...
+                </>
+              ) : (
+                'Set Password'
+              )}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Change Password Dialog */}
+      <Modal
+        opened={showChangePasswordDialog}
+        onClose={() => {
+          setShowChangePasswordDialog(false);
+          setChangePasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+          setShowPasswords({ current: false, new: false, confirm: false });
+        }}
+        title="Change Password"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            changePassword.mutate(changePasswordForm);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <Label htmlFor="currentPassword" className="text-sm font-medium">
+              Current Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="currentPassword"
+                type={showPasswords.current ? 'text' : 'password'}
+                value={changePasswordForm.currentPassword}
+                onChange={(e) => setChangePasswordForm({ ...changePasswordForm, currentPassword: e.target.value })}
+                placeholder="Enter current password"
+                required
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, current: !showPasswords.current })}
+              >
+                {showPasswords.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="newPassword" className="text-sm font-medium">
+              New Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="newPassword"
+                type={showPasswords.new ? 'text' : 'password'}
+                value={changePasswordForm.newPassword}
+                onChange={(e) => setChangePasswordForm({ ...changePasswordForm, newPassword: e.target.value })}
+                placeholder="Enter new password (min 8 characters)"
+                required
+                minLength={8}
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, new: !showPasswords.new })}
+              >
+                {showPasswords.new ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="confirmNewPassword" className="text-sm font-medium">
+              Confirm New Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="confirmNewPassword"
+                type={showPasswords.confirm ? 'text' : 'password'}
+                value={changePasswordForm.confirmPassword}
+                onChange={(e) => setChangePasswordForm({ ...changePasswordForm, confirmPassword: e.target.value })}
+                placeholder="Confirm new password"
+                required
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, confirm: !showPasswords.confirm })}
+              >
+                {showPasswords.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowChangePasswordDialog(false);
+                setChangePasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={!changePasswordForm.currentPassword || !changePasswordForm.newPassword || !changePasswordForm.confirmPassword || changePassword.isPending}
+            >
+              {changePassword.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Changing...
+                </>
+              ) : (
+                'Change Password'
+              )}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Remove Password Dialog */}
+      <Modal
+        opened={showRemovePasswordDialog}
+        onClose={() => {
+          setShowRemovePasswordDialog(false);
+          setRemovePasswordForm({ currentPassword: '' });
+          setShowPasswords({ current: false, new: false, confirm: false });
+        }}
+        title="Remove Password"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            removePassword.mutate(removePasswordForm);
+          }}
+          className="space-y-4"
+        >
+          <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
+            <p className="text-sm text-warning-content">
+              After removing your password, you will only be able to sign in using magic links sent to your email.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="removePassword" className="text-sm font-medium">
+              Confirm with Current Password
+            </Label>
+            <div className="relative mt-1">
+              <Input
+                id="removePassword"
+                type={showPasswords.current ? 'text' : 'password'}
+                value={removePasswordForm.currentPassword}
+                onChange={(e) => setRemovePasswordForm({ currentPassword: e.target.value })}
+                placeholder="Enter current password"
+                required
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                onClick={() => setShowPasswords({ ...showPasswords, current: !showPasswords.current })}
+              >
+                {showPasswords.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowRemovePasswordDialog(false);
+                setRemovePasswordForm({ currentPassword: '' });
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={!removePasswordForm.currentPassword || removePassword.isPending}
+            >
+              {removePassword.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Removing...
+                </>
+              ) : (
+                'Remove Password'
               )}
             </Button>
           </div>

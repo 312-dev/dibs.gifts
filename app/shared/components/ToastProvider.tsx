@@ -24,6 +24,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         containerStyle={{
           top: 80,
           right: 16,
+          zIndex: 9999,
         }}
         toastOptions={{
           duration: 4000,

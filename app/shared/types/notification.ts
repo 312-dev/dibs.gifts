@@ -12,6 +12,7 @@ export enum NotificationType {
   GROUP_DIB_FILLED = 'GROUP_DIB_FILLED',
   NEW_MEMBER_JOINED = 'NEW_MEMBER_JOINED',
   ITEM_CLAIMED = 'ITEM_CLAIMED',
+  DIB_REVEALED = 'DIB_REVEALED',
 }
 
 export enum NotificationPriority {

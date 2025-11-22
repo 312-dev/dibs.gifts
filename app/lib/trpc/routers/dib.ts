@@ -4,10 +4,107 @@ import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { Event } from '../../../entities/event/Event.entity';
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 
 export const dibRouter = router({
+  /**
+   * Get all dibs for the current user with item, wishlist, and event info
+   */
+  getMyDibs: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+    const dibs = await ctx.em.find(
+      Dib,
+      { user },
+      {
+        populate: [
+          'item',
+          'item.wishlist',
+          'item.wishlist.owner',
+          'item.wishlist.event',
+        ],
+        orderBy: { createdAt: 'DESC' },
+      }
+    );
+
+    // Get all events for these dibs to fetch group info
+    const eventIds = dibs
+      .map((dib) => (dib.item?.wishlist as { event?: { id: string } } | undefined)?.event?.id)
+      .filter((id): id is string => !!id);
+
+    const events = eventIds.length > 0
+      ? await ctx.em.find(Event, { id: { $in: eventIds } }, { populate: ['group'] })
+      : [];
+    const eventMap = new Map(events.map((e) => [e.id, e]));
+
+    return dibs.map((dib) => {
+      const item = dib.item as Item & {
+        wishlist: {
+          id: string;
+          name: string;
+          owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
+          event?: { id: string; name: string };
+        };
+      };
+
+      const eventId = item.wishlist?.event?.id;
+      const event = eventId ? eventMap.get(eventId) : undefined;
+
+      return {
+        id: dib.id,
+        createdAt: dib.createdAt,
+        purchased: dib.purchased,
+        purchasedAt: dib.purchasedAt,
+        quantity: dib.quantity,
+        item: {
+          id: item.id,
+          name: item.name,
+          price: item.price != null ? Number(item.price) : null,
+          imageUrl: item.imageUrl,
+        },
+        wishlist: {
+          id: item.wishlist.id,
+          name: item.wishlist.name,
+          owner: {
+            id: item.wishlist.owner.id,
+            displayName: item.wishlist.owner.displayName,
+            avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
+          },
+        },
+        event: event
+          ? {
+              id: event.id,
+              name: event.name,
+              groupId: (event.group as { id: string } | undefined)?.id,
+            }
+          : null,
+      };
+    });
+  }),
+
+  /**
+   * Mark a dib as purchased or unpurchased
+   */
+  markPurchased: protectedProcedure
+    .input(z.object({ dibId: z.string(), purchased: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const dib = await ctx.em.findOne(Dib, { id: input.dibId, user });
+      if (!dib) throw new TRPCError({ code: 'NOT_FOUND', message: 'Dib not found' });
+
+      dib.purchased = input.purchased;
+      dib.purchasedAt = input.purchased ? new Date() : undefined;
+
+      await ctx.em.flush();
+
+      return { success: true, purchased: dib.purchased };
+    }),
+
   callDibs: protectedProcedure
     .input(z.object({ itemId: z.string(), quantity: z.number().min(1).optional() }))
     .mutation(async ({ ctx, input }) => {
@@ -131,5 +228,55 @@ export const dibRouter = router({
 
       await ctx.em.removeAndFlush(dib);
       return { success: true };
+    }),
+
+  /**
+   * Reveal the identity of dibbers on an item.
+   * Only the wishlist owner can call this.
+   * Sends notifications to all dibbers that their identity was viewed.
+   */
+  revealDibbers: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!currentUser) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.itemId },
+        { populate: ['wishlist', 'wishlist.owner', 'dibs', 'dibs.user'] }
+      );
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only the wishlist owner can reveal dibbers
+      if (item.wishlist.owner.id !== currentUser.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the wishlist owner can reveal dibbers' });
+      }
+
+      const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
+      if (dibs.length === 0) {
+        return { dibbers: [] };
+      }
+
+      // Get dibber information
+      const dibbers = dibs.map((dib) => ({
+        id: dib.user.id,
+        displayName: dib.user.displayName,
+        avatarUrl: dib.user.customAvatarUrl || dib.user.generatedAvatarUrl,
+        quantity: dib.quantity,
+        type: dib.type,
+      }));
+
+      // Send notifications to all dibbers
+      const dibberUserIds = dibs.map((dib) => dib.user.id);
+      await NotificationService.notifyDibRevealed(
+        ctx.em,
+        dibberUserIds,
+        currentUser.displayName,
+        item.name,
+        item.wishlist.id
+      );
+
+      return { dibbers };
     }),
 });

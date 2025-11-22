@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { randomUUID } from 'crypto';
 import { router, protectedProcedure, publicProcedure } from '../init';
 import {
   Wishlist,
@@ -17,7 +18,7 @@ import { decryptAddress } from '../../utils/encryption';
 
 export const wishlistRouter = router({
   getById: publicProcedure
-    .input(z.object({ id: z.string(), includeGroupMembers: z.boolean().optional() }))
+    .input(z.object({ id: z.string(), includeGroupMembers: z.boolean().optional(), shareToken: z.string().optional() }))
     .query(async ({ ctx, input }) => {
     const wishlist = await ctx.em.findOne(
       Wishlist,
@@ -27,17 +28,29 @@ export const wishlistRouter = router({
     if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
 
     // Check visibility
-    if (wishlist.visibility === WishlistVisibility.PRIVATE) {
-      // Owner can always view their own wishlist
-      if (ctx.user && ctx.user.email === wishlist.owner.email) {
-        // Allow access
-      }
-      // For event wishlists, allow all group members to view
-      else if (wishlist.type === WishlistType.EVENT && wishlist.event?.group && ctx.user) {
-        const user = await ctx.em.findOne(User, { email: ctx.user.email });
-        if (user) {
+    const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
+    const isOwner = viewer?.id === wishlist.owner.id;
+
+    // Helper to check if viewer is in any of owner's groups
+    const isInOwnerGroups = async (): Promise<boolean> => {
+      if (!viewer) return false;
+      const ownerMemberships = await ctx.em.find(GroupMembership, { user: wishlist.owner });
+      const ownerGroupIds = ownerMemberships.map(m => m.group.id);
+      if (ownerGroupIds.length === 0) return false;
+      const viewerMembership = await ctx.em.findOne(GroupMembership, {
+        user: viewer,
+        group: { id: { $in: ownerGroupIds } },
+      });
+      return !!viewerMembership;
+    };
+
+    // Owner can always view their own wishlist
+    if (!isOwner) {
+      if (wishlist.visibility === WishlistVisibility.PRIVATE) {
+        // For event wishlists, allow all group members to view
+        if (wishlist.type === WishlistType.EVENT && wishlist.event?.group && viewer) {
           const membership = await ctx.em.findOne(GroupMembership, {
-            user,
+            user: viewer,
             group: wishlist.event.group,
           });
           if (!membership) {
@@ -46,11 +59,20 @@ export const wishlistRouter = router({
         } else {
           throw new TRPCError({ code: 'FORBIDDEN' });
         }
+      } else if (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS) {
+        // Allow if viewer shares any group with the owner
+        if (!(await isInOwnerGroups())) {
+          throw new TRPCError({ code: 'FORBIDDEN' });
+        }
+      } else if (wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) {
+        // Allow if viewer is in owner's groups OR has valid share token
+        const hasValidToken = input.shareToken && wishlist.shareToken && input.shareToken === wishlist.shareToken;
+        const inGroups = await isInOwnerGroups();
+        if (!hasValidToken && !inGroups) {
+          throw new TRPCError({ code: 'FORBIDDEN' });
+        }
       }
-      // Otherwise, block access
-      else {
-        throw new TRPCError({ code: 'FORBIDDEN' });
-      }
+      // PUBLIC visibility allows anyone to view - no check needed
     }
 
     // Get effective display name and avatar for owner (group-specific if event wishlist)
@@ -84,10 +106,6 @@ export const wishlistRouter = router({
       wishlist: { id: wishlist.id },
       shipDirectlyToOwner: true,
     }) > 0;
-
-    // Determine if viewer is the owner
-    const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
-    const isOwner = viewer?.id === wishlist.owner.id;
 
     // Determine if shipping address should be shown
     // For personal lists (non-group): show if showShippingAddress setting is enabled
@@ -293,6 +311,74 @@ export const wishlistRouter = router({
 
       await ctx.em.persistAndFlush(wishlist);
       return wishlist;
+    }),
+
+  updateVisibility: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        visibility: z.enum(['PRIVATE', 'PUBLIC', 'ALL_MY_GROUPS', 'GROUPS_AND_LINK']),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only owner can update visibility
+      if (wishlist.owner.id !== user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the owner can update wishlist visibility' });
+      }
+
+      // Visibility settings only apply to personal (non-event) lists
+      if (wishlist.event) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Visibility settings are only available for personal lists. Event lists are always visible to group members.',
+        });
+      }
+
+      wishlist.visibility = input.visibility as WishlistVisibility;
+
+      // Generate shareToken if switching to GROUPS_AND_LINK and no token exists
+      if (input.visibility === 'GROUPS_AND_LINK' && !wishlist.shareToken) {
+        wishlist.shareToken = randomUUID().replace(/-/g, '').substring(0, 16);
+      }
+
+      await ctx.em.persistAndFlush(wishlist);
+
+      return { visibility: wishlist.visibility, shareToken: wishlist.shareToken };
+    }),
+
+  regenerateShareLink: protectedProcedure
+    .input(z.object({ wishlistId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only owner can regenerate share link
+      if (wishlist.owner.id !== user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the owner can regenerate the share link' });
+      }
+
+      // Generate new share token
+      wishlist.shareToken = randomUUID().replace(/-/g, '').substring(0, 16);
+      await ctx.em.persistAndFlush(wishlist);
+
+      return { shareToken: wishlist.shareToken };
     }),
 
   listByGroup: protectedProcedure

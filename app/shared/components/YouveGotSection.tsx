@@ -45,6 +45,7 @@ const notificationToActivity = (notification: {
     [NotificationType.EVENT_STARTING]: 'action',
     [NotificationType.MAGIC_LINK]: 'action',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'action',
+    [NotificationType.DIB_REVEALED]: 'dib',
   };
 
   const actionMap: Record<NotificationType, string> = {
@@ -58,6 +59,7 @@ const notificationToActivity = (notification: {
     [NotificationType.EVENT_STARTING]: 'Event starting:',
     [NotificationType.MAGIC_LINK]: 'signed in',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'You are now admin of',
+    [NotificationType.DIB_REVEALED]: 'revealed who dibbed',
   };
 
   return {

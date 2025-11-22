@@ -9,6 +9,7 @@ import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { EventCard } from '@/shared/components/EventCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
+import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import {
   Card,
   CardContent,
@@ -23,6 +24,7 @@ import {
   Empty,
   Skeleton,
   Avatar,
+  AvatarStack,
   Tabs,
   Radio,
   Checkbox,
@@ -42,12 +44,10 @@ import {
   Crown,
   Gamepad2,
   Gift,
-  List,
   PartyPopper,
   Plus,
   Search,
   Settings,
-  Shield,
   Sparkles,
   Star,
   UserPlus,
@@ -64,6 +64,7 @@ interface EventWithStats {
   endDate?: Date | null;
   listCount?: number;
   wishCount?: number;
+  dibbedCount?: number;
   members?: Array<{
     id: string;
     displayName: string | null;
@@ -95,7 +96,9 @@ function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
       const daysUntil = Math.ceil((next.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
       // Calculate age they'll be turning on their next birthday
       const turningAge = next.getFullYear() - birthDate.getFullYear();
-      return { member: m, daysUntil, turningAge };
+      // Format the birthday date (Month Day)
+      const birthdayDisplay = next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return { member: m, daysUntil, turningAge, birthdayDisplay };
     })
     .filter((x) => x.daysUntil <= days)
     .sort((a, b) => a.daysUntil - b.daysUntil);
@@ -110,16 +113,6 @@ function filterMembers(members: any[] | undefined, query: string) {
       m.user.displayName?.toLowerCase().includes(lower) ||
       m.user.email?.toLowerCase().includes(lower)
   );
-}
-
-function getAdminMembers(members: any[] | undefined) {
-  if (!members) return [];
-  const admins = members.filter((m) => m.role === 'ADMIN' || m.isSuperAdmin);
-  return admins.sort((a, b) => {
-    if (a.isSuperAdmin) return -1;
-    if (b.isSuperAdmin) return 1;
-    return 0;
-  });
 }
 
 export default function GroupDetailPage() {
@@ -170,11 +163,15 @@ export default function GroupDetailPage() {
   const isAdmin = currentMembership?.role === 'ADMIN';
   const isSuperAdmin = session?.user?.id === group?.superAdmin?.id;
 
+  // Check if user can invite members
+  // Admins can always invite; members can only invite if allowMemberInvites is explicitly set to true (default is false)
+  const allowMemberInvites = group?.settings?.allowMemberInvites === true;
+  const canInvite = isAdmin || allowMemberInvites;
+
   // Memoized computed values
   const nextEvent = useMemo(() => getNextEvent(events), [events]);
-  const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members), [members]);
+  const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
   const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
-  const adminMembers = useMemo(() => getAdminMembers(members), [members]);
 
   // tRPC utilities for invalidating queries
   const utils = trpc.useUtils();
@@ -336,10 +333,12 @@ export default function GroupDetailPage() {
     );
   }
 
-  // Split events into upcoming and past
+  // Split events into upcoming and past, sorted appropriately
   const now = new Date();
-  const upcomingEvents = events?.filter((e) => new Date(e.startDate) >= now) || [];
-  const pastEvents = events?.filter((e) => new Date(e.startDate) < now) || [];
+  const upcomingEvents = (events?.filter((e) => new Date(e.startDate) >= now) || [])
+    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()); // Soonest first
+  const pastEvents = (events?.filter((e) => new Date(e.startDate) < now) || [])
+    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()); // Most recent first
 
   return (
     <AppLayout user={session.user}>
@@ -430,15 +429,28 @@ export default function GroupDetailPage() {
               <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
                 {group.name}
               </h1>
+              <HomePageToggle pageType="group" groupId={groupId} />
             </div>
             <div className="flex gap-2">
-              <Button
-                onClick={() => setShowInviteDialog(true)}
-                className="gap-2"
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Invite Members</span>
-              </Button>
+              {canInvite ? (
+                <Button
+                  onClick={() => setShowInviteDialog(true)}
+                  className="gap-2"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span>Invite Members</span>
+                </Button>
+              ) : (
+                <Tooltip label="Only admins can invite members to this group">
+                  <Button
+                    className="gap-2"
+                    disabled
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span>Invite Members</span>
+                  </Button>
+                </Tooltip>
+              )}
               <Link href={`/groups/${groupId}/settings`}>
                 <Button variant="outline" className="gap-2">
                   <Settings className="h-4 w-4" />
@@ -534,23 +546,19 @@ export default function GroupDetailPage() {
                         </div>
                       </CardHeader>
                       <CardContent className="pt-6 pb-6">
-                        <div className="stats stats-horizontal shadow-md w-full bg-base-100">
-                          <div className="stat p-4">
-                            <div className="stat-figure text-accent">
-                              <List className="h-6 w-6" />
-                            </div>
-                            <div className="stat-title text-xs">Wishlists</div>
-                            <div className="stat-value text-3xl text-accent">{nextEvent.listCount || 0}</div>
-                            <div className="stat-desc font-medium">{nextEvent.listCount === 1 ? 'list' : 'lists'} created</div>
-                          </div>
-
-                          <div className="stat p-4">
-                            <div className="stat-figure text-secondary">
-                              <Gift className="h-6 w-6" />
-                            </div>
-                            <div className="stat-title text-xs">Wishes</div>
-                            <div className="stat-value text-3xl text-secondary">{nextEvent.wishCount || 0}</div>
-                            <div className="stat-desc font-medium">{nextEvent.wishCount === 1 ? 'wish' : 'wishes'} added</div>
+                        <div className="flex items-center gap-4 px-2">
+                          {nextEvent.members && nextEvent.members.length > 0 && (
+                            <AvatarStack members={nextEvent.members} maxVisible={5} size="sm" />
+                          )}
+                          <div className="flex items-center gap-2 text-base-content/70">
+                            <Gift className="h-5 w-5 text-accent" />
+                            <span className="text-lg font-bold text-accent">{nextEvent.wishCount || 0}</span>
+                            <span className="text-sm">{nextEvent.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                            {(nextEvent.wishCount || 0) > 0 && (
+                              <span className="text-base-content/50">
+                                · {Math.round(((nextEvent.dibbedCount || 0) / (nextEvent.wishCount || 1)) * 100)}% dibbed
+                              </span>
+                            )}
                           </div>
                         </div>
                       </CardContent>
@@ -606,29 +614,30 @@ export default function GroupDetailPage() {
                         ))}
                       </div>
                     ) : activity && activity.length > 0 ? (
-                      <div className="timeline timeline-vertical timeline-compact">
-                        {activity.map((item, idx) => (
-                          <div key={item.id} className="timeline-start timeline-box mb-4 last:mb-0">
-                            <div className="flex items-start gap-4 p-3 rounded-lg bg-base-100 border border-base-300 hover:shadow-md hover:border-accent/30 transition-all duration-200">
-                              <Avatar
-                                src={item.actor?.avatarUrl || undefined}
-                                alt={item.actor?.displayName || 'User'}
-                                fallback={item.actor?.displayName?.charAt(0) || '?'}
-                                className="h-10 w-10 shrink-0 ring-2 ring-accent/20"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm leading-relaxed">
-                                  <span className="font-semibold text-base-content">{item.actor?.displayName || 'Someone'}</span>
-                                  <span className="text-base-content/60"> {item.action} </span>
+                      <div className="divide-y divide-base-300">
+                        {activity.map((item) => (
+                          <div key={item.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                            <Avatar
+                              src={item.actor?.avatarUrl || undefined}
+                              alt={item.actor?.displayName || 'User'}
+                              fallback={item.actor?.displayName?.charAt(0) || '?'}
+                              className="h-9 w-9 shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm leading-relaxed">
+                                <span className="font-semibold text-base-content">{item.actor?.displayName || 'Someone'}</span>
+                                <span className="text-base-content/60"> {item.action} </span>
+                                {item.wishlistUrl && item.target ? (
+                                  <Link href={item.wishlistUrl} className="font-medium text-accent hover:underline">
+                                    {item.target}
+                                  </Link>
+                                ) : item.target ? (
                                   <span className="font-medium text-accent">{item.target}</span>
-                                </p>
-                                <div className="flex items-center gap-2 mt-1.5">
-                                  <Clock className="h-3 w-3 text-base-content/60" />
-                                  <p className="text-xs text-base-content/60">
-                                    {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                                  </p>
-                                </div>
-                              </div>
+                                ) : null}
+                              </p>
+                              <p className="text-xs text-base-content/50 mt-0.5">
+                                {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                              </p>
                             </div>
                           </div>
                         ))}
@@ -650,39 +659,6 @@ export default function GroupDetailPage() {
 
               {/* Right Column - Sidebar */}
               <div className="space-y-6">
-                {/* Quick Stats Widget */}
-                <Card className="bg-gradient-to-br from-primary/5 via-base-200 to-base-200 border-primary/20">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Sparkles className="h-5 w-5 text-primary" />
-                      Quick Stats
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="stats stats-vertical shadow-sm w-full bg-base-100">
-                      <div className="stat p-4">
-                        <div className="stat-figure text-primary">
-                          <Calendar className="h-6 w-6" />
-                        </div>
-                        <div className="stat-title text-xs">Total Events</div>
-                        <div className="stat-value text-2xl text-primary">{events?.length || 0}</div>
-                        <div className="stat-desc">{upcomingEvents.length} upcoming</div>
-                      </div>
-
-                      {group.settings?.enableBirthdays && (
-                        <div className="stat p-4">
-                          <div className="stat-figure text-accent">
-                            <Cake className="h-6 w-6" />
-                          </div>
-                          <div className="stat-title text-xs">Birthdays</div>
-                          <div className="stat-value text-2xl text-accent">{upcomingBirthdays.length}</div>
-                          <div className="stat-desc">in next 30 days</div>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
                 {/* About Widget */}
                 <Card>
                   <CardHeader>
@@ -720,7 +696,7 @@ export default function GroupDetailPage() {
                     <CardContent>
                       {upcomingBirthdays.length > 0 ? (
                         <div className="space-y-2">
-                          {upcomingBirthdays.map(({ member, daysUntil, turningAge }) => (
+                          {upcomingBirthdays.map(({ member, daysUntil, turningAge, birthdayDisplay }) => (
                             <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100">
                               <Avatar
                                 src={member.user.avatarUrl || undefined}
@@ -735,6 +711,10 @@ export default function GroupDetailPage() {
                                 </p>
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                   {daysUntil === 0 && <span className="text-xs">🎉</span>}
+                                  <p className="text-xs text-base-content/60">
+                                    {birthdayDisplay}
+                                  </p>
+                                  <span className="text-xs text-base-content/40">·</span>
                                   <p className="text-xs font-medium text-warning">
                                     {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
                                   </p>
@@ -754,68 +734,12 @@ export default function GroupDetailPage() {
                             <Cake className="h-6 w-6 text-base-content/40" />
                           </div>
                           <p className="text-sm font-medium text-base-content/60 mb-1">No upcoming birthdays</p>
-                          <p className="text-xs text-base-content/40">No birthdays in the next 30 days.</p>
+                          <p className="text-xs text-base-content/40">No birthdays in the next 90 days.</p>
                         </div>
                       )}
                     </CardContent>
                   </Card>
                 )}
-
-                {/* Admins Widget */}
-                <Card className="bg-gradient-to-br from-info/5 via-base-200 to-base-200 border-info/20">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                      <Shield className="h-5 w-5 text-info" />
-                      Group Admins
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {adminMembers.length > 0 ? (
-                      <div className="space-y-2">
-                        {adminMembers.map((member) => (
-                          <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg bg-base-100/50 border border-base-300">
-                            <div className="relative">
-                              <Avatar
-                                src={member.user.avatarUrl || undefined}
-                                alt={member.user.displayName}
-                                fallback={member.user.displayName?.charAt(0) || '?'}
-                                size="sm"
-                                className="h-10 w-10 ring-2 ring-info/20"
-                              />
-                              <div className="absolute -bottom-1 -right-1 bg-base-100 rounded-full p-0.5">
-                                {member.isSuperAdmin ? (
-                                  <Crown className="h-3 w-3 text-warning" />
-                                ) : (
-                                  <Star className="h-3 w-3 text-info" />
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-sm text-base-content truncate">
-                                {member.user.displayName}
-                              </p>
-                              <p className="text-xs font-medium flex items-center gap-1">
-                                {member.isSuperAdmin ? (
-                                  <span className="text-warning">Owner</span>
-                                ) : (
-                                  <span className="text-info">Admin</span>
-                                )}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-center py-8">
-                        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
-                          <Shield className="h-6 w-6 text-base-content/40" />
-                        </div>
-                        <p className="text-sm font-medium text-base-content/60 mb-1">No admins</p>
-                        <p className="text-xs text-base-content/40">This group has no administrators.</p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
               </div>
             </div>
             </div>
@@ -961,25 +885,20 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="flex-1 px-6 py-4 flex flex-col gap-4">
-                              <div className="flex gap-3">
-                                <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                  <div className="flex items-center justify-center gap-1 mb-1">
-                                    <List className="h-4 w-4 text-accent" />
-                                    <div className="text-2xl font-black text-accent">{event.listCount || 0}</div>
-                                  </div>
-                                  <div className="text-xs font-semibold text-base-content/60">
-                                    {event.listCount === 1 ? 'list' : 'lists'}
-                                  </div>
-                                </div>
-                                <div className="flex-1 rounded-lg bg-accent/10 border border-accent/30 px-4 py-3 text-center">
-                                  <div className="flex items-center justify-center gap-1 mb-1">
-                                    <Gift className="h-4 w-4 text-accent" />
-                                    <div className="text-2xl font-black text-accent">{event.wishCount || 0}</div>
-                                  </div>
-                                  <div className="text-xs font-semibold text-base-content/60">
-                                    {event.wishCount === 1 ? 'wish' : 'wishes'}
-                                  </div>
+                            <div className="flex-1 px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                {event.members && event.members.length > 0 && (
+                                  <AvatarStack members={event.members} maxVisible={4} size="xs" />
+                                )}
+                                <div className="flex items-center gap-2 text-base-content/70">
+                                  <Gift className="h-4 w-4 text-accent" />
+                                  <span className="font-bold text-accent">{event.wishCount || 0}</span>
+                                  <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                                  {(event.wishCount || 0) > 0 && (
+                                    <span className="text-base-content/50 text-sm">
+                                      · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1036,25 +955,20 @@ export default function GroupDetailPage() {
                                 </div>
                               </div>
                             </div>
-                            <div className="flex-1 px-6 py-4 flex flex-col gap-4">
-                              <div className="flex gap-3">
-                                <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
-                                  <div className="flex items-center justify-center gap-1 mb-1">
-                                    <List className="h-4 w-4 text-neutral-content opacity-60" />
-                                    <div className="text-2xl font-black text-neutral-content opacity-60">{event.listCount || 0}</div>
-                                  </div>
-                                  <div className="text-xs font-semibold text-neutral-content/70">
-                                    {event.listCount === 1 ? 'list' : 'lists'}
-                                  </div>
-                                </div>
-                                <div className="flex-1 rounded-lg bg-neutral/20 border border-neutral/40 px-4 py-3 text-center">
-                                  <div className="flex items-center justify-center gap-1 mb-1">
-                                    <Gift className="h-4 w-4 text-neutral-content opacity-60" />
-                                    <div className="text-2xl font-black text-neutral-content opacity-60">{event.wishCount || 0}</div>
-                                  </div>
-                                  <div className="text-xs font-semibold text-neutral-content/70">
-                                    {event.wishCount === 1 ? 'wish' : 'wishes'}
-                                  </div>
+                            <div className="flex-1 px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                {event.members && event.members.length > 0 && (
+                                  <AvatarStack members={event.members} maxVisible={4} size="xs" />
+                                )}
+                                <div className="flex items-center gap-2 text-base-content/50">
+                                  <Gift className="h-4 w-4" />
+                                  <span className="font-bold">{event.wishCount || 0}</span>
+                                  <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                                  {(event.wishCount || 0) > 0 && (
+                                    <span className="text-sm">
+                                      · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -1212,10 +1126,25 @@ export default function GroupDetailPage() {
                 </button>
               </li>
               <li>
-                <button onClick={() => setShowInviteDialog(true)} className="gap-2">
-                  <UserPlus className="h-4 w-4" />
-                  Invite Members
-                </button>
+                {canInvite ? (
+                  <button
+                    onClick={() => setShowInviteDialog(true)}
+                    className="gap-2"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    Invite Members
+                  </button>
+                ) : (
+                  <Tooltip label="Only admins can invite members" position="left">
+                    <button
+                      className="gap-2 opacity-50 cursor-not-allowed"
+                      disabled
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      Invite Members
+                    </button>
+                  </Tooltip>
+                )}
               </li>
             </ul>
           </div>

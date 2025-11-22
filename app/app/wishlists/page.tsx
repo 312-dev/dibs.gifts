@@ -4,6 +4,7 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
+import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import {
   Card,
   CardHeader,
@@ -29,6 +30,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper } from 'lucide-react';
+import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 
 function getDaysUntil(date: Date): number {
   const today = new Date();
@@ -92,7 +94,7 @@ export default function WishlistsPage() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const upcomingWishlists = wishlists?.filter((wishlist) => {
+  const upcomingWishlists = (wishlists?.filter((wishlist) => {
     const event = wishlist.event as { startDate: Date } | undefined;
     if (!event?.startDate) return true; // Non-event wishlists always show in upcoming
 
@@ -110,9 +112,18 @@ export default function WishlistsPage() {
 
     // For non-birthday events, just check if the date is in the future
     return eventDate >= today;
-  }) || [];
+  }) || []).sort((a, b) => {
+    const eventA = a.event as { startDate: Date } | undefined;
+    const eventB = b.event as { startDate: Date } | undefined;
+    // Wishlists without dates go to the end
+    if (!eventA?.startDate && !eventB?.startDate) return 0;
+    if (!eventA?.startDate) return 1;
+    if (!eventB?.startDate) return -1;
+    // Sort by soonest first
+    return new Date(eventA.startDate).getTime() - new Date(eventB.startDate).getTime();
+  });
 
-  const pastWishlists = wishlists?.filter((wishlist) => {
+  const pastWishlists = (wishlists?.filter((wishlist) => {
     const event = wishlist.event as { startDate: Date } | undefined;
     if (!event?.startDate) return false; // Non-event wishlists don't show in past
 
@@ -127,7 +138,15 @@ export default function WishlistsPage() {
 
     // For non-birthday events, show in past if the date has passed
     return eventDate < today;
-  }) || [];
+  }) || []).sort((a, b) => {
+    const eventA = a.event as { startDate: Date } | undefined;
+    const eventB = b.event as { startDate: Date } | undefined;
+    if (!eventA?.startDate && !eventB?.startDate) return 0;
+    if (!eventA?.startDate) return 1;
+    if (!eventB?.startDate) return -1;
+    // Sort by most recent first
+    return new Date(eventB.startDate).getTime() - new Date(eventA.startDate).getTime();
+  });
 
   // Determine which tab to show by default
   const shouldShowPastByDefault = upcomingWishlists.length === 0 && pastWishlists.length > 0;
@@ -140,8 +159,12 @@ export default function WishlistsPage() {
         <PageHeader
           title="My Wishlists"
           description="Create and manage your wishlists"
+          extra={<HomePageToggle pageType="wishlists" />}
           action={<Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>}
         />
+
+        {/* Pending Group Invites Banner */}
+        <PendingGroupInvites variant="banner" />
 
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
@@ -273,7 +296,7 @@ export default function WishlistsPage() {
                                 {wishlist.event
                                   ? wishlist.event.name
                                   : wishlist.type === 'BIRTHDAY'
-                                    ? `${effectiveDisplayName || 'My'}'s Birthday Wishlist`
+                                    ? 'My Birthday'
                                     : wishlist.name}
                               </h3>
                             </div>

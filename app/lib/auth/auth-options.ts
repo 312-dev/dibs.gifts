@@ -1,7 +1,9 @@
 import NextAuth from 'next-auth';
 import EmailProvider from 'next-auth/providers/email';
+import CredentialsProvider from 'next-auth/providers/credentials';
 import PostgresAdapter from '@auth/pg-adapter';
 import { Pool } from 'pg';
+import bcrypt from 'bcrypt';
 import { sendMagicLinkEmail } from '../email/smtp';
 import { getORM } from '../db/orm';
 import { User } from '../../entities/user/User.entity';
@@ -27,6 +29,49 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
       from: process.env.SMTP_FROM,
       async sendVerificationRequest({ identifier: email, url }) {
         await sendMagicLinkEmail(email, url);
+      },
+    }),
+    CredentialsProvider({
+      id: 'credentials',
+      name: 'Password',
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          return null;
+        }
+
+        const email = (credentials.email as string).toLowerCase().trim();
+        const password = credentials.password as string;
+
+        try {
+          const orm = await getORM();
+          const em = orm.em.fork();
+          const user = await em.findOne(User, { email });
+
+          if (!user || !user.passwordHash) {
+            // User doesn't exist or doesn't have password authentication enabled
+            return null;
+          }
+
+          const isValid = await bcrypt.compare(password, user.passwordHash);
+          if (!isValid) {
+            return null;
+          }
+
+          // Return user object that NextAuth expects
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.displayName,
+            image: user.customAvatarUrl || user.generatedAvatarUrl,
+          };
+        } catch (error) {
+          console.error('Error during credentials authorization:', error);
+          return null;
+        }
       },
     }),
   ],
@@ -109,6 +154,27 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
         }
       }
       return session;
+    },
+    async redirect({ url, baseUrl }) {
+      // Handle post-sign-in redirect
+      // Only redirect to /auth/redirect for home page preference check when:
+      // - The callbackUrl is exactly /dashboard (the default from sign-in page)
+      // If user was trying to access a specific protected page, honor that original destination
+      if (url === `${baseUrl}/dashboard` || url === '/dashboard') {
+        return `${baseUrl}/auth/redirect`;
+      }
+
+      // Allows relative callback URLs (e.g., when user tried to access /groups/123 before signing in)
+      if (url.startsWith('/')) {
+        return `${baseUrl}${url}`;
+      }
+
+      // Allows callback URLs on the same origin
+      if (new URL(url).origin === baseUrl) {
+        return url;
+      }
+
+      return baseUrl;
     },
   },
 });

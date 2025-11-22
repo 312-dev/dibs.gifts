@@ -42,6 +42,12 @@ export class Dib {
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 
+  @Property({ default: false })
+  purchased: boolean = false;
+
+  @Property({ nullable: true })
+  purchasedAt?: Date;
+
   constructor(item: Item, user: User, type: DibType = DibType.INDIVIDUAL, quantity: number = 1) {
     this.item = item;
     this.user = user;

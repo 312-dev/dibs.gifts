@@ -14,6 +14,7 @@ import { Comment } from './entities/comment/Comment.entity';
 import { Reaction } from './entities/reaction/Reaction.entity';
 import { Notification } from './entities/notification/Notification.entity';
 import { EmailChangeRequest } from './entities/email-change-request/EmailChangeRequest.entity';
+import { PasswordResetRequest } from './entities/password-reset-request/PasswordResetRequest.entity';
 
 export default defineConfig({
   driver: PostgreSqlDriver,
@@ -32,6 +33,7 @@ export default defineConfig({
     Reaction,
     Notification,
     EmailChangeRequest,
+    PasswordResetRequest,
   ],
   migrations: {
     path: './migrations',

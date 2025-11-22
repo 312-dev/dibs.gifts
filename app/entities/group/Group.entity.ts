@@ -38,9 +38,6 @@ export class Group {
   @Property({ nullable: true })
   bannerHeightPercent?: number; // Height percentage (100 = default, 130 = 30% taller)
 
-  @Property({ nullable: true })
-  themeColor?: string;
-
   @Property({ type: 'jsonb', nullable: true })
   shippingAddress?: {
     encrypted: string;
@@ -60,6 +57,7 @@ export class Group {
     };
     maxMembers?: number; // Default 50
     inviteCodesEnabled?: boolean; // Default true
+    allowMemberInvites?: boolean; // Default false - only admins can invite members by default
     enableSpendingRatioBar?: boolean; // Default false - shows spending visualization on event pages
   } = {};
 
