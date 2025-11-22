@@ -5,6 +5,7 @@ import { EventNameInput } from '@/shared/components/EventNameInput';
 import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { WishlistRow } from '@/shared/components/WishlistRow';
+import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
 import {
   Card,
   CardHeader,
@@ -21,11 +22,13 @@ import {
   Modal,
   Checkbox,
   Badge,
+  Select,
 } from '@/shared/ui';
+import { ConfettiStyle, CONFETTI_OPTIONS, ConfettiStyleType } from '@/shared/types/confetti';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams } from 'next/navigation';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
@@ -82,6 +85,12 @@ export default function EventDetailPage() {
   const [editStartDate, setEditStartDate] = useState<Date | undefined>();
   const [editEndDate, setEditEndDate] = useState<Date | undefined>();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [editConfettiStyle, setEditConfettiStyle] = useState<ConfettiStyleType>(ConfettiStyle.CONFETTI_MULTI);
+  const [showPreviewConfetti, setShowPreviewConfetti] = useState(false);
+  const [previewConfettiKey, setPreviewConfettiKey] = useState(0);
+  const [previewVariant, setPreviewVariant] = useState<'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves' | null>(null);
+  const [previewButtonRect, setPreviewButtonRect] = useState<DOMRect | null>(null);
+  const confettiTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
 
@@ -125,6 +134,7 @@ export default function EventDetailPage() {
         icon: editIcon || undefined,
         startDate: editStartDate,
         endDate: editEndDate || undefined,
+        confettiStyle: editConfettiStyle,
       });
       setShowEditDialog(false);
       notifications.success('Event updated!');
@@ -160,6 +170,7 @@ export default function EventDetailPage() {
       } else {
         setEditEndDate(undefined);
       }
+      setEditConfettiStyle((event as any).confettiStyle || ConfettiStyle.CONFETTI_MULTI);
       setShowEditDialog(true);
     }
   };
@@ -391,18 +402,18 @@ export default function EventDetailPage() {
 
         {/* Wishlists Section */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold font-heading flex items-center gap-2">
               <ListChecks className="h-6 w-6 text-accent" />
               Wishlists
               {wishlists && wishlists.length > 0 && (
-                <span className="badge badge-accent ml-2">{wishlists.length}</span>
+                <span className="badge badge-accent">{wishlists.length}</span>
               )}
             </h2>
           </div>
 
           {wishlistsLoading ? (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {[...Array(3)].map((_, i) => (
                 <Card key={i} className="p-4">
                   <div className="flex items-center gap-3">
@@ -417,7 +428,7 @@ export default function EventDetailPage() {
               ))}
             </div>
           ) : sortedWishlists && sortedWishlists.length > 0 ? (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {sortedWishlists.map((wishlist) => {
                 const isOwner = session?.user?.email === wishlist.owner.email;
 
@@ -525,6 +536,63 @@ export default function EventDetailPage() {
                   className="input w-full"
                 />
               </div>
+            </div>
+
+            {/* Confetti Style */}
+            <div>
+              <Label>Dibs Effect</Label>
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                {CONFETTI_OPTIONS.map((option) => {
+                  const isEffectVariant = option.value !== 'none';
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setEditConfettiStyle(option.value as ConfettiStyleType)}
+                      onMouseEnter={(e) => {
+                        if (isEffectVariant) {
+                          // Cancel any existing timeout
+                          if (confettiTimeoutRef.current) {
+                            clearTimeout(confettiTimeoutRef.current);
+                          }
+                          // Get button position for confetti origin
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setPreviewButtonRect(rect);
+                          // Trigger preview
+                          setPreviewVariant(option.value as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves');
+                          setPreviewConfettiKey(prev => prev + 1);
+                          setShowPreviewConfetti(true);
+                          // Auto-hide after duration
+                          confettiTimeoutRef.current = setTimeout(() => {
+                            setShowPreviewConfetti(false);
+                            setPreviewVariant(null);
+                            setPreviewButtonRect(null);
+                          }, 3000);
+                        }
+                      }}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all ${
+                        editConfettiStyle === option.value
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-base-300 hover:border-base-content/30 hover:bg-base-200/50'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-base-content/60 mt-2 text-sm">
+                Plays when someone dibs an item
+              </p>
+              {/* Preview Confetti Effect */}
+              {showPreviewConfetti && previewVariant && (
+                <CanvasConfettiEffect
+                  key={previewConfettiKey}
+                  variant={previewVariant}
+                  buttonRect={previewButtonRect || undefined}
+                  duration={2500}
+                />
+              )}
             </div>
 
           </div>

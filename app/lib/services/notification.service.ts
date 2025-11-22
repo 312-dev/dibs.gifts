@@ -12,6 +12,7 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.ITEM_COMMENT]: false,
   [NotificationType.GROUP_DISBANDED]: true,
   [NotificationType.GROUP_DIB_FILLED]: false,
+  [NotificationType.GROUP_DIB_JOINED]: true, // Notify initiator when someone joins their group dib
   [NotificationType.EVENT_STARTING]: true,
   [NotificationType.MAGIC_LINK]: false, // Never send extra emails for magic links
   [NotificationType.SUPER_ADMIN_ASSIGNED]: true,
@@ -156,7 +157,8 @@ export class NotificationService {
     invitedUserId: string,
     groupName: string,
     inviterName: string,
-    groupId: string
+    groupId: string,
+    inviterId?: string
   ): Promise<Notification> {
     return this.create({
       em,
@@ -168,6 +170,7 @@ export class NotificationService {
       metadata: {
         groupId,
         groupName,
+        actorId: inviterId,
         actorName: inviterName,
         // Link to groups page where user can accept/decline the invite
         actionUrl: `/groups`,
@@ -183,7 +186,8 @@ export class NotificationService {
     adminUserIds: string[],
     newMemberName: string,
     groupName: string,
-    groupId: string
+    groupId: string,
+    newMemberId?: string
   ): Promise<Notification[]> {
     return this.createBulk(
       em,
@@ -195,6 +199,7 @@ export class NotificationService {
       {
         groupId,
         groupName,
+        actorId: newMemberId,
         actorName: newMemberName,
         actionUrl: `/groups/${groupId}`,
       }
@@ -211,7 +216,8 @@ export class NotificationService {
     itemName: string,
     wishlistOwnerName: string,
     groupId: string,
-    itemId: string
+    itemId: string,
+    claimerId?: string
   ): Promise<Notification[]> {
     return this.createBulk(
       em,
@@ -224,6 +230,7 @@ export class NotificationService {
         groupId,
         itemId,
         itemName,
+        actorId: claimerId,
         actorName: claimerName,
       }
     );
@@ -239,7 +246,8 @@ export class NotificationService {
     itemName: string,
     wishlistId: string,
     wishlistName: string,
-    groupId?: string
+    groupId?: string,
+    adderId?: string
   ): Promise<Notification> {
     return this.create({
       em,
@@ -253,6 +261,7 @@ export class NotificationService {
         wishlistId,
         wishlistName,
         itemName,
+        actorId: adderId,
         actorName: adderName,
         actionUrl: `/wishlists/${wishlistId}`,
       },
@@ -269,7 +278,8 @@ export class NotificationService {
     itemName: string,
     comment: string,
     itemId: string,
-    groupId?: string
+    groupId?: string,
+    commenterId?: string
   ): Promise<Notification[]> {
     const truncatedComment = comment.length > 50 ? comment.slice(0, 50) + '...' : comment;
     return this.createBulk(
@@ -283,6 +293,7 @@ export class NotificationService {
         groupId,
         itemId,
         itemName,
+        actorId: commenterId,
         actorName: commenterName,
       }
     );
@@ -295,7 +306,8 @@ export class NotificationService {
     em: EntityManager,
     memberUserIds: string[],
     groupName: string,
-    adminName: string
+    adminName: string,
+    adminId?: string
   ): Promise<Notification[]> {
     return this.createBulk(
       em,
@@ -306,6 +318,7 @@ export class NotificationService {
       NotificationPriority.HIGH,
       {
         groupName,
+        actorId: adminId,
         actorName: adminName,
       }
     );
@@ -370,7 +383,8 @@ export class NotificationService {
     userId: string,
     groupName: string,
     groupId: string,
-    assignerName: string
+    assignerName: string,
+    assignerId?: string
   ): Promise<Notification> {
     return this.create({
       em,
@@ -382,6 +396,7 @@ export class NotificationService {
       metadata: {
         groupId,
         groupName,
+        actorId: assignerId,
         actorName: assignerName,
         actionUrl: `/groups/${groupId}/settings`,
       },
@@ -396,7 +411,8 @@ export class NotificationService {
     dibberUserIds: string[],
     ownerName: string,
     itemName: string,
-    wishlistId: string
+    wishlistId: string,
+    ownerId?: string
   ): Promise<Notification[]> {
     return this.createBulk(
       em,
@@ -408,7 +424,36 @@ export class NotificationService {
       {
         wishlistId,
         itemName,
+        actorId: ownerId,
         actorName: ownerName,
+        actionUrl: `/wishlists/${wishlistId}`,
+      }
+    );
+  }
+
+  /**
+   * Notify the group dib initiator when someone joins their group dib
+   */
+  static async notifyGroupDibJoined(
+    em: EntityManager,
+    initiatorUserIds: string[],
+    joinerName: string,
+    itemName: string,
+    wishlistId: string,
+    joinerId?: string
+  ): Promise<Notification[]> {
+    return this.createBulk(
+      em,
+      initiatorUserIds,
+      NotificationType.GROUP_DIB_JOINED,
+      'Someone Joined Your Group Dib',
+      `${joinerName} joined your group dib on "${itemName}"`,
+      NotificationPriority.MEDIUM,
+      {
+        wishlistId,
+        itemName,
+        actorId: joinerId,
+        actorName: joinerName,
         actionUrl: `/wishlists/${wishlistId}`,
       }
     );

@@ -27,7 +27,7 @@ interface UndoToast {
 export function DibsChecklist() {
   const [showPurchased, setShowPurchased] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState('all');
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState<boolean | null>(null); // null until mounted
   const [isPriceHovered, setIsPriceHovered] = useState(false);
   const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
   const undoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -200,15 +200,19 @@ export function DibsChecklist() {
   // Don't blur if total is $0 or if hovered
   const shouldBlurPrice = !isPriceHovered && grandTotal > 0;
 
+  // Helper for background gradient - returns undefined before client hydration to avoid mismatch
+  const getBackgroundStyle = () => {
+    if (isDark === null) return undefined; // SSR/pre-hydration - no inline style
+    return isDark
+      ? 'linear-gradient(135deg, #1a3a52 0%, #2d4563 50%, #1e3f57 100%)'
+      : 'linear-gradient(135deg, #fafbfc 0%, #f5f7fa 50%, #fafbfc 100%)';
+  };
+
   if (isLoading) {
     return (
       <div
-        className="card shadow-sm overflow-hidden"
-        style={{
-          background: isDark
-            ? 'linear-gradient(135deg, #1a3a52 0%, #2d4563 50%, #1e3f57 100%)'
-            : 'linear-gradient(135deg, #fafbfc 0%, #f5f7fa 50%, #fafbfc 100%)',
-        }}
+        className="card shadow-sm overflow-hidden bg-base-200"
+        style={{ background: getBackgroundStyle() }}
       >
         {/* Header skeleton */}
         <div className="card-body pb-6">
@@ -257,12 +261,8 @@ export function DibsChecklist() {
 
   return (
     <div
-      className="card shadow-sm overflow-hidden relative"
-      style={{
-        background: isDark
-          ? 'linear-gradient(135deg, #1a3a52 0%, #2d4563 50%, #1e3f57 100%)'
-          : 'linear-gradient(135deg, #fafbfc 0%, #f5f7fa 50%, #fafbfc 100%)',
-      }}
+      className="card shadow-sm overflow-hidden relative bg-base-200"
+      style={{ background: getBackgroundStyle() }}
     >
       <style>{strikethroughStyle}</style>
 

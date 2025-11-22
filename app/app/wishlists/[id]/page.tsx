@@ -5,6 +5,7 @@ import { SpendOMeter } from '@/shared/components/SpendOMeter';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
 import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
+import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
 import {
   Card,
   CardContent,
@@ -189,6 +190,11 @@ export default function WishlistDetailPage() {
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
+
+  // Confetti state for dib celebration
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [confettiButtonRect, setConfettiButtonRect] = useState<DOMRect | undefined>(undefined);
 
   // Dib acknowledgment state for editing items with active dibs
   const [dibAcknowledged, setDibAcknowledged] = useState(false);
@@ -425,6 +431,12 @@ export default function WishlistDetailPage() {
     const dib = getItemDib(item);
     return dib && dib.user && dib.user.email === session?.user?.email;
   };
+
+  // Check if item is eligible for group dibs (price > $30 or unpriced)
+  const isGroupDibEligible = useCallback((item: WishlistItem) => {
+    const price = item.price ? Number(item.price) : 0;
+    return price > 30 || price === 0;
+  }, []);
 
   // Group items by priority (for drag-and-drop regions)
   // IMPORTANT: These useMemo hooks must be called before any early returns to satisfy React's Rules of Hooks
@@ -739,7 +751,7 @@ export default function WishlistDetailPage() {
     return 'one hundred';
   };
 
-  const handleCallDibs = async (itemId: string, quantity?: number) => {
+  const handleCallDibs = async (itemId: string, quantity?: number, buttonRect?: DOMRect) => {
     try {
       await callDibs.mutateAsync({ itemId, quantity });
       refetchItems();
@@ -755,19 +767,31 @@ export default function WishlistDetailPage() {
       setShowQuantitySelector(false);
       setQuantitySelectorItem(null);
       setSelectedDibQuantity(1);
+
+      // Trigger confetti celebration if event has a confetti style set
+      const eventConfettiStyle = (wishlist?.event as any)?.confettiStyle;
+      if (eventConfettiStyle && eventConfettiStyle !== 'none') {
+        // Store button position for explosive confetti types
+        setConfettiButtonRect(buttonRect);
+        setConfettiKey(prev => prev + 1);
+        setShowConfetti(true);
+        // Auto-hide confetti after animation
+        setTimeout(() => setShowConfetti(false), 4000);
+      }
     } catch (error) {
       notifications.error('Failed to call dibs', error);
     }
   };
 
   // Handle dib button click - show selector for multi-quantity items
-  const handleDibButtonClick = (item: WishlistItem) => {
+  const handleDibButtonClick = (item: WishlistItem, buttonRect?: DOMRect) => {
     const availableQty = getAvailableQuantity(item);
     if (availableQty === 1) {
       // Single item or only 1 remaining - dib immediately
-      handleCallDibs(item.id, 1);
+      handleCallDibs(item.id, 1, buttonRect);
     } else {
-      // Multi-quantity - show selector
+      // Multi-quantity - show selector (store button rect for later use)
+      setConfettiButtonRect(buttonRect);
       setQuantitySelectorItem(item);
       setSelectedDibQuantity(1);
       setShowQuantitySelector(true);
@@ -1642,40 +1666,43 @@ export default function WishlistDetailPage() {
         </div>
 
         {/* Items Section Header */}
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {/* Left: Title and Sort */}
-          <div className="flex items-center gap-4">
+        <div className="mb-6 space-y-3">
+          {/* Title row */}
+          <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-base-content">Items</h2>
-            <div className="flex items-center gap-2">
+            {isOwnWishlist && (
+              <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+            )}
+          </div>
+
+          {/* Controls row */}
+          <div className="flex items-center gap-4 flex-wrap">
+            <label className="flex items-center gap-2">
+              <span className="text-sm text-base-content/60">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as 'priority' | 'price-low' | 'price-high')}
-                className="select select-sm select-ghost text-xs font-medium"
+                className="select select-sm select-bordered text-sm"
               >
-                <option value="priority">Sort by Priority</option>
+                <option value="priority">Priority</option>
                 <option value="price-low">Price: Low to High</option>
                 <option value="price-high">Price: High to Low</option>
               </select>
-              {!isOwnWishlist && (
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={hideClaimedItems}
-                    onChange={(e) => setHideClaimedItems(e.target.checked)}
-                    className="toggle toggle-xs toggle-primary"
-                  />
-                  <span className="text-xs text-base-content/60">
-                    {hideClaimedItems ? 'Hide dibbed' : 'Show all'}
-                  </span>
-                </label>
-              )}
-            </div>
+            </label>
+            {!isOwnWishlist && (
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={hideClaimedItems}
+                  onChange={(e) => setHideClaimedItems(e.target.checked)}
+                  className="toggle toggle-sm toggle-primary"
+                />
+                <span className="text-sm text-base-content/70">
+                  {hideClaimedItems ? 'Showing available' : 'Showing all'}
+                </span>
+              </label>
+            )}
           </div>
-
-          {/* Right: Add Button */}
-          {isOwnWishlist && (
-            <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
-          )}
         </div>
 
         {/* Items List with Drag-and-Drop */}
@@ -1976,14 +2003,15 @@ export default function WishlistDetailPage() {
                                     <span className="text-xs font-medium text-success">dibbed!</span>
                                   </button>
                                 ) : !isItemDibbed(item) ? (
-                                  item.quantity === 1 ? (
-                                    /* Single quantity item - show dib button + group dib row below */
+                                  item.quantity === 1 && isGroupDibEligible(item) ? (
+                                    /* Single quantity eligible item - show dib button + group dib row below */
                                     <div className="h-24 w-24 flex flex-col gap-1">
                                       {/* Main dib button */}
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          handleDibButtonClick(item);
+                                          const buttonRect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                                          handleDibButtonClick(item, buttonRect);
                                         }}
                                         disabled={callDibs.isPending}
                                         className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90"
@@ -2015,11 +2043,12 @@ export default function WishlistDetailPage() {
                                       </div>
                                     </div>
                                   ) : (
-                                    /* Multi-quantity item - show regular dib button */
+                                    /* Multi-quantity or ineligible item - show regular dib button */
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        handleDibButtonClick(item);
+                                        const buttonRect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect();
+                                        handleDibButtonClick(item, buttonRect);
                                       }}
                                       disabled={callDibs.isPending}
                                       className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90"
@@ -3673,7 +3702,7 @@ export default function WishlistDetailPage() {
                   Cancel
                 </Button>
                 <Button
-                  onClick={() => handleCallDibs(quantitySelectorItem.id, selectedDibQuantity)}
+                  onClick={() => handleCallDibs(quantitySelectorItem.id, selectedDibQuantity, confettiButtonRect)}
                   disabled={callDibs.isPending}
                 >
                   <Gift className="mr-2 h-4 w-4" />
@@ -3804,6 +3833,21 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
       </div>
+
+      {/* Confetti celebration effect for dibs */}
+      {showConfetti && wishlist?.event && (wishlist.event as any).confettiStyle && (wishlist.event as any).confettiStyle !== 'none' && (() => {
+        const style = (wishlist.event as any).confettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves';
+        // Only pass buttonRect for explosive confetti types, not for falling effects
+        const isExplosiveStyle = style === 'confetti-pink' || style === 'confetti-blue' || style === 'confetti-multi';
+        return (
+          <CanvasConfettiEffect
+            key={confettiKey}
+            variant={style}
+            duration={3000}
+            buttonRect={isExplosiveStyle ? confettiButtonRect : undefined}
+          />
+        );
+      })()}
     </AppLayout>
   );
 }

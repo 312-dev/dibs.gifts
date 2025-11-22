@@ -94,6 +94,10 @@ export class User {
   @Property({ nullable: true })
   bookmarkletToken?: string;
 
+  // Timestamp when bookmarklet token was created/regenerated (expires after 90 days)
+  @Property({ nullable: true, type: 'timestamp' })
+  bookmarkletTokenCreatedAt?: Date;
+
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
     this.displayName = displayName;

@@ -10,9 +10,11 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ firstName }: DashboardHeaderProps) {
   return (
-    <header className="mb-8">
+    <header>
       <YouveGotSection firstName={firstName} />
-      <HomePageToggle pageType="dashboard" />
+      <div className="mb-8">
+        <HomePageToggle pageType="dashboard" />
+      </div>
       <PendingGroupInvites variant="banner" />
     </header>
   );

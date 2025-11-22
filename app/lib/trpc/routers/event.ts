@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
-import { Event, EventMembershipMode } from '../../../entities/event/Event.entity';
+import { Event, EventMembershipMode, ConfettiStyle } from '../../../entities/event/Event.entity';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
@@ -199,6 +199,7 @@ export const eventRouter = router({
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         showSpendingRatioBar: z.boolean().optional(),
+        confettiStyle: z.enum(['none', 'confetti-pink', 'confetti-blue', 'confetti-multi', 'snowfall', 'leaves']).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -211,6 +212,7 @@ export const eventRouter = router({
       if (input.startDate) event.startDate = input.startDate;
       if (input.endDate !== undefined) event.endDate = input.endDate;
       if (input.showSpendingRatioBar !== undefined) event.showSpendingRatioBar = input.showSpendingRatioBar;
+      if (input.confettiStyle !== undefined) event.confettiStyle = input.confettiStyle as ConfettiStyle;
 
       await ctx.em.persistAndFlush(event);
       return event;

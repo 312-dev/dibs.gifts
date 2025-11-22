@@ -4,6 +4,7 @@ import { Item, ItemPriority } from '../../../entities/item/Item.entity';
 import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { scrapeUrlMetadata } from '../../utils/url-scraper';
 import { getEffectiveUserDisplay } from '../../utils/identity';
@@ -178,8 +179,47 @@ export const itemRouter = router({
       return item;
     }),
 
-  delete: protectedProcedure
+  /**
+   * Check if an item can be safely deleted (returns warning info if dibs exist)
+   */
+  checkDelete: protectedProcedure
     .input(z.object({ id: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Authorization: only wishlist owner can delete items
+      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner can delete items',
+        });
+      }
+
+      // Check if item has any dibs
+      const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
+
+      if (dibs.length > 0) {
+        // Get the first dibber's name for the warning message
+        const dibberNames = dibs.map((d) => d.user.displayName);
+        return {
+          canDelete: false,
+          requiresConfirmation: true,
+          dibberNames,
+          message: `This item has been claimed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
+        };
+      }
+
+      return {
+        canDelete: true,
+        requiresConfirmation: false,
+        dibberNames: [],
+        message: null,
+      };
+    }),
+
+  delete: protectedProcedure
+    .input(z.object({ id: z.string(), confirmedContact: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
       const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
@@ -189,6 +229,17 @@ export const itemRouter = router({
         throw new TRPCError({
           code: 'FORBIDDEN',
           message: 'Only the wishlist owner can delete items',
+        });
+      }
+
+      // Check if item has any dibs - require confirmation if so
+      const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
+
+      if (dibs.length > 0 && !input.confirmedContact) {
+        const dibberNames = dibs.map((d) => d.user.displayName);
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
         });
       }
 

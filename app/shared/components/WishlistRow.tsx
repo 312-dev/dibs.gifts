@@ -122,81 +122,73 @@ export function WishlistRow({
   const config = typeConfig[wishlist.type];
 
   if (variant === 'compact') {
-    // Compact variant for event page - simpler horizontal row
+    // Compact variant for event page - clean list row with subtle structure
     return (
       <Link href={`/wishlists/${wishlist.id}`} className="block w-full group">
-        <Card
-          className={`p-0 overflow-hidden hover:shadow-lg transition-all duration-200 cursor-pointer ${
-            isCurrentUser ? 'ring-2 ring-accent/50 bg-accent/5' : ''
+        <div
+          className={`flex items-center px-4 py-3 rounded-xl border transition-all ${
+            isCurrentUser
+              ? 'bg-accent/5 border-accent/30 hover:bg-accent/10 hover:border-accent/40'
+              : 'bg-base-100 border-base-200 hover:bg-base-50 hover:border-base-300 hover:shadow-sm'
           }`}
         >
-          <div className="flex items-center">
-            {/* Avatar and Name Section */}
-            <div className="flex-1 px-4 py-3 flex items-center gap-3">
-              <div className="relative flex-shrink-0">
-                <Avatar
-                  src={avatarSrc}
-                  alt={displayName}
-                  fallback={avatarFallback}
-                  size="default"
-                  className="group-hover:ring-2 group-hover:ring-accent/30 transition-all"
-                />
-                {isFullyClaimed && (
-                  <div className="absolute -bottom-0.5 -right-0.5 bg-success text-success-content rounded-full p-0.5">
-                    <CheckCircle2 className="h-3 w-3" />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-base-content truncate group-hover:text-accent transition-colors">
-                    {displayName}
-                  </h3>
-                  {isCurrentUser && (
-                    <Badge className="badge-xs bg-accent/20 text-accent border-accent/30">
-                      You
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-base-content/60">
-                  {items} {items === 1 ? 'item' : 'items'}
-                  {showClaimProgress && !isCurrentUser && items > 0 && (
-                    <span className="ml-2">
-                      · <span className="text-success">{claimedItems} claimed</span>
-                      {remaining > 0 && <span className="text-base-content/40"> · {remaining} left</span>}
-                    </span>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {/* Progress indicator (for non-owners) */}
-            {showClaimProgress && !isCurrentUser && items > 0 && (
-              <div className="hidden sm:flex items-center px-4 border-l border-base-300/50">
-                <div className="w-24">
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-base-content/60">{claimedPercentage}%</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-base-200">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isFullyClaimed ? 'bg-success' : 'bg-gradient-to-r from-accent to-success'
-                      }`}
-                      style={{ width: `${claimedPercentage}%` }}
-                    />
-                  </div>
-                </div>
+          {/* Avatar */}
+          <div className="relative shrink-0 mr-3">
+            <Avatar
+              src={avatarSrc}
+              alt={displayName}
+              fallback={avatarFallback}
+              size="default"
+            />
+            {isFullyClaimed && (
+              <div className="absolute -bottom-0.5 -right-0.5 bg-success text-success-content rounded-full p-0.5">
+                <CheckCircle2 className="h-3 w-3" />
               </div>
             )}
-
-            {/* View CTA */}
-            <div className="px-4 py-3 flex items-center gap-1.5 text-sm font-medium text-primary group-hover:text-accent transition-colors">
-              View
-              <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
-            </div>
           </div>
-        </Card>
+
+          {/* Name and meta */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold font-heading text-base-content truncate group-hover:text-accent transition-colors">
+                {displayName}
+              </span>
+              {isCurrentUser && (
+                <Badge className="badge-xs bg-accent/20 text-accent border-0">
+                  You
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm text-base-content/60">
+              {items} {items === 1 ? 'item' : 'items'}
+              {showClaimProgress && !isCurrentUser && items > 0 && (
+                <>
+                  <span className="mx-1.5">·</span>
+                  <span className="text-success">{claimedItems} claimed</span>
+                  {remaining > 0 && (
+                    <>
+                      <span className="mx-1.5">·</span>
+                      <span>{remaining} left</span>
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+
+          {/* Progress indicator (for non-owners) */}
+          {showClaimProgress && !isCurrentUser && items > 0 && (
+            <div className="hidden sm:block w-12 mx-2 text-right">
+              <span className="text-sm font-medium text-base-content/50">{claimedPercentage}%</span>
+            </div>
+          )}
+
+          {/* View CTA */}
+          <div className="flex items-center gap-1.5 text-sm font-medium text-primary group-hover:text-accent transition-colors ml-2">
+            View
+            <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </div>
       </Link>
     );
   }

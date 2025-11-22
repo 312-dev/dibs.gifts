@@ -20,6 +20,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.ITEM_COMMENT]: '💬',
   [NotificationType.GROUP_DISBANDED]: '⚠️',
   [NotificationType.GROUP_DIB_FILLED]: '🎁',
+  [NotificationType.GROUP_DIB_JOINED]: '🤝',
   [NotificationType.EVENT_STARTING]: '📅',
   [NotificationType.MAGIC_LINK]: '🔑',
   [NotificationType.SUPER_ADMIN_ASSIGNED]: '👑',
@@ -35,6 +36,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.ITEM_COMMENT]: '#6366F1', // Indigo
   [NotificationType.GROUP_DISBANDED]: '#EF4444', // Red
   [NotificationType.GROUP_DIB_FILLED]: '#10B981', // Green
+  [NotificationType.GROUP_DIB_JOINED]: '#10B981', // Green
   [NotificationType.EVENT_STARTING]: '#4F46E5', // Primary
   [NotificationType.MAGIC_LINK]: '#4F46E5', // Primary
   [NotificationType.SUPER_ADMIN_ASSIGNED]: '#F59E0B', // Amber

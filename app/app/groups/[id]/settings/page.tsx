@@ -112,7 +112,6 @@ export default function GroupSettingsPage() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [enableBirthdays, setEnableBirthdays] = useState(false);
-  const [enableSnowEffect, setEnableSnowEffect] = useState(false);
   const [allowMemberInvites, setAllowMemberInvites] = useState(false);
 
   // Per-group identity state
@@ -143,7 +142,6 @@ export default function GroupSettingsPage() {
       setAvatarUrl(group.avatarUrl || '');
       setBannerUrl(group.bannerUrl || '');
       setEnableBirthdays(group.settings?.enableBirthdays || false);
-      setEnableSnowEffect(group.settings?.enableSnowEffect || false);
       setAllowMemberInvites(group.settings?.allowMemberInvites === true);
     }
   }, [group]);
@@ -168,10 +166,9 @@ export default function GroupSettingsPage() {
       avatarUrl,
       bannerUrl,
       enableBirthdays,
-      enableSnowEffect,
       allowMemberInvites,
     }),
-    [name, description, avatarUrl, bannerUrl, enableBirthdays, enableSnowEffect, allowMemberInvites]
+    [name, description, avatarUrl, bannerUrl, enableBirthdays, allowMemberInvites]
   );
 
   // Auto-save callback for group settings
@@ -186,7 +183,6 @@ export default function GroupSettingsPage() {
         bannerUrl: data.bannerUrl || undefined,
         settings: {
           enableBirthdays: data.enableBirthdays,
-          enableSnowEffect: data.enableSnowEffect,
           allowMemberInvites: data.allowMemberInvites,
         },
       });
@@ -583,19 +579,6 @@ export default function GroupSettingsPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <div>
-                    <Label htmlFor="enableSnowEffect">Seasonal Effects</Label>
-                    <p className="text-base-content/60 text-sm">
-                      Enable festive effects like falling snow (Nov-Jan)
-                    </p>
-                  </div>
-                  <Checkbox
-                    id="enableSnowEffect"
-                    checked={enableSnowEffect}
-                    onCheckedChange={(checked) => setEnableSnowEffect(checked === true)}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div>
                     <Label htmlFor="allowMemberInvites">Allow Member Invites</Label>
                     <p className="text-base-content/60 text-sm">
                       Allow all members to invite new people. When disabled, only admins can send invites.
@@ -721,7 +704,7 @@ export default function GroupSettingsPage() {
                     return (
                       <div
                         key={member.id}
-                        className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-base-200/50"
+                        className="flex items-center gap-3 rounded-lg border border-base-200 p-3 transition-colors hover:bg-base-200/50"
                       >
                         <Avatar
                           src={displayAvatar || undefined}
@@ -730,20 +713,20 @@ export default function GroupSettingsPage() {
                           fallback={displayName.charAt(0).toUpperCase()}
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium truncate">
-                              {displayName}
-                            </p>
-                            {member.isSuperAdmin && (
-                              <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                                <Shield className="h-3 w-3" />
-                                Super Admin
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-base-content/60 text-sm truncate">{member.user.email}</p>
+                          <p className="font-medium truncate">
+                            {displayName}
+                          </p>
+                          {isAdmin && (
+                            <p className="text-base-content/60 text-sm truncate">{member.user.email}</p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
+                          {member.isSuperAdmin && (
+                            <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                              <Shield className="h-3 w-3" />
+                              Super Admin
+                            </span>
+                          )}
                           {isSuperAdmin && !member.isSuperAdmin ? (
                             <Select
                               value={member.role}

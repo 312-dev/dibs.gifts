@@ -7,6 +7,15 @@ export enum EventMembershipMode {
   SELECTED_USERS = 'SELECTED_USERS',
 }
 
+export enum ConfettiStyle {
+  NONE = 'none',
+  CONFETTI_PINK = 'confetti-pink',
+  CONFETTI_BLUE = 'confetti-blue',
+  CONFETTI_MULTI = 'confetti-multi',
+  SNOWFALL = 'snowfall',
+  LEAVES = 'leaves',
+}
+
 @Entity()
 export class Event {
   @PrimaryKey({ type: 'uuid' })
@@ -49,6 +58,9 @@ export class Event {
 
   @Property({ default: false })
   showSpendingRatioBar: boolean = false;
+
+  @Enum({ items: () => ConfettiStyle, default: ConfettiStyle.CONFETTI_MULTI })
+  confettiStyle: ConfettiStyle = ConfettiStyle.CONFETTI_MULTI;
 
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();

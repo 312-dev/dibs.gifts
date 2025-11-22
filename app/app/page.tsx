@@ -2,12 +2,14 @@ import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth/auth-options';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
+import { LandingPage } from '@/shared/components/landing';
 
 export default async function Home() {
   const session = await auth();
 
+  // Show landing page for unauthenticated users
   if (!session) {
-    redirect('/auth/signin');
+    return <LandingPage />;
   }
 
   // Get user's landing page preference

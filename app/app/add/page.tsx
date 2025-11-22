@@ -12,6 +12,7 @@ import {
   Check,
   AlertCircle,
   ShieldAlert,
+  Clock,
 } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { PageContainer } from '@/shared/components/PageContainer';
@@ -51,6 +52,7 @@ function AddItemContent() {
   const [hasEnrichedMetadata, setHasEnrichedMetadata] = useState(false);
   const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string } | null>(null);
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
+  const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
   const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number } | null>(null);
 
   // Validate token if in token mode
@@ -63,6 +65,7 @@ function AddItemContent() {
   useEffect(() => {
     if (tokenValidation) {
       setIsTokenValid(tokenValidation.valid);
+      setIsTokenExpired(tokenValidation.expired);
       if (tokenValidation.valid && tokenValidation.user) {
         setTokenUser(tokenValidation.user);
       }
@@ -86,11 +89,21 @@ function AddItemContent() {
   // tRPC utils for fetching metadata
   const utils = trpc.useUtils();
 
-  // Get wishlist name for success state
+  // Get wishlist name for success state (matches display logic)
   const getSelectedWishlistName = () => {
     if (!wishlists || !selectedWishlistId) return 'your wishlist';
     const wishlist = wishlists.find((w) => w.id === selectedWishlistId);
-    return wishlist?.name || 'your wishlist';
+    if (!wishlist) return 'your wishlist';
+
+    // Match display logic from wishlist selector
+    if ('event' in wishlist && wishlist.event) {
+      return wishlist.event.name;
+    } else if ('eventName' in wishlist && wishlist.eventName) {
+      return wishlist.eventName;
+    } else if (wishlist.type === 'BIRTHDAY') {
+      return 'My Birthday';
+    }
+    return wishlist.name;
   };
 
   // Create item mutation (session-based)
@@ -282,7 +295,37 @@ function AddItemContent() {
     );
   }
 
-  // Invalid token state
+  // Expired token state
+  if (isTokenMode && isTokenValid === false && isTokenExpired) {
+    return (
+      <PageContainer size="sm">
+        <div className="py-8 space-y-6">
+          <div className="text-center space-y-4">
+            <div className="flex justify-center mb-4">
+              <LogoWithCursor />
+            </div>
+            <div className="bg-warning/10 p-4 rounded-full w-fit mx-auto">
+              <Clock className="w-12 h-12 text-warning" />
+            </div>
+            <h1 className="text-2xl font-bold text-base-content">Bookmarklet Link Expired</h1>
+            <p className="text-base-content/70 max-w-md mx-auto">
+              Your bookmarklet link has expired after 90 days. For security, bookmarklet links expire periodically and need to be regenerated.
+            </p>
+            <div className="pt-4 space-y-3">
+              <Link href="/bookmarklet" className="btn btn-primary">
+                Get a New Bookmarklet
+              </Link>
+              <p className="text-sm text-base-content/50">
+                Sign in to regenerate your bookmarklet with a fresh link.
+              </p>
+            </div>
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  // Invalid token state (not expired, just invalid)
   if (isTokenMode && isTokenValid === false) {
     return (
       <PageContainer size="sm">
@@ -416,14 +459,33 @@ function AddItemContent() {
                   value={selectedWishlistId}
                   onChange={(e) => setSelectedWishlistId(e.target.value)}
                 >
-                  {wishlists.map((wishlist) => (
-                    <option key={wishlist.id} value={wishlist.id}>
-                      {wishlist.name}
-                      {wishlist.type === 'BIRTHDAY' && ' (Birthday)'}
-                      {wishlist.type === 'EVENT' && 'eventName' in wishlist && wishlist.eventName && ` (${wishlist.eventName})`}
-                      {'event' in wishlist && wishlist.event && ` (${wishlist.event.name})`}
-                    </option>
-                  ))}
+                  {wishlists.map((wishlist) => {
+                    // Match display logic from My Wishlists page
+                    let displayName: string;
+                    if ('event' in wishlist && wishlist.event) {
+                      // Event wishlist - show event name
+                      displayName = wishlist.event.name;
+                    } else if ('eventName' in wishlist && wishlist.eventName) {
+                      // Token-based event wishlist - show event name
+                      displayName = wishlist.eventName;
+                    } else if (wishlist.type === 'BIRTHDAY') {
+                      // Birthday wishlist without event - show "My Birthday"
+                      displayName = 'My Birthday';
+                    } else {
+                      // Custom wishlist - show name
+                      displayName = wishlist.name;
+                    }
+
+                    // Add type badge for clarity
+                    const typeBadge = wishlist.type === 'BIRTHDAY' ? ' 🎂' :
+                                      wishlist.type === 'EVENT' ? ' 🎉' : '';
+
+                    return (
+                      <option key={wishlist.id} value={wishlist.id}>
+                        {displayName}{typeBadge}
+                      </option>
+                    );
+                  })}
                 </select>
               ) : (
                 <div className="alert alert-warning">

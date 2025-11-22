@@ -53,6 +53,7 @@ export default function GroupsPage() {
     },
   });
 
+  const utils = trpc.useUtils();
   const { data: groups, isLoading, refetch } = trpc.group.list.useQuery();
   const { data: pendingInvites = [], refetch: refetchInvites } = trpc.group.listPendingInvitesForUser.useQuery();
   const createGroup = trpc.group.create.useMutation();
@@ -77,6 +78,10 @@ export default function GroupsPage() {
       const result = await acceptInvite.mutateAsync({ inviteId });
       refetchInvites();
       refetch(); // Refresh the groups list
+      // Invalidate notification queries so dashboard updates
+      utils.notification.getUnreadCount.invalidate();
+      utils.notification.getRecentActivity.invalidate();
+      utils.notification.list.invalidate();
       if (result.alreadyMember) {
         notifications.success('Already a member', `You're already a member of ${result.group.name}`);
       } else {
@@ -101,6 +106,10 @@ export default function GroupsPage() {
         try {
           await declineInvite.mutateAsync({ inviteId });
           refetchInvites();
+          // Invalidate notification queries so dashboard updates
+          utils.notification.getUnreadCount.invalidate();
+          utils.notification.getRecentActivity.invalidate();
+          utils.notification.list.invalidate();
           notifications.success('Invite declined', `You have declined the invite to ${groupName}`);
         } catch (error) {
           notifications.error('Failed to decline invite', error);

@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { EventQuickLookPopover } from './EventQuickLookPopover';
 import { ActivityFeed, type ActivityItemData } from './ActivityFeed';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
+import { getGreeting } from '@/lib/utils/greetings';
+
+// Default greeting for SSR to avoid hydration mismatch
+const DEFAULT_GREETING = 'Welcome back';
 
 interface EventData {
   id: string;
@@ -42,6 +46,7 @@ const notificationToActivity = (notification: {
     [NotificationType.ITEM_COMMENT]: 'comment',
     [NotificationType.GROUP_DISBANDED]: 'action',
     [NotificationType.GROUP_DIB_FILLED]: 'dib',
+    [NotificationType.GROUP_DIB_JOINED]: 'dib',
     [NotificationType.EVENT_STARTING]: 'action',
     [NotificationType.MAGIC_LINK]: 'action',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'action',
@@ -56,6 +61,7 @@ const notificationToActivity = (notification: {
     [NotificationType.ITEM_COMMENT]: 'commented on',
     [NotificationType.GROUP_DISBANDED]: 'Group disbanded:',
     [NotificationType.GROUP_DIB_FILLED]: 'Gift goal reached for',
+    [NotificationType.GROUP_DIB_JOINED]: 'joined your group dib on',
     [NotificationType.EVENT_STARTING]: 'Event starting:',
     [NotificationType.MAGIC_LINK]: 'signed in',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'You are now admin of',
@@ -83,6 +89,12 @@ interface YouveGotSectionProps {
 
 export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) {
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
+  // Use stable default for SSR, then randomize on client to avoid hydration mismatch
+  const [greeting, setGreeting] = useState(DEFAULT_GREETING);
+
+  useEffect(() => {
+    setGreeting(getGreeting());
+  }, []);
 
   // Fetch real notification data
   const { data: activityData } = trpc.notification.getRecentActivity.useQuery(
@@ -158,7 +170,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
     return (
       <div className="mb-8">
         <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
-          Welcome back, {firstName}!
+          {greeting}, {firstName}!
         </h1>
         <div className="text-lg text-base-content/60">
           <span>You&apos;re all caught up! No new notifications.</span>
@@ -170,7 +182,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
   return (
     <div className="mb-8">
       <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
-        Welcome back, {firstName}!
+        {greeting}, {firstName}!
       </h1>
       <div className="text-lg text-base-content/60">
         <span>You&apos;ve got{' '}</span>

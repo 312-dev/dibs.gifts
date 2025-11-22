@@ -46,7 +46,6 @@ export class Group {
   @Property({ type: 'jsonb' })
   settings: {
     enableBirthdays?: boolean;
-    enableSnowEffect?: boolean;
     dibsLockoutDays?: number;
     groupDibsEnabled?: boolean;
     groupDibsMinPrice?: number;

@@ -26,6 +26,7 @@ const EMAIL_CHANGE_EXPIRY_HOURS = 24;
 const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
 const MIN_PASSWORD_LENGTH = 8;
+const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
 
 // All notification types that users can configure
 const CONFIGURABLE_NOTIFICATION_TYPES = [
@@ -976,10 +977,22 @@ export const userRouter = router({
     // Auto-generate token if it doesn't exist
     if (!user.bookmarkletToken) {
       user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+      user.bookmarkletTokenCreatedAt = new Date();
       await ctx.em.persistAndFlush(user);
     }
 
-    return { token: user.bookmarkletToken };
+    // Calculate expiration date
+    let expiresAt: Date | null = null;
+    if (user.bookmarkletTokenCreatedAt) {
+      expiresAt = new Date(user.bookmarkletTokenCreatedAt);
+      expiresAt.setDate(expiresAt.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+    }
+
+    return {
+      token: user.bookmarkletToken,
+      createdAt: user.bookmarkletTokenCreatedAt,
+      expiresAt,
+    };
   }),
 
   regenerateBookmarkletToken: protectedProcedure.mutation(async ({ ctx }) => {
@@ -988,11 +1001,20 @@ export const userRouter = router({
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
 
-    // Generate new token
+    // Generate new token with fresh timestamp
     user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+    user.bookmarkletTokenCreatedAt = new Date();
     await ctx.em.persistAndFlush(user);
 
-    return { token: user.bookmarkletToken };
+    // Calculate expiration date
+    const expiresAt = new Date(user.bookmarkletTokenCreatedAt);
+    expiresAt.setDate(expiresAt.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+
+    return {
+      token: user.bookmarkletToken,
+      createdAt: user.bookmarkletTokenCreatedAt,
+      expiresAt,
+    };
   }),
 
   // Validate bookmarklet token and return user info (public endpoint)
@@ -1001,11 +1023,22 @@ export const userRouter = router({
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
       if (!user) {
-        return { valid: false, user: null };
+        return { valid: false, expired: false, user: null };
+      }
+
+      // Check if token has expired (90 days)
+      if (user.bookmarkletTokenCreatedAt) {
+        const expiresAt = new Date(user.bookmarkletTokenCreatedAt);
+        expiresAt.setDate(expiresAt.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+
+        if (new Date() > expiresAt) {
+          return { valid: false, expired: true, user: null };
+        }
       }
 
       return {
         valid: true,
+        expired: false,
         user: {
           id: user.id,
           displayName: user.displayName,

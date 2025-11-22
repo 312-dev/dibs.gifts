@@ -274,7 +274,7 @@ export default function WishlistsPage() {
 
               return (
                 <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block w-full">
-                  <Card className="p-0 overflow-hidden hover:shadow-xl transition-shadow duration-300 cursor-pointer">
+                  <Card className="p-0 overflow-hidden card-twist-hover transition-all duration-200 cursor-pointer">
                     <div className="flex flex-col sm:flex-row items-stretch">
                       {/* Left section - Calendar and Title */}
                       <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:basis-1/2`}>

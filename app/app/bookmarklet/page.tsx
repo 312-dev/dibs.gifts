@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Loader2,
   Gift,
+  Calendar,
 } from 'lucide-react';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { BROWSER_ORDER } from '@/shared/components/BrowserIcon';
@@ -106,6 +107,7 @@ export default function BookmarkletPage() {
   );
 
   // Regenerate token mutation
+  const utils = trpc.useUtils();
   const regenerateToken = trpc.user.regenerateBookmarkletToken.useMutation({
     onSuccess: (data) => {
       const newCode = getBookmarkletCode(data.token);
@@ -113,6 +115,8 @@ export default function BookmarkletPage() {
       if (bookmarkletLinkRef.current) {
         bookmarkletLinkRef.current.href = newCode;
       }
+      // Invalidate the token query to refresh the expiration date
+      utils.user.getBookmarkletToken.invalidate();
       notifications.success('Bookmarklet token regenerated! Please update your bookmark.');
     },
     onError: () => {
@@ -242,12 +246,27 @@ export default function BookmarkletPage() {
           </p>
         </div>
 
-        {/* Security Note */}
-        <div className="flex items-center justify-center gap-1.5 text-xs text-base-content/50 mb-6">
-          <ShieldAlert className="w-3.5 h-3.5 text-warning" />
-          <p>
-            Your bookmarklet contains a personal token — keep it private.
-          </p>
+        {/* Security Note & Expiration */}
+        <div className="flex flex-col items-center gap-2 text-xs text-base-content/50 mb-6">
+          <div className="flex items-center gap-1.5">
+            <ShieldAlert className="w-3.5 h-3.5 text-warning" />
+            <p>Your bookmarklet contains a personal token — keep it private.</p>
+          </div>
+          {tokenData?.expiresAt && (
+            <div className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-info" />
+              <p>
+                Expires on{' '}
+                <span className="font-medium text-base-content/70">
+                  {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  })}
+                </span>
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Draggable Bookmarklet - Primary Focus */}
@@ -292,7 +311,9 @@ export default function BookmarkletPage() {
                 Regenerate Token
               </button>
               <p className="text-xs text-base-content/40 mt-2">
-                Use this if you accidentally shared your bookmarklet
+                Use this if you accidentally shared your bookmarklet or if it expired.
+                <br />
+                New tokens are valid for 90 days.
               </p>
             </div>
           </div>
@@ -336,10 +357,13 @@ export default function BookmarkletPage() {
           </div>
         </div>
 
-        {/* Manual Installation Fallback */}
-        <div className="card bg-base-200 mb-8">
-          <div className="card-body">
-            <h2 className="card-title text-lg mb-2">Manual Installation</h2>
+        {/* Manual Installation Fallback - Collapsible */}
+        <div className="collapse collapse-arrow bg-base-200 mb-8">
+          <input type="checkbox" />
+          <div className="collapse-title text-sm text-base-content/60 font-medium">
+            Having trouble? Click here for manual installation
+          </div>
+          <div className="collapse-content">
             <p className="text-sm text-base-content/60 mb-4">
               If dragging doesn&apos;t work, create a new bookmark and paste this code as the URL:
             </p>

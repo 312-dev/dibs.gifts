@@ -109,6 +109,59 @@ export const dibRouter = router({
   }),
 
   /**
+   * Check if an item is eligible for group dibs and if the user can join an existing one
+   */
+  checkGroupDibEligibility: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.itemId },
+        { populate: ['wishlist', 'wishlist.event', 'wishlist.event.group', 'dibs', 'dibs.user', 'dibs.group'] }
+      );
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Check price eligibility: price > $30 OR price is null/0 (unpriced)
+      const price = item.price ? Number(item.price) : 0;
+      const priceEligible = price > 30 || price === 0;
+
+      // Check if there's an existing group dib
+      const existingDibs = await ctx.em.find(Dib, { item }, { populate: ['user', 'group'] });
+      const groupDib = existingDibs.find((d) => d.type === DibType.GROUP_INITIATOR);
+
+      // Check if user has already claimed this item
+      const userHasDib = existingDibs.some((d) => d.user.id === user.id);
+
+      // Check if user can join the existing group dib
+      let canJoin = false;
+      let isInGroup = false;
+      if (groupDib && groupDib.group) {
+        const membership = await ctx.em.findOne(GroupMembership, { user, group: groupDib.group });
+        isInGroup = !!membership;
+        canJoin = isInGroup && !userHasDib;
+      }
+
+      // Get participant count for the group dib
+      const participantCount = groupDib
+        ? existingDibs.filter((d) => d.groupDibId === groupDib.groupDibId).length
+        : 0;
+
+      return {
+        eligible: priceEligible,
+        hasExistingGroupDib: !!groupDib,
+        canStartGroupDib: priceEligible && existingDibs.length === 0,
+        canJoin,
+        userHasDib,
+        isLockedToOtherGroup: !!groupDib && !isInGroup,
+        participantCount,
+        targetParticipants: groupDib?.targetParticipants,
+      };
+    }),
+
+  /**
    * Mark a dib as purchased or unpurchased
    */
   markPurchased: protectedProcedure
@@ -141,8 +194,22 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
+      // Check for group dib exclusivity - if a group dib exists, only members of that group can claim
+      const existingDibs = await ctx.em.find(Dib, { item }, { populate: ['group'] });
+      const groupDib = existingDibs.find((d) => d.type === DibType.GROUP_INITIATOR);
+
+      if (groupDib && groupDib.group) {
+        // Item is locked to a specific group - verify user is a member
+        const membership = await ctx.em.findOne(GroupMembership, { user, group: groupDib.group });
+        if (!membership) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'This item is locked to another group\'s group dib',
+          });
+        }
+      }
+
       // Calculate already claimed quantity
-      const existingDibs = await ctx.em.find(Dib, { item });
       const claimedQuantity = existingDibs.reduce((sum, dib) => sum + dib.quantity, 0);
       const availableQuantity = item.quantity - claimedQuantity;
 
@@ -197,6 +264,16 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
+      // Check group dib eligibility: price > $30 OR price is null/0 (unpriced)
+      const price = item.price ? Number(item.price) : 0;
+      const isEligible = price > 30 || price === 0;
+      if (!isEligible) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Group dibs are only available for items over $30 or unpriced items',
+        });
+      }
+
       // Check if item is already claimed
       const existingDibs = await ctx.em.find(Dib, { item });
       if (existingDibs.length > 0) {
@@ -232,6 +309,70 @@ export const dibRouter = router({
           );
         }
       }
+
+      return dib;
+    }),
+
+  joinGroupDib: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.itemId },
+        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs', 'dibs.user'] }
+      );
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Find existing group dib initiator
+      const existingDibs = await ctx.em.find(Dib, { item }, { populate: ['user', 'group'] });
+      const initiatorDib = existingDibs.find((d) => d.type === DibType.GROUP_INITIATOR);
+
+      if (!initiatorDib) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'No active group dib exists for this item',
+        });
+      }
+
+      // Check if user already joined this group dib
+      const alreadyJoined = existingDibs.some((d) => d.user.id === user.id);
+      if (alreadyJoined) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'You have already joined this group dib',
+        });
+      }
+
+      // Verify user is in the same group as the initiator
+      const group = initiatorDib.group;
+      if (group) {
+        const membership = await ctx.em.findOne(GroupMembership, { user, group });
+        if (!membership) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You must be in the same group to join this group dib',
+          });
+        }
+      }
+
+      // Create participant dib linked to the group dib
+      const dib = new Dib(item, user, DibType.GROUP_PARTICIPANT, 1);
+      dib.groupDibId = initiatorDib.groupDibId;
+      dib.group = group;
+
+      await ctx.em.persistAndFlush(dib);
+
+      // Notify the initiator that someone joined
+      await NotificationService.notifyGroupDibJoined(
+        ctx.em,
+        [initiatorDib.user.id],
+        user.displayName,
+        item.name,
+        item.wishlist.id
+      );
 
       return dib;
     }),

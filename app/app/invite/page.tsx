@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { trpc } from '@/lib/trpc/client';
@@ -8,15 +8,16 @@ import { notifications } from '@/shared/lib/toast';
 import { Card, CardContent, Button, Text } from '@/shared/ui';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { AppLayout } from '@/shared/components/AppLayout';
-import { Users, Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 type JoinStatus = 'loading' | 'joining' | 'success' | 'error' | 'no-token';
 
-export default function InvitePage() {
+function InvitePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const { data: session, status: sessionStatus } = useSession();
+  const utils = trpc.useUtils();
 
   const [joinStatus, setJoinStatus] = useState<JoinStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -24,12 +25,18 @@ export default function InvitePage() {
 
   const joinGroupMutation = trpc.group.joinGroup.useMutation({
     onSuccess: (data) => {
-      setGroupName(data.name);
+      setGroupName(data.group.name);
       setJoinStatus('success');
-      notifications.success(`You've joined ${data.name}!`);
+      notifications.success(`You've joined ${data.group.name}!`);
+      // Invalidate notification queries so dashboard updates
+      utils.notification.getUnreadCount.invalidate();
+      utils.notification.getRecentActivity.invalidate();
+      utils.notification.list.invalidate();
+      utils.group.listPendingInvitesForUser.invalidate();
+      utils.group.list.invalidate();
       // Redirect to the group page after a brief delay
       setTimeout(() => {
-        router.push(`/groups/${data.id}`);
+        router.push(`/groups/${data.group.id}`);
       }, 1500);
     },
     onError: (error) => {
@@ -75,7 +82,7 @@ export default function InvitePage() {
   }
 
   return (
-    <AppLayout>
+    <AppLayout user={{ name: session?.user?.name, email: session?.user?.email }}>
       <PageContainer size="sm">
         <div className="flex items-center justify-center min-h-[60vh]">
           <Card className="w-full max-w-md">
@@ -142,5 +149,24 @@ export default function InvitePage() {
         </div>
       </PageContainer>
     </AppLayout>
+  );
+}
+
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-base-100">
+      <div className="text-center">
+        <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+        <Text className="mt-4 text-base-content/60">Loading...</Text>
+      </div>
+    </div>
+  );
+}
+
+export default function InvitePage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <InvitePageContent />
+    </Suspense>
   );
 }

@@ -30,39 +30,28 @@ export function EventNameInput({
 
   return (
     <div className="relative w-full">
-      <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start">
-        <div className="flex w-full items-stretch rounded-lg border border-base-content/20 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-base-100">
-          <Popover.Target>
+      <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start" width="target">
+        <Popover.Target>
+          <div className="flex w-full items-stretch rounded-lg border border-base-content/20 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-base-100">
             <button
               type="button"
-              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-content/10 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70"
+              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-content/10 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70 rounded-l-lg"
               onClick={() => setEmojiOpen((o) => !o)}
               title="Choose event icon"
             >
               <span className="text-lg">{eventIcon || '🎁'}</span>
             </button>
-          </Popover.Target>
 
-          <input
-            id={id}
-            type="text"
-            value={eventName}
-            onChange={(e) => onEventNameChange(e.target.value)}
-            placeholder={placeholder}
-            className="flex-1 border-0 bg-transparent px-3 py-2 font-sans text-base text-base-content placeholder:text-base-content/60 focus:outline-none"
-          />
-
-          {eventIcon && (
-            <button
-              type="button"
-              onClick={() => onEventIconChange('')}
-              className="flex min-h-10 min-w-10 items-center justify-center border-l border-base-content/10 text-base-content/60 transition-colors hover:bg-base-200/30 hover:text-base-content"
-              title="Clear icon"
-            >
-              ✕
-            </button>
-          )}
-        </div>
+            <input
+              id={id}
+              type="text"
+              value={eventName}
+              onChange={(e) => onEventNameChange(e.target.value)}
+              placeholder={placeholder}
+              className="flex-1 min-w-0 border-0 bg-transparent px-3 py-2 font-sans text-base text-base-content placeholder:text-base-content/60 focus:outline-none"
+            />
+          </div>
+        </Popover.Target>
 
         <Popover.Dropdown className="p-0">
           <EmojiPickerLib
@@ -72,19 +61,6 @@ export function EventNameInput({
             height={350}
             width={320}
           />
-          <div className="border-t border-base-300 px-4 py-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onEventIconChange('');
-                setEmojiOpen(false);
-              }}
-              className="w-full"
-            >
-              Clear selection
-            </Button>
-          </div>
         </Popover.Dropdown>
       </Popover>
     </div>

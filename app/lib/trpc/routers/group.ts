@@ -102,7 +102,6 @@ export const groupRouter = router({
         settings: z
           .object({
             enableBirthdays: z.boolean().optional(),
-            enableSnowEffect: z.boolean().optional(),
             dibsLockoutDays: z.number().optional(),
             groupDibsEnabled: z.boolean().optional(),
             groupDibsMinPrice: z.number().optional(),
@@ -327,7 +326,7 @@ export const groupRouter = router({
       z.object({
         groupId: z.string(),
         displayName: z.string().optional().nullable(),
-        avatarUrl: z.string().url().optional().nullable(),
+        avatarUrl: z.string().url().optional().nullable().or(z.literal('')),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -343,9 +342,9 @@ export const groupRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Membership not found' });
       }
 
-      // Update per-group identity
-      membership.perGroupDisplayName = input.displayName ?? undefined;
-      membership.perGroupAvatarUrl = input.avatarUrl ?? undefined;
+      // Update per-group identity (treat empty strings as undefined)
+      membership.perGroupDisplayName = input.displayName || undefined;
+      membership.perGroupAvatarUrl = input.avatarUrl || undefined;
 
       await ctx.em.persistAndFlush(membership);
       return membership;

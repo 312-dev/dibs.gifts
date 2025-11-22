@@ -137,6 +137,13 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     { refetchInterval: 30000 }
   );
 
+  // Fetch pending group invites count
+  const { data: pendingInvites } = trpc.group.listPendingInvitesForUser.useQuery(
+    undefined,
+    { refetchInterval: 30000 }
+  );
+  const pendingInvitesCount = pendingInvites?.length ?? 0;
+
   // Fetch active dibs count (unpurchased dibs on upcoming events)
   const { data: activeDibsData } = trpc.dib.getActiveDibsCount.useQuery(
     undefined,
@@ -165,6 +172,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   }, [notificationsData]);
 
   const unreadCount = unreadCountData?.count ?? 0;
+  // Total badge count includes both unread notifications and pending invites
+  const totalBadgeCount = unreadCount + pendingInvitesCount;
 
   // Get consistent avatar URL using the same utility as account page
   const avatarUrl = user.id ? getAvatarUrl({ ...user, id: user.id }) : user.image || '';
@@ -314,8 +323,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     aria-expanded={notificationsOpen}
                   >
                     <Bell className="h-5 w-5" />
-                    {/* Notification badge - only show when there are unread notifications */}
-                    {unreadCount > 0 && (
+                    {/* Notification badge - show when there are unread notifications or pending invites */}
+                    {totalBadgeCount > 0 && (
                       <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
                     )}
                   </ActionIcon>
@@ -325,11 +334,48 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 <div className="px-4 py-3 bg-base-100">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-base-content">Notifications</h3>
-                    {unreadCount > 0 && (
-                      <span className="badge badge-primary badge-sm">{unreadCount} new</span>
+                    {totalBadgeCount > 0 && (
+                      <span className="badge badge-primary badge-sm">{totalBadgeCount} new</span>
                     )}
                   </div>
                 </div>
+                {/* Pending Group Invites Section */}
+                {pendingInvitesCount > 0 && (
+                  <div className="border-b border-base-200">
+                    <div className="px-4 py-2 bg-primary/5">
+                      <span className="text-xs font-bold uppercase tracking-wide text-primary">
+                        Pending Invites ({pendingInvitesCount})
+                      </span>
+                    </div>
+                    <div className="max-h-32 overflow-y-auto">
+                      {pendingInvites?.slice(0, 3).map((invite) => (
+                        <Link
+                          key={invite.id}
+                          href="/groups"
+                          className="flex items-center gap-3 px-4 py-2 hover:bg-base-200/50 transition-colors"
+                          onClick={() => setNotificationsOpen(false)}
+                        >
+                          <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-semibold text-sm">
+                            {invite.groupName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-base-content truncate">{invite.groupName}</p>
+                            <p className="text-xs text-base-content/60">From {invite.invitedBy}</p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                    {pendingInvitesCount > 3 && (
+                      <Link
+                        href="/groups"
+                        className="block px-4 py-2 text-xs text-center text-primary hover:bg-primary/5"
+                        onClick={() => setNotificationsOpen(false)}
+                      >
+                        View all {pendingInvitesCount} invites
+                      </Link>
+                    )}
+                  </div>
+                )}
                 <div className="max-h-80 overflow-y-auto">
                   <NotificationActivityFeed activities={notifications} />
                 </div>

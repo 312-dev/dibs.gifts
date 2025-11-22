@@ -109,9 +109,7 @@ function filterMembers(members: any[] | undefined, query: string) {
   const lower = query.toLowerCase().trim();
   if (!lower) return members;
   return members.filter(
-    (m) =>
-      m.user.displayName?.toLowerCase().includes(lower) ||
-      m.user.email?.toLowerCase().includes(lower)
+    (m) => m.user.displayName?.toLowerCase().includes(lower)
   );
 }
 
@@ -434,27 +432,26 @@ export default function GroupDetailPage() {
             <div className="flex gap-2">
               {canInvite ? (
                 <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowInviteDialog(true)}
-                  className="gap-2"
                 >
                   <UserPlus className="h-4 w-4" />
-                  <span>Invite Members</span>
                 </Button>
               ) : (
                 <Tooltip label="Only admins can invite members to this group">
                   <Button
-                    className="gap-2"
+                    variant="ghost"
+                    size="sm"
                     disabled
                   >
                     <UserPlus className="h-4 w-4" />
-                    <span>Invite Members</span>
                   </Button>
                 </Tooltip>
               )}
               <Link href={`/groups/${groupId}/settings`}>
-                <Button variant="outline" className="gap-2">
+                <Button variant="ghost" size="sm">
                   <Settings className="h-4 w-4" />
-                  <span>Settings</span>
                 </Button>
               </Link>
             </div>
