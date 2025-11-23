@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { defineConfig } from '@mikro-orm/core';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { Migrator } from '@mikro-orm/migrations';
@@ -17,6 +18,9 @@ import { Reaction } from './entities/reaction/Reaction.entity';
 import { Notification } from './entities/notification/Notification.entity';
 import { EmailChangeRequest } from './entities/email-change-request/EmailChangeRequest.entity';
 import { PasswordResetRequest } from './entities/password-reset-request/PasswordResetRequest.entity';
+import { Account } from './entities/auth/Account.entity';
+import { Session } from './entities/auth/Session.entity';
+import { VerificationToken } from './entities/auth/VerificationToken.entity';
 
 export default defineConfig({
   driver: PostgreSqlDriver,
@@ -38,6 +42,9 @@ export default defineConfig({
     Notification,
     EmailChangeRequest,
     PasswordResetRequest,
+    Account,
+    Session,
+    VerificationToken,
   ],
   migrations: {
     path: './migrations',

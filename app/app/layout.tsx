@@ -5,6 +5,7 @@ import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
 import { ToastProvider } from '@/shared/components/ToastProvider';
 import { CookieConsent } from '@/shared/components/CookieConsent';
+import { PendingDeletionGuard } from '@/shared/components/PendingDeletionGuard';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -64,7 +65,9 @@ export default function RootLayout({
         <SessionProvider>
           <TRPCProvider>
             <ToastProvider>
-              {children}
+              <PendingDeletionGuard>
+                {children}
+              </PendingDeletionGuard>
               <CookieConsent />
             </ToastProvider>
           </TRPCProvider>

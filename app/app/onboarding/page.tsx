@@ -99,8 +99,13 @@ export default function OnboardingPage() {
       setCurrentStep('shipping');
     } else if (currentStep === 'shipping') {
       // Final step - submit all data
-      completeOnboardingMutation.mutate(updatedData as Required<OnboardingData>);
+      completeOnboardingMutation.mutate(updatedData);
     }
+  };
+
+  const handleSkipAddress = () => {
+    // Complete onboarding without shipping address
+    completeOnboardingMutation.mutate(onboardingData);
   };
 
   const handleBack = () => {
@@ -177,6 +182,7 @@ export default function OnboardingPage() {
             <ShippingAddressStep
               initialData={onboardingData.shippingAddress}
               onComplete={handleStepComplete}
+              onSkip={handleSkipAddress}
               onBack={handleBack}
               isSubmitting={completeOnboardingMutation.isPending}
             />

@@ -231,47 +231,62 @@ export default function BookmarkletPage() {
           </button>
         </div>
 
-        {/* Header with dib.gifts branding */}
-        <div className="text-center mb-6">
+        {/* Header */}
+        <div className="text-center mb-8">
           <div className="flex justify-center mb-3">
             <div className="bg-primary/10 p-4 rounded-full">
               <Gift className="w-10 h-10 text-primary" />
             </div>
           </div>
           <h1 className="text-3xl font-bold text-base-content">
-            Browser Bookmark
+            Add to Wishlist Button
           </h1>
-          <p className="text-base-content/70 mt-2 text-base">
+          <p className="text-base-content/70 mt-2 text-lg">
             Save items from any website with one click
           </p>
         </div>
 
-        {/* Security Note & Expiration */}
-        <div className="flex flex-col items-center gap-3 text-sm text-base-content/60 mb-8">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-warning" />
-            <p>This bookmark is private to you</p>
-          </div>
-          {tokenData?.expiresAt && (
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-info" />
-              <p>
-                Valid until{' '}
-                <span className="font-medium text-base-content">
-                  {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                </span>
-              </p>
+        {/* How it Works - First! */}
+        <div className="card bg-base-200 mb-8">
+          <div className="card-body">
+            <h2 className="card-title text-xl mb-6">How It Works</h2>
+            <div className="grid gap-6 sm:grid-cols-3">
+              <div className="text-center">
+                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <span className="text-xl font-bold text-primary">1</span>
+                </div>
+                <h3 className="font-semibold mb-1">Find Something You Like</h3>
+                <p className="text-sm text-base-content/70">
+                  Browse any online store
+                </p>
+              </div>
+              <div className="text-center">
+                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <span className="text-xl font-bold text-primary">2</span>
+                </div>
+                <h3 className="font-semibold mb-1">Click the Button</h3>
+                <p className="text-sm text-base-content/70">
+                  Click &quot;Add to dib.gifts&quot; in your bookmarks
+                </p>
+              </div>
+              <div className="text-center">
+                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <span className="text-xl font-bold text-primary">3</span>
+                </div>
+                <h3 className="font-semibold mb-1">Save to Your Wishlist</h3>
+                <p className="text-sm text-base-content/70">
+                  Pick which wishlist to add it to
+                </p>
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Draggable Bookmarklet - Primary Focus */}
+        {/* Get The Button - Main Action */}
         <div className="card bg-base-200 mb-8">
-          <div className="card-body items-center text-center py-10" ref={dragRef}>
+          <div className="card-body items-center text-center py-8" ref={dragRef}>
+            <h2 className="card-title text-xl mb-4">Get the Button</h2>
+
             <div
               className={`transition-all duration-200 ${isDragging ? 'scale-105 opacity-50' : ''}`}
               onDragStart={(e) => {
@@ -292,28 +307,9 @@ export default function BookmarkletPage() {
               </a>
             </div>
 
-            <p className="text-base text-base-content/60 mt-4">
-              {isDragging ? 'Drop it on your bookmarks bar!' : 'Drag this button to your bookmarks bar'}
+            <p className="text-base text-base-content/70 mt-4 font-medium">
+              {isDragging ? '↑ Drop it on your bookmarks bar!' : '↑ Drag this button to your bookmarks bar ↑'}
             </p>
-
-            {/* Regenerate Token Button */}
-            <div className="mt-8 pt-6 border-t border-base-300 w-full">
-              <button
-                onClick={handleRegenerate}
-                disabled={regenerateToken.isPending}
-                className="btn btn-ghost gap-2 text-base-content/60 hover:text-error"
-              >
-                {regenerateToken.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-4 h-4" />
-                )}
-                Get New Token
-              </button>
-              <p className="text-sm text-base-content/50 mt-3">
-                Use this if your bookmark stops working or expires
-              </p>
-            </div>
           </div>
         </div>
 
@@ -355,79 +351,6 @@ export default function BookmarkletPage() {
           </div>
         </div>
 
-        {/* Manual Installation Fallback - Collapsible */}
-        <div className="collapse collapse-arrow bg-base-200 mb-8">
-          <input type="checkbox" />
-          <div className="collapse-title text-base text-base-content/70 font-medium">
-            Need help? Click here to install manually
-          </div>
-          <div className="collapse-content">
-            <p className="text-base text-base-content/70 mb-4">
-              Create a new bookmark and paste this code as the URL:
-            </p>
-
-            <div className="relative">
-              <div className="bg-base-300 rounded-lg p-4 pr-12 font-mono text-xs overflow-x-auto">
-                <code className="break-all whitespace-pre-wrap text-base-content/80">
-                  {bookmarkletCode}
-                </code>
-              </div>
-              <button
-                onClick={handleCopy}
-                className="absolute top-2 right-2 btn btn-ghost btn-sm btn-square"
-                title="Copy to clipboard"
-              >
-                {copied ? (
-                  <Check className="w-4 h-4 text-success" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-
-            <div className="alert alert-info alert-soft mt-4">
-              <Info className="w-4 h-4 shrink-0" />
-              <span className="text-base">Keep this code private — it&apos;s linked to your account</span>
-            </div>
-          </div>
-        </div>
-
-        {/* How it Works */}
-        <div className="card bg-base-200 mb-8">
-          <div className="card-body">
-            <h2 className="card-title text-xl mb-6">How It Works</h2>
-            <div className="grid gap-8 sm:grid-cols-3">
-              <div className="text-center">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl font-bold text-primary">1</span>
-                </div>
-                <h3 className="font-semibold text-lg mb-2">Find Something</h3>
-                <p className="text-base text-base-content/70">
-                  Shop on any website
-                </p>
-              </div>
-              <div className="text-center">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl font-bold text-primary">2</span>
-                </div>
-                <h3 className="font-semibold text-lg mb-2">Click the Bookmark</h3>
-                <p className="text-base text-base-content/70">
-                  Click &quot;Add to dib.gifts&quot;
-                </p>
-              </div>
-              <div className="text-center">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl font-bold text-primary">3</span>
-                </div>
-                <h3 className="font-semibold text-lg mb-2">Pick a Wishlist</h3>
-                <p className="text-base text-base-content/70">
-                  Choose where to save it
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* CTA */}
         <div className="alert mb-8">
           <ExternalLink className="w-6 h-6 shrink-0" />
@@ -440,6 +363,89 @@ export default function BookmarkletPage() {
           <Link href="/wishlists" className="btn btn-primary">
             View My Wishlists
           </Link>
+        </div>
+
+        {/* Advanced Options - Collapsible */}
+        <div className="collapse collapse-arrow bg-base-200 mb-8">
+          <input type="checkbox" />
+          <div className="collapse-title text-base text-base-content/70 font-medium">
+            Advanced Options
+          </div>
+          <div className="collapse-content space-y-6">
+            {/* Token Info */}
+            <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-base-content/60 pt-2">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-warning" />
+                <span>This bookmark is private to you</span>
+              </div>
+              {tokenData?.expiresAt && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-info" />
+                  <span>
+                    Valid until{' '}
+                    <span className="font-medium text-base-content">
+                      {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Regenerate Token */}
+            <div className="text-center">
+              <button
+                onClick={handleRegenerate}
+                disabled={regenerateToken.isPending}
+                className="btn btn-ghost gap-2 text-base-content/60 hover:text-error"
+              >
+                {regenerateToken.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-4 h-4" />
+                )}
+                Get New Token
+              </button>
+              <p className="text-sm text-base-content/50 mt-2">
+                Use this if your bookmark stops working or expires
+              </p>
+            </div>
+
+            {/* Manual Installation */}
+            <div className="border-t border-base-300 pt-6">
+              <h3 className="font-medium mb-3">Manual Installation</h3>
+              <p className="text-sm text-base-content/70 mb-3">
+                Create a new bookmark and paste this code as the URL:
+              </p>
+
+              <div className="relative">
+                <div className="bg-base-300 rounded-lg p-4 pr-12 font-mono text-xs overflow-x-auto">
+                  <code className="break-all whitespace-pre-wrap text-base-content/80">
+                    {bookmarkletCode}
+                  </code>
+                </div>
+                <button
+                  onClick={handleCopy}
+                  className="absolute top-2 right-2 btn btn-ghost btn-sm btn-square"
+                  title="Copy to clipboard"
+                >
+                  {copied ? (
+                    <Check className="w-4 h-4 text-success" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              <div className="alert alert-info alert-soft mt-4">
+                <Info className="w-4 h-4 shrink-0" />
+                <span className="text-sm">Keep this code private — it&apos;s linked to your account</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </AppLayout>

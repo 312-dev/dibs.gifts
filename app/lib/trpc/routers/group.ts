@@ -1769,6 +1769,8 @@ export const groupRouter = router({
       );
 
       for (const dib of recentDibs) {
+        // Skip if item is not loaded
+        if (!dib.item) continue;
         // Don't show dibs on the requesting user's own items (they shouldn't see who claimed their gifts)
         if (dib.item.wishlist.owner.id === requestingUser.id) continue;
 

@@ -7,9 +7,13 @@ import { Comment } from '../../../entities/comment/Comment.entity';
 import { Reaction } from '../../../entities/reaction/Reaction.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
-import { NotificationType } from '../../../entities/notification/Notification.entity';
+import { Notification, NotificationType } from '../../../entities/notification/Notification.entity';
 import { EmailChangeRequest } from '../../../entities/email-change-request/EmailChangeRequest.entity';
 import { PasswordResetRequest } from '../../../entities/password-reset-request/PasswordResetRequest.entity';
+import { GiftIdea } from '../../../entities/gift-idea/GiftIdea.entity';
+import { CommentRead } from '../../../entities/comment_read/CommentRead.entity';
+import { GroupInvite } from '../../../entities/group_invite/GroupInvite.entity';
+import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage/local';
@@ -18,6 +22,10 @@ import {
   sendEmailChangeNotificationEmail,
 } from '../../email/templates/email-change-verification';
 import { sendPasswordResetEmail } from '../../email/templates/password-reset-email';
+import {
+  sendAccountDeletionScheduledEmail,
+  sendAccountDeletionCancelledEmail,
+} from '../../email/templates/account-deletion-email';
 import { TRPCError } from '@trpc/server';
 import { randomUUID, randomBytes } from 'crypto';
 import bcrypt from 'bcrypt';
@@ -27,6 +35,7 @@ const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
 const MIN_PASSWORD_LENGTH = 8;
 const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
+const ACCOUNT_DELETION_GRACE_PERIOD_DAYS = 7;
 
 // All notification types that users can configure
 const CONFIGURABLE_NOTIFICATION_TYPES = [
@@ -105,7 +114,8 @@ export const userRouter = router({
   getById: publicProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
-      const user = await ctx.em.findOne(User, { id: input.id });
+      // Exclude soft-deleted users from public lookups
+      const user = await ctx.em.findOne(User, { id: input.id, deletedAt: null });
       if (!user) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
@@ -199,15 +209,170 @@ export const userRouter = router({
     return decryptAddress(user.shippingAddress);
   }),
 
+  // ============================================
+  // Account Deletion (GDPR Compliant)
+  // ============================================
+
+  // Get deletion status for current user
+  getAccountDeletionStatus: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    if (!user.deletedAt || !user.deletionScheduledFor) {
+      return { isScheduledForDeletion: false };
+    }
+
+    return {
+      isScheduledForDeletion: true,
+      deletedAt: user.deletedAt,
+      deletionScheduledFor: user.deletionScheduledFor,
+      daysRemaining: Math.ceil(
+        (user.deletionScheduledFor.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+      ),
+    };
+  }),
+
+  // Request account deletion (soft delete with 7-day grace period)
+  requestAccountDeletion: protectedProcedure
+    .input(
+      z.object({
+        password: z.string().optional(), // Required if user has password set
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // If user has password, require password confirmation
+      if (user.passwordHash) {
+        if (!input.password) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Password is required to delete your account',
+          });
+        }
+
+        const isValid = await bcrypt.compare(input.password, user.passwordHash);
+        if (!isValid) {
+          throw new TRPCError({
+            code: 'UNAUTHORIZED',
+            message: 'Incorrect password',
+          });
+        }
+      }
+
+      // Check if already scheduled for deletion
+      if (user.deletedAt) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Account is already scheduled for deletion',
+        });
+      }
+
+      // Check if user is sole Admin of any group
+      const memberships = await ctx.em.find(
+        GroupMembership,
+        { user, role: GroupRole.ADMIN },
+        { populate: ['group'] }
+      );
+
+      for (const membership of memberships) {
+        const otherAdmins = await ctx.em.count(GroupMembership, {
+          group: membership.group,
+          role: GroupRole.ADMIN,
+          user: { $ne: user.id },
+        });
+
+        if (otherAdmins === 0) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `You are the sole Admin of group "${membership.group.name}". Please assign another Admin before deleting your account.`,
+          });
+        }
+      }
+
+      // Set soft delete timestamps
+      const now = new Date();
+      const deletionDate = new Date(now);
+      deletionDate.setDate(deletionDate.getDate() + ACCOUNT_DELETION_GRACE_PERIOD_DAYS);
+
+      user.deletedAt = now;
+      user.deletionScheduledFor = deletionDate;
+      await ctx.em.persistAndFlush(user);
+
+      // Send confirmation email
+      const baseUrl = process.env.NEXTAUTH_URL || 'https://dib.gifts';
+      await sendAccountDeletionScheduledEmail({
+        to: user.email,
+        userName: user.displayName,
+        deletionDate,
+        recoveryUrl: `${baseUrl}/account/settings`,
+        gracePeriodDays: ACCOUNT_DELETION_GRACE_PERIOD_DAYS,
+      });
+
+      return {
+        success: true,
+        deletionScheduledFor: deletionDate,
+        daysRemaining: ACCOUNT_DELETION_GRACE_PERIOD_DAYS,
+      };
+    }),
+
+  // Cancel account deletion (within grace period)
+  cancelAccountDeletion: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    if (!user.deletedAt || !user.deletionScheduledFor) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'Account is not scheduled for deletion',
+      });
+    }
+
+    // Check if grace period has passed
+    if (user.deletionScheduledFor < new Date()) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'Grace period has expired. Account cannot be recovered.',
+      });
+    }
+
+    // Clear deletion timestamps
+    user.deletedAt = undefined;
+    user.deletionScheduledFor = undefined;
+    await ctx.em.persistAndFlush(user);
+
+    // Send confirmation email
+    await sendAccountDeletionCancelledEmail({
+      to: user.email,
+      userName: user.displayName,
+    });
+
+    return { success: true };
+  }),
+
+  // Legacy deleteAccount - now an alias for requestAccountDeletion
   deleteAccount: protectedProcedure.mutation(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) {
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
 
-    // GDPR Deletion Logic - Full account and data deletion
+    // Check if already scheduled for deletion
+    if (user.deletedAt) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'Account is already scheduled for deletion',
+      });
+    }
 
-    // 1. Check if user is sole Admin of any group
+    // Check if user is sole Admin of any group
     const memberships = await ctx.em.find(
       GroupMembership,
       { user, role: GroupRole.ADMIN },
@@ -215,7 +380,6 @@ export const userRouter = router({
     );
 
     for (const membership of memberships) {
-      // Check if there are other admins in the group
       const otherAdmins = await ctx.em.count(GroupMembership, {
         group: membership.group,
         role: GroupRole.ADMIN,
@@ -230,33 +394,24 @@ export const userRouter = router({
       }
     }
 
-    // 2. Delete all user's reactions
-    const reactions = await ctx.em.find(Reaction, { user });
-    await ctx.em.remove(reactions).flush();
+    // Set soft delete timestamps
+    const now = new Date();
+    const deletionDate = new Date(now);
+    deletionDate.setDate(deletionDate.getDate() + ACCOUNT_DELETION_GRACE_PERIOD_DAYS);
 
-    // 3. Delete all user's comments
-    const comments = await ctx.em.find(Comment, { user });
-    await ctx.em.remove(comments).flush();
+    user.deletedAt = now;
+    user.deletionScheduledFor = deletionDate;
+    await ctx.em.persistAndFlush(user);
 
-    // 4. Release all user's dibs (individual and group)
-    const dibs = await ctx.em.find(Dib, { user });
-    await ctx.em.remove(dibs).flush();
-
-    // 5. Delete all user's wishlists and their items
-    const wishlists = await ctx.em.find(Wishlist, { owner: user });
-    for (const wishlist of wishlists) {
-      // Delete all items in the wishlist
-      const items = await ctx.em.find(Item, { wishlist });
-      await ctx.em.remove(items).flush();
-    }
-    await ctx.em.remove(wishlists).flush();
-
-    // 6. Remove from all group memberships
-    const allMemberships = await ctx.em.find(GroupMembership, { user });
-    await ctx.em.remove(allMemberships).flush();
-
-    // 7. Finally, delete the user
-    await ctx.em.removeAndFlush(user);
+    // Send confirmation email
+    const baseUrl = process.env.NEXTAUTH_URL || 'https://dib.gifts';
+    await sendAccountDeletionScheduledEmail({
+      to: user.email,
+      userName: user.displayName,
+      deletionDate,
+      recoveryUrl: `${baseUrl}/account/settings`,
+      gracePeriodDays: ACCOUNT_DELETION_GRACE_PERIOD_DAYS,
+    });
 
     return { success: true };
   }),

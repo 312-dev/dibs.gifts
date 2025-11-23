@@ -23,12 +23,12 @@ import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { NotificationSettings } from '@/shared/components/NotificationSettings';
 import { trpc } from '@/lib/trpc/client';
-import { useSession } from 'next-auth/react';
+import { useSession, signOut } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
 import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 
@@ -153,6 +153,36 @@ export default function AccountPage() {
     state: '',
     zipCode: '',
     country: '',
+  });
+
+  // Account deletion state
+  const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+
+  const { data: deletionStatus, refetch: refetchDeletionStatus } = trpc.user.getAccountDeletionStatus.useQuery();
+
+  const requestAccountDeletion = trpc.user.requestAccountDeletion.useMutation({
+    onSuccess: async () => {
+      notifications.success('Account scheduled for deletion', 'You have 7 days to cancel this request');
+      setShowDeleteAccountDialog(false);
+      setDeletePassword('');
+      // Log user out and redirect to a recovery page
+      await signOut({ callbackUrl: '/auth/account-scheduled-deletion' });
+    },
+    onError: (error) => {
+      notifications.error('Failed to delete account', error.message);
+    },
+  });
+
+  const cancelAccountDeletion = trpc.user.cancelAccountDeletion.useMutation({
+    onSuccess: () => {
+      notifications.success('Deletion cancelled', 'Your account has been restored');
+      refetchDeletionStatus();
+    },
+    onError: (error) => {
+      notifications.error('Failed to cancel deletion', error.message);
+    },
   });
 
   // Update local state when user data loads
@@ -962,6 +992,70 @@ export default function AccountPage() {
                   <Link href="/terms">View</Link>
                 </Button>
               </div>
+
+              {/* Account Deletion Section */}
+              <div className="border-t border-base-300 pt-4 mt-4">
+                <h4 className="text-sm font-medium text-error mb-3">Danger Zone</h4>
+
+                {deletionStatus?.isScheduledForDeletion ? (
+                  <div className="rounded-lg border border-warning/50 bg-warning/10 p-4">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="h-5 w-5 text-warning mt-0.5" />
+                      <div className="flex-1">
+                        <p className="font-medium text-base-content">
+                          Account scheduled for deletion
+                        </p>
+                        <p className="text-sm text-base-content/70 mt-1">
+                          Your account will be permanently deleted on{' '}
+                          <span className="font-medium">
+                            {deletionStatus.deletionScheduledFor
+                              ? new Date(deletionStatus.deletionScheduledFor).toLocaleDateString()
+                              : 'soon'}
+                          </span>
+                          {deletionStatus.daysRemaining !== undefined && (
+                            <> ({deletionStatus.daysRemaining} days remaining)</>
+                          )}
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-3"
+                          onClick={() => cancelAccountDeletion.mutate()}
+                          disabled={cancelAccountDeletion.isPending}
+                        >
+                          {cancelAccountDeletion.isPending ? (
+                            <>
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              Cancelling...
+                            </>
+                          ) : (
+                            'Cancel Deletion'
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between rounded-lg border border-error/30 p-3">
+                    <div className="flex items-center gap-3">
+                      <Trash2 className="h-5 w-5 text-error" />
+                      <div>
+                        <p className="font-medium text-sm">Delete Account</p>
+                        <p className="text-xs text-base-content/60">
+                          Permanently delete your account and all data
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setShowDeleteAccountDialog(true)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
@@ -1359,6 +1453,112 @@ export default function AccountPage() {
                 </>
               ) : (
                 'Remove Password'
+              )}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Account Dialog */}
+      <Modal
+        opened={showDeleteAccountDialog}
+        onClose={() => {
+          setShowDeleteAccountDialog(false);
+          setDeletePassword('');
+          setShowDeletePassword(false);
+        }}
+        title="Delete Account"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            requestAccountDeletion.mutate({
+              password: passwordStatus?.hasPassword ? deletePassword : undefined,
+            });
+          }}
+          className="space-y-4"
+        >
+          <div className="rounded-lg border border-error/30 bg-error/5 p-4">
+            <div className="flex gap-3">
+              <AlertTriangle className="h-5 w-5 text-error shrink-0" />
+              <div className="text-sm text-base-content/80">
+                <p className="font-medium text-error">This action cannot be undone after the grace period.</p>
+                <p className="mt-2">
+                  Your account will be scheduled for permanent deletion. You will have{' '}
+                  <strong>7 days</strong> to cancel this request before your data is permanently deleted.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-base-200/50 rounded-lg p-4 text-sm">
+            <p className="font-medium mb-2">What will be deleted:</p>
+            <ul className="list-disc list-inside space-y-1 text-base-content/70">
+              <li>Your profile and account information</li>
+              <li>All your wishlists and items</li>
+              <li>Your comments and reactions</li>
+              <li>Your group memberships</li>
+              <li>Your dibs and gift ideas</li>
+            </ul>
+          </div>
+
+          <div className="bg-info/10 border border-info/30 rounded-lg p-4 text-sm">
+            <p className="text-info">
+              We recommend <Link href="/api/user/export" className="underline font-medium">exporting your data</Link> before deleting your account.
+            </p>
+          </div>
+
+          {passwordStatus?.hasPassword && (
+            <div>
+              <Label htmlFor="deleteAccountPassword" className="text-sm font-medium">
+                Confirm with Password
+              </Label>
+              <div className="relative mt-1">
+                <Input
+                  id="deleteAccountPassword"
+                  type={showDeletePassword ? 'text' : 'password'}
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="Enter your password to confirm"
+                  required
+                />
+                <button
+                  type="button"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content"
+                  onClick={() => setShowDeletePassword(!showDeletePassword)}
+                >
+                  {showDeletePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowDeleteAccountDialog(false);
+                setDeletePassword('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={
+                (passwordStatus?.hasPassword && !deletePassword) ||
+                requestAccountDeletion.isPending
+              }
+            >
+              {requestAccountDeletion.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete My Account'
               )}
             </Button>
           </div>

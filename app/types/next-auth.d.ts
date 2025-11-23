@@ -8,6 +8,7 @@ declare module 'next-auth' {
       generatedAvatarUrl?: string | null;
       avatarStyle?: string | null;
       avatarSeed?: string | null;
+      isPendingDeletion?: boolean;
     } & DefaultSession['user'];
   }
 

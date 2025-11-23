@@ -89,11 +89,14 @@ export function DibsChecklist() {
   }, [dibs]);
 
   // Dibs filtered by event only (for calculating totals)
+  // Also filter out dibs without items (e.g., if item was deleted)
   const eventFilteredDibs = useMemo(() => {
     if (!dibs) return [];
-    return dibs.filter((dib) => {
-      return selectedEvent === 'all' || dib.event?.id === selectedEvent;
-    });
+    return dibs
+      .filter((dib): dib is typeof dib & { item: NonNullable<typeof dib.item> } => {
+        if (!dib.item) return false;
+        return selectedEvent === 'all' || dib.event?.id === selectedEvent;
+      });
   }, [dibs, selectedEvent]);
 
   // Dibs filtered by event AND visibility (for display)
@@ -107,14 +110,14 @@ export function DibsChecklist() {
   // This ensures hiding purchased items doesn't affect the total cost counter
   const purchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => dib.purchased)
-      .reduce((sum, dib) => sum + (dib.item.price || 0) * dib.quantity, 0);
+      .filter((dib) => dib.purchased && dib.item)
+      .reduce((sum, dib) => sum + (dib.item?.price || 0) * dib.quantity, 0);
   }, [eventFilteredDibs]);
 
   const unpurchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => !dib.purchased)
-      .reduce((sum, dib) => sum + (dib.item.price || 0) * dib.quantity, 0);
+      .filter((dib) => !dib.purchased && dib.item)
+      .reduce((sum, dib) => sum + (dib.item?.price || 0) * dib.quantity, 0);
   }, [eventFilteredDibs]);
 
   const grandTotal = purchasedTotal + unpurchasedTotal;

@@ -1,21 +1,21 @@
 import NextAuth from 'next-auth';
 import EmailProvider from 'next-auth/providers/email';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import PostgresAdapter from '@auth/pg-adapter';
-import { Pool } from 'pg';
 import bcrypt from 'bcrypt';
 import { sendMagicLinkEmail } from '../email/smtp';
 import { getORM } from '../db/orm';
 import { User } from '../../entities/user/User.entity';
 import { Wishlist, WishlistType } from '../../entities/wishlist/Wishlist.entity';
-import { generateAvatar } from '../utils/avatar';
+import { MikroOrmAdapter } from './mikro-orm-adapter';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+// Helper to get a forked EntityManager for the adapter
+async function getEM() {
+  const orm = await getORM();
+  return orm.em.fork();
+}
 
 const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
-  adapter: PostgresAdapter(pool),
+  adapter: MikroOrmAdapter(getEM),
   providers: [
     EmailProvider({
       server: {
@@ -56,6 +56,12 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             return null;
           }
 
+          // Check if account is scheduled for deletion
+          if (user.deletedAt) {
+            // Account is soft-deleted - throw specific error for UI handling
+            throw new Error('ACCOUNT_SCHEDULED_FOR_DELETION');
+          }
+
           const isValid = await bcrypt.compare(password, user.passwordHash);
           if (!isValid) {
             return null;
@@ -69,6 +75,10 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             image: user.customAvatarUrl || user.generatedAvatarUrl,
           };
         } catch (error) {
+          // Re-throw account deletion error for proper handling
+          if (error instanceof Error && error.message === 'ACCOUNT_SCHEDULED_FOR_DELETION') {
+            throw error;
+          }
           console.error('Error during credentials authorization:', error);
           return null;
         }
@@ -86,7 +96,8 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     async signIn({ user }) {
-      // Create or update MikroORM User entity when user signs in
+      // Create birthday wishlist for new users
+      // The adapter already creates the user, so we just need to add the wishlist
       try {
         const orm = await getORM();
         const em = orm.em.fork();
@@ -95,48 +106,47 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           return false; // Reject sign in if no email
         }
 
-        const email = user.email;
-        let mikroUser = await em.findOne(User, { email });
+        const mikroUser = await em.findOne(User, { email: user.email });
 
-        if (!mikroUser) {
-          // Create new MikroORM user with placeholder data
-          const displayName = user.name || email.split('@')[0];
-          const birthDate = new Date('2000-01-01'); // Placeholder - user can update later
+        if (mikroUser) {
+          // Check if account is scheduled for deletion
+          if (mikroUser.deletedAt) {
+            // Redirect to account recovery page instead of blocking completely
+            // This allows users to cancel their deletion request
+            return '/auth/account-scheduled-deletion';
+          }
 
-          mikroUser = new User(email, displayName, birthDate);
-          mikroUser.generatedAvatarUrl = generateAvatar(
-            mikroUser.id,
-            mikroUser.avatarStyle
-          );
-          mikroUser.shippingAddress = { encrypted: '' };
+          // Check if user has a birthday wishlist, create one if not
+          const existingWishlist = await em.findOne(Wishlist, {
+            owner: mikroUser,
+            type: WishlistType.BIRTHDAY,
+          });
 
-          await em.persistAndFlush(mikroUser);
-
-          // Auto-generate birthday wishlist for new user
-          const birthdayWishlist = new Wishlist(
-            mikroUser,
-            WishlistType.BIRTHDAY,
-            `${displayName}'s Birthday Wishlist`
-          );
-          await em.persistAndFlush(birthdayWishlist);
+          if (!existingWishlist) {
+            const birthdayWishlist = new Wishlist(
+              mikroUser,
+              WishlistType.BIRTHDAY,
+              `${mikroUser.displayName}'s Birthday Wishlist`
+            );
+            await em.persistAndFlush(birthdayWishlist);
+          }
         }
       } catch (error) {
-        console.error('Error syncing user to MikroORM:', error);
-        // Don't block sign-in if MikroORM sync fails
+        console.error('Error in signIn callback:', error);
+        // Don't block sign-in if wishlist creation fails
       }
 
       return true;
     },
     async session({ session, token }) {
       if (token && session.user) {
-        // Fetch the actual MikroORM user ID (UUID) instead of using the PostgresAdapter's integer ID
         try {
           const orm = await getORM();
           const em = orm.em.fork();
           const mikroUser = await em.findOne(User, { email: token.email as string });
 
           if (mikroUser) {
-            session.user.id = mikroUser.id; // Use the MikroORM UUID
+            session.user.id = mikroUser.id;
             session.user.email = mikroUser.email;
             session.user.name = mikroUser.displayName;
             // Add avatar-related fields for consistent avatar rendering
@@ -145,9 +155,11 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             session.user.generatedAvatarUrl = mikroUser.generatedAvatarUrl;
             session.user.avatarStyle = mikroUser.avatarStyle;
             session.user.avatarSeed = mikroUser.avatarSeed;
+            // Track if account is pending deletion
+            session.user.isPendingDeletion = !!mikroUser.deletedAt;
           }
         } catch (error) {
-          console.error('Error fetching MikroORM user in session callback:', error);
+          console.error('Error fetching user in session callback:', error);
           // Fallback to token values if something goes wrong
           session.user.id = token.sub as string;
           session.user.email = token.email as string;

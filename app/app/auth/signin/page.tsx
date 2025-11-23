@@ -86,7 +86,7 @@ export default function SignInPage() {
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
               <Mail className="h-8 w-8 text-success" />
             </div>
-            <CardTitle>Check your email</CardTitle>
+            <CardTitle className="justify-center">Check your email</CardTitle>
             <CardDescription className="text-center">
               We sent a magic link to <strong className="text-base-content">{email}</strong>
             </CardDescription>

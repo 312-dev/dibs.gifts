@@ -11,7 +11,8 @@ interface ShippingAddressStepProps {
     zipCode: string;
     country: string;
   };
-  onComplete: (data: { shippingAddress: ShippingAddressStepProps['initialData'] }) => void;
+  onComplete: (data: { shippingAddress?: ShippingAddressStepProps['initialData'] }) => void;
+  onSkip: () => void;
   onBack: () => void;
   isSubmitting: boolean;
 }
@@ -19,6 +20,7 @@ interface ShippingAddressStepProps {
 export function ShippingAddressStep({
   initialData,
   onComplete,
+  onSkip,
   onBack,
   isSubmitting,
 }: ShippingAddressStepProps) {
@@ -176,12 +178,23 @@ export function ShippingAddressStep({
         </div>
       </div>
 
-      <div className="flex gap-3 pt-4">
-        <Button type="button" variant="outline" onClick={onBack} disabled={isSubmitting}>
-          Back
-        </Button>
-        <Button type="submit" className="flex-1" disabled={isSubmitting}>
-          {isSubmitting ? 'Completing Setup...' : 'Complete Setup'}
+      <div className="flex flex-col gap-3 pt-4">
+        <div className="flex gap-3">
+          <Button type="button" variant="outline" onClick={onBack} disabled={isSubmitting}>
+            Back
+          </Button>
+          <Button type="submit" className="flex-1" disabled={isSubmitting}>
+            {isSubmitting ? 'Completing Setup...' : 'Complete Setup'}
+          </Button>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          className="text-base-content/60"
+          onClick={onSkip}
+          disabled={isSubmitting}
+        >
+          Skip for now
         </Button>
       </div>
     </form>

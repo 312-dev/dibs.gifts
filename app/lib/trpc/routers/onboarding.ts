@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
 import { User } from '../../../entities/user/User.entity';
+import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
 import { encryptAddress } from '../../utils/encryption';
 import { TRPCError } from '@trpc/server';
 
@@ -19,7 +20,7 @@ const onboardingDataSchema = z.object({
     state: z.string().min(1, 'State is required'),
     zipCode: z.string().min(1, 'Zip code is required'),
     country: z.string().min(1, 'Country is required'),
-  }),
+  }).optional(),
 });
 
 export const onboardingRouter = router({
@@ -34,7 +35,9 @@ export const onboardingRouter = router({
       // Update user profile
       user.displayName = input.displayName;
       user.birthDate = new Date(input.birthDate);
-      user.shippingAddress = encryptAddress(input.shippingAddress);
+      if (input.shippingAddress) {
+        user.shippingAddress = encryptAddress(input.shippingAddress);
+      }
       user.hasCompletedOnboarding = true;
 
       if (input.customAvatarUrl) user.customAvatarUrl = input.customAvatarUrl;
@@ -50,7 +53,14 @@ export const onboardingRouter = router({
         user.emailConsentTimestamp = now;
       }
 
-      await ctx.em.persistAndFlush(user);
+      // Create birthday wishlist
+      const birthdayWishlist = new Wishlist(
+        user,
+        WishlistType.BIRTHDAY,
+        `${input.displayName}'s Birthday Wishlist`
+      );
+
+      await ctx.em.persistAndFlush([user, birthdayWishlist]);
       return { success: true, user };
     }),
 

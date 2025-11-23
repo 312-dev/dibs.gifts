@@ -105,6 +105,13 @@ export class User {
   @Property({ nullable: true, type: 'timestamp' })
   emailConsentTimestamp?: Date;
 
+  // GDPR Account deletion - soft delete with recovery period
+  @Property({ nullable: true, type: 'timestamp' })
+  deletedAt?: Date;
+
+  @Property({ nullable: true, type: 'timestamp' })
+  deletionScheduledFor?: Date; // When permanent deletion will occur (7 days after deletedAt)
+
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
     this.displayName = displayName;
