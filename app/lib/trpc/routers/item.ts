@@ -8,6 +8,7 @@ import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { scrapeUrlMetadata } from '../../utils/url-scraper';
 import { getEffectiveUserDisplay } from '../../utils/identity';
+import { uploadImage } from '../../storage/local';
 
 export const itemRouter = router({
   fetchMetadata: protectedProcedure
@@ -96,15 +97,15 @@ export const itemRouter = router({
     .input(
       z.object({
         wishlistId: z.string(),
-        name: z.string(),
-        notes: z.string().optional(),
-        url: z.string().optional(),
-        price: z.number().optional(),
+        name: z.string().min(1).max(200),
+        notes: z.string().max(2000).optional(),
+        url: z.string().url().max(2000).optional().or(z.literal('')),
+        price: z.number().min(0).max(1000000).optional(),
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
-        quantity: z.number().int().min(1).optional(),
-        thumbnailUrl: z.string().optional(),
-        size: z.string().optional(),
-        color: z.string().optional(),
+        quantity: z.number().int().min(1).max(100).optional(),
+        thumbnailUrl: z.string().url().max(2000).optional().or(z.literal('')),
+        size: z.string().max(100).optional(),
+        color: z.string().max(100).optional(),
         shipDirectlyToOwner: z.boolean().optional(),
       })
     )
@@ -139,15 +140,15 @@ export const itemRouter = router({
     .input(
       z.object({
         id: z.string(),
-        name: z.string().optional(),
-        notes: z.string().optional().nullable(),
-        url: z.string().optional().nullable(),
-        price: z.number().optional().nullable(),
+        name: z.string().min(1).max(200).optional(),
+        notes: z.string().max(2000).optional().nullable(),
+        url: z.string().url().max(2000).optional().nullable().or(z.literal('')),
+        price: z.number().min(0).max(1000000).optional().nullable(),
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
-        quantity: z.number().int().min(1).optional(),
-        thumbnailUrl: z.string().optional().nullable(),
-        size: z.string().optional().nullable(),
-        color: z.string().optional().nullable(),
+        quantity: z.number().int().min(1).max(100).optional(),
+        thumbnailUrl: z.string().url().max(2000).optional().nullable().or(z.literal('')),
+        size: z.string().max(100).optional().nullable(),
+        color: z.string().max(100).optional().nullable(),
         shipDirectlyToOwner: z.boolean().optional(),
       })
     )
@@ -432,6 +433,67 @@ export const itemRouter = router({
           wishlistId: wishlist.id,
           wishlistName: wishlist.name,
         },
+      };
+    }),
+
+  uploadItemImage: protectedProcedure
+    .input(
+      z.object({
+        imageData: z.string(), // base64 encoded image
+        filename: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      // Convert base64 to buffer
+      const base64Data = input.imageData.split(',')[1];
+      const buffer = Buffer.from(base64Data, 'base64');
+
+      // Upload image (will be resized/optimized by uploadImage)
+      const result = await uploadImage(buffer, 'item-thumbnail', input.filename);
+
+      return {
+        url: result.url,
+      };
+    }),
+
+  uploadItemImageByToken: publicProcedure
+    .input(
+      z.object({
+        token: z.string(),
+        imageData: z.string(), // base64 encoded image
+        filename: z.string(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      // Validate token
+      const user = await ctx.em.findOne(User, {
+        bookmarkletToken: input.token,
+      });
+
+      if (!user) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Invalid bookmarklet token',
+        });
+      }
+
+      // Check if token is expired (90 days)
+      if (user.bookmarkletTokenExpiresAt && user.bookmarkletTokenExpiresAt < new Date()) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Bookmarklet token has expired',
+        });
+      }
+
+      // Convert base64 to buffer
+      const base64Data = input.imageData.split(',')[1];
+      const buffer = Buffer.from(base64Data, 'base64');
+
+      // Upload image
+      const result = await uploadImage(buffer, 'item-thumbnail', input.filename);
+
+      return {
+        url: result.url,
       };
     }),
 });

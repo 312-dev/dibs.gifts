@@ -170,7 +170,7 @@ export function NotificationSettings() {
           />
         </div>
         {!hasEmailConsent && (
-          <div className="mt-3 rounded-lg bg-warning/10 p-3 text-sm text-warning-content">
+          <div className="mt-3 alert alert-warning alert-soft text-sm">
             <p>Email notifications are disabled. Enable them to receive emails about group activity, gift claims, and updates.</p>
           </div>
         )}

@@ -341,9 +341,9 @@ export default function GroupsPage() {
           <div className="space-y-4">
             {groups.map(({ group, role, isSuperAdmin, stats }) => {
               const roleConfig = {
-                SUPER_ADMIN: { bg: 'from-primary/8 to-primary/3', border: 'border-primary/20', accent: 'text-primary', icon: '👑' },
-                ADMIN: { bg: 'from-secondary/8 to-secondary/3', border: 'border-secondary/20', accent: 'text-secondary', icon: '⚙️' },
-                MEMBER: { bg: 'from-accent/8 to-accent/3', border: 'border-accent/20', accent: 'text-accent', icon: '👤' },
+                SUPER_ADMIN: { bg: 'from-primary/8 to-primary/3', border: 'border-primary/20', accent: 'text-primary' },
+                ADMIN: { bg: 'from-secondary/8 to-secondary/3', border: 'border-secondary/20', accent: 'text-secondary' },
+                MEMBER: { bg: 'from-accent/8 to-accent/3', border: 'border-accent/20', accent: 'text-accent' },
               };
               const config = roleConfig[isSuperAdmin ? 'SUPER_ADMIN' : role === 'ADMIN' ? 'ADMIN' : 'MEMBER'];
 
@@ -545,7 +545,9 @@ export default function GroupsPage() {
         ) : (
           <Card className="border-2 border-dashed border-base-300/50">
             <CardContent className="flex flex-col items-center justify-center py-16">
-              <div className="mb-4 text-4xl">👥</div>
+              <div className="mb-4">
+                <Users className="h-12 w-12 text-base-content/40" />
+              </div>
               <p className="text-lg font-semibold text-base-content mb-2">No groups yet</p>
               <p className="text-base-content/60 mb-6">You&apos;re not part of any groups yet.</p>
               <Button onClick={() => setShowCreateDialog(true)} size="lg">Create Your First Group</Button>
@@ -560,43 +562,41 @@ export default function GroupsPage() {
           title="Create New Group"
         >
           <Stack gap="md">
-            <div className="flex items-start gap-3 rounded-lg bg-secondary/10 border border-secondary/20 p-4">
-              <span className="text-2xl shrink-0">👥</span>
-              <Text size="sm" className="text-base-content/60">
-                Create a group to share wishlists with family and friends
-              </Text>
-            </div>
-            <div>
-              <Label htmlFor="groupName" className="font-semibold">Group Name</Label>
+            <Text size="sm" variant="muted">
+              Groups let you share wishlists with family and friends for holidays, birthdays, and special occasions
+            </Text>
+
+            <Stack gap="xs">
+              <Label htmlFor="groupName">Group Name</Label>
               <Input
                 id="groupName"
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="e.g., The Addams Family"
-                className="mt-2"
+                autoFocus
               />
-            </div>
-            <div>
-              <Label htmlFor="groupDescription" className="font-semibold">Description (Optional)</Label>
+            </Stack>
+
+            <Stack gap="xs">
+              <Label htmlFor="groupDescription">Description (Optional)</Label>
               <Textarea
                 id="groupDescription"
                 value={newGroupDescription}
                 onChange={(e) => setNewGroupDescription(e.target.value)}
                 placeholder="What's this group about?"
                 rows={3}
-                className="mt-2"
               />
-            </div>
-            <Group justify="end" className="mt-6">
+            </Stack>
+
+            <Group justify="end" className="mt-4">
               <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
                 Cancel
               </Button>
               <Button
                 onClick={handleCreateGroup}
-                disabled={!newGroupName.trim()}
-                className="font-black"
+                disabled={!newGroupName.trim() || createGroup.isPending}
               >
-                Create Group
+                {createGroup.isPending ? 'Creating...' : 'Create Group'}
               </Button>
             </Group>
           </Stack>

@@ -27,6 +27,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
 import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
+import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
@@ -385,6 +386,12 @@ export default function AccountPage() {
     { id: 'privacy-data', label: 'Privacy & Data', icon: Shield },
   ];
 
+  // Track active section for scroll-spy
+  const activeSection = useScrollSpy({
+    sectionIds: sections.map((s) => s.id),
+    offset: 120,
+  });
+
   return (
     <AppLayout user={session.user}>
       <PageContainer size="lg">
@@ -404,17 +411,22 @@ export default function AccountPage() {
                 <ul className="space-y-1">
                   {sections.map((section) => {
                     const Icon = section.icon;
+                    const isActive = activeSection === section.id;
                     return (
                       <li key={section.id}>
                         <a
                           href={`#${section.id}`}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-base-content/70 transition-[colors,shadow] hover:bg-base-200 hover:text-base-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                          className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-[colors,shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 ${
+                            isActive
+                              ? 'bg-primary/10 text-primary font-medium'
+                              : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
+                          }`}
                           onClick={(e) => {
                             e.preventDefault();
                             document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
                           }}
                         >
-                          <Icon className="h-4 w-4" />
+                          <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : ''}`} />
                           {section.label}
                         </a>
                       </li>

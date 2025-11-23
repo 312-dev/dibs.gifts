@@ -8,6 +8,7 @@ import { trpc } from '@/lib/trpc/client';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import { getGreeting } from '@/lib/utils/greetings';
+import { Gift, Check, Users, type LucideIcon } from 'lucide-react';
 
 // Default greeting for SSR to avoid hydration mismatch
 const DEFAULT_GREETING = 'Welcome back';
@@ -16,7 +17,7 @@ interface EventData {
   id: string;
   name: string;
   type: 'wishlist' | 'dib' | 'invitation';
-  icon: string;
+  icon: LucideIcon;
   count: number;
   details: Array<{
     title: string;
@@ -114,7 +115,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         id: 'wishlist',
         name: activityData.wishlistItems.count === 1 ? 'new wishlist suggestion' : 'new wishlist suggestions',
         type: 'wishlist',
-        icon: '🎁',
+        icon: Gift,
         count: activityData.wishlistItems.count,
         details: activityData.wishlistItems.items.map((item) => ({
           title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
@@ -130,7 +131,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         id: 'dib',
         name: activityData.dibsClaimed.count === 1 ? 'dib claimed' : 'dibs claimed',
         type: 'dib',
-        icon: '✓',
+        icon: Check,
         count: activityData.dibsClaimed.count,
         details: activityData.dibsClaimed.items.map((item) => ({
           title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
@@ -146,7 +147,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         id: 'invitation',
         name: activityData.groupInvites.count === 1 ? 'group invitation waiting' : 'group invitations waiting',
         type: 'invitation',
-        icon: '👥',
+        icon: Users,
         count: activityData.groupInvites.count,
         details: activityData.groupInvites.items.map((item) => ({
           title: (item.metadata as Record<string, unknown>)?.groupName as string || item.title,
@@ -196,7 +197,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
             {event.type === 'invitation' ? (
               <ActivityFeed
                 title="Group Activity"
-                icon="👥"
+                icon={Users}
                 type="group"
                 count={groupActivities.length}
                 activities={groupActivities}

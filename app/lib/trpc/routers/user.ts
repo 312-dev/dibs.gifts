@@ -33,8 +33,32 @@ import bcrypt from 'bcrypt';
 const EMAIL_CHANGE_EXPIRY_HOURS = 24;
 const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 12; // SECURITY: Increased from 8 to meet modern standards
 const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
+
+/**
+ * Validate password complexity.
+ * Requires: lowercase, uppercase, number, and minimum length.
+ */
+function validatePasswordComplexity(password: string): { valid: boolean; message?: string } {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return { valid: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
+  }
+
+  if (!/[a-z]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one lowercase letter' };
+  }
+
+  if (!/[A-Z]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one uppercase letter' };
+  }
+
+  if (!/[0-9]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one number' };
+  }
+
+  return { valid: true };
+}
 const ACCOUNT_DELETION_GRACE_PERIOD_DAYS = 7;
 
 // All notification types that users can configure
@@ -111,16 +135,48 @@ export const userRouter = router({
     return user;
   }),
 
-  getById: publicProcedure
+  getById: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
-      // Exclude soft-deleted users from public lookups
+      // Exclude soft-deleted users from lookups
       const user = await ctx.em.findOne(User, { id: input.id, deletedAt: null });
       if (!user) {
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
 
-      // Return public profile info (no sensitive data like shipping address)
+      // Get requesting user
+      const requestingUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!requestingUser) {
+        throw new TRPCError({ code: 'UNAUTHORIZED' });
+      }
+
+      // Check if users share a group (for access to more profile details)
+      const requestingUserGroups = await ctx.em.find(GroupMembership, { user: requestingUser });
+      const targetUserGroups = await ctx.em.find(GroupMembership, { user });
+
+      const requestingGroupIds = new Set(requestingUserGroups.map((m) => m.group.id));
+      const sharesGroup = targetUserGroups.some((m) => requestingGroupIds.has(m.group.id));
+
+      // Self or shared group: return full profile
+      // Otherwise: return minimal public info
+      const isSelf = requestingUser.id === user.id;
+
+      if (isSelf || sharesGroup) {
+        return {
+          id: user.id,
+          displayName: user.displayName,
+          customAvatarUrl: user.customAvatarUrl,
+          generatedAvatarUrl: user.generatedAvatarUrl,
+          avatarStyle: user.avatarStyle,
+          avatarSeed: user.avatarSeed,
+          giftPreferences: user.giftPreferences,
+          birthDate: user.birthDate,
+          showAge: user.showAge,
+          createdAt: user.createdAt,
+        };
+      }
+
+      // No relationship: return minimal public info only
       return {
         id: user.id,
         displayName: user.displayName,
@@ -128,9 +184,9 @@ export const userRouter = router({
         generatedAvatarUrl: user.generatedAvatarUrl,
         avatarStyle: user.avatarStyle,
         avatarSeed: user.avatarSeed,
-        giftPreferences: user.giftPreferences,
-        birthDate: user.birthDate,
-        showAge: user.showAge,
+        giftPreferences: null, // Hide gift preferences
+        birthDate: null, // Hide birth date
+        showAge: false,
         createdAt: user.createdAt,
       };
     }),
@@ -138,10 +194,10 @@ export const userRouter = router({
   updateProfile: protectedProcedure
     .input(
       z.object({
-        displayName: z.string().optional(),
+        displayName: z.string().min(1).max(100).optional(),
         birthDate: z.string().optional(), // ISO date string YYYY-MM-DD
-        giftPreferences: z.string().optional(),
-        customAvatarUrl: z.string().optional(),
+        giftPreferences: z.string().max(2000).optional(),
+        customAvatarUrl: z.string().url().max(500).optional().or(z.literal('')),
         avatarStyle: z.enum(['thumbs', 'avataaars', 'bottts', 'lorelei']).optional(),
         themePreference: z.enum(['light', 'dark', 'system']).optional(),
         showAge: z.boolean().optional(),
@@ -838,11 +894,33 @@ export const userRouter = router({
   // ============================================
 
   initiateEmailChange: protectedProcedure
-    .input(z.object({ newEmail: z.string().email() }))
+    .input(z.object({
+      newEmail: z.string().email().max(320),
+      currentPassword: z.string().optional(), // Required if user has password auth
+    }))
     .mutation(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) {
         throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // SECURITY: If user has password auth, require current password for email change
+      // This prevents account takeover if session is compromised
+      if (user.passwordHash) {
+        if (!input.currentPassword) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Current password is required to change email',
+          });
+        }
+
+        const isValid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+        if (!isValid) {
+          throw new TRPCError({
+            code: 'UNAUTHORIZED',
+            message: 'Current password is incorrect',
+          });
+        }
       }
 
       const newEmail = input.newEmail.toLowerCase().trim();
@@ -1103,6 +1181,15 @@ export const userRouter = router({
         });
       }
 
+      // Validate password complexity
+      const complexityCheck = validatePasswordComplexity(input.password);
+      if (!complexityCheck.valid) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: complexityCheck.message,
+        });
+      }
+
       // Hash and save password
       user.passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
       await ctx.em.persistAndFlush(user);
@@ -1149,8 +1236,21 @@ export const userRouter = router({
         });
       }
 
+      // Validate password complexity
+      const complexityCheck = validatePasswordComplexity(input.newPassword);
+      if (!complexityCheck.valid) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: complexityCheck.message,
+        });
+      }
+
       // Hash and save new password
       user.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
+
+      // SECURITY: Increment session version to invalidate all existing sessions
+      // This ensures that stolen sessions are invalidated when password is changed
+      user.sessionVersion = (user.sessionVersion ?? 0) + 1;
       await ctx.em.persistAndFlush(user);
 
       return { success: true };
@@ -1280,9 +1380,21 @@ export const userRouter = router({
         });
       }
 
+      // Validate password complexity
+      const complexityCheck = validatePasswordComplexity(input.newPassword);
+      if (!complexityCheck.valid) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: complexityCheck.message,
+        });
+      }
+
       // Hash and save new password
       request.user.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_ROUNDS);
       request.isUsed = true;
+
+      // SECURITY: Increment session version to invalidate all existing sessions
+      request.user.sessionVersion = (request.user.sessionVersion ?? 0) + 1;
 
       await ctx.em.flush();
 

@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { auth } from '@/lib/auth/auth-options';
 import { redirect } from 'next/navigation';
 import { AppLayout } from '@/shared/components/AppLayout';
+
+export const metadata: Metadata = {
+  title: 'Dashboard',
+};
 import { PageContainer } from '@/shared/components/PageContainer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';

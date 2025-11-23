@@ -3,11 +3,10 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import type { LucideIcon } from 'lucide-react';
 import {
-  ArrowLeft,
   Bookmark,
   GripVertical,
-  ExternalLink,
   Check,
   Copy,
   Info,
@@ -16,33 +15,29 @@ import {
   Loader2,
   Gift,
   Calendar,
+  Sparkles,
+  ShieldCheck,
+  MousePointerClick,
+  ListChecks,
+  Zap,
 } from 'lucide-react';
 import { AppLayout } from '@/shared/components/AppLayout';
+import { PageHeader } from '@/shared/components/PageHeader';
+import { PageContainer } from '@/shared/components/PageContainer';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/shared/ui';
 import { BROWSER_ORDER } from '@/shared/components/BrowserIcon';
 import { detectBrowser, getBrowserName, type BrowserType } from '@/shared/utils/browser-detect';
 import { notifications } from '@/shared/lib/toast';
 import { trpc } from '@/lib/trpc/client';
-import Link from 'next/link';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 // The bookmarklet script - minified version with token support
 // Note: Price extraction removed - too unreliable on client side, server-side scraper handles it more accurately
 const getBookmarkletCode = (token: string) => {
-  const script = `
-    void(setTimeout(function(){
-      var url=encodeURIComponent(location.href);
-      var title=encodeURIComponent(document.title||'');
-      var img='';
-      var ogImg=document.querySelector('meta[property="og:image"]');
-      if(ogImg)img=encodeURIComponent(ogImg.getAttribute('content')||'');
-      else{
-        var twitterImg=document.querySelector('meta[name="twitter:image"]');
-        if(twitterImg)img=encodeURIComponent(twitterImg.getAttribute('content')||'');
-      }
-      window.open('${APP_URL}/add?token=${token}&url='+url+'&title='+title+'&image='+img,'_blank');
-    },0));
-  `.replace(/\s+/g, ' ').trim();
+  // Robust bookmarklet that handles popup blockers and captures more metadata
+  // Uses a named window to prevent multiple tabs, and falls back to current window if blocked
+  const script = `(function(){var w=window,d=document,l=d.location,u=encodeURIComponent(l.href),t=encodeURIComponent(d.title||''),i='',m=d.querySelector('meta[property="og:image"]');if(m)i=encodeURIComponent(m.content||'');var g='${APP_URL}/add?token=${token}&url='+u+'&title='+t+'&image='+i;try{var o=w.open(g,'wishlist_popup','width=600,height=800,scrollbars=yes,resizable=yes');if(o){o.focus()}else{l.href=g}}catch(e){l.href=g}})()`;
 
   return `javascript:${script}`;
 };
@@ -54,7 +49,6 @@ const BROWSER_INSTRUCTIONS: Record<BrowserType, { steps: string[]; tips?: string
       'Drag the purple button above to your bookmarks bar',
       'Done! Now you can click it on any shopping site',
     ],
-    tips: 'You can also right-click the bookmarks bar and select "Add page" to add it manually.',
   },
   firefox: {
     steps: [
@@ -78,7 +72,6 @@ const BROWSER_INSTRUCTIONS: Record<BrowserType, { steps: string[]; tips?: string
       'Drag the purple button above to your favorites bar',
       'Done! Now you can click it on any shopping site',
     ],
-    tips: 'You can also right-click the favorites bar and select "Add favorite" to add it manually.',
   },
   other: {
     steps: [
@@ -88,6 +81,48 @@ const BROWSER_INSTRUCTIONS: Record<BrowserType, { steps: string[]; tips?: string
     ],
   },
 };
+
+type IconCard = {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+};
+
+const HOW_IT_WORKS_STEPS: IconCard[] = [
+  {
+    title: 'Find Something You Love',
+    description: 'Browse any online store and pick an item you want',
+    icon: Gift,
+  },
+  {
+    title: 'Click the Button',
+    description: 'Tap “Add to dib.gifts” from your bookmarks bar',
+    icon: MousePointerClick,
+  },
+  {
+    title: 'Save to Your Wishlist',
+    description: 'Choose the wishlist and add optional notes in seconds',
+    icon: ListChecks,
+  },
+];
+
+const HIGHLIGHTS: IconCard[] = [
+  {
+    title: 'Secure & Private',
+    description: 'Your token is unique to you and can be refreshed anytime.',
+    icon: ShieldCheck,
+  },
+  {
+    title: 'Smart Autofill',
+    description: 'We grab titles, images, and links automatically for you.',
+    icon: Sparkles,
+  },
+  {
+    title: 'No Extensions Needed',
+    description: 'Works on every browser with a single drag-and-drop button.',
+    icon: Zap,
+  },
+];
 
 export default function BookmarkletPage() {
   const router = useRouter();
@@ -112,9 +147,6 @@ export default function BookmarkletPage() {
     onSuccess: (data) => {
       const newCode = getBookmarkletCode(data.token);
       setBookmarkletCode(newCode);
-      if (bookmarkletLinkRef.current) {
-        bookmarkletLinkRef.current.href = newCode;
-      }
       // Invalidate the token query to refresh the expiration date
       utils.user.getBookmarkletToken.invalidate();
       notifications.success('Bookmarklet token regenerated! Please update your bookmark.');
@@ -132,13 +164,16 @@ export default function BookmarkletPage() {
   // Update bookmarklet code when token is loaded
   useEffect(() => {
     if (tokenData?.token) {
-      const code = getBookmarkletCode(tokenData.token);
-      setBookmarkletCode(code);
-      if (bookmarkletLinkRef.current) {
-        bookmarkletLinkRef.current.href = code;
-      }
+      setBookmarkletCode(getBookmarkletCode(tokenData.token));
     }
   }, [tokenData?.token]);
+
+  // Sync href with bookmarkletCode state to bypass React security check
+  useEffect(() => {
+    if (bookmarkletLinkRef.current && bookmarkletCode) {
+      bookmarkletLinkRef.current.href = bookmarkletCode;
+    }
+  }, [bookmarkletCode]);
 
   useEffect(() => {
     const handleDrag = (e: DragEvent) => {
@@ -185,10 +220,12 @@ export default function BookmarkletPage() {
   if (sessionStatus === 'loading' || isLoadingToken) {
     return (
       <AppLayout user={session?.user || {}}>
-        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p className="text-base-content/70">Loading your bookmarklet...</p>
-        </div>
+        <PageContainer size="md">
+          <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <p className="text-base-content/70">Loading your bookmarklet...</p>
+          </div>
+        </PageContainer>
       </AppLayout>
     );
   }
@@ -213,241 +250,243 @@ export default function BookmarkletPage() {
         >
           <div className="flex flex-col items-center animate-pulse">
             <span className="text-sm font-medium bg-primary text-primary-content px-4 py-2 rounded-full whitespace-nowrap shadow-xl">
-              ↑ Drop on your Favorites Bar!
+              Drop on your Favorites Bar!
             </span>
           </div>
         </div>
       )}
 
-      <div className="mx-auto max-w-4xl">
-        {/* Back Navigation */}
-        <div className="mb-6">
-          <button
-            onClick={() => router.back()}
-            className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </button>
-        </div>
+      <PageContainer size="md">
+        <PageHeader
+          title="Add to Wishlist Button"
+          description="Drag one button, save every gift idea with a satisfying click"
+        />
 
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-3">
-            <div className="bg-primary/10 p-4 rounded-full">
-              <Gift className="w-10 h-10 text-primary" />
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold text-base-content">
-            Add to Wishlist Button
-          </h1>
-          <p className="text-base-content/70 mt-2 text-lg">
-            Save items from any website with one click
-          </p>
-        </div>
-
-        {/* How it Works - First! */}
-        <div className="card bg-base-200 mb-8">
-          <div className="card-body">
-            <h2 className="card-title text-xl mb-6">How It Works</h2>
-            <div className="grid gap-6 sm:grid-cols-3">
-              <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="text-xl font-bold text-primary">1</span>
-                </div>
-                <h3 className="font-semibold mb-1">Find Something You Like</h3>
-                <p className="text-sm text-base-content/70">
-                  Browse any online store
-                </p>
-              </div>
-              <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="text-xl font-bold text-primary">2</span>
-                </div>
-                <h3 className="font-semibold mb-1">Click the Button</h3>
-                <p className="text-sm text-base-content/70">
-                  Click &quot;Add to dib.gifts&quot; in your bookmarks
-                </p>
-              </div>
-              <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <span className="text-xl font-bold text-primary">3</span>
-                </div>
-                <h3 className="font-semibold mb-1">Save to Your Wishlist</h3>
-                <p className="text-sm text-base-content/70">
-                  Pick which wishlist to add it to
-                </p>
+        <div className="space-y-6">
+          {/* Get The Button - Primary action first */}
+          <div className="rounded-2xl bg-primary p-8 pb-6 text-center" ref={dragRef}>
+            {/* Illustrated arrow pointing down */}
+            <div className="hidden sm:flex justify-center mb-2">
+              <div className="text-primary-content flex flex-col items-center">
+                <span className="text-base font-medium italic mb-1">drag me!</span>
+                <svg width="40" height="32" viewBox="0 0 40 32" fill="none">
+                  {/* Hand-drawn curved arrow pointing down */}
+                  <path
+                    d="M20 2 C18 8, 16 14, 18 22"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                  {/* Arrow head */}
+                  <path
+                    d="M12 18 L18 24 L24 18"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </svg>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Get The Button - Main Action */}
-        <div className="card bg-base-200 mb-8">
-          <div className="card-body items-center text-center py-8" ref={dragRef}>
-            <h2 className="card-title text-xl mb-4">Get the Button</h2>
-
-            <div
-              className={`transition-all duration-200 ${isDragging ? 'scale-105 opacity-50' : ''}`}
-              onDragStart={(e) => {
-                setIsDragging(true);
-                setDragPosition({ x: e.clientX, y: e.clientY });
-              }}
-              onDragEnd={() => setIsDragging(false)}
-            >
-              <a
-                ref={bookmarkletLinkRef}
-                onClick={(e) => e.preventDefault()}
-                draggable="true"
-                className="btn btn-primary btn-lg gap-2 cursor-grab active:cursor-grabbing shadow-lg"
+            <div className="relative inline-block">
+              <div
+                className={`transition-all duration-200 ${isDragging ? 'scale-105 opacity-40' : 'hover:scale-[1.02]'}`}
+                onDragStart={(e) => {
+                  setIsDragging(true);
+                  setDragPosition({ x: e.clientX, y: e.clientY });
+                }}
+                onDragEnd={() => setIsDragging(false)}
               >
-                <GripVertical className="w-5 h-5 opacity-60" />
-                <Bookmark className="w-5 h-5" />
-                Add to dib.gifts
-              </a>
-            </div>
-
-            <p className="text-base text-base-content/70 mt-4 font-medium">
-              {isDragging ? '↑ Drop it on your bookmarks bar!' : '↑ Drag this button to your bookmarks bar ↑'}
-            </p>
-          </div>
-        </div>
-
-        {/* Browser Instructions */}
-        <div className="card bg-base-200 mb-8">
-          <div className="card-body">
-            <h2 className="card-title text-xl mb-4">Setup Instructions</h2>
-
-            {/* Browser Tabs */}
-            <div role="tablist" className="tabs tabs-box mb-6">
-              {BROWSER_ORDER.map((browser) => (
-                <button
-                  key={browser}
-                  role="tab"
-                  className={`tab ${activeBrowser === browser ? 'tab-active' : ''}`}
-                  onClick={() => setActiveBrowser(browser)}
+                <a
+                  ref={bookmarkletLinkRef}
+                  href="#"
+                  onClick={(e) => e.preventDefault()}
+                  draggable="true"
+                  className="btn btn-lg gap-2 rounded-full bg-primary-content text-primary shadow-xl hover:bg-primary-content/90 inline-flex items-center"
                 >
-                  {getBrowserName(browser)}
-                </button>
-              ))}
-            </div>
-
-            {/* Steps */}
-            <ul className="steps steps-vertical lg:steps-horizontal w-full">
-              {instructions.steps.map((step, index) => (
-                <li key={index} className="step step-primary">
-                  <span className="text-base text-left lg:text-center">{step}</span>
-                </li>
-              ))}
-            </ul>
-
-            {/* Tips */}
-            {instructions.tips && (
-              <div className="alert mt-6">
-                <Info className="w-5 h-5 shrink-0" />
-                <span className="text-base">{instructions.tips}</span>
+                  <GripVertical className="h-5 w-5 opacity-70 shrink-0" />
+                  <Bookmark className="h-5 w-5 shrink-0" />
+                  <span>Add to dib.gifts</span>
+                </a>
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* CTA */}
-        <div className="alert mb-8">
-          <ExternalLink className="w-6 h-6 shrink-0" />
-          <div>
-            <h3 className="font-semibold text-lg">Ready to try it?</h3>
-            <p className="text-base text-base-content/70">
-              Visit Amazon, Target, or any store, then click your bookmark!
+            </div>
+            <p className="mt-4 text-sm text-primary-content/80">
+              {isDragging ? 'Drop it on your bookmarks bar!' : 'Drag this button to your bookmarks bar to install.'}
             </p>
           </div>
-          <Link href="/wishlists" className="btn btn-primary">
-            View My Wishlists
-          </Link>
-        </div>
 
-        {/* Advanced Options - Collapsible */}
-        <div className="collapse collapse-arrow bg-base-200 mb-8">
-          <input type="checkbox" />
-          <div className="collapse-title text-base text-base-content/70 font-medium">
-            Advanced Options
-          </div>
-          <div className="collapse-content space-y-6">
-            {/* Token Info */}
-            <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-base-content/60 pt-2">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-warning" />
-                <span>This bookmark is private to you</span>
+          {/* How it Works */}
+          <Card>
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Gift className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>How It Works</CardTitle>
+                  <CardDescription>Three simple steps</CardDescription>
+                </div>
               </div>
-              {tokenData?.expiresAt && (
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-info" />
-                  <span>
-                    Valid until{' '}
-                    <span className="font-medium text-base-content">
-                      {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })}
-                    </span>
-                  </span>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {HOW_IT_WORKS_STEPS.map(({ title, description, icon: Icon }, index) => (
+                  <div
+                    key={title}
+                    className="rounded-xl border border-base-300 bg-base-100 p-4 text-center"
+                  >
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+                      <Icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-base-content/50 mb-1">Step {index + 1}</p>
+                    <h3 className="font-medium text-base-content">{title}</h3>
+                    <p className="text-sm text-base-content/60 mt-1">{description}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Browser Instructions */}
+          <Card>
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Info className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Setup Instructions</CardTitle>
+                  <CardDescription>Browser-specific guidance</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div role="tablist" className="tabs tabs-box bg-base-200">
+                {BROWSER_ORDER.map((browser) => (
+                  <button
+                    key={browser}
+                    role="tab"
+                    className={`tab transition font-medium ${activeBrowser === browser ? 'tab-active bg-primary text-primary-content' : 'text-base-content/70 hover:text-base-content'}`}
+                    onClick={() => setActiveBrowser(browser)}
+                  >
+                    {getBrowserName(browser)}
+                  </button>
+                ))}
+              </div>
+
+              <ul className="steps steps-vertical w-full gap-4 text-left lg:steps-horizontal">
+                {instructions.steps.map((step, index) => (
+                  <li key={index} className="step step-primary">
+                    <span className="text-sm">{step}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {instructions.tips && (
+                <div className="alert alert-info alert-soft">
+                  <Info className="h-5 w-5 shrink-0" />
+                  <span className="text-sm">{instructions.tips}</span>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Features - subtle row */}
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-base-content/60">
+            {HIGHLIGHTS.map(({ title, icon: Icon }) => (
+              <div key={title} className="flex items-center gap-2">
+                <Icon className="h-4 w-4 text-primary/70" />
+                <span>{title}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Advanced Options - Collapsible */}
+          <div className="collapse collapse-arrow rounded-xl border border-base-300 bg-base-100">
+            <input type="checkbox" />
+            <div className="collapse-title text-sm text-base-content/70 font-medium">
+              Advanced Options
             </div>
-
-            {/* Regenerate Token */}
-            <div className="text-center">
-              <button
-                onClick={handleRegenerate}
-                disabled={regenerateToken.isPending}
-                className="btn btn-ghost gap-2 text-base-content/60 hover:text-error"
-              >
-                {regenerateToken.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-4 h-4" />
-                )}
-                Get New Token
-              </button>
-              <p className="text-sm text-base-content/50 mt-2">
-                Use this if your bookmark stops working or expires
-              </p>
-            </div>
-
-            {/* Manual Installation */}
-            <div className="border-t border-base-300 pt-6">
-              <h3 className="font-medium mb-3">Manual Installation</h3>
-              <p className="text-sm text-base-content/70 mb-3">
-                Create a new bookmark and paste this code as the URL:
-              </p>
-
-              <div className="relative">
-                <div className="bg-base-300 rounded-lg p-4 pr-12 font-mono text-xs overflow-x-auto">
-                  <code className="break-all whitespace-pre-wrap text-base-content/80">
-                    {bookmarkletCode}
-                  </code>
+            <div className="collapse-content space-y-4">
+              {/* Token Info */}
+              <div className="flex flex-wrap items-center gap-4 text-sm text-base-content/60 pt-2">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-warning" />
+                  <span>This bookmark is private to you</span>
                 </div>
-                <button
-                  onClick={handleCopy}
-                  className="absolute top-2 right-2 btn btn-ghost btn-sm btn-square"
-                  title="Copy to clipboard"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-success" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                </button>
+                {tokenData?.expiresAt && (
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-info" />
+                    <span>
+                      Valid until{' '}
+                      <span className="font-medium text-base-content">
+                        {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })}
+                      </span>
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="alert alert-info alert-soft mt-4">
-                <Info className="w-4 h-4 shrink-0" />
-                <span className="text-sm">Keep this code private — it&apos;s linked to your account</span>
+              {/* Regenerate Token */}
+              <div>
+                <button
+                  onClick={handleRegenerate}
+                  disabled={regenerateToken.isPending}
+                  className="btn btn-ghost btn-sm gap-2 text-base-content/60 hover:text-error"
+                >
+                  {regenerateToken.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4" />
+                  )}
+                  Get New Token
+                </button>
+                <p className="text-xs text-base-content/50 mt-1">
+                  Use this if your bookmark stops working or expires
+                </p>
+              </div>
+
+              {/* Manual Installation */}
+              <div className="border-t border-base-300 pt-4">
+                <h3 className="text-sm font-medium mb-2">Manual Installation</h3>
+                <p className="text-xs text-base-content/60 mb-2">
+                  Create a new bookmark and paste this code as the URL:
+                </p>
+
+                <div className="relative">
+                  <div className="bg-base-200 rounded-lg p-3 pr-10 font-mono text-xs overflow-x-auto">
+                    <code className="break-all whitespace-pre-wrap text-base-content/70">
+                      {bookmarkletCode}
+                    </code>
+                  </div>
+                  <button
+                    onClick={handleCopy}
+                    className="absolute top-2 right-2 btn btn-ghost btn-xs btn-square"
+                    title="Copy to clipboard"
+                  >
+                    {copied ? (
+                      <Check className="w-3 h-3 text-success" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="alert alert-info alert-soft mt-3">
+                  <Info className="w-4 h-4 shrink-0" />
+                  <span className="text-xs">Keep this code private — it&apos;s linked to your account</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </PageContainer>
     </AppLayout>
   );
 }

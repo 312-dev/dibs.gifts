@@ -27,6 +27,7 @@ function formatEventDate(date: Date): string {
     month: '2-digit',
     day: '2-digit',
     year: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
@@ -35,6 +36,7 @@ function formatEventTime(date: Date): string {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
+    timeZone: 'UTC',
   });
 }
 
@@ -48,8 +50,8 @@ export function EventCard({
   members,
 }: EventCardProps) {
   const eventDate = new Date(startDate);
-  const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-  const day = eventDate.getDate();
+  const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  const day = eventDate.getUTCDate();
 
   return (
     <Link href={`/events/${id}`} className="block">

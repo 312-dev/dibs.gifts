@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
@@ -13,6 +13,8 @@ import {
   AlertCircle,
   ShieldAlert,
   Clock,
+  Upload,
+  X,
 } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { PageContainer } from '@/shared/components/PageContainer';
@@ -54,6 +56,8 @@ function AddItemContent() {
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
   const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number } | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Validate token if in token mode
   const { data: tokenValidation, isLoading: isValidatingToken } = trpc.user.validateBookmarkletToken.useQuery(
@@ -255,6 +259,69 @@ function AddItemContent() {
       notifications.error('Failed to fetch URL metadata');
     } finally {
       setIsFetchingMetadata(false);
+    }
+  };
+
+  // Image upload mutations
+  const uploadItemImage = trpc.item.uploadItemImage.useMutation();
+  const uploadItemImageByToken = trpc.item.uploadItemImageByToken.useMutation();
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      notifications.error('Please select an image file');
+      return;
+    }
+
+    // Validate file size (5MB max)
+    if (file.size > 5 * 1024 * 1024) {
+      notifications.error('File size must be less than 5MB');
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      // Read file as data URL
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const imageData = reader.result as string;
+          let result;
+          
+          if (isTokenMode) {
+            result = await uploadItemImageByToken.mutateAsync({
+              token: tokenParam,
+              imageData,
+              filename: file.name,
+            });
+          } else {
+            result = await uploadItemImage.mutateAsync({
+              imageData,
+              filename: file.name,
+            });
+          }
+
+          setThumbnailUrl(result.url);
+          notifications.success('Image uploaded successfully!');
+        } catch (error) {
+          console.error('Upload failed:', error);
+          notifications.error('Failed to upload image');
+        } finally {
+          setIsUploadingImage(false);
+        }
+      };
+      reader.onerror = () => {
+        notifications.error('Failed to read image file');
+        setIsUploadingImage(false);
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      console.error('File selection error:', error);
+      notifications.error('Failed to process image');
+      setIsUploadingImage(false);
     }
   };
 
@@ -505,13 +572,21 @@ function AddItemContent() {
               {/* Thumbnail Preview */}
               {thumbnailUrl && (
                 <div className="flex justify-center">
-                  <div className="relative">
+                  <div className="relative group">
                     <img
                       src={thumbnailUrl}
                       alt="Item preview"
                       className="max-h-48 rounded-lg object-contain"
                       onError={() => setThumbnailUrl('')}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setThumbnailUrl('')}
+                      className="absolute top-2 right-2 btn btn-sm btn-circle btn-error opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Remove image"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -575,20 +650,48 @@ function AddItemContent() {
                 />
               </div>
 
-              {/* Image URL */}
+              {/* Image Upload/URL */}
               <div>
                 <label className="label">
                   <span className="label-text font-medium flex items-center gap-2">
                     <ImageIcon className="w-4 h-4" />
-                    Image URL
+                    Image
                   </span>
                 </label>
-                <Input
-                  type="url"
-                  placeholder="https://example.com/image.jpg"
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                />
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input
+                      type="url"
+                      placeholder="https://example.com/image.jpg"
+                      value={thumbnailUrl}
+                      onChange={(e) => setThumbnailUrl(e.target.value)}
+                      className="flex-1"
+                    />
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingImage}
+                      className="shrink-0"
+                    >
+                      {isUploadingImage ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-base-content/60">
+                    Enter a URL or upload an image (max 5MB)
+                  </p>
+                </div>
               </div>
 
               {/* Priority & Quantity */}

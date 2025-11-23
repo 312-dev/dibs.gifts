@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils/cn';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, User, Plus, Mail, Check, MessageCircle } from 'lucide-react';
 import type { ActivityItemData } from './ActivityFeed';
 
 interface GroupedActivityItemProps {
@@ -35,18 +35,18 @@ const getAvatarBgColor = (type: ActivityItemData['type']) => {
 const getActivityIcon = (type: ActivityItemData['type']) => {
   switch (type) {
     case 'member_joined':
-      return '👤';
+      return User;
     case 'item_added':
-      return '➕';
+      return Plus;
     case 'group_invite':
-      return '📮';
+      return Mail;
     case 'dib':
-      return '✓';
+      return Check;
     case 'comment':
-      return '💬';
+      return MessageCircle;
     case 'action':
     default:
-      return '•';
+      return null;
   }
 };
 

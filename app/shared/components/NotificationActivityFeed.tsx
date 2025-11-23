@@ -6,7 +6,7 @@ import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityIte
 import type { ActivityItemData } from './ActivityFeed';
 import { trpc } from '@/lib/trpc/client';
 import { cn } from '@/lib/utils/cn';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Bell } from 'lucide-react';
 
 interface NotificationActivityFeedProps {
   activities: ActivityItemData[];
@@ -126,7 +126,7 @@ export function NotificationActivityFeed({
     return (
       <div className="py-10 px-4 text-center">
         <div className="w-12 h-12 rounded-full bg-base-200 flex items-center justify-center mx-auto mb-3">
-          <span className="text-xl text-base-content/40">🔔</span>
+          <Bell className="h-6 w-6 text-base-content/40" />
         </div>
         <p className="text-sm text-base-content/60">No notifications yet</p>
         <p className="text-xs text-base-content/40 mt-1">We&apos;ll let you know when something happens</p>

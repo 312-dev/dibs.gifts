@@ -2,28 +2,36 @@
 
 import React from 'react';
 import { Card, CardContent } from '@/shared/ui/card';
+import { Cake, TreePine, Baby, Heart, type LucideIcon } from 'lucide-react';
 
-const useCases = [
+interface UseCase {
+  icon: LucideIcon;
+  title?: string;
+  description: string;
+  gradient: string;
+}
+
+const useCases: UseCase[] = [
   {
-    emoji: '🎂',
+    icon: Cake,
     title: 'Birthday Wishlists',
     description: 'Share a simple list of things you would be happy to receive, so your group can pick without guessing.',
     gradient: 'from-pink-500/20 via-purple-500/20 to-indigo-500/20',
   },
   {
-    emoji: '🎄',
+    icon: TreePine,
     title: 'Holiday Gift Exchanges',
     description: 'Keep track of who is giving to whom at Christmas, Hanukkah, or any other holiday—without long email threads across the group.',
     gradient: 'from-green-500/20 via-red-500/20 to-green-500/20',
   },
   {
-    emoji: '👶',
+    icon: Baby,
     title: 'Baby Registries',
     description: 'Make a list for a new baby so everyone can see what is most useful right now.',
     gradient: 'from-blue-300/20 via-pink-300/20 to-purple-300/20',
   },
   {
-    emoji: '💒',
+    icon: Heart,
     description: 'Share your wedding wishlist with guests and coordinate gifts across overlapping groups.',
     gradient: 'from-amber-500/20 via-rose-500/20 to-pink-500/20',
   },
@@ -47,7 +55,7 @@ export const UseCases = () => {
             <Card key={index} hover className="overflow-hidden group">
               {/* Gradient header */}
               <div className={`h-24 bg-linear-to-br ${useCase.gradient} flex items-center justify-center transition-transform group-hover:scale-105`}>
-                <span className="text-5xl">{useCase.emoji}</span>
+                <useCase.icon className="h-12 w-12 text-base-content/70" />
               </div>
 
               <CardContent className="pt-4">

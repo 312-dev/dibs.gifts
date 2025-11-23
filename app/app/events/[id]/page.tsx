@@ -349,10 +349,10 @@ export default function EventDetailPage() {
               <div className="shrink-0 hidden md:block self-center">
                 <div className="rounded-xl bg-base-100 shadow-lg px-5 py-4 text-center border-2 border-accent/30">
                   <div className="text-xs font-bold text-accent/80 uppercase tracking-wide mb-1">
-                    {eventDate.toLocaleDateString('en-US', { month: 'short' })}
+                    {eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
                   </div>
                   <div className="text-5xl font-black leading-none text-accent">
-                    {eventDate.getDate()}
+                    {eventDate.getUTCDate()}
                   </div>
                   <div className="text-xs font-semibold text-accent mt-2">
                     <AnimatedCountdown targetDate={eventDate} />

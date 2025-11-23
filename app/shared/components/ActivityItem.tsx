@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils/cn';
+import { User, Plus, Mail, Check, MessageCircle } from 'lucide-react';
 
 interface ActivityItemProps {
   id: string;
@@ -42,18 +43,18 @@ const getActivityColor = (type: ActivityItemProps['type']) => {
 const getActivityIcon = (type: ActivityItemProps['type']) => {
   switch (type) {
     case 'member_joined':
-      return '👤';
+      return User;
     case 'item_added':
-      return '➕';
+      return Plus;
     case 'group_invite':
-      return '📮';
+      return Mail;
     case 'dib':
-      return '✓';
+      return Check;
     case 'comment':
-      return '💬';
+      return MessageCircle;
     case 'action':
     default:
-      return '•';
+      return null;
   }
 };
 
@@ -179,11 +180,14 @@ export function ActivityItem({
         ) : (
           <div
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-base',
+              'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
               getAvatarBgColor(type)
             )}
           >
-            {getActivityIcon(type)}
+            {(() => {
+              const Icon = getActivityIcon(type);
+              return Icon ? <Icon className="h-4 w-4" /> : <span className="text-base">•</span>;
+            })()}
           </div>
         )}
 

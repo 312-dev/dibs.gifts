@@ -31,6 +31,7 @@ import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
+import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
 import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
@@ -452,6 +453,12 @@ export default function GroupSettingsPage() {
     ]),
   ];
 
+  // Track active section for scroll-spy
+  const activeSection = useScrollSpy({
+    sectionIds: sections.map((s) => s.id),
+    offset: 120,
+  });
+
   return (
     <AppLayout user={session.user}>
       <div className="mx-auto max-w-6xl px-4">
@@ -493,17 +500,22 @@ export default function GroupSettingsPage() {
               <ul className="space-y-1">
                 {sections.map((section) => {
                   const Icon = section.icon;
+                  const isActive = activeSection === section.id;
                   return (
                     <li key={section.id}>
                       <a
                         href={`#${section.id}`}
-                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-base-content/70 rounded-lg hover:bg-base-200 hover:text-base-content transition-colors"
+                        className={`flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-colors ${
+                          isActive
+                            ? 'bg-primary/10 text-primary font-medium'
+                            : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
+                        }`}
                         onClick={(e) => {
                           e.preventDefault();
                           document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
                         }}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : ''}`} />
                         {section.label}
                       </a>
                     </li>

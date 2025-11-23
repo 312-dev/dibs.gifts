@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Bookmark, ExternalLink } from 'lucide-react';
+import { X, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 
 const STORAGE_KEY = 'bookmarklet-tip-dismissed';
@@ -63,13 +63,9 @@ export function BookmarkletTip({ variant = 'banner', className = '', show = true
         <Bookmark className="w-5 h-5 text-secondary shrink-0" />
         <p className="flex-1 text-sm">
           <span className="font-medium">Pro tip:</span> Add items from any website instantly using our browser
-          bookmarklet!
+          bookmarklet. <Link href="/bookmarklet" className="link link-secondary font-medium">Set it up</Link>
         </p>
         <div className="flex items-center gap-2">
-          <Link href="/bookmarklet" className="btn btn-secondary btn-sm gap-1">
-            <ExternalLink className="w-3.5 h-3.5" />
-            Set it up
-          </Link>
           <button
             onClick={handleDismiss}
             className="btn btn-ghost btn-sm btn-circle"

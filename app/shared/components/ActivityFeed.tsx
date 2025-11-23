@@ -4,7 +4,7 @@ import React, { useRef, useState, useMemo } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { ActivityItem } from './ActivityItem';
 import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityItem';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 
 export interface ActivityItemData {
   id: string;
@@ -23,7 +23,7 @@ export interface ActivityItemData {
 
 interface ActivityFeedProps {
   title: string;
-  icon: string;
+  icon: LucideIcon;
   type: 'group' | 'wishlist' | 'general';
   count: number;
   activities: ActivityItemData[];
@@ -126,7 +126,7 @@ export function ActivityFeed({
           {/* Header */}
           <div className={cn('px-6 pt-6 pb-4 border-b', styles.header)}>
             <div className="flex items-center gap-3 mb-2">
-              <span className="text-2xl">{icon}</span>
+              {React.createElement(icon, { className: `h-6 w-6 ${styles.title}` })}
               <h3 className={cn('text-lg font-bold', styles.title)}>
                 {title.charAt(0).toUpperCase() + title.slice(1)}
               </h3>

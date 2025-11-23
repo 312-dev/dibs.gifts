@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, Avatar, Badge } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Cake, PartyPopper, FileText } from 'lucide-react';
 
 interface WishlistRowProps {
   wishlist: {
@@ -114,9 +114,9 @@ export function WishlistRow({
 
   // Type config for colors
   const typeConfig = {
-    BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: '🎂' },
-    EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: '🎉' },
-    CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: '📝' },
+    BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: Cake },
+    EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: PartyPopper },
+    CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: FileText },
   };
 
   const config = typeConfig[wishlist.type];
@@ -214,7 +214,7 @@ export function WishlistRow({
               <div className="flex-1 min-w-0 sm:flex-shrink">
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-2xl">{config.icon}</span>
+                    <config.icon className={`h-6 w-6 ${config.text}`} />
                     <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
                       {wishlist.event ? wishlist.event.name : wishlist.name}
                     </h3>

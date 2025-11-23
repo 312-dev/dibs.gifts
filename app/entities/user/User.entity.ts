@@ -90,6 +90,11 @@ export class User {
   @Property({ nullable: true, type: 'text' })
   passwordHash?: string;
 
+  // Session version - incremented on password change to invalidate old sessions
+  // When JWT's sessionVersion doesn't match, the session is rejected
+  @Property({ default: 0 })
+  sessionVersion: number = 0;
+
   // Bookmarklet token for unauthenticated item addition
   @Property({ nullable: true })
   bookmarkletToken?: string;

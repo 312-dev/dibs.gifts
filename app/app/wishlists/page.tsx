@@ -29,7 +29,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper } from 'lucide-react';
+import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 
 function getDaysUntil(date: Date): number {
@@ -160,7 +160,17 @@ export default function WishlistsPage() {
           title="My Wishlists"
           description="Create and manage your wishlists"
           extra={<HomePageToggle pageType="wishlists" />}
-          action={<Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>}
+          action={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="lg" asChild>
+                <Link href="/bookmarklet" className="flex items-center gap-2">
+                  <Bookmark className="h-4 w-4 shrink-0" />
+                  <span className="hidden sm:inline">Bookmarklet</span>
+                </Link>
+              </Button>
+              <Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>
+            </div>
+          }
         />
 
         {/* Pending Group Invites Banner */}
@@ -265,9 +275,9 @@ export default function WishlistsPage() {
               }
 
               const typeConfig = {
-                BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: '🎂' },
-                EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: '🎉' },
-                CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: '📝' },
+                BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: Cake },
+                EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: PartyPopper },
+                CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: FileText },
               };
 
               const config = typeConfig[wishlist.type as keyof typeof typeConfig];
@@ -291,7 +301,7 @@ export default function WishlistsPage() {
                         <div className="flex-1 min-w-0 sm:flex-shrink">
                           <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="text-2xl">{config.icon}</span>
+                              <config.icon className={`h-6 w-6 ${config.text}`} />
                               <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
                                 {wishlist.event
                                   ? wishlist.event.name

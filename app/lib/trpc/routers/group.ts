@@ -68,6 +68,18 @@ export const groupRouter = router({
     const group = await ctx.em.findOne(Group, { id: input.id }, { populate: ['superAdmin'] });
     if (!group) throw new TRPCError({ code: 'NOT_FOUND' });
 
+    // Verify requesting user is a member of this group
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) throw new TRPCError({ code: 'UNAUTHORIZED' });
+
+    const membership = await ctx.em.findOne(GroupMembership, { user, group });
+    if (!membership) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'You must be a member of this group to view it',
+      });
+    }
+
     return group;
   }),
 
@@ -95,16 +107,16 @@ export const groupRouter = router({
     .input(
       z.object({
         id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional(),
-        avatarUrl: z.string().optional(),
-        bannerUrl: z.string().optional(),
+        name: z.string().max(100).optional(),
+        description: z.string().max(500).optional(),
+        avatarUrl: z.string().max(500).optional(),
+        bannerUrl: z.string().max(500).optional(),
         settings: z
           .object({
             enableBirthdays: z.boolean().optional(),
-            dibsLockoutDays: z.number().optional(),
+            dibsLockoutDays: z.number().min(0).max(365).optional(),
             groupDibsEnabled: z.boolean().optional(),
-            groupDibsMinPrice: z.number().optional(),
+            groupDibsMinPrice: z.number().min(0).max(10000).optional(),
             allowMemberInvites: z.boolean().optional(),
             enableSpendingRatioBar: z.boolean().optional(),
           })
@@ -112,7 +124,7 @@ export const groupRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const group = await ctx.em.findOne(Group, { id: input.id });
+      const group = await ctx.em.findOne(Group, { id: input.id }, { populate: ['superAdmin'] });
       if (!group) throw new TRPCError({ code: 'NOT_FOUND' });
 
       // Check if user is admin
@@ -126,6 +138,23 @@ export const groupRouter = router({
       });
 
       if (!membership) throw new TRPCError({ code: 'FORBIDDEN' });
+
+      // Sensitive settings require SUPER_ADMIN
+      const isSuperAdmin = group.superAdmin.id === user.id;
+      const sensitiveSettings = ['dibsLockoutDays', 'groupDibsMinPrice', 'allowMemberInvites'];
+
+      if (input.settings) {
+        const hasSensitiveChange = sensitiveSettings.some(
+          (key) => input.settings && key in input.settings && input.settings[key as keyof typeof input.settings] !== undefined
+        );
+
+        if (hasSensitiveChange && !isSuperAdmin) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the group owner can modify these settings',
+          });
+        }
+      }
 
       if (input.name) group.name = input.name;
       if (input.description !== undefined) group.description = input.description;

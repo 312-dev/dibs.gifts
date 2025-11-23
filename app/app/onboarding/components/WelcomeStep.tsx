@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
+import { Gift, Users, Lock } from 'lucide-react';
 
 interface WelcomeStepProps {
   onContinue: (consentData: { privacyConsent: boolean; emailConsent: boolean }) => void;
@@ -27,7 +28,9 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
 
       <div className="mx-auto max-w-md space-y-4 py-8 text-left">
         <div className="flex gap-4">
-          <div className="text-3xl">🎁</div>
+          <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
+            <Gift className="h-6 w-6 text-primary" />
+          </div>
           <div>
             <h3 className="mb-1 font-semibold">Create & Share Wishlists</h3>
             <p className="text-base-content/60 text-sm">
@@ -37,7 +40,9 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
         </div>
 
         <div className="flex gap-4">
-          <div className="text-3xl">👨‍👩‍👧‍👦</div>
+          <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-secondary/10">
+            <Users className="h-6 w-6 text-secondary" />
+          </div>
           <div>
             <h3 className="mb-1 font-semibold">Connect with Family & Friends</h3>
             <p className="text-base-content/60 text-sm">
@@ -47,7 +52,9 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
         </div>
 
         <div className="flex gap-4">
-          <div className="text-3xl">🔒</div>
+          <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-accent/10">
+            <Lock className="h-6 w-6 text-accent" />
+          </div>
           <div>
             <h3 className="mb-1 font-semibold">Private & Secure</h3>
             <p className="text-base-content/60 text-sm">

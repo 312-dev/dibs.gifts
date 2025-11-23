@@ -92,9 +92,25 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   },
   session: {
     strategy: 'jwt',
-    maxAge: 7 * 24 * 60 * 60, // 7 days
+    maxAge: 24 * 60 * 60, // 24 hours - reduced from 7 days for security
   },
   callbacks: {
+    async jwt({ token, user, trigger }) {
+      // On initial sign-in, store the session version from the database
+      if (user && user.email) {
+        try {
+          const orm = await getORM();
+          const em = orm.em.fork();
+          const mikroUser = await em.findOne(User, { email: user.email });
+          if (mikroUser) {
+            token.sessionVersion = mikroUser.sessionVersion;
+          }
+        } catch (error) {
+          console.error('Error fetching session version in jwt callback:', error);
+        }
+      }
+      return token;
+    },
     async signIn({ user }) {
       // Create birthday wishlist for new users
       // The adapter already creates the user, so we just need to add the wishlist
@@ -146,6 +162,14 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           const mikroUser = await em.findOne(User, { email: token.email as string });
 
           if (mikroUser) {
+            // SECURITY: Check if session version matches - invalidate if password changed
+            const tokenSessionVersion = (token.sessionVersion as number) ?? 0;
+            if (mikroUser.sessionVersion !== tokenSessionVersion) {
+              // Session is stale (password was changed) - return empty session to force re-auth
+              console.log('[AUTH] Session invalidated due to session version mismatch');
+              return { ...session, user: undefined, expires: new Date(0).toISOString() };
+            }
+
             session.user.id = mikroUser.id;
             session.user.email = mikroUser.email;
             session.user.name = mikroUser.displayName;

@@ -26,8 +26,23 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: 'dib.gifts',
+  title: {
+    default: 'dib.gifts',
+    template: '%s | dib.gifts',
+  },
   description: 'A collaborative wishlist application for families and friends',
+  icons: {
+    icon: [
+      {
+        url: '/favicon-light.svg',
+        media: '(prefers-color-scheme: light)',
+      },
+      {
+        url: '/favicon-dark.svg',
+        media: '(prefers-color-scheme: dark)',
+      },
+    ],
+  },
 };
 
 export default function RootLayout({

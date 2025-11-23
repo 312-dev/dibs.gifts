@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { WishlistRow } from '@/shared/components/WishlistRow';
 import { AvatarStack } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { Heart, Users, Check, Gift, ExternalLink, Calendar, PartyPopper } from 'lucide-react';
+import { Heart, Users, Check, Gift, ExternalLink, Calendar, PartyPopper, Home } from 'lucide-react';
 
 type Tab = 'wishlists' | 'groups' | 'dibs' | 'events';
 
@@ -187,8 +187,8 @@ const GroupsPreview = () => (
     <div className="bg-base-100 rounded-xl p-6 border border-base-300 shadow-sm">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-3xl shadow-inner">
-            🏠
+          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center shadow-inner">
+            <Home className="h-8 w-8 text-primary" />
           </div>
           <div>
             <h4 className="font-heading text-xl font-bold text-base-content">Adams Crew</h4>

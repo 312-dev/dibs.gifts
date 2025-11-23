@@ -6,6 +6,7 @@ import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
 import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
+import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import {
   Card,
   CardContent,
@@ -69,6 +70,7 @@ import {
   Lock,
   AlertTriangle,
   Package,
+  Bookmark,
 } from 'lucide-react';
 import {
   DndContext,
@@ -1502,7 +1504,37 @@ export default function WishlistDetailPage() {
 
         {/* Wishlist Header */}
         <div className="mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5">
-          <div className="flex items-center gap-4">
+          {/* Countdown Bar */}
+          {(() => {
+            let targetDate: Date | null = null;
+
+            if (eventInfo?.startDate) {
+              targetDate = new Date(eventInfo.startDate);
+            } else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
+              const birthDate = new Date(wishlist.ownerBirthDate);
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+              thisYearBirthday.setHours(0, 0, 0, 0);
+              const daysSince = Math.floor((today.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+              targetDate = daysSince > 7
+                ? new Date(today.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate())
+                : thisYearBirthday;
+            }
+
+            if (!targetDate) return null;
+
+            return (
+              <div className="mb-4 pb-4 border-b border-base-300 flex items-center justify-center gap-2">
+                <Calendar className="h-4 w-4 text-primary shrink-0" />
+                <span className="text-sm font-semibold text-base-content">
+                  <AnimatedCountdown targetDate={targetDate} />
+                </span>
+              </div>
+            );
+          })()}
+
+          <div className="flex items-start gap-4">
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
               alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
@@ -1540,23 +1572,7 @@ export default function WishlistDetailPage() {
                       {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
                     </>
                   ) : wishlist.type === 'BIRTHDAY' ? (
-                    <span className="inline-flex items-center gap-3">
-                      {isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`}
-                      {wishlist.ownerShowAge && wishlist.ownerBirthDate && (() => {
-                        const birthDate = new Date(wishlist.ownerBirthDate);
-                        const now = new Date();
-                        const thisYearBirthday = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-                        const age = thisYearBirthday <= now
-                          ? now.getFullYear() - birthDate.getFullYear()
-                          : now.getFullYear() - birthDate.getFullYear() - 1;
-                        const turningAge = age + 1;
-                        return (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-3 py-1 text-sm font-semibold text-white shadow-sm">
-                            🎂 Turning {turningAge}
-                          </span>
-                        );
-                      })()}
-                    </span>
+                    isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`
                   ) : (
                     wishlist.name
                   )}
@@ -1573,86 +1589,152 @@ export default function WishlistDetailPage() {
                 </p>
               )}
             </div>
+            {/* Calendar Countdown - Top Right */}
+            {(() => {
+              let targetDate: Date | null = null;
+
+              // For EVENT wishlists, use the event's start date
+              if (eventInfo?.startDate) {
+                targetDate = new Date(eventInfo.startDate);
+              }
+              // For BIRTHDAY wishlists, calculate next occurrence of birthday
+              else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
+                const birthDate = new Date(wishlist.ownerBirthDate);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                // Get this year's birthday
+                const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+                thisYearBirthday.setHours(0, 0, 0, 0);
+
+                // If this year's birthday has passed (more than 7 days ago), use next year
+                const daysSince = Math.floor((today.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+                if (daysSince > 7) {
+                  targetDate = new Date(today.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+                } else {
+                  targetDate = thisYearBirthday;
+                }
+              }
+
+              if (!targetDate) return null;
+
+              const month = targetDate.toLocaleDateString('en-US', { month: 'short' });
+              const day = targetDate.getDate();
+              const year = targetDate.getFullYear().toString().slice(-2);
+
+              // Calculate turning age for birthday wishlists
+              let turningAge: number | null = null;
+              if (wishlist.type === 'BIRTHDAY' && wishlist.ownerShowAge && wishlist.ownerBirthDate) {
+                const birthDate = new Date(wishlist.ownerBirthDate);
+                turningAge = targetDate.getFullYear() - birthDate.getFullYear();
+              }
+
+              return (
+                <div className="shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center">
+                  <div className="text-3xl font-black leading-none text-primary">
+                    {day}
+                  </div>
+                  <div className="text-xs font-semibold text-primary/60 leading-tight mt-0.5">
+                    {month} &apos;{year}
+                  </div>
+                  {turningAge !== null && (
+                    <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/15">
+                      Turning {turningAge}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Description */}
           {wishlist.description && (
-            <p className="mt-3 text-sm text-base-content/70">{wishlist.description}</p>
+            <p className="mt-3 text-base text-base-content/80 leading-relaxed">{wishlist.description}</p>
           )}
 
           {/* Compact Info Cards */}
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 space-y-3">
             {/* Gift Preferences - Compact (hidden for non-owners if allowOfflistIdeas is disabled) */}
             {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
               <div
                 ref={giftPreferencesRef}
-                className={`flex items-center gap-2.5 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+                className={`rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
               >
-                <Lightbulb className="h-3.5 w-3.5 text-primary shrink-0" />
-                <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-2">
+                    <Lightbulb className="h-4 w-4 text-primary shrink-0" />
+                    <span className="text-xs font-semibold text-primary uppercase tracking-wide">Gift Ideas</span>
+                  </div>
+                  {isOwnWishlist && (
+                    <Link href="/account#gift-preferences" className="text-xs text-primary hover:underline shrink-0">
+                      Edit
+                    </Link>
+                  )}
+                </div>
+                <div className="pl-6">
                   {wishlist.ownerGiftPreferences ? (
-                    <p className="text-xs text-base-content/80 line-clamp-2">
+                    <p className="text-sm text-base-content/80 leading-relaxed line-clamp-3">
                       {wishlist.ownerGiftPreferences}
                     </p>
                   ) : (
-                    <p className="text-xs text-base-content/50 italic">
+                    <p className="text-sm text-base-content/50 italic">
                       No gift preferences set
                     </p>
                   )}
                 </div>
-                {isOwnWishlist && (
-                  <Link href="/account#gift-preferences" className="text-xs text-primary hover:underline shrink-0">
-                    Edit
-                  </Link>
-                )}
               </div>
             )}
 
             {/* Shipping Address - Only show to owner OR viewers when enabled */}
             {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
               <Tooltip label="Preferred shipping address for gifts">
-              <div className="flex items-center gap-2.5 rounded-lg border border-base-300 bg-base-200/50 px-3 py-2">
-                <MapPin className="h-3.5 w-3.5 text-base-content/50 shrink-0" />
-                <div className="flex-1 min-w-0">
+              <div className="rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-base-content/60 shrink-0" />
+                    <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Shipping Address</span>
+                  </div>
+                  {isOwnWishlist && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateWishlistSettings.mutate({
+                              wishlistId,
+                              settings: { showShippingAddress: !wishlist.settings?.showShippingAddress },
+                            }, {
+                              onSuccess: () => {
+                                utils.wishlist.getById.invalidate({ id: wishlistId });
+                              },
+                            });
+                          }}
+                          className={`btn btn-ghost btn-xs btn-circle ${wishlist.settings?.showShippingAddress ? 'text-success' : 'text-base-content/40'}`}
+                        >
+                          {wishlist.settings?.showShippingAddress ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </Tooltip>
+                      <Link href="/account#shipping-address" className="text-xs text-primary hover:underline">
+                        Edit
+                      </Link>
+                    </div>
+                  )}
+                </div>
+                <div className="pl-6">
                   {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                    <p className="text-xs text-base-content/80 truncate">
+                    <p className="text-sm text-base-content/80">
                       {formatAddressOneLine(wishlist.ownerShippingAddress)}
                     </p>
                   ) : isOwnWishlist ? (
-                    <p className="text-xs text-base-content/50 italic">
+                    <p className="text-sm text-base-content/50 italic">
                       No shipping address set
                     </p>
                   ) : null}
                 </div>
-                {isOwnWishlist && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateWishlistSettings.mutate({
-                            wishlistId,
-                            settings: { showShippingAddress: !wishlist.settings?.showShippingAddress },
-                          }, {
-                            onSuccess: () => {
-                              utils.wishlist.getById.invalidate({ id: wishlistId });
-                            },
-                          });
-                        }}
-                        className={`btn btn-ghost btn-xs btn-circle ${wishlist.settings?.showShippingAddress ? 'text-success' : 'text-base-content/40'}`}
-                      >
-                        {wishlist.settings?.showShippingAddress ? (
-                          <Eye className="h-3.5 w-3.5" />
-                        ) : (
-                          <EyeOff className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </Tooltip>
-                    <Link href="/account#shipping-address" className="text-xs text-primary hover:underline">
-                      Edit
-                    </Link>
-                  </div>
-                )}
               </div>
               </Tooltip>
             )}
@@ -1678,7 +1760,15 @@ export default function WishlistDetailPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-base-content">Items</h2>
             {isOwnWishlist && (
-              <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="lg" asChild>
+                  <Link href="/bookmarklet" className="flex items-center gap-2">
+                    <Bookmark className="h-4 w-4 shrink-0" />
+                    <span className="hidden sm:inline">Bookmarklet</span>
+                  </Link>
+                </Button>
+                <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+              </div>
             )}
           </div>
 

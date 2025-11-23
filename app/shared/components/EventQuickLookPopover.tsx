@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react';
 import { cn } from '@/lib/utils/cn';
+import { type LucideIcon } from 'lucide-react';
 
 interface EventDetail {
   title: string;
@@ -14,7 +15,7 @@ interface EventData {
   id: string;
   name: string;
   type: 'wishlist' | 'dib' | 'invitation';
-  icon: string;
+  icon: LucideIcon;
   count: number;
   details: EventDetail[];
 }
@@ -77,7 +78,7 @@ export function EventQuickLookPopover({
           {/* Header */}
           <div className={cn('px-6 pt-6 pb-4 border-b', styles.header)}>
             <div className="flex items-center gap-3 mb-2">
-              <span className="text-2xl">{event.icon}</span>
+              {React.createElement(event.icon, { className: `h-6 w-6 ${styles.title}` })}
               <h3 className={cn('text-lg font-bold', styles.title)}>
                 {event.name.charAt(0).toUpperCase() + event.name.slice(1)}
               </h3>

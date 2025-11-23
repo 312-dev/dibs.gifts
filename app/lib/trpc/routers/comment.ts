@@ -191,7 +191,7 @@ export const commentRouter = router({
       z.object({
         itemId: z.string(),
         groupId: z.string(),
-        content: z.string(),
+        content: z.string().min(1).max(2000),
         visibleToOwner: z.boolean().optional().default(false),
         parentCommentId: z.string().optional(),
       })
@@ -239,7 +239,7 @@ export const commentRouter = router({
     .input(
       z.object({
         id: z.string(),
-        content: z.string().min(1),
+        content: z.string().min(1).max(2000),
       })
     )
     .mutation(async ({ ctx, input }) => {

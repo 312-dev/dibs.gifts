@@ -374,7 +374,7 @@ export default function GroupDetailPage() {
       <div className="-mt-8 w-full">
         {/* Hero Profile Header */}
         <section className="relative w-full">
-          {/* Banner */}
+          {/* Banner - only show full height when there's a banner */}
           <div className="relative w-full">
             {isRepositioning && group.bannerOriginalUrl ? (
               <div className="h-48 md:h-64 lg:h-80">
@@ -390,7 +390,7 @@ export default function GroupDetailPage() {
                   height="md"
                 />
               </div>
-            ) : (
+            ) : group.bannerUrl ? (
               <div className="h-48 md:h-64 lg:h-80">
                 {(() => {
                   // If we have zoom or crop metadata, prefer original for accurate rendering
@@ -409,6 +409,22 @@ export default function GroupDetailPage() {
                     />
                   );
                 })()}
+              </div>
+            ) : (
+              /* No banner - compact header with option to add one */
+              <div className="h-24 md:h-32 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10">
+                {isAdmin && (
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/20 backdrop-blur-sm">
+                    <Button
+                      variant="default"
+                      size="default"
+                      onClick={() => setShowBannerSelector(true)}
+                      className="shadow-lg"
+                    >
+                      Add Banner
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -565,10 +581,10 @@ export default function GroupDetailPage() {
                           </div>
                           <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
                             <div className="text-4xl font-black leading-none text-accent">
-                              {new Date(nextEvent.startDate).getDate()}
+                              {new Date(nextEvent.startDate).getUTCDate()}
                             </div>
                             <div className="text-xs font-bold text-accent/80 leading-tight mt-1 uppercase">
-                              {new Date(nextEvent.startDate).toLocaleDateString('en-US', { month: 'short' })}
+                              {new Date(nextEvent.startDate).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
                             </div>
                           </div>
                         </div>
@@ -765,7 +781,7 @@ export default function GroupDetailPage() {
                                   )}
                                 </p>
                                 <p className="text-xs text-base-content/60 mt-0.5">
-                                  {daysUntil === 0 && <span className="mr-1">🎉</span>}
+                                  {daysUntil === 0 && <PartyPopper className="inline h-3 w-3 mr-1 text-warning" />}
                                   {birthdayDisplay}
                                   <span className="mx-1.5 text-base-content/30">•</span>
                                   <span className="font-medium text-warning">
@@ -1240,7 +1256,7 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventStartDate"
-                  value={newEventStartDate ? newEventStartDate.toISOString().split('T')[0] : ''}
+                  value={newEventStartDate && !isNaN(newEventStartDate.getTime()) ? newEventStartDate.toISOString().split('T')[0] : ''}
                   onChange={(e) => {
                     const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
                     setNewEventStartDate(date);
@@ -1253,12 +1269,12 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventEndDate"
-                  value={newEventEndDate ? newEventEndDate.toISOString().split('T')[0] : ''}
+                  value={newEventEndDate && !isNaN(newEventEndDate.getTime()) ? newEventEndDate.toISOString().split('T')[0] : ''}
                   onChange={(e) => {
                     const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
                     setNewEventEndDate(date);
                   }}
-                  min={newEventStartDate ? newEventStartDate.toISOString().split('T')[0] : undefined}
+                  min={newEventStartDate && !isNaN(newEventStartDate.getTime()) ? newEventStartDate.toISOString().split('T')[0] : undefined}
                   className="w-full"
                 />
                 <p className="text-xs text-base-content/60 mt-1">
