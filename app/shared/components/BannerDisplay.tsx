@@ -100,12 +100,16 @@ export const BannerDisplay = React.memo(function BannerDisplay({
       onMouseLeave={() => setIsHovered(false)}
     >
       {bannerUrl ? (
-        <img
-          src={bannerUrl}
-          alt="Banner"
-          className="h-full w-full object-cover transition-transform duration-300"
-          style={style}
-        />
+        <>
+          <img
+            src={bannerUrl}
+            alt="Banner"
+            className="h-full w-full object-cover transition-transform duration-300"
+            style={style}
+          />
+          {/* Dark mode dimming overlay */}
+          <div className="absolute inset-0 bg-black/0 dark:bg-black/40 pointer-events-none" />
+        </>
       ) : (
         <div
           className="relative h-full w-full bg-primary/20"

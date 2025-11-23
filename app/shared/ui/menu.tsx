@@ -33,7 +33,10 @@ function MenuRoot({ children, position = 'bottom-end' }: MenuProps) {
       document.activeElement.blur();
     }
     // Also remove focus from the dropdown itself
-    dropdownRef.current?.querySelector('[tabindex="0"]')?.blur();
+    const focusableEl = dropdownRef.current?.querySelector('[tabindex="0"]');
+    if (focusableEl instanceof HTMLElement) {
+      focusableEl.blur();
+    }
   }, []);
 
   const positionClasses = {
@@ -123,11 +126,8 @@ function MenuItem({
 }
 
 function MenuDivider() {
-  return (
-    <li>
-      <hr className="my-1" />
-    </li>
-  );
+  // In daisyUI, an empty <li> in a menu automatically renders as a separator line
+  return <li />;
 }
 
 function MenuLabel({ children, className }: { children: React.ReactNode; className?: string }) {

@@ -8,7 +8,7 @@ import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { scrapeUrlMetadata } from '../../utils/url-scraper';
 import { getEffectiveUserDisplay } from '../../utils/identity';
-import { uploadImage } from '../../storage/local';
+import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 
 export const itemRouter = router({
@@ -189,7 +189,7 @@ export const itemRouter = router({
       await ctx.em.flush();
 
       // Handle price change for group dibs
-      if (priceChanged && newPrice > 0) {
+      if (priceChanged) {
         // Find any group dib initiator for this item
         const initiatorDib = await ctx.em.findOne(
           Dib,
@@ -207,18 +207,18 @@ export const itemRouter = router({
               : 0;
             initiatorDib.contributionAmount = currentContribution + priceDifference;
             await ctx.em.flush();
-
-            // Notify initiator about the price change
-            await NotificationService.notifyItemPriceChanged(
-              ctx.em,
-              initiatorDib.user.id,
-              item.name,
-              previousPrice,
-              newPrice,
-              item.wishlist.id
-            );
           }
           // For price decreases, we don't auto-adjust - initiator can manually redistribute
+
+          // Always notify initiator about the price change
+          await NotificationService.notifyItemPriceChanged(
+            ctx.em,
+            initiatorDib.user.id,
+            item.name,
+            previousPrice,
+            newPrice,
+            item.wishlist.id
+          );
         }
       }
 
@@ -494,7 +494,7 @@ export const itemRouter = router({
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload image (will be resized/optimized by uploadImage)
-      const result = await uploadImage(buffer, 'item-thumbnail', input.filename);
+      const result = await uploadImage(buffer, 'item', input.filename);
 
       return {
         url: result.url,
@@ -523,11 +523,15 @@ export const itemRouter = router({
       }
 
       // Check if token is expired (90 days)
-      if (user.bookmarkletTokenExpiresAt && user.bookmarkletTokenExpiresAt < new Date()) {
-        throw new TRPCError({
-          code: 'UNAUTHORIZED',
-          message: 'Bookmarklet token has expired',
-        });
+      if (user.bookmarkletTokenCreatedAt) {
+        const expiryDate = new Date(user.bookmarkletTokenCreatedAt);
+        expiryDate.setDate(expiryDate.getDate() + 90);
+        if (expiryDate < new Date()) {
+          throw new TRPCError({
+            code: 'UNAUTHORIZED',
+            message: 'Bookmarklet token has expired',
+          });
+        }
       }
 
       // Convert base64 to buffer
@@ -535,7 +539,7 @@ export const itemRouter = router({
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload image
-      const result = await uploadImage(buffer, 'item-thumbnail', input.filename);
+      const result = await uploadImage(buffer, 'item', input.filename);
 
       return {
         url: result.url,

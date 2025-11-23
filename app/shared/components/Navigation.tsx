@@ -417,7 +417,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     )}
                   </div>
                 )}
-                <div className="max-h-80 overflow-y-auto">
+                <div className="max-h-[min(50vh,320px)] overflow-y-auto">
                   <NotificationActivityFeed activities={notifications} />
                 </div>
                 <div className="border-t border-base-200 p-2">

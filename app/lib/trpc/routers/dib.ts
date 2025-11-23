@@ -6,8 +6,10 @@ import { GiftIdea } from '../../../entities/gift-idea/GiftIdea.entity';
 import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
+import { NotificationType, NotificationPriority } from '../../../entities/notification/Notification.entity';
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
+import { getEffectiveDisplayName } from '../../utils/identity';
 
 export const dibRouter = router({
   /**
@@ -103,6 +105,12 @@ export const dibRouter = router({
             purchasedAt: dib.purchasedAt,
             quantity: dib.quantity,
             type: 'item' as const,
+            // Group dib fields
+            dibType: dib.type,
+            contributionAmount: dib.contributionAmount != null ? Number(dib.contributionAmount) : null,
+            participantPurchased: dib.participantPurchased,
+            participantSettled: dib.participantSettled,
+            groupDibId: dib.groupDibId,
             item: {
               id: item.id,
               name: item.name,
@@ -150,6 +158,12 @@ export const dibRouter = router({
           purchasedAt: dib.purchasedAt,
           quantity: dib.quantity,
           type: 'giftIdea' as const,
+          // Group dib fields
+          dibType: dib.type,
+          contributionAmount: dib.contributionAmount != null ? Number(dib.contributionAmount) : null,
+          participantPurchased: dib.participantPurchased,
+          participantSettled: dib.participantSettled,
+          groupDibId: dib.groupDibId,
           item: null,
           giftIdea: {
             id: giftIdea.id,
@@ -259,15 +273,19 @@ export const dibRouter = router({
       // Multiple users claiming simultaneously could over-claim without this
       return await ctx.em.transactional(async (em) => {
         // Lock the item row with FOR UPDATE to prevent concurrent claims
+        // Note: Can't use lockMode with outer joins, so lock first then populate
         const item = await em.findOne(
           Item,
           { id: input.itemId },
           {
-            populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs'],
+            populate: ['wishlist', 'wishlist.owner', 'dibs'],
             lockMode: 2, // LockMode.PESSIMISTIC_WRITE (FOR UPDATE)
           }
         );
         if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+        // Populate nullable relations separately (can't be locked)
+        await em.populate(item, ['wishlist.event', 'wishlist.event.group']);
 
         const user = await em.findOne(User, { email: ctx.user.email });
         if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -275,6 +293,15 @@ export const dibRouter = router({
         // Check for group dib exclusivity - if a group dib exists, only members of that group can claim
         const existingDibs = await em.find(Dib, { item }, { populate: ['group'] });
         const groupDib = existingDibs.find((d) => d.type === DibType.GROUP_INITIATOR);
+
+        // Check if item is already purchased (any dib marked as purchased)
+        const isPurchased = existingDibs.some((d) => d.purchased);
+        if (isPurchased) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'This item has already been purchased',
+          });
+        }
 
         if (groupDib && groupDib.group) {
           // Item is locked to a specific group - verify user is a member
@@ -309,18 +336,24 @@ export const dibRouter = router({
         // Send notifications to other group members (excluding the dibber and wishlist owner)
         const group = item.wishlist.event?.group;
         if (group) {
-          const memberships = await em.find(GroupMembership, { group });
+          const memberships = await em.find(GroupMembership, { group }, { populate: ['user'] });
           const recipientIds = memberships
             .map((m) => m.user.id)
             .filter((id) => id !== user.id && id !== item.wishlist.owner.id);
 
           if (recipientIds.length > 0) {
+            // Get effective display names for the user and wishlist owner in this group
+            const userMembership = memberships.find((m) => m.user.id === user.id);
+            const ownerMembership = memberships.find((m) => m.user.id === item.wishlist.owner.id);
+            const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+            const effectiveOwnerName = getEffectiveDisplayName(item.wishlist.owner, ownerMembership);
+
             await NotificationService.notifyItemClaimed(
               em,
               recipientIds,
-              user.displayName,
+              effectiveUserName,
               item.name,
-              item.wishlist.owner.displayName,
+              effectiveOwnerName,
               group.id,
               item.id
             );
@@ -342,15 +375,19 @@ export const dibRouter = router({
     .mutation(async ({ ctx, input }) => {
       // SECURITY: Use transaction to prevent race conditions
       return await ctx.em.transactional(async (em) => {
+        // Note: Can't use lockMode with outer joins, so lock first then populate
         const item = await em.findOne(
           Item,
           { id: input.itemId },
           {
-            populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs'],
+            populate: ['wishlist', 'wishlist.owner', 'dibs'],
             lockMode: 2, // LockMode.PESSIMISTIC_WRITE
           }
         );
         if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+        // Populate nullable relations separately (can't be locked)
+        await em.populate(item, ['wishlist.event', 'wishlist.event.group']);
 
         const user = await em.findOne(User, { email: ctx.user.email });
         if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -395,18 +432,24 @@ export const dibRouter = router({
         // Send notifications to other group members
         const group = item.wishlist.event?.group;
         if (group) {
-          const memberships = await em.find(GroupMembership, { group });
+          const memberships = await em.find(GroupMembership, { group }, { populate: ['user'] });
           const recipientIds = memberships
             .map((m) => m.user.id)
             .filter((id) => id !== user.id && id !== item.wishlist.owner.id);
 
           if (recipientIds.length > 0) {
+            // Get effective display names for the user and wishlist owner in this group
+            const userMembership = memberships.find((m) => m.user.id === user.id);
+            const ownerMembership = memberships.find((m) => m.user.id === item.wishlist.owner.id);
+            const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+            const effectiveOwnerName = getEffectiveDisplayName(item.wishlist.owner, ownerMembership);
+
             await NotificationService.notifyItemClaimed(
               em,
               recipientIds,
-              user.displayName,
+              effectiveUserName,
               item.name,
-              item.wishlist.owner.displayName,
+              effectiveOwnerName,
               group.id,
               item.id
             );
@@ -459,9 +502,10 @@ export const dibRouter = router({
 
       // Verify user is in the same group as the initiator
       const group = initiatorDib.group;
+      let userMembership: GroupMembership | null = null;
       if (group) {
-        const membership = await ctx.em.findOne(GroupMembership, { user, group });
-        if (!membership) {
+        userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+        if (!userMembership) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'You must be in the same group to join this group dib',
@@ -483,11 +527,12 @@ export const dibRouter = router({
 
       await ctx.em.persistAndFlush(dib);
 
-      // Notify the initiator that someone joined
+      // Notify the initiator that someone joined (use effective display name)
+      const effectiveUserName = getEffectiveDisplayName(user, userMembership);
       await NotificationService.notifyGroupDibJoined(
         ctx.em,
         [initiatorDib.user.id],
-        user.displayName,
+        effectiveUserName,
         item.name,
         item.wishlist.id
       );
@@ -532,7 +577,7 @@ export const dibRouter = router({
       const item = await ctx.em.findOne(
         Item,
         { id: input.itemId },
-        { populate: ['wishlist', 'wishlist.owner', 'dibs', 'dibs.user'] }
+        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs', 'dibs.user'] }
       );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
 
@@ -555,12 +600,19 @@ export const dibRouter = router({
         type: dib.type,
       }));
 
-      // Send notifications to all dibbers
+      // Send notifications to all dibbers (use effective display name)
       const dibberUserIds = dibs.map((dib) => dib.user.id);
+      const group = item.wishlist.event?.group;
+      let ownerMembership: GroupMembership | null = null;
+      if (group) {
+        ownerMembership = await ctx.em.findOne(GroupMembership, { user: currentUser, group });
+      }
+      const effectiveOwnerName = getEffectiveDisplayName(currentUser, ownerMembership);
+
       await NotificationService.notifyDibRevealed(
         ctx.em,
         dibberUserIds,
-        currentUser.displayName,
+        effectiveOwnerName,
         item.name,
         item.wishlist.id
       );
@@ -698,10 +750,18 @@ export const dibRouter = router({
       );
 
       if (initiatorDib) {
+        // Get effective display name for the user in this group
+        const group = userDib.group;
+        let userMembership: GroupMembership | null = null;
+        if (group) {
+          userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+        }
+        const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+
         await NotificationService.notifyGroupDibLeft(
           ctx.em,
           [initiatorDib.user.id],
-          user.displayName,
+          effectiveUserName,
           item.name,
           item.wishlist.id
         );
@@ -733,7 +793,7 @@ export const dibRouter = router({
       }
 
       // Find user's dib
-      const userDib = await ctx.em.findOne(Dib, { item, user });
+      const userDib = await ctx.em.findOne(Dib, { item, user }, { populate: ['group'] });
       if (!userDib || !userDib.groupDibId) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'You are not part of a group dib for this item' });
       }
@@ -775,12 +835,19 @@ export const dibRouter = router({
       userDib.contributionAmount = input.amount;
       await ctx.em.flush();
 
-      // Notify initiator of the change
+      // Notify initiator of the change (use effective display name)
       if (initiatorDib.user.id !== user.id) {
+        const group = userDib.group;
+        let userMembership: GroupMembership | null = null;
+        if (group) {
+          userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+        }
+        const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+
         await NotificationService.notifyContributionChanged(
           ctx.em,
           [initiatorDib.user.id],
-          user.displayName,
+          effectiveUserName,
           item.name,
           previousAmount,
           input.amount,
@@ -1037,7 +1104,7 @@ export const dibRouter = router({
         item,
         user,
         type: DibType.GROUP_INITIATOR,
-      });
+      }, { populate: ['group'] });
       if (!initiatorDib) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can mark as purchased' });
       }
@@ -1069,16 +1136,23 @@ export const dibRouter = router({
 
       await ctx.em.flush();
 
-      // Notify all participants except the initiator
+      // Notify all participants except the initiator (use effective display name)
       const participantUserIds = allDibs
         .filter((d) => d.user.id !== user.id)
         .map((d) => d.user.id);
 
       if (participantUserIds.length > 0 && input.purchased) {
+        const group = initiatorDib.group;
+        let userMembership: GroupMembership | null = null;
+        if (group) {
+          userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+        }
+        const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+
         await NotificationService.notifyGroupDibPurchased(
           ctx.em,
           participantUserIds,
-          user.displayName,
+          effectiveUserName,
           item.name,
           item.wishlist.id
         );
@@ -1090,5 +1164,77 @@ export const dibRouter = router({
         purchased: input.purchased,
         initiatorFinalContribution: initiatorDib.contributionAmount,
       };
+    }),
+
+  /**
+   * Disband a group dib (initiator only)
+   * Removes all dibs and notifies participants
+   */
+  disbandGroupDib: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify current user is the initiator
+      const initiatorDib = await ctx.em.findOne(Dib, {
+        item,
+        user,
+        type: DibType.GROUP_INITIATOR,
+      }, { populate: ['group'] });
+      if (!initiatorDib) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can disband' });
+      }
+
+      // Get all participants to notify them
+      const allDibs = await ctx.em.find(
+        Dib,
+        { groupDibId: initiatorDib.groupDibId },
+        { populate: ['user'] }
+      );
+
+      // Get participant user IDs (excluding initiator)
+      const participantUserIds = allDibs
+        .filter((d) => d.user.id !== user.id)
+        .map((d) => d.user.id);
+
+      // Remove all dibs in the group
+      for (const dib of allDibs) {
+        ctx.em.remove(dib);
+      }
+      await ctx.em.flush();
+
+      // Notify participants that the group dib was disbanded
+      if (participantUserIds.length > 0) {
+        const group = initiatorDib.group;
+        let userMembership: GroupMembership | null = null;
+        if (group) {
+          userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+        }
+        const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+
+        // Use notifyGroupDibLeft to inform participants (repurposed message)
+        for (const participantId of participantUserIds) {
+          await NotificationService.create({
+            em: ctx.em,
+            userId: participantId,
+            type: NotificationType.GROUP_DIB_LEFT,
+            title: 'Group Dib Disbanded',
+            message: `${effectiveUserName} disbanded the group dib for "${item.name}"`,
+            priority: NotificationPriority.MEDIUM,
+            metadata: {
+              wishlistId: item.wishlist.id,
+              itemName: item.name,
+              actorId: user.id,
+              actorName: effectiveUserName,
+            },
+          });
+        }
+      }
+
+      return { success: true };
     }),
 });

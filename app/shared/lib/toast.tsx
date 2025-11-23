@@ -6,6 +6,7 @@
 'use client';
 
 import toast from 'react-hot-toast';
+import { AlertTriangle, Info, Check } from 'lucide-react';
 
 export interface NotificationOptions {
   title?: string;
@@ -64,22 +65,22 @@ export function showNotification(options: NotificationOptions) {
     case 'warning':
       return toast(content, {
         ...toastOptions,
-        icon: '⚠️',
+        icon: <AlertTriangle size={20} />,
         style: {
-          background: 'var(--color-base-100)',
-          color: 'var(--color-base-content)',
-          borderLeft: '4px solid var(--color-warning)',
+          background: 'var(--color-warning)',
+          color: 'var(--color-warning-content)',
+          border: 'none',
         },
       });
     case 'info':
     default:
       return toast(content, {
         ...toastOptions,
-        icon: 'ℹ️',
+        icon: <Info size={20} />,
         style: {
-          background: 'var(--color-base-100)',
-          color: 'var(--color-base-content)',
-          borderLeft: '4px solid var(--color-info)',
+          background: 'var(--color-info)',
+          color: 'var(--color-info-content)',
+          border: 'none',
         },
       });
   }
@@ -217,14 +218,14 @@ export const notifications = {
               toast.dismiss(t.id);
             }}
             style={{
-              background: 'var(--color-base-200)',
-              border: '1px solid var(--color-base-300)',
+              background: 'rgba(255, 255, 255, 0.2)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
               borderRadius: '6px',
               padding: '4px 12px',
               fontSize: '12px',
               cursor: 'pointer',
               fontWeight: 600,
-              color: 'var(--color-base-content)',
+              color: 'inherit',
             }}
           >
             Undo
@@ -233,11 +234,11 @@ export const notifications = {
       ),
       {
         duration: autoClose,
-        icon: '✓',
+        icon: <Check size={20} />,
         style: {
-          background: 'var(--color-base-100)',
-          color: 'var(--color-base-content)',
-          borderLeft: '4px solid var(--color-success)',
+          background: 'var(--color-success)',
+          color: 'var(--color-success-content)',
+          border: 'none',
         },
       }
     );

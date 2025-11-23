@@ -284,7 +284,7 @@ export default function WishlistsPage() {
               }
 
               const typeConfig = {
-                BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: Cake },
+                BIRTHDAY: { bg: 'bg-info/10', border: 'border-info/30', text: 'text-info', icon: Cake },
                 EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: PartyPopper },
                 CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: FileText },
               };
