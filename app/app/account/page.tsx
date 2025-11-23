@@ -365,31 +365,33 @@ export default function AccountPage() {
 
         <div className="flex gap-8">
           {/* Sticky Table of Contents - Hidden on mobile */}
-          <nav className="hidden lg:block w-56 shrink-0">
+          <nav className="hidden w-56 shrink-0 lg:block">
             <div className="sticky top-24">
-              <p className="text-xs font-semibold text-base-content/50 uppercase tracking-wider mb-3">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/50">
                 Settings
               </p>
-              <ul className="space-y-1">
-                {sections.map((section) => {
-                  const Icon = section.icon;
-                  return (
-                    <li key={section.id}>
-                      <a
-                        href={`#${section.id}`}
-                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-base-content/70 rounded-lg hover:bg-base-200 hover:text-base-content transition-colors"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
-                        }}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {section.label}
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="rounded-xl border border-base-300 bg-base-100/80 p-3 shadow-sm">
+                <ul className="space-y-1">
+                  {sections.map((section) => {
+                    const Icon = section.icon;
+                    return (
+                      <li key={section.id}>
+                        <a
+                          href={`#${section.id}`}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-base-content/70 transition-[colors,shadow] hover:bg-base-200 hover:text-base-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
+                          }}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {section.label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             </div>
           </nav>
 
@@ -534,7 +536,7 @@ export default function AccountPage() {
                       const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
                       setBirthDate(date);
                     }}
-                    className="input flex-1"
+                    className="input input-bordered flex-1"
                   />
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-base-content/70">
                     <input
@@ -585,19 +587,19 @@ export default function AccountPage() {
               </div>
 
               {pendingEmailChange && (
-                <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
+                <div className="rounded-lg border border-warning/30 bg-warning/5 p-4 shadow-sm transition-[colors,shadow]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <Clock className="h-5 w-5 text-warning mt-0.5" />
+                      <Clock className="mt-0.5 h-5 w-5 text-warning" />
                       <div>
                         <p className="text-sm font-medium text-base-content">
                           Pending email change
                         </p>
-                        <p className="text-sm text-base-content/70 mt-1">
+                        <p className="mt-1 text-sm text-base-content/70">
                           Verification email sent to{' '}
                           <span className="font-medium">{pendingEmailChange.newEmail}</span>
                         </p>
-                        <p className="text-xs text-base-content/50 mt-1">
+                        <p className="mt-1 text-xs text-base-content/50">
                           Expires {new Date(pendingEmailChange.expiresAt).toLocaleDateString()} at{' '}
                           {new Date(pendingEmailChange.expiresAt).toLocaleTimeString()}
                         </p>
@@ -672,7 +674,10 @@ export default function AccountPage() {
           </Card>
 
           {/* Gift Preferences */}
-          <Card id="gift-preferences" className="border-2 border-primary/30 bg-linear-to-br from-primary/5 via-base-100 to-base-100">
+          <Card
+            id="gift-preferences"
+            className="scroll-mt-24 border border-primary/30 bg-linear-to-br from-primary/5 via-base-100 to-base-100 shadow-sm"
+          >
             <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
@@ -691,7 +696,7 @@ export default function AccountPage() {
                 onChange={(e) => setGiftPreferences(e.target.value)}
                 placeholder="Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
                 rows={5}
-                className="border-primary/20 focus:border-primary/40"
+                className="focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30"
               />
               <p className="text-base-content/50 mt-2 text-xs">
                 💡 Tip: Include favorite colors, sizes, hobbies, dietary restrictions, or things to avoid. Visible to group members.
@@ -820,10 +825,10 @@ export default function AccountPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                <div className="grid gap-2">
+              <div className="space-y-4">
+                <div className="grid gap-3">
                   {/* Dashboard option */}
-                  <label className="flex items-center gap-3 p-3 rounded-lg border border-base-300 cursor-pointer hover:bg-base-200/50 transition-colors has-checked:border-primary has-checked:bg-primary/5">
+                  <label className="group flex items-center gap-3 rounded-xl border border-base-300 p-3 transition-[colors,shadow] hover:border-base-200 hover:shadow-sm focus-within:ring-2 focus-within:ring-primary/15 has-checked:border-primary has-checked:bg-primary/5 has-checked:shadow-sm">
                     <input
                       type="radio"
                       name="landingPage"
@@ -832,13 +837,13 @@ export default function AccountPage() {
                       onChange={() => updateHomePagePreference.mutate({ type: 'dashboard' })}
                     />
                     <div>
-                      <p className="font-medium text-sm">Dashboard</p>
+                      <p className="text-sm font-medium">Dashboard</p>
                       <p className="text-xs text-base-content/60">Overview of wishlists, groups, and activity</p>
                     </div>
                   </label>
 
                   {/* My Wishlists option */}
-                  <label className="flex items-center gap-3 p-3 rounded-lg border border-base-300 cursor-pointer hover:bg-base-200/50 transition-colors has-checked:border-primary has-checked:bg-primary/5">
+                  <label className="group flex items-center gap-3 rounded-xl border border-base-300 p-3 transition-[colors,shadow] hover:border-base-200 hover:shadow-sm focus-within:ring-2 focus-within:ring-primary/15 has-checked:border-primary has-checked:bg-primary/5 has-checked:shadow-sm">
                     <input
                       type="radio"
                       name="landingPage"
@@ -847,18 +852,20 @@ export default function AccountPage() {
                       onChange={() => updateHomePagePreference.mutate({ type: 'wishlists' })}
                     />
                     <div>
-                      <p className="font-medium text-sm">My Wishlists</p>
+                      <p className="text-sm font-medium">My Wishlists</p>
                       <p className="text-xs text-base-content/60">Go directly to your wishlists</p>
                     </div>
                   </label>
 
                   {/* My Groups option */}
-                  <div className={`rounded-lg border transition-colors ${
-                    homePagePreference?.type === 'groups' || homePagePreference?.type === 'group'
-                      ? 'border-primary bg-primary/5'
-                      : 'border-base-300'
-                  }`}>
-                    <label className="flex items-center gap-3 p-3 cursor-pointer hover:bg-base-200/50 transition-colors">
+                  <div
+                    className={`rounded-xl border p-3 transition-[colors,shadow] hover:border-base-200 hover:shadow-sm focus-within:ring-2 focus-within:ring-primary/15 ${
+                      homePagePreference?.type === 'groups' || homePagePreference?.type === 'group'
+                        ? 'border-primary/60 bg-primary/5 shadow-sm'
+                        : 'border-base-300'
+                    }`}
+                  >
+                    <label className="flex items-center gap-3 cursor-pointer">
                       <input
                         type="radio"
                         name="landingPage"
@@ -867,15 +874,15 @@ export default function AccountPage() {
                         onChange={() => updateHomePagePreference.mutate({ type: 'groups' })}
                       />
                       <div className="flex-1">
-                        <p className="font-medium text-sm">My Groups</p>
+                        <p className="text-sm font-medium">My Groups</p>
                         <p className="text-xs text-base-content/60">See all your groups at a glance</p>
                       </div>
                     </label>
 
                     {/* Specific group dropdown - only show when My Groups is selected */}
                     {(homePagePreference?.type === 'groups' || homePagePreference?.type === 'group') && groups && groups.length > 0 && (
-                      <div className="px-3 pb-3 pt-1 border-t border-base-300/50">
-                        <label className="text-xs text-base-content/60 mb-1.5 block">
+                      <div className="mt-3 rounded-lg border border-base-300 bg-base-100 p-3">
+                        <label className="mb-1.5 block text-xs text-base-content/60">
                           Or go directly to a specific group:
                         </label>
                         <select
@@ -919,7 +926,7 @@ export default function AccountPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+              <div className="flex items-center justify-between rounded-lg border border-base-300 p-3 shadow-sm transition-[colors,shadow] hover:border-base-200 hover:shadow-md">
                 <div className="flex items-center gap-3">
                   <Download className="h-5 w-5 text-base-content/70" />
                   <div>
@@ -931,7 +938,7 @@ export default function AccountPage() {
                   <Link href="/api/user/export">Export</Link>
                 </Button>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+              <div className="flex items-center justify-between rounded-lg border border-base-300 p-3 shadow-sm transition-[colors,shadow] hover:border-base-200 hover:shadow-md">
                 <div className="flex items-center gap-3">
                   <ExternalLink className="h-5 w-5 text-base-content/70" />
                   <div>
@@ -943,7 +950,7 @@ export default function AccountPage() {
                   <Link href="/privacy">View</Link>
                 </Button>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+              <div className="flex items-center justify-between rounded-lg border border-base-300 p-3 shadow-sm transition-[colors,shadow] hover:border-base-200 hover:shadow-md">
                 <div className="flex items-center gap-3">
                   <ExternalLink className="h-5 w-5 text-base-content/70" />
                   <div>
@@ -1302,8 +1309,8 @@ export default function AccountPage() {
           }}
           className="space-y-4"
         >
-          <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
-            <p className="text-sm text-warning-content">
+          <div className="rounded-lg border border-warning/30 bg-warning/5 p-4 shadow-sm">
+            <p className="text-sm text-warning/80">
               After removing your password, you will only be able to sign in using magic links sent to your email.
             </p>
           </div>
