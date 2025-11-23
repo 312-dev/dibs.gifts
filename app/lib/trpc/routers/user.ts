@@ -110,13 +110,18 @@ export const userRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND' });
       }
 
-      // Return basic display info only (no sensitive data like shipping address)
+      // Return public profile info (no sensitive data like shipping address)
       return {
         id: user.id,
         displayName: user.displayName,
         customAvatarUrl: user.customAvatarUrl,
         generatedAvatarUrl: user.generatedAvatarUrl,
+        avatarStyle: user.avatarStyle,
+        avatarSeed: user.avatarSeed,
         giftPreferences: user.giftPreferences,
+        birthDate: user.birthDate,
+        showAge: user.showAge,
+        createdAt: user.createdAt,
       };
     }),
 
@@ -254,6 +259,156 @@ export const userRouter = router({
     await ctx.em.removeAndFlush(user);
 
     return { success: true };
+  }),
+
+  // GDPR Data Export - Right to Data Portability (Article 20)
+  exportMyData: protectedProcedure.mutation(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+    }
+
+    // Import Notification entity for the export
+    const { Notification } = await import('../../../entities/notification/Notification.entity');
+
+    // Collect all user data
+
+    // 1. User profile (excluding password hash)
+    const profile = {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      birthDate: user.birthDate,
+      avatarStyle: user.avatarStyle,
+      customAvatarUrl: user.customAvatarUrl,
+      generatedAvatarUrl: user.generatedAvatarUrl,
+      themePreference: user.themePreference,
+      giftPreferences: user.giftPreferences,
+      allowOfflistIdeas: user.allowOfflistIdeas,
+      showAge: user.showAge,
+      hasCompletedOnboarding: user.hasCompletedOnboarding,
+      homePagePreference: user.homePagePreference,
+      notificationPreferences: user.notificationPreferences,
+      spendLimits: user.spendLimits,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      privacyConsentTimestamp: user.privacyConsentTimestamp,
+      emailConsentTimestamp: user.emailConsentTimestamp,
+      bookmarkletTokenCreatedAt: user.bookmarkletTokenCreatedAt,
+    };
+
+    // 2. Shipping address (decrypted)
+    let shippingAddress = null;
+    if (user.shippingAddress?.encrypted) {
+      try {
+        shippingAddress = decryptAddress(user.shippingAddress);
+      } catch {
+        shippingAddress = { note: 'Unable to decrypt shipping address' };
+      }
+    }
+
+    // 3. Group memberships
+    const memberships = await ctx.em.find(
+      GroupMembership,
+      { user },
+      { populate: ['group'] }
+    );
+    const groups = memberships.map((m) => ({
+      groupId: m.group.id,
+      groupName: m.group.name,
+      role: m.role,
+      joinedAt: m.joinedAt,
+    }));
+
+    // 4. Wishlists and items
+    const wishlists = await ctx.em.find(Wishlist, { owner: user });
+    const wishlistData = await Promise.all(
+      wishlists.map(async (wishlist) => {
+        const items = await ctx.em.find(Item, { wishlist });
+        return {
+          id: wishlist.id,
+          name: wishlist.name,
+          type: wishlist.type,
+          visibility: wishlist.visibility,
+          createdAt: wishlist.createdAt,
+          items: items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            notes: item.notes,
+            url: item.url,
+            price: item.price,
+            priority: item.priority,
+            quantity: item.quantity,
+            thumbnailUrl: item.thumbnailUrl,
+            size: item.size,
+            color: item.color,
+            createdAt: item.createdAt,
+          })),
+        };
+      })
+    );
+
+    // 5. Comments made by user
+    const comments = await ctx.em.find(Comment, { user }, { populate: ['item'] });
+    const commentData = comments.map((c) => ({
+      id: c.id,
+      content: c.content,
+      itemId: c.item?.id,
+      visibleToOwner: c.visibleToOwner,
+      createdAt: c.createdAt,
+    }));
+
+    // 6. Dibs (items claimed by user)
+    const dibs = await ctx.em.find(Dib, { user }, { populate: ['item'] });
+    const dibData = dibs.map((d) => ({
+      id: d.id,
+      itemId: d.item?.id,
+      quantity: d.quantity,
+      purchased: d.purchased,
+      isAnonymousToOutsiders: d.isAnonymousToOutsiders,
+      createdAt: d.createdAt,
+    }));
+
+    // 7. Reactions
+    const reactions = await ctx.em.find(Reaction, { user }, { populate: ['item'] });
+    const reactionData = reactions.map((r) => ({
+      id: r.id,
+      itemId: r.item?.id,
+      emoji: r.emoji,
+      createdAt: r.createdAt,
+    }));
+
+    // 8. Notifications
+    const notifications = await ctx.em.find(Notification, { user });
+    const notificationData = notifications.map((n) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      message: n.message,
+      isRead: n.isRead,
+      createdAt: n.createdAt,
+      readAt: n.readAt,
+    }));
+
+    // Compile the full export
+    const exportData = {
+      exportedAt: new Date().toISOString(),
+      exportVersion: '1.0',
+      dataController: 'dib.gifts',
+      user: {
+        profile,
+        shippingAddress,
+      },
+      groups,
+      wishlists: wishlistData,
+      comments: commentData,
+      dibs: dibData,
+      reactions: reactionData,
+      notifications: notificationData,
+    };
+
+    return exportData;
   }),
 
   uploadAvatar: protectedProcedure
@@ -487,6 +642,41 @@ export const userRouter = router({
 
       return { success: true, preferences: user.notificationPreferences };
     }),
+
+  // Update email consent (GDPR opt-in/opt-out)
+  updateEmailConsent: protectedProcedure
+    .input(z.object({ consent: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      if (input.consent) {
+        // User is opting in - set the consent timestamp
+        user.emailConsentTimestamp = new Date();
+      } else {
+        // User is opting out - clear the consent timestamp
+        user.emailConsentTimestamp = undefined;
+      }
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, emailConsentTimestamp: user.emailConsentTimestamp };
+    }),
+
+  // Get email consent status
+  getEmailConsent: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    return {
+      hasConsent: !!user.emailConsentTimestamp,
+      consentTimestamp: user.emailConsentTimestamp,
+    };
+  }),
 
   // ============================================
   // Email Change

@@ -28,7 +28,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin } from 'lucide-react';
+import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 
 export default function AccountPage() {
@@ -342,20 +343,70 @@ export default function AccountPage() {
     return null;
   }
 
+  // Section definitions for table of contents
+  const sections = [
+    { id: 'identity', label: 'Identity', icon: User },
+    { id: 'email-security', label: 'Email & Security', icon: Key },
+    { id: 'gift-preferences', label: 'Gift Preferences', icon: Gift },
+    { id: 'shipping-address', label: 'Shipping Address', icon: MapPin },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'landing-page', label: 'Landing Page', icon: Home },
+    { id: 'privacy-data', label: 'Privacy & Data', icon: Shield },
+  ];
+
   return (
     <AppLayout user={session.user}>
-      <PageContainer size="md">
+      <PageContainer size="lg">
         <PageHeader
           title="Account Settings"
           description="Manage your profile and preferences"
         />
 
-        <div className="space-y-6">
+        <div className="flex gap-8">
+          {/* Sticky Table of Contents - Hidden on mobile */}
+          <nav className="hidden lg:block w-56 shrink-0">
+            <div className="sticky top-24">
+              <p className="text-xs font-semibold text-base-content/50 uppercase tracking-wider mb-3">
+                Settings
+              </p>
+              <ul className="space-y-1">
+                {sections.map((section) => {
+                  const Icon = section.icon;
+                  return (
+                    <li key={section.id}>
+                      <a
+                        href={`#${section.id}`}
+                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-base-content/70 rounded-lg hover:bg-base-200 hover:text-base-content transition-colors"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {section.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </nav>
+
+          {/* Main Content */}
+          <div className="flex-1 min-w-0 space-y-6 max-w-3xl">
           {/* Identity Section */}
-          <Card>
+          <Card id="identity" className="scroll-mt-24">
             <CardHeader className="pb-4">
-              <CardTitle>Identity</CardTitle>
-              <CardDescription>Customize how you appear to others</CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <User className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Identity</CardTitle>
+                  <CardDescription>Customize how you appear to others</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Avatar Row */}
@@ -503,10 +554,17 @@ export default function AccountPage() {
           </Card>
 
           {/* Email & Security */}
-          <Card>
+          <Card id="email-security" className="scroll-mt-24">
             <CardHeader className="pb-4">
-              <CardTitle>Email & Security</CardTitle>
-              <CardDescription>Manage your login email address</CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Key className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Email & Security</CardTitle>
+                  <CardDescription>Manage your login email address</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
@@ -642,10 +700,17 @@ export default function AccountPage() {
           </Card>
 
           {/* Shipping Address */}
-          <Card id="shipping-address">
+          <Card id="shipping-address" className="scroll-mt-24">
             <CardHeader className="pb-4">
-              <CardTitle>Shipping Address</CardTitle>
-              <CardDescription>Encrypted and only visible to group members</CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <MapPin className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Shipping Address</CardTitle>
+                  <CardDescription>Encrypted and only visible to group members</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
@@ -706,10 +771,17 @@ export default function AccountPage() {
           </Card>
 
           {/* Notifications */}
-          <Card>
+          <Card id="notifications" className="scroll-mt-24">
             <CardHeader className="pb-4">
-              <CardTitle>Notifications</CardTitle>
-              <CardDescription>Manage how you receive updates</CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Bell className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Notifications</CardTitle>
+                  <CardDescription>Manage how you receive updates</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <NotificationSettings />
@@ -717,10 +789,17 @@ export default function AccountPage() {
           </Card>
 
           {/* Appearance */}
-          <Card>
+          <Card id="appearance" className="scroll-mt-24">
             <CardHeader className="pb-4">
-              <CardTitle>Appearance</CardTitle>
-              <CardDescription>Customize how the app looks</CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Palette className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Appearance</CardTitle>
+                  <CardDescription>Customize how the app looks</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
@@ -728,7 +807,7 @@ export default function AccountPage() {
           </Card>
 
           {/* Landing Page */}
-          <Card>
+          <Card id="landing-page" className="scroll-mt-24">
             <CardHeader className="pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
@@ -826,6 +905,60 @@ export default function AccountPage() {
             </CardContent>
           </Card>
 
+          {/* Privacy & Data */}
+          <Card id="privacy-data" className="scroll-mt-24">
+            <CardHeader className="pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <Shield className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>Privacy & Data</CardTitle>
+                  <CardDescription>Manage your data and privacy settings</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+                <div className="flex items-center gap-3">
+                  <Download className="h-5 w-5 text-base-content/70" />
+                  <div>
+                    <p className="font-medium text-sm">Download My Data</p>
+                    <p className="text-xs text-base-content/60">Export all your personal data</p>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/api/user/export">Export</Link>
+                </Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+                <div className="flex items-center gap-3">
+                  <ExternalLink className="h-5 w-5 text-base-content/70" />
+                  <div>
+                    <p className="font-medium text-sm">Privacy Policy</p>
+                    <p className="text-xs text-base-content/60">Learn how we handle your data</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/privacy">View</Link>
+                </Button>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-lg border border-base-300">
+                <div className="flex items-center gap-3">
+                  <ExternalLink className="h-5 w-5 text-base-content/70" />
+                  <div>
+                    <p className="font-medium text-sm">Terms of Service</p>
+                    <p className="text-xs text-base-content/60">Review our terms and conditions</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/terms">View</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          </div>
         </div>
 
         {/* Floating save indicators */}

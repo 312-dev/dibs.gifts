@@ -51,14 +51,21 @@ interface CreateNotificationParams {
 export class NotificationService {
   /**
    * Check if a user has email notifications enabled for a specific type
+   * GDPR: Email notifications require explicit consent (emailConsentTimestamp)
    */
   static isEmailEnabled(user: User, type: NotificationType): boolean {
     // Never send email for magic links (handled separately)
     if (type === NotificationType.MAGIC_LINK) return false;
 
+    // GDPR: Only send emails if user has explicitly consented to email notifications
+    // Users must opt-in during onboarding by checking the email consent checkbox
+    if (!user.emailConsentTimestamp) {
+      return false;
+    }
+
     const prefs = user.notificationPreferences;
     if (!prefs || !prefs.email) {
-      // Use defaults if no preferences set
+      // Use defaults if no preferences set (but only if user consented)
       return DEFAULT_EMAIL_PREFERENCES[type] ?? false;
     }
 

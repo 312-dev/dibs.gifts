@@ -1,14 +1,27 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
 
 interface WelcomeStepProps {
-  onContinue: () => void;
+  onContinue: (consentData: { privacyConsent: boolean; emailConsent: boolean }) => void;
 }
 
 export function WelcomeStep({ onContinue }: WelcomeStepProps) {
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [emailConsent, setEmailConsent] = useState(false);
+
+  const canContinue = privacyConsent;
+
+  const handleContinue = () => {
+    onContinue({ privacyConsent, emailConsent });
+  };
+
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">
-        <h1 className="text-4xl font-bold">Welcome to Adams Family Wishlist!</h1>
+        <h1 className="text-4xl font-bold">Welcome to dib.gifts!</h1>
         <p className="text-base-content/60 text-xl">Let&apos;s get you set up in just a few steps</p>
       </div>
 
@@ -44,10 +57,64 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
         </div>
       </div>
 
+      {/* Consent Section */}
+      <div className="mx-auto max-w-md space-y-4 pt-4 text-left border-t border-base-300">
+        <p className="text-sm text-base-content/70 pt-4">
+          Before continuing, please review and accept our terms:
+        </p>
+
+        {/* Privacy Policy & Terms Consent (Required) */}
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-primary mt-0.5"
+            checked={privacyConsent}
+            onChange={(e) => setPrivacyConsent(e.target.checked)}
+          />
+          <span className="text-sm">
+            I have read and agree to the{' '}
+            <Link href="/privacy" target="_blank" className="link link-primary">
+              Privacy Policy
+            </Link>{' '}
+            and{' '}
+            <Link href="/terms" target="_blank" className="link link-primary">
+              Terms of Service
+            </Link>
+            . <span className="text-error">*</span>
+          </span>
+        </label>
+
+        {/* Email Notifications Consent (Optional) */}
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-primary mt-0.5"
+            checked={emailConsent}
+            onChange={(e) => setEmailConsent(e.target.checked)}
+          />
+          <span className="text-sm text-base-content/80">
+            I would like to receive email notifications about group activities, gift claims, and updates.
+            <span className="block text-xs text-base-content/60 mt-1">
+              (You can change this anytime in settings)
+            </span>
+          </span>
+        </label>
+      </div>
+
       <div className="pt-6">
-        <Button onClick={onContinue} size="lg" className="px-12">
+        <Button
+          onClick={handleContinue}
+          size="lg"
+          className="px-12"
+          disabled={!canContinue}
+        >
           Get Started
         </Button>
+        {!canContinue && (
+          <p className="text-xs text-base-content/50 mt-2">
+            Please accept the Privacy Policy and Terms of Service to continue
+          </p>
+        )}
       </div>
     </div>
   );

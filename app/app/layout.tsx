@@ -4,6 +4,7 @@ import './globals.css';
 import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
 import { ToastProvider } from '@/shared/components/ToastProvider';
+import { CookieConsent } from '@/shared/components/CookieConsent';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -62,7 +63,10 @@ export default function RootLayout({
       <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased bg-base-100 text-base-content`}>
         <SessionProvider>
           <TRPCProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              {children}
+              <CookieConsent />
+            </ToastProvider>
           </TRPCProvider>
         </SessionProvider>
       </body>

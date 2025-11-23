@@ -98,6 +98,13 @@ export class User {
   @Property({ nullable: true, type: 'timestamp' })
   bookmarkletTokenCreatedAt?: Date;
 
+  // GDPR Consent timestamps
+  @Property({ nullable: true, type: 'timestamp' })
+  privacyConsentTimestamp?: Date;
+
+  @Property({ nullable: true, type: 'timestamp' })
+  emailConsentTimestamp?: Date;
+
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
     this.displayName = displayName;

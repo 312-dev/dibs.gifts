@@ -31,7 +31,7 @@ import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
-import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock } from 'lucide-react';
+import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
 export default function GroupSettingsPage() {
@@ -433,9 +433,28 @@ export default function GroupSettingsPage() {
     );
   }
 
+  // Section definitions for table of contents - vary by role
+  const sections = [
+    ...(isAdmin ? [
+      { id: 'basic-info', label: 'Basic Information', icon: Info },
+      { id: 'appearance', label: 'Appearance', icon: Palette },
+      { id: 'features', label: 'Group Features', icon: Settings },
+    ] : []),
+    { id: 'my-identity', label: 'My Identity', icon: UserIcon },
+    { id: 'members', label: 'Members', icon: Users },
+    ...(isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 ? [
+      { id: 'pending-invites', label: 'Pending Invites', icon: Mail },
+    ] : []),
+    ...(isSuperAdmin ? [
+      { id: 'danger-zone', label: 'Danger Zone', icon: AlertTriangle },
+    ] : [
+      { id: 'leave-group', label: 'Leave Group', icon: LogOut },
+    ]),
+  ];
+
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-6xl px-4">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-start justify-between">
@@ -464,13 +483,51 @@ export default function GroupSettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="flex gap-8">
+          {/* Sticky Table of Contents - Hidden on mobile */}
+          <nav className="hidden lg:block w-56 shrink-0">
+            <div className="sticky top-24">
+              <p className="text-xs font-semibold text-base-content/50 uppercase tracking-wider mb-3">
+                Settings
+              </p>
+              <ul className="space-y-1">
+                {sections.map((section) => {
+                  const Icon = section.icon;
+                  return (
+                    <li key={section.id}>
+                      <a
+                        href={`#${section.id}`}
+                        className="flex items-center gap-2.5 px-3 py-2 text-sm text-base-content/70 rounded-lg hover:bg-base-200 hover:text-base-content transition-colors"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {section.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </nav>
+
+          {/* Main Content */}
+          <div className="flex-1 min-w-0 space-y-6 max-w-3xl">
           {/* Basic Information - Admin Only */}
           {isAdmin && (
-            <Card>
+            <Card id="basic-info" className="scroll-mt-24">
               <CardHeader>
-                <CardTitle>Basic Information</CardTitle>
-                <CardDescription>Update your group&apos;s name and description</CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                    <Info className="h-5 w-5 text-base-content/70" />
+                  </div>
+                  <div>
+                    <CardTitle>Basic Information</CardTitle>
+                    <CardDescription>Update your group&apos;s name and description</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -499,10 +556,17 @@ export default function GroupSettingsPage() {
 
           {/* Appearance - Admin Only */}
           {isAdmin && (
-            <Card>
+            <Card id="appearance" className="scroll-mt-24">
               <CardHeader>
-                <CardTitle>Appearance</CardTitle>
-                <CardDescription>Customize how your group looks</CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                    <Palette className="h-5 w-5 text-base-content/70" />
+                  </div>
+                  <div>
+                    <CardTitle>Appearance</CardTitle>
+                    <CardDescription>Customize how your group looks</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
@@ -558,10 +622,17 @@ export default function GroupSettingsPage() {
 
           {/* Group Features - Admin Only */}
           {isAdmin && (
-            <Card>
+            <Card id="features" className="scroll-mt-24">
               <CardHeader>
-                <CardTitle>Group Features</CardTitle>
-                <CardDescription>Enable or disable special features</CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                    <Settings className="h-5 w-5 text-base-content/70" />
+                  </div>
+                  <div>
+                    <CardTitle>Group Features</CardTitle>
+                    <CardDescription>Enable or disable special features</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -595,12 +666,19 @@ export default function GroupSettingsPage() {
           )}
 
           {/* My Identity in This Group */}
-          <Card>
+          <Card id="my-identity" className="scroll-mt-24">
             <CardHeader>
-              <CardTitle>My Identity in This Group</CardTitle>
-              <CardDescription>
-                Customize how you appear to other members of this group
-              </CardDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                  <UserIcon className="h-5 w-5 text-base-content/70" />
+                </div>
+                <div>
+                  <CardTitle>My Identity in This Group</CardTitle>
+                  <CardDescription>
+                    Customize how you appear to other members of this group
+                  </CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="bg-base-200/50 border-base-300 mb-4 rounded-lg border p-4">
@@ -664,14 +742,19 @@ export default function GroupSettingsPage() {
           </Card>
 
           {/* Members List - All Members Can View */}
-          <Card>
+          <Card id="members" className="scroll-mt-24">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Members</CardTitle>
-                  <CardDescription>
-                    {isAdmin ? 'Manage group members and their roles' : 'View group members'}
-                  </CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                    <Users className="h-5 w-5 text-base-content/70" />
+                  </div>
+                  <div>
+                    <CardTitle>Members</CardTitle>
+                    <CardDescription>
+                      {isAdmin ? 'Manage group members and their roles' : 'View group members'}
+                    </CardDescription>
+                  </div>
                 </div>
                 {isAdmin && (
                   <Button variant="outline" onClick={() => setShowInviteDialog(true)}>
@@ -785,16 +868,18 @@ export default function GroupSettingsPage() {
 
           {/* Pending Invites - Admin Only */}
           {isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 && (
-            <Card>
+            <Card id="pending-invites" className="scroll-mt-24">
               <CardHeader>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Mail className="h-5 w-5" />
-                    Pending Invites
-                  </CardTitle>
-                  <CardDescription>
-                    Email invitations awaiting response
-                  </CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+                    <Mail className="h-5 w-5 text-base-content/70" />
+                  </div>
+                  <div>
+                    <CardTitle>Pending Invites</CardTitle>
+                    <CardDescription>
+                      Email invitations awaiting response
+                    </CardDescription>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>
@@ -847,10 +932,17 @@ export default function GroupSettingsPage() {
 
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
-            <Card className="border-error">
+            <Card id="danger-zone" className="scroll-mt-24 border-error">
               <CardHeader>
-                <CardTitle className="text-error">Danger Zone</CardTitle>
-                <CardDescription>Irreversible and destructive actions</CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-error/10">
+                    <AlertTriangle className="h-5 w-5 text-error" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-error">Danger Zone</CardTitle>
+                    <CardDescription>Irreversible and destructive actions</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center justify-between">
@@ -870,10 +962,17 @@ export default function GroupSettingsPage() {
 
           {/* Leave Group - Non-Super-Admin Only */}
           {!isSuperAdmin && (
-            <Card className="border-error">
+            <Card id="leave-group" className="scroll-mt-24 border-error">
               <CardHeader>
-                <CardTitle className="text-error">Leave Group</CardTitle>
-                <CardDescription>Remove yourself from this group</CardDescription>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-error/10">
+                    <LogOut className="h-5 w-5 text-error" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-error">Leave Group</CardTitle>
+                    <CardDescription>Remove yourself from this group</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center justify-between">
@@ -891,6 +990,8 @@ export default function GroupSettingsPage() {
               </CardContent>
             </Card>
           )}
+
+          </div>
         </div>
 
         {/* Invite Members Dialog */}

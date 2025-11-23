@@ -73,6 +73,7 @@ const CATEGORIES = ['Groups', 'Wishlists', 'Events'];
 export function NotificationSettings() {
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.user.getNotificationPreferences.useQuery();
+  const { data: emailConsent, isLoading: isLoadingConsent } = trpc.user.getEmailConsent.useQuery();
   const toggleMutation = trpc.user.toggleEmailNotification.useMutation({
     onSuccess: () => {
       utils.user.getNotificationPreferences.invalidate();
@@ -96,10 +97,20 @@ export function NotificationSettings() {
       notifications.success('All email notifications disabled');
     },
   });
+  const updateConsentMutation = trpc.user.updateEmailConsent.useMutation({
+    onSuccess: (_, variables) => {
+      utils.user.getEmailConsent.invalidate();
+      if (variables.consent) {
+        notifications.success('Email notifications enabled');
+      } else {
+        notifications.success('Email notifications disabled');
+      }
+    },
+  });
 
   const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
 
-  if (isLoading) {
+  if (isLoading || isLoadingConsent) {
     return (
       <div className="space-y-4">
         <div className="skeleton h-8 w-48" />
@@ -111,6 +122,7 @@ export function NotificationSettings() {
 
   const currentPrefs = data?.preferences ?? { email: [], push: [] };
   const availableTypes = data?.availableTypes ?? [];
+  const hasEmailConsent = emailConsent?.hasConsent ?? false;
 
   const isEmailEnabled = (type: string) => {
     if (pendingToggles[type] !== undefined) {
@@ -136,42 +148,72 @@ export function NotificationSettings() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="rounded-full bg-primary/10 p-2">
-            <Bell className="h-5 w-5 text-primary" />
+      {/* Email Consent Toggle */}
+      <div className="rounded-lg border border-base-300 bg-base-100 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-primary/10 p-2">
+              <Mail className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Email Notifications</h3>
+              <p className="text-sm text-base-content/60">
+                Receive email notifications about activity
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-semibold">Email Notifications</h3>
-            <p className="text-sm text-base-content/60">
-              {enabledCount} of {totalCount} notification types enabled
-            </p>
+          <Switch
+            checked={hasEmailConsent}
+            onCheckedChange={(checked) => updateConsentMutation.mutate({ consent: checked })}
+            disabled={updateConsentMutation.isPending}
+            className={hasEmailConsent ? 'toggle-primary' : ''}
+          />
+        </div>
+        {!hasEmailConsent && (
+          <div className="mt-3 rounded-lg bg-warning/10 p-3 text-sm text-warning-content">
+            <p>Email notifications are disabled. Enable them to receive emails about group activity, gift claims, and updates.</p>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => disableAllMutation.mutate()}
-            disabled={disableAllMutation.isPending || enabledCount === 0}
-          >
-            Disable All
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => resetMutation.mutate()}
-            disabled={resetMutation.isPending}
-          >
-            <RotateCcw className="mr-1 h-4 w-4" />
-            Reset
-          </Button>
-        </div>
+        )}
       </div>
 
-      {/* Categories */}
-      {CATEGORIES.map((category) => {
+      {/* Header - only show when consent is enabled */}
+      {hasEmailConsent && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-primary/10 p-2">
+              <Bell className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Notification Types</h3>
+              <p className="text-sm text-base-content/60">
+                {enabledCount} of {totalCount} notification types enabled
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => disableAllMutation.mutate()}
+              disabled={disableAllMutation.isPending || enabledCount === 0}
+            >
+              Disable All
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => resetMutation.mutate()}
+              disabled={resetMutation.isPending}
+            >
+              <RotateCcw className="mr-1 h-4 w-4" />
+              Reset
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Categories - only show when consent is enabled */}
+      {hasEmailConsent && CATEGORIES.map((category) => {
         const typesInCategory = availableTypes.filter(
           (type) => NOTIFICATION_TYPE_INFO[type]?.category === category
         );
@@ -254,7 +296,7 @@ export function NotificationSettings() {
       <div className="rounded-lg bg-base-200 p-4 text-sm text-base-content/70">
         <p>
           <strong>Note:</strong> In-app notifications are always enabled and cannot be turned off.
-          Email notifications are optional and can be customized per notification type.
+          Email notifications are optional and require your consent (GDPR).
         </p>
       </div>
     </div>

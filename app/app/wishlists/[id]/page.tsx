@@ -2014,9 +2014,9 @@ export default function WishlistDetailPage() {
                                           handleDibButtonClick(item, buttonRect);
                                         }}
                                         disabled={callDibs.isPending}
-                                        className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90"
+                                        className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group"
                                       >
-                                        <Gift className="h-6 w-6 text-primary-content" />
+                                        <Gift className="h-6 w-6 text-primary-content transition-transform group-hover:scale-110" />
                                         <span className="text-[11px] font-semibold text-primary-content">dib gift</span>
                                       </button>
                                       {/* Group dib row with help link */}
@@ -2051,9 +2051,9 @@ export default function WishlistDetailPage() {
                                         handleDibButtonClick(item, buttonRect);
                                       }}
                                       disabled={callDibs.isPending}
-                                      className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90"
+                                      className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group"
                                     >
-                                      <Gift className="h-8 w-8 text-primary-content" />
+                                      <Gift className="h-8 w-8 text-primary-content transition-transform group-hover:scale-110" />
                                       <span className="text-xs font-semibold text-primary-content">dib gift</span>
                                     </button>
                                   )

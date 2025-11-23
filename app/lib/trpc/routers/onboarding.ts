@@ -10,6 +10,9 @@ const onboardingDataSchema = z.object({
   customAvatarUrl: z.string().optional(),
   giftPreferences: z.string().optional(),
   allowOfflistIdeas: z.boolean().default(true),
+  // GDPR consent fields
+  privacyConsent: z.boolean().optional(),
+  emailConsent: z.boolean().optional(),
   shippingAddress: z.object({
     street: z.string().min(1, 'Street is required'),
     city: z.string().min(1, 'City is required'),
@@ -37,6 +40,15 @@ export const onboardingRouter = router({
       if (input.customAvatarUrl) user.customAvatarUrl = input.customAvatarUrl;
       if (input.giftPreferences) user.giftPreferences = input.giftPreferences;
       user.allowOfflistIdeas = input.allowOfflistIdeas;
+
+      // Record GDPR consent timestamps
+      const now = new Date();
+      if (input.privacyConsent) {
+        user.privacyConsentTimestamp = now;
+      }
+      if (input.emailConsent) {
+        user.emailConsentTimestamp = now;
+      }
 
       await ctx.em.persistAndFlush(user);
       return { success: true, user };

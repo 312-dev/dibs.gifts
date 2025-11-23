@@ -50,41 +50,41 @@ const getBookmarkletCode = (token: string) => {
 const BROWSER_INSTRUCTIONS: Record<BrowserType, { steps: string[]; tips?: string }> = {
   chrome: {
     steps: [
-      'Make sure your bookmarks bar is visible (Ctrl+Shift+B or ⌘+Shift+B on Mac)',
-      'Drag the button above to your bookmarks bar',
-      'Visit any product page and click the bookmark to add it!',
+      'Show your bookmarks bar (press Ctrl+Shift+B, or ⌘+Shift+B on Mac)',
+      'Drag the purple button above to your bookmarks bar',
+      'Done! Now you can click it on any shopping site',
     ],
-    tips: 'You can also right-click the bookmarks bar and select "Add page" to manually add the bookmarklet.',
+    tips: 'You can also right-click the bookmarks bar and select "Add page" to add it manually.',
   },
   firefox: {
     steps: [
-      'Make sure your bookmarks toolbar is visible (Ctrl+Shift+B or ⌘+Shift+B on Mac)',
-      'Drag the button above to your bookmarks toolbar',
-      'Visit any product page and click the bookmark to add it!',
+      'Show your bookmarks toolbar (press Ctrl+Shift+B, or ⌘+Shift+B on Mac)',
+      'Drag the purple button above to your toolbar',
+      'Done! Now you can click it on any shopping site',
     ],
-    tips: 'In Firefox, you may need to right-click the toolbar and check "Bookmarks Toolbar" to show it.',
+    tips: 'Right-click the toolbar area and check "Bookmarks Toolbar" if you don\'t see it.',
   },
   safari: {
     steps: [
-      'Show the Favorites Bar: View → Show Favorites Bar (or ⌘+Shift+B)',
-      'Drag the button above to your Favorites Bar',
-      'Visit any product page and click the bookmark to add it!',
+      'Show the Favorites Bar (View menu → Show Favorites Bar)',
+      'Drag the purple button above to your Favorites Bar',
+      'Done! Click "Allow" when Safari asks for permission',
     ],
-    tips: 'Safari may ask for confirmation before running the bookmarklet. Click "Allow" when prompted.',
+    tips: 'Safari will ask for confirmation the first time you use it. Just click "Allow".',
   },
   edge: {
     steps: [
-      'Show the favorites bar: press Ctrl+Shift+B (or ⌘+Shift+B on Mac)',
-      'Drag the button above to your favorites bar',
-      'Visit any product page and click the bookmark to add it!',
+      'Show your favorites bar (press Ctrl+Shift+B, or ⌘+Shift+B on Mac)',
+      'Drag the purple button above to your favorites bar',
+      'Done! Now you can click it on any shopping site',
     ],
     tips: 'You can also right-click the favorites bar and select "Add favorite" to add it manually.',
   },
   other: {
     steps: [
       'Show your browser\'s bookmarks or favorites bar',
-      'Drag the button above to your bookmarks bar',
-      'Visit any product page and click the bookmark to add it!',
+      'Drag the purple button above to your bookmarks bar',
+      'Done! Now you can click it on any shopping site',
     ],
   },
 };
@@ -234,30 +234,30 @@ export default function BookmarkletPage() {
         {/* Header with dib.gifts branding */}
         <div className="text-center mb-6">
           <div className="flex justify-center mb-3">
-            <div className="bg-primary/10 p-3 rounded-full">
-              <Gift className="w-8 h-8 text-primary" />
+            <div className="bg-primary/10 p-4 rounded-full">
+              <Gift className="w-10 h-10 text-primary" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-base-content">
-            Add to <span className="text-primary">dib.gifts</span>
+          <h1 className="text-3xl font-bold text-base-content">
+            Browser Bookmark
           </h1>
-          <p className="text-base-content/60 mt-1 text-sm">
-            Save items from any website to your wishlists with one click.
+          <p className="text-base-content/70 mt-2 text-base">
+            Save items from any website with one click
           </p>
         </div>
 
         {/* Security Note & Expiration */}
-        <div className="flex flex-col items-center gap-2 text-xs text-base-content/50 mb-6">
-          <div className="flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 text-warning" />
-            <p>Your bookmarklet contains a personal token — keep it private.</p>
+        <div className="flex flex-col items-center gap-3 text-sm text-base-content/60 mb-8">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-warning" />
+            <p>This bookmark is private to you</p>
           </div>
           {tokenData?.expiresAt && (
-            <div className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-info" />
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-info" />
               <p>
-                Expires on{' '}
-                <span className="font-medium text-base-content/70">
+                Valid until{' '}
+                <span className="font-medium text-base-content">
                   {new Date(tokenData.expiresAt).toLocaleDateString(undefined, {
                     year: 'numeric',
                     month: 'long',
@@ -292,28 +292,26 @@ export default function BookmarkletPage() {
               </a>
             </div>
 
-            <p className="text-sm text-base-content/50 mt-4">
-              {isDragging ? 'Now drop it on your bookmarks bar!' : 'Click and drag this button to your bookmarks bar'}
+            <p className="text-base text-base-content/60 mt-4">
+              {isDragging ? 'Drop it on your bookmarks bar!' : 'Drag this button to your bookmarks bar'}
             </p>
 
             {/* Regenerate Token Button */}
-            <div className="mt-6 pt-6 border-t border-base-300 w-full">
+            <div className="mt-8 pt-6 border-t border-base-300 w-full">
               <button
                 onClick={handleRegenerate}
                 disabled={regenerateToken.isPending}
-                className="btn btn-ghost btn-sm gap-2 text-base-content/60 hover:text-error"
+                className="btn btn-ghost gap-2 text-base-content/60 hover:text-error"
               >
                 {regenerateToken.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <RefreshCw className="w-4 h-4" />
                 )}
-                Regenerate Token
+                Get New Token
               </button>
-              <p className="text-xs text-base-content/40 mt-2">
-                Use this if you accidentally shared your bookmarklet or if it expired.
-                <br />
-                New tokens are valid for 90 days.
+              <p className="text-sm text-base-content/50 mt-3">
+                Use this if your bookmark stops working or expires
               </p>
             </div>
           </div>
@@ -322,7 +320,7 @@ export default function BookmarkletPage() {
         {/* Browser Instructions */}
         <div className="card bg-base-200 mb-8">
           <div className="card-body">
-            <h2 className="card-title text-lg mb-4">Instructions for Your Browser</h2>
+            <h2 className="card-title text-xl mb-4">Setup Instructions</h2>
 
             {/* Browser Tabs */}
             <div role="tablist" className="tabs tabs-box mb-6">
@@ -342,7 +340,7 @@ export default function BookmarkletPage() {
             <ul className="steps steps-vertical lg:steps-horizontal w-full">
               {instructions.steps.map((step, index) => (
                 <li key={index} className="step step-primary">
-                  <span className="text-sm text-left lg:text-center">{step}</span>
+                  <span className="text-base text-left lg:text-center">{step}</span>
                 </li>
               ))}
             </ul>
@@ -351,7 +349,7 @@ export default function BookmarkletPage() {
             {instructions.tips && (
               <div className="alert mt-6">
                 <Info className="w-5 h-5 shrink-0" />
-                <span className="text-sm">{instructions.tips}</span>
+                <span className="text-base">{instructions.tips}</span>
               </div>
             )}
           </div>
@@ -360,12 +358,12 @@ export default function BookmarkletPage() {
         {/* Manual Installation Fallback - Collapsible */}
         <div className="collapse collapse-arrow bg-base-200 mb-8">
           <input type="checkbox" />
-          <div className="collapse-title text-sm text-base-content/60 font-medium">
-            Having trouble? Click here for manual installation
+          <div className="collapse-title text-base text-base-content/70 font-medium">
+            Need help? Click here to install manually
           </div>
           <div className="collapse-content">
-            <p className="text-sm text-base-content/60 mb-4">
-              If dragging doesn&apos;t work, create a new bookmark and paste this code as the URL:
+            <p className="text-base text-base-content/70 mb-4">
+              Create a new bookmark and paste this code as the URL:
             </p>
 
             <div className="relative">
@@ -389,7 +387,7 @@ export default function BookmarkletPage() {
 
             <div className="alert alert-info alert-soft mt-4">
               <Info className="w-4 h-4 shrink-0" />
-              <span className="text-sm">This code contains your personal token. Don&apos;t share it!</span>
+              <span className="text-base">Keep this code private — it&apos;s linked to your account</span>
             </div>
           </div>
         </div>
@@ -397,33 +395,33 @@ export default function BookmarkletPage() {
         {/* How it Works */}
         <div className="card bg-base-200 mb-8">
           <div className="card-body">
-            <h2 className="card-title text-lg mb-6">How It Works</h2>
-            <div className="grid gap-6 sm:grid-cols-3">
+            <h2 className="card-title text-xl mb-6">How It Works</h2>
+            <div className="grid gap-8 sm:grid-cols-3">
               <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                   <span className="text-2xl font-bold text-primary">1</span>
                 </div>
-                <h3 className="font-semibold mb-1">Find a Product</h3>
-                <p className="text-sm text-base-content/60">
-                  Browse any online store and find something you want
+                <h3 className="font-semibold text-lg mb-2">Find Something</h3>
+                <p className="text-base text-base-content/70">
+                  Shop on any website
                 </p>
               </div>
               <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                   <span className="text-2xl font-bold text-primary">2</span>
                 </div>
-                <h3 className="font-semibold mb-1">Click the Bookmark</h3>
-                <p className="text-sm text-base-content/60">
-                  Click &quot;Add to dib.gifts&quot; in your bookmarks bar
+                <h3 className="font-semibold text-lg mb-2">Click the Bookmark</h3>
+                <p className="text-base text-base-content/70">
+                  Click &quot;Add to dib.gifts&quot;
                 </p>
               </div>
               <div className="text-center">
-                <div className="bg-primary/10 w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3">
+                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                   <span className="text-2xl font-bold text-primary">3</span>
                 </div>
-                <h3 className="font-semibold mb-1">Save to Your List</h3>
-                <p className="text-sm text-base-content/60">
-                  Pick a wishlist and save with auto-filled details
+                <h3 className="font-semibold text-lg mb-2">Pick a Wishlist</h3>
+                <p className="text-base text-base-content/70">
+                  Choose where to save it
                 </p>
               </div>
             </div>
@@ -432,14 +430,14 @@ export default function BookmarkletPage() {
 
         {/* CTA */}
         <div className="alert mb-8">
-          <ExternalLink className="w-5 h-5 shrink-0" />
+          <ExternalLink className="w-6 h-6 shrink-0" />
           <div>
-            <h3 className="font-semibold">Ready to try it?</h3>
-            <p className="text-sm text-base-content/70">
-              After installing, visit any product page (like Amazon, Target, or Etsy) and click your new bookmark!
+            <h3 className="font-semibold text-lg">Ready to try it?</h3>
+            <p className="text-base text-base-content/70">
+              Visit Amazon, Target, or any store, then click your bookmark!
             </p>
           </div>
-          <Link href="/wishlists" className="btn btn-primary btn-sm">
+          <Link href="/wishlists" className="btn btn-primary">
             View My Wishlists
           </Link>
         </div>

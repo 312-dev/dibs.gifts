@@ -1,0 +1,570 @@
+'use client';
+
+import { AppLayout } from '@/shared/components/AppLayout';
+import { BannerDisplay } from '@/shared/components/BannerDisplay';
+import { BannerRepositionOverlay } from '@/shared/components/BannerRepositionOverlay';
+import {
+  Avatar,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Badge,
+  Label,
+  Empty,
+  Skeleton,
+  Select,
+  Modal,
+  Tooltip,
+} from '@/shared/ui';
+import { useDisclosure } from '@/shared/hooks/useDisclosure';
+import { trpc } from '@/lib/trpc/client';
+import { useSession } from 'next-auth/react';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { useMemo, useState, useCallback } from 'react';
+import { useTheme } from '@/lib/utils/theme';
+import { notifications } from '@/shared/lib/toast';
+import { getAvatarUrl } from '@/lib/utils/avatar';
+import {
+  getThemeAwareProfileColor,
+  getThemeAwareBorderColor,
+  getThemeAwareGradient,
+} from '@/lib/utils/colors';
+import {
+  Cake,
+  Lock,
+  Gift,
+  ListChecks,
+  Activity,
+  Package,
+  Calendar,
+  Clock,
+  Users,
+  MapPin,
+  Info,
+} from 'lucide-react';
+import { formatRelativeTime, formatDaysUntil } from '@/shared/lib/date-utils';
+
+function calculateAge(birthDate: Date): number {
+  const today = new Date();
+  const birth = new Date(birthDate);
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age;
+}
+
+export default function ProfilePage() {
+  const router = useRouter();
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const groupIdParam = searchParams.get('groupId');
+  const { resolvedTheme } = useTheme();
+  const [avatarModalOpened, { open: openAvatarModal, close: closeAvatarModal }] =
+    useDisclosure(false);
+  const [isRepositioning, setIsRepositioning] = useState(false);
+
+  const { data: session } = useSession({
+    required: true,
+    onUnauthenticated() {
+      redirect('/auth/signin');
+    },
+  });
+
+  const userId = params.id as string;
+
+  // Fetch current user's groups
+  const { data: myGroups } = trpc.group.list.useQuery();
+  const { data: currentUser } = trpc.user.me.useQuery();
+
+  // Determine if viewing own profile
+  const isOwnProfile = currentUser?.id === userId;
+
+  // Get available groups for the dropdown
+  const availableGroups = useMemo(() => {
+    if (!myGroups) return [];
+    // For now, show all user's groups - in a real app, you'd filter by actual shared membership
+    return myGroups.map((m) => m.group);
+  }, [myGroups]);
+
+  // Current selected group ID (null = public view)
+  const selectedGroupId = groupIdParam || null;
+
+  const {
+    data: profile,
+    isLoading,
+    error,
+  } = trpc.user.getById.useQuery({
+    id: userId,
+  });
+
+  // Handle group selection change
+  const handleGroupChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
+    if (!value) return;
+    if (value === 'public') {
+      router.push(`/profile/${userId}`);
+    } else {
+      router.push(`/profile/${userId}?groupId=${value}`);
+    }
+  };
+
+  // tRPC utilities for invalidating queries
+  const utils = trpc.useUtils();
+
+  // Handle banner reposition (placeholder - mutation not yet implemented)
+  const handleRepositionBanner = useCallback(
+    async (_newPosition: number) => {
+      // TODO: Implement user.repositionBanner mutation
+      notifications.warning('Banner repositioning not yet available for user profiles');
+      setIsRepositioning(false);
+    },
+    []
+  );
+
+  // Fetch wishlists for the profile user
+  const { data: wishlists } = trpc.wishlist.listByUser.useQuery(
+    { userId },
+    { enabled: !!profile } // Only fetch if profile loaded
+  );
+
+  // Compute derived values (must be before early returns)
+  const avatarUrl = profile ? getAvatarUrl(profile) : '';
+  const profileColor = '#8b5cf6'; // Default purple for user profiles
+  const age = profile?.birthDate ? calculateAge(new Date(profile.birthDate)) : 0;
+  const birthDateFormatted = profile?.birthDate
+    ? new Date(profile.birthDate).toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : '';
+  const viewMode = 'public'; // Profile view is always public for now
+
+  // Theme-aware colors (only compute after theme is loaded)
+  const isDarkMode = resolvedTheme === 'dark';
+  const themeAwareColor = getThemeAwareProfileColor(profileColor, isDarkMode);
+  const themeAwareBorderColor = getThemeAwareBorderColor(profileColor, isDarkMode);
+  const themeAwareGradient = getThemeAwareGradient(profileColor, isDarkMode);
+
+  // Early returns AFTER all hooks
+  if (!session?.user) return null;
+
+  if (isLoading) {
+    return (
+      <AppLayout user={session.user}>
+        <div className="mx-auto max-w-4xl">
+          {/* Banner skeleton */}
+          <div className="relative mb-6">
+            <Skeleton className="h-48 w-full rounded-lg" />
+            <div className="absolute -bottom-12 left-8">
+              <Skeleton className="border-base-100 h-24 w-24 rounded-full border-4" />
+            </div>
+          </div>
+          {/* Header skeleton */}
+          <div className="mt-16 mb-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <Skeleton className="mb-2 h-8 w-[200px]" />
+                <Skeleton className="h-5 w-[150px]" />
+              </div>
+              <Skeleton className="h-10 w-[140px]" />
+            </div>
+          </div>
+          {/* Stats cards skeleton */}
+          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[...Array(3)].map((_, i) => (
+              <Card key={i}>
+                <CardContent className="pt-6">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="flex-1">
+                      <Skeleton className="mb-2 h-4 w-[80px]" />
+                      <Skeleton className="h-6 w-[60px]" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          {/* Wishlists skeleton */}
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-6 w-[150px]" />
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {[...Array(2)].map((_, i) => (
+                  <div key={i} className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="flex-1">
+                      <Skeleton className="mb-2 h-5 w-[180px]" />
+                      <Skeleton className="h-4 w-[120px]" />
+                    </div>
+                    <Skeleton className="h-10 w-[100px]" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <AppLayout user={session.user}>
+        <div className="mx-auto mt-12 max-w-4xl">
+          <Card>
+            <CardContent className="pt-6 text-center">
+              <div className="mb-4 flex justify-center">
+                <Lock className="text-base-content/60 h-12 w-12" />
+              </div>
+              <h2 className="mb-2 text-xl font-semibold">Profile Not Available</h2>
+              <p className="text-base-content/60">
+                {viewMode === 'public'
+                  ? 'This profile is private or does not exist.'
+                  : 'You do not have permission to view this profile in group context.'}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout user={session.user}>
+      <div className="-mt-8 w-full">
+        {/* Group Preview Dropdown - Top of Page */}
+        {availableGroups.length > 0 && (
+          <div className="bg-base-200/30 border-b">
+            <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="group-preview" className="text-sm font-medium whitespace-nowrap">
+                    {isOwnProfile ? 'Preview as:' : 'View as:'}
+                  </Label>
+                  <Select
+                    id="group-preview"
+                    value={selectedGroupId || 'public'}
+                    onChange={handleGroupChange}
+                    data={[
+                      {
+                        value: 'public',
+                        label: isOwnProfile ? 'Public (anyone can see)' : 'Public View',
+                      },
+                      ...availableGroups.map((group) => ({
+                        value: group.id,
+                        label: `${group.name} ${isOwnProfile ? 'member' : ''}`,
+                      })),
+                    ]}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Hero Banner Section */}
+        <div className="relative w-full">
+          {/* Banner Container with max width */}
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="group relative">
+              <BannerDisplay
+                bannerUrl={undefined}
+                bannerPosition={undefined}
+                fallbackGradient={{
+                  start: themeAwareGradient.start,
+                  end: themeAwareGradient.end,
+                }}
+                canEdit={false}
+                onEditClick={() => setIsRepositioning(true)}
+                height="md"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Banner Reposition Overlay - hidden for now as feature is incomplete */}
+        {false && isOwnProfile && (
+          <BannerRepositionOverlay
+            open={isRepositioning}
+            bannerUrl=""
+            currentPosition={50}
+            onSave={handleRepositionBanner}
+            onCancel={() => setIsRepositioning(false)}
+          />
+        )}
+
+        {/* Two Column Layout Container */}
+        <div className="mx-auto mt-8 max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-6 pb-8 lg:flex-row">
+            {/* Left Sidebar */}
+            <div className="-mt-20 flex-shrink-0 space-y-6 md:-mt-24 lg:w-80">
+              {/* Avatar - Outside card to properly overlap */}
+              <div className="mb-6 flex justify-center">
+                <button
+                  onClick={openAvatarModal}
+                  className="group cursor-pointer"
+                  aria-label="View profile picture"
+                >
+                  <div
+                    className="ring-background h-40 w-40 rounded-full border-4 border-solid shadow-xl ring-4 transition-transform group-hover:scale-105"
+                    style={{
+                      borderColor: themeAwareBorderColor,
+                    }}
+                  >
+                    <Avatar
+                      src={avatarUrl}
+                      alt={profile.displayName}
+                      size="lg"
+                      fallback={profile.displayName[0]}
+                      className="h-full w-full"
+                    />
+                  </div>
+                </button>
+
+                <Modal
+                  opened={avatarModalOpened}
+                  onClose={closeAvatarModal}
+                  size="lg"
+                  centered
+                  title={<span className="sr-only">{profile.displayName}</span>}
+                  className="backdrop-blur-md bg-base-100/95 border-none"
+                >
+                  <div className="flex flex-col items-center gap-4 py-6">
+                    <h2
+                      className="text-xl font-semibold"
+                      style={{ color: themeAwareColor }}
+                      aria-hidden="true"
+                    >
+                      {profile.displayName}
+                    </h2>
+                    <div className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={avatarUrl}
+                        alt={`Profile picture for ${profile.displayName}`}
+                        className="ring-background/10 h-80 w-80 rounded-full object-cover shadow-2xl ring-8 sm:h-96 sm:w-96"
+                        style={{
+                          borderColor: themeAwareBorderColor,
+                          borderWidth: '6px',
+                          borderStyle: 'solid',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </Modal>
+              </div>
+
+              {/* Profile Info Card */}
+              <Card>
+                <CardHeader className="text-center">
+                  <CardTitle className="text-2xl md:text-3xl" style={{ color: themeAwareColor }}>
+                    {profile.displayName}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Birthday Info */}
+                  <div className="flex items-center gap-3 text-sm">
+                    <Cake className="text-base-content/60 h-5 w-5 flex-shrink-0" />
+                    <div>
+                      <p className="font-medium">{age} years old</p>
+                      <p className="text-base-content/60 text-xs">Born {birthDateFormatted}</p>
+                    </div>
+                  </div>
+
+                  {/* Profile Visibility Info */}
+                  {!isOwnProfile && (
+                    <div className="border-t pt-4">
+                      <p className="text-base-content/60 text-xs italic">
+                        This is a public profile. Some information may be limited.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right Main Content Area */}
+            <div className="mt-6 flex-1 space-y-6 lg:mt-0 lg:pl-4">
+              {/* Gift Preferences Card - Highlighted */}
+              <Card className="border-2" style={{ borderColor: themeAwareColor + '40' }}>
+                <CardHeader className="pb-3">
+                  <CardTitle
+                    className="flex items-center gap-2 text-lg"
+                    style={{ color: themeAwareColor }}
+                  >
+                    <Gift className="h-5 w-5" />
+                    Gift Preferences
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {profile.giftPreferences ? (
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                      {profile.giftPreferences}
+                    </p>
+                  ) : (
+                    <p className="text-base-content/60 text-sm italic">
+                      No preferences specified yet.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Wishlists Section */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2" style={{ color: themeAwareColor }}>
+                    <ListChecks className="h-5 w-5" />
+                    Wishlists
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {wishlists && wishlists.length > 0 ? (
+                    <div className="space-y-3">
+                      {wishlists.map((wishlist) => {
+                        const eventWithGroup = wishlist.event as
+                          | { id: string; name: string; group?: { id: string; name: string } }
+                          | undefined;
+                        const displayName = wishlist.event
+                          ? `${wishlist.owner.displayName || wishlist.owner.email}'s List`
+                          : wishlist.name;
+
+                        const wishlistWithCount = wishlist as typeof wishlist & {
+                          itemCount: number;
+                        };
+                        const eventStartDate = wishlist.event
+                          ? (wishlist.event as { startDate: Date }).startDate
+                          : null;
+
+                        return (
+                          <button
+                            key={wishlist.id}
+                            onClick={() => router.push(`/wishlists/${wishlist.id}`)}
+                            className="hover:bg-accent/50 w-full cursor-pointer rounded-lg border p-4 text-left transition-colors"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <h3
+                                  className="truncate font-semibold"
+                                  style={{ color: themeAwareColor }}
+                                >
+                                  {displayName}
+                                </h3>
+
+                                {/* Metadata row with icons and labels */}
+                                <div className="text-base-content/60 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                                  <span className="flex items-center gap-1.5">
+                                    <Package className="h-3.5 w-3.5" />
+                                    <span className="font-medium">
+                                      {wishlistWithCount.itemCount || 0}
+                                    </span>
+                                    <span>items</span>
+                                  </span>
+                                  <span className="text-base-content/60/30">•</span>
+                                  <span className="flex items-center gap-1.5">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    <span>Updated {formatRelativeTime(wishlist.updatedAt)}</span>
+                                  </span>
+                                </div>
+
+                                {/* Event and Group badges */}
+                                {wishlist.event ? (
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                    <Link
+                                      href={`/events/${wishlist.event.id}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <Badge
+                                        variant="outline"
+                                        className="hover:bg-accent cursor-pointer transition-colors"
+                                      >
+                                        <Calendar className="mr-1 h-3 w-3" />
+                                        {wishlist.event.name}
+                                        {eventStartDate && (
+                                          <>
+                                            <span className="text-base-content/60/50 mx-1.5">
+                                              •
+                                            </span>
+                                            <span className="font-medium">
+                                              {formatDaysUntil(eventStartDate)}
+                                            </span>
+                                          </>
+                                        )}
+                                      </Badge>
+                                    </Link>
+                                    {eventWithGroup?.group && (
+                                      <Link
+                                        href={`/groups/${eventWithGroup.group.id}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <Badge
+                                          variant="outline"
+                                          className="hover:bg-accent cursor-pointer transition-colors"
+                                        >
+                                          <Users className="mr-1 h-3 w-3" />
+                                          {eventWithGroup.group.name}
+                                        </Badge>
+                                      </Link>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="mt-2.5">
+                                    <Badge variant="secondary" className="text-xs">
+                                      Personal
+                                    </Badge>
+                                  </div>
+                                )}
+                              </div>
+                              <Badge
+                                variant={wishlist.type === 'BIRTHDAY' ? 'default' : 'secondary'}
+                                className="flex-shrink-0"
+                              >
+                                {wishlist.type === 'BIRTHDAY' ? 'Birthday' : 'Custom'}
+                              </Badge>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <Empty
+                      icon={Gift}
+                      title="No wishlists yet"
+                      description={
+                        isOwnProfile
+                          ? "You haven't created any wishlists yet."
+                          : "This user hasn't shared any wishlists yet."
+                      }
+                    />
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Recent Activity Section - Placeholder for now */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2" style={{ color: themeAwareColor }}>
+                    <Activity className="h-5 w-5" />
+                    Recent Activity
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-base-content/60 py-8 text-center italic">
+                    Activity feed coming soon...
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

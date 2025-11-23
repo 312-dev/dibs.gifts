@@ -19,6 +19,8 @@ interface OnboardingData {
   customAvatarUrl?: string;
   giftPreferences?: string;
   allowOfflistIdeas: boolean;
+  privacyConsent?: boolean;
+  emailConsent?: boolean;
   shippingAddress?: {
     street: string;
     city: string;
@@ -157,7 +159,11 @@ export default function OnboardingPage() {
 
         {/* Step content */}
         <div className="bg-base-200 rounded-lg border p-8 shadow-lg">
-          {currentStep === 'welcome' && <WelcomeStep onContinue={() => handleStepComplete({})} />}
+          {currentStep === 'welcome' && (
+            <WelcomeStep
+              onContinue={(consentData) => handleStepComplete(consentData)}
+            />
+          )}
 
           {currentStep === 'profile' && (
             <ProfileSetupStep

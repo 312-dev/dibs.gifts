@@ -6,6 +6,7 @@ Please also reference the following documents as needed:
 @.claude/memories/04-tool-instructions.md description: "**IMPERATIVE:** You must confirm that you have access to and have loaded the required \"MCPs\" (Model Context Protocols, or tool instructions) before beginning any task." globs: ""
 @.claude/memories/05-process.md description: "This document outlines the required process for making changes to the project. Adhering to this process is mandatory for all contributions." globs: ""
 @.claude/memories/06-documentation.md description: "This document provides the standards for creating and maintaining documentation within the project." globs: ""
+@.claude/memories/07-gdpr-compliance.md description: "**REQUIRED for data features:** GDPR compliance requirements for handling personal data, consent, encryption, and user rights." globs: ""
 @.claude/memories/README.md description: "" globs: ""
 @.claude/memories/daisyui.instructions.md description: "daisyUI 5" globs: ""
 # 00: Project Overview
