@@ -1618,9 +1618,9 @@ export default function WishlistDetailPage() {
 
               if (!targetDate) return null;
 
-              const month = targetDate.toLocaleDateString('en-US', { month: 'short' });
-              const day = targetDate.getDate();
-              const year = targetDate.getFullYear().toString().slice(-2);
+              const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+              const day = targetDate.getUTCDate();
+              const year = targetDate.getUTCFullYear().toString().slice(-2);
 
               // Calculate turning age for birthday wishlists
               let turningAge: number | null = null;
@@ -1652,21 +1652,21 @@ export default function WishlistDetailPage() {
             <p className="mt-3 text-base text-base-content/80 leading-relaxed">{wishlist.description}</p>
           )}
 
-          {/* Compact Info Cards */}
-          <div className="mt-4 space-y-3">
-            {/* Gift Preferences - Compact (hidden for non-owners if allowOfflistIdeas is disabled) */}
+          {/* Info Cards - Side by Side */}
+          <div className="mt-4 flex flex-col sm:flex-row gap-3">
+            {/* Gift Preferences - Takes 2/3 width */}
             {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
               <div
                 ref={giftPreferencesRef}
-                className={`rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+                className={`flex-1 sm:flex-[2] rounded-lg border border-warning/20 bg-warning/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
-                    <Lightbulb className="h-4 w-4 text-primary shrink-0" />
-                    <span className="text-xs font-semibold text-primary uppercase tracking-wide">Gift Ideas</span>
+                    <Lightbulb className="h-4 w-4 text-warning shrink-0" />
+                    <span className="text-xs font-semibold text-warning uppercase tracking-wide">Gift Ideas</span>
                   </div>
                   {isOwnWishlist && (
-                    <Link href="/account#gift-preferences" className="text-xs text-primary hover:underline shrink-0">
+                    <Link href="/account#gift-preferences" className="text-xs text-warning hover:underline shrink-0">
                       Edit
                     </Link>
                   )}
@@ -1685,14 +1685,14 @@ export default function WishlistDetailPage() {
               </div>
             )}
 
-            {/* Shipping Address - Only show to owner OR viewers when enabled */}
+            {/* Shipping Address - Takes 1/3 width */}
             {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
               <Tooltip label="Preferred shipping address for gifts">
-              <div className="rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
+              <div className="flex-1 rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4 text-base-content/60 shrink-0" />
-                    <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Shipping Address</span>
+                    <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Shipping</span>
                   </div>
                   {isOwnWishlist && (
                     <div className="flex items-center gap-2 shrink-0">

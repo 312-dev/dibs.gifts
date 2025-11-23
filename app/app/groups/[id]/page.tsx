@@ -98,7 +98,7 @@ function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
       const turningAge = next.getFullYear() - birthDate.getFullYear();
       // Format the birthday date (Month Day)
       const birthdayDisplay = next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      return { member: m, daysUntil, turningAge, birthdayDisplay };
+      return { member: m, daysUntil, turningAge, birthdayDisplay, nextBirthday: next };
     })
     .filter((x) => x.daysUntil <= days)
     .sort((a, b) => a.daysUntil - b.daysUntil);
@@ -369,6 +369,30 @@ export default function GroupDetailPage() {
   const pastEvents = (events?.filter((e) => new Date(e.startDate) < now) || [])
     .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()); // Most recent first
 
+  // Combined calendar items (events + birthdays) for the Events tab
+  type CalendarItem =
+    | { type: 'event'; data: EventWithStats; date: Date }
+    | { type: 'birthday'; data: typeof upcomingBirthdays[number]; date: Date };
+
+  const upcomingCalendarItems: CalendarItem[] = useMemo(() => {
+    const items: CalendarItem[] = [];
+
+    // Add upcoming events
+    upcomingEvents.forEach((event) => {
+      items.push({ type: 'event', data: event, date: new Date(event.startDate) });
+    });
+
+    // Add upcoming birthdays if enabled for this group
+    if (group?.settings?.enableBirthdays) {
+      upcomingBirthdays.forEach((birthday) => {
+        items.push({ type: 'birthday', data: birthday, date: birthday.nextBirthday });
+      });
+    }
+
+    // Sort by date
+    return items.sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays]);
+
   return (
     <AppLayout user={session.user}>
       <div className="-mt-8 w-full">
@@ -508,44 +532,64 @@ export default function GroupDetailPage() {
           </div>
         </section>
 
-        {/* Sticky Glass Navigation */}
-        <nav className="sticky top-20 z-30 bg-base-100" role="navigation" aria-label="Group navigation">
+        {/* Sticky Navigation */}
+        <nav className="sticky top-20 z-30 bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="tabs tabs-box bg-base-200 gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide">
+            <div className="flex gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide -mb-px">
               <button
                 onClick={() => setActiveMainTab('overview')}
-                className={`tab ${activeMainTab === 'overview' ? 'tab-active' : ''}`}
+                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  activeMainTab === 'overview'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                }`}
                 role="tab"
                 aria-selected={activeMainTab === 'overview'}
                 aria-controls="overview-panel"
               >
+                <Sparkles className="h-4 w-4" />
                 Overview
               </button>
               <button
                 onClick={() => setActiveMainTab('events')}
-                className={`tab ${activeMainTab === 'events' ? 'tab-active' : ''}`}
+                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  activeMainTab === 'events'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                }`}
                 role="tab"
                 aria-selected={activeMainTab === 'events'}
                 aria-controls="events-panel"
               >
+                <Calendar className="h-4 w-4" />
                 Events
                 {events && events.length > 0 && (
-                  <Badge className="ml-2 badge-sm" aria-label={`${events.length} events`}>{events.length}</Badge>
+                  <Badge className={`badge-sm ${activeMainTab === 'events' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${events.length} events`}>{events.length}</Badge>
                 )}
               </button>
               <button
                 onClick={() => setActiveMainTab('members')}
-                className={`tab ${activeMainTab === 'members' ? 'tab-active' : ''}`}
+                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  activeMainTab === 'members'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                }`}
                 role="tab"
                 aria-selected={activeMainTab === 'members'}
                 aria-controls="members-panel"
               >
+                <Users className="h-4 w-4" />
                 Members
                 {members && members.length > 0 && (
-                  <Badge className="ml-2 badge-sm" aria-label={`${members.length} members`}>{members.length}</Badge>
+                  <Badge className={`badge-sm ${activeMainTab === 'members' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${members.length} members`}>{members.length}</Badge>
                 )}
               </button>
-              <Link href={`/groups/${groupId}/settings`} className="tab" aria-label="Group settings">
+              <Link
+                href={`/groups/${groupId}/settings`}
+                className="px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-base-content/70 hover:text-base-content hover:border-base-300 transition-colors flex items-center gap-2"
+                aria-label="Group settings"
+              >
+                <Settings className="h-4 w-4" />
                 Settings
               </Link>
             </div>
@@ -838,7 +882,7 @@ export default function GroupDetailPage() {
               </div>
 
               {/* Upcoming/Past Sub-Tabs */}
-              {!eventsLoading && events && events.length > 0 && (upcomingEvents.length > 0 || pastEvents.length > 0) && (
+              {!eventsLoading && (upcomingCalendarItems.length > 0 || pastEvents.length > 0) && (
                 <div className="mb-6 flex gap-2 border-b border-base-300" role="tablist" aria-label="Event filters">
                   <button
                     onClick={() => {
@@ -848,19 +892,19 @@ export default function GroupDetailPage() {
                     className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                       activeEventTab === 'upcoming'
                         ? 'text-primary'
-                        : upcomingEvents.length === 0
+                        : upcomingCalendarItems.length === 0
                         ? 'text-base-content/60/50 cursor-not-allowed'
                         : 'text-base-content/60 hover:text-base-content'
                     }`}
                     role="tab"
                     aria-selected={activeEventTab === 'upcoming'}
                     aria-controls="upcoming-events"
-                    disabled={upcomingEvents.length === 0}
+                    disabled={upcomingCalendarItems.length === 0}
                   >
                     Upcoming
-                    {upcomingEvents.length > 0 && (
-                      <Badge className="ml-2 bg-primary/15 text-primary border-primary/30" aria-label={`${upcomingEvents.length} upcoming events`}>
-                        {upcomingEvents.length}
+                    {upcomingCalendarItems.length > 0 && (
+                      <Badge className="ml-2 bg-primary/15 text-primary border-primary/30" aria-label={`${upcomingCalendarItems.length} upcoming items`}>
+                        {upcomingCalendarItems.length}
                       </Badge>
                     )}
                     {activeEventTab === 'upcoming' && (
@@ -899,7 +943,7 @@ export default function GroupDetailPage() {
 
               {/* Events Loading/Content */}
               {eventsLoading ? (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                <div className="flex flex-col gap-4">
                   {[...Array(3)].map((_, i) => (
                     <Card key={i}>
                       <CardHeader>
@@ -914,12 +958,12 @@ export default function GroupDetailPage() {
                 </div>
               ) : activeEventTab === 'upcoming' ? (
                 upcomingEvents.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="flex flex-col gap-4">
                     {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
                       const eventDate = new Date(event.startDate);
-                      const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-                      const day = eventDate.getDate();
-                      const year = eventDate.getFullYear().toString().slice(-2);
+                      const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+                      const day = eventDate.getUTCDate();
+                      const year = eventDate.getUTCFullYear().toString().slice(-2);
 
                       return (
                         <Link key={event.id} href={`/events/${event.id}`}>
@@ -984,12 +1028,12 @@ export default function GroupDetailPage() {
                 )
               ) : (
                 pastEvents.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="flex flex-col gap-4">
                     {(showAllEvents ? pastEvents : pastEvents.slice(0, 6)).map((event) => {
                       const eventDate = new Date(event.startDate);
-                      const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-                      const day = eventDate.getDate();
-                      const year = eventDate.getFullYear().toString().slice(-2);
+                      const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+                      const day = eventDate.getUTCDate();
+                      const year = eventDate.getUTCFullYear().toString().slice(-2);
 
                       return (
                         <Link key={event.id} href={`/events/${event.id}`}>

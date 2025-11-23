@@ -340,9 +340,9 @@ type LandingEvent = {
 
 const LandingEventCard = ({ event, variant }: { event: LandingEvent; variant: 'upcoming' | 'past' }) => {
   const eventDate = event.startDate;
-  const month = eventDate.toLocaleDateString('en-US', { month: 'short' });
-  const day = eventDate.getDate();
-  const year = eventDate.getFullYear().toString().slice(-2);
+  const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  const day = eventDate.getUTCDate();
+  const year = eventDate.getUTCFullYear().toString().slice(-2);
   const dibbedPercent = event.wishCount ? Math.round((event.dibbedCount / event.wishCount) * 100) : 0;
   const isUpcoming = variant === 'upcoming';
 

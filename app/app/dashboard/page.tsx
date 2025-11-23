@@ -7,11 +7,9 @@ export const metadata: Metadata = {
   title: 'Dashboard',
 };
 import { PageContainer } from '@/shared/components/PageContainer';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '@/shared/ui';
+import { Card, CardTitle, CardDescription, CardContent } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
-import { YouveGotSection } from '@/shared/components/YouveGotSection';
-import { GroupsCardContent } from '@/shared/components/GroupsCardContent';
 import { DashboardHeader } from '@/shared/components/DashboardHeader';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
@@ -41,59 +39,57 @@ export default async function DashboardPage() {
         {/* Greeting Header with Home Page Toggle */}
         <DashboardHeader firstName={firstName} />
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
           {/* My Wishlists */}
-          <Card className="group relative overflow-hidden border-l-4 border-primary transition-transform transition-shadow duration-200 bg-gradient-to-br from-primary/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute -top-2 -left-2 w-20 h-20 bg-primary/5 rounded-full z-0" />
-            <CardHeader className="relative z-10">
-              <div className="mb-4">
-                <WishlistIcon />
-              </div>
-              <CardTitle className="text-2xl font-bold">My Wishlists</CardTitle>
-              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Create and manage your wishlists</CardDescription>
-            </CardHeader>
-            <CardContent className="relative z-10">
-              <Link href="/wishlists" className="block">
-                <Button variant="default" size="lg" className="w-full">
-                  View Wishlists
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <Link href="/wishlists" className="block">
+            <Card className="h-full border-l-4 border-primary hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+              <CardContent className="p-5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <WishlistIcon className="w-5 h-5 text-primary" />
+                  </div>
+                  <CardTitle className="text-lg font-semibold">My Wishlists</CardTitle>
+                </div>
+                <CardDescription className="text-sm text-base-content/60">
+                  Create and manage your wishlists
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </Link>
 
           {/* My Groups */}
-          <Card className="group relative overflow-hidden border-l-4 border-secondary transition-transform transition-shadow duration-200 bg-gradient-to-br from-secondary/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute -top-2 -left-2 w-20 h-20 bg-secondary/5 rounded-full z-0" />
-            <CardHeader className="relative z-10">
-              <div className="mb-4">
-                <GroupIcon />
-              </div>
-              <CardTitle className="text-2xl font-bold">My Groups</CardTitle>
-              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Manage your family and friend groups</CardDescription>
-            </CardHeader>
-            <CardContent className="relative z-10">
-              <GroupsCardContent />
-            </CardContent>
-          </Card>
+          <Link href="/groups" className="block">
+            <Card className="h-full border-l-4 border-secondary hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+              <CardContent className="p-5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-secondary/10">
+                    <GroupIcon className="w-5 h-5 text-secondary" />
+                  </div>
+                  <CardTitle className="text-lg font-semibold">My Groups</CardTitle>
+                </div>
+                <CardDescription className="text-sm text-base-content/60">
+                  Manage your family and friend groups
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </Link>
 
           {/* Profile Settings */}
-          <Card className="group relative overflow-hidden border-l-4 border-accent transition-transform transition-shadow duration-200 bg-gradient-to-br from-accent/5 via-base-200 to-base-200 card-twist-hover hover:[filter:drop-shadow(0_8px_16px_rgba(0,0,0,0.12))]">
-            <div className="absolute -top-2 -left-2 w-20 h-20 bg-accent/5 rounded-full z-0" />
-            <CardHeader className="relative z-10">
-              <div className="mb-4">
-                <ProfileIcon />
-              </div>
-              <CardTitle className="text-2xl font-bold">Your Profile</CardTitle>
-              <CardDescription className="text-base mt-2 text-base-content/60 leading-relaxed">Update your profile and preferences</CardDescription>
-            </CardHeader>
-            <CardContent className="relative z-10">
-              <Link href="/account" className="block">
-                <Button variant="outline" size="lg" className="w-full btn-accent">
-                  Edit Profile
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <Link href="/account" className="block">
+            <Card className="h-full border-l-4 border-accent hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+              <CardContent className="p-5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <ProfileIcon className="w-5 h-5 text-accent" />
+                  </div>
+                  <CardTitle className="text-lg font-semibold">Your Profile</CardTitle>
+                </div>
+                <CardDescription className="text-sm text-base-content/60">
+                  Update your profile and preferences
+                </CardDescription>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
 
         {/* Dibs Checklist Widget */}

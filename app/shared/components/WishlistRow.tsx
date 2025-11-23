@@ -106,9 +106,9 @@ export function WishlistRow({
   let calendarData = null;
   if (eventDateToUse) {
     const daysUntil = getDaysUntil(eventDateToUse);
-    const month = eventDateToUse.toLocaleDateString('en-US', { month: 'short' });
-    const day = eventDateToUse.getDate();
-    const year = eventDateToUse.getFullYear().toString().slice(-2);
+    const month = eventDateToUse.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+    const day = eventDateToUse.getUTCDate();
+    const year = eventDateToUse.getUTCFullYear().toString().slice(-2);
     calendarData = { month, day, year, daysUntil };
   }
 
