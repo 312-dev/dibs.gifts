@@ -626,6 +626,7 @@ function AddItemContent() {
                     variant="outline"
                     onClick={handleRefreshMetadata}
                     disabled={!url || isFetchingMetadata}
+                    className="h-12"
                   >
                     {isFetchingMetadata ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Fetch'}
                   </Button>

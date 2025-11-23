@@ -305,14 +305,6 @@ export const wishlistRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the owner can update wishlist settings' });
       }
 
-      // showShippingAddress only applies to personal (non-event) lists
-      if (input.settings.showShippingAddress !== undefined && wishlist.event) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'showShippingAddress setting is only available for personal lists, not event/group lists',
-        });
-      }
-
       // Update description if provided
       if (input.description !== undefined) {
         wishlist.description = input.description || undefined;

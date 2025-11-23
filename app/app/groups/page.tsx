@@ -42,6 +42,7 @@ import {
   Shield,
   Crown,
   Mail,
+  UsersRound,
 } from 'lucide-react';
 
 export default function GroupsPage() {
@@ -189,6 +190,7 @@ export default function GroupsPage() {
         <PageHeader
           title="My Groups"
           description="Manage your family and friend groups"
+          icon={UsersRound}
           extra={<HomePageToggle pageType="groups" />}
           action={
             <div className="flex gap-3">
@@ -199,7 +201,7 @@ export default function GroupsPage() {
                 className="font-semibold"
               >
                 <Users className="h-5 w-5 mr-2" />
-                Join Group
+                Join
               </Button>
               <Button
                 onClick={() => setShowCreateDialog(true)}
@@ -207,7 +209,7 @@ export default function GroupsPage() {
                 className="font-black"
               >
                 <span className="mr-2">+</span>
-                Create Group
+                Create
               </Button>
             </div>
           }
@@ -351,7 +353,7 @@ export default function GroupsPage() {
                 <Card
                   key={group.id}
                   hover={true}
-                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 ${config.border}`}
+                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 ${config.border} overflow-hidden`}
                   onClick={() => router.push(`/groups/${group.id}`)}
                   role="button"
                   tabIndex={0}
@@ -363,6 +365,18 @@ export default function GroupsPage() {
                     }
                   }}
                 >
+                  {/* Banner section */}
+                  {group.bannerUrl && (
+                    <div
+                      className="w-full h-20 bg-cover bg-center"
+                      style={{
+                        backgroundImage: `url(${group.bannerUrl})`,
+                        backgroundPosition: group.bannerPosition
+                          ? `${group.bannerPosition.x ?? 50}% ${group.bannerPosition.y ?? 50}%`
+                          : 'center',
+                      }}
+                    />
+                  )}
                   <div className="flex flex-col sm:flex-row items-stretch">
                     {/* Left section - Avatar and Name */}
                     <div className="flex-1 px-6 py-5 flex items-center gap-4">
@@ -379,18 +393,16 @@ export default function GroupsPage() {
                           </h3>
                           {/* Only show role indicator for admins - regular members get no badge */}
                           {isSuperAdmin && (
-                            <Tooltip label="You created this group">
-                              <span className="flex items-center justify-center h-6 w-6 rounded-full bg-primary/20 text-primary">
-                                <Crown className="h-3.5 w-3.5" />
-                              </span>
-                            </Tooltip>
+                            <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 font-semibold text-xs gap-1">
+                              <Crown className="h-3 w-3" />
+                              Creator
+                            </Badge>
                           )}
                           {!isSuperAdmin && role === 'ADMIN' && (
-                            <Tooltip label="You are an admin of this group">
-                              <span className="flex items-center justify-center h-6 w-6 rounded-full bg-secondary/20 text-secondary">
-                                <Shield className="h-3.5 w-3.5" />
-                              </span>
-                            </Tooltip>
+                            <Badge variant="outline" className="bg-secondary/10 text-secondary border-secondary/30 font-semibold text-xs gap-1">
+                              <Shield className="h-3 w-3" />
+                              Admin
+                            </Badge>
                           )}
                         </div>
                         {group.description && (
@@ -402,25 +414,34 @@ export default function GroupsPage() {
                     </div>
 
                     {/* Middle section - Stats (Desktop only) */}
-                    <div className="hidden md:flex items-center gap-6 px-4 py-4 border-l border-base-300/50">
-                      <Tooltip label={`${stats.memberCount} ${stats.memberCount === 1 ? 'member' : 'members'}`}>
-                        <div className="flex items-center gap-1.5">
-                          <Users className="h-4 w-4 text-base-content/50" />
-                          <span className="font-bold text-base-content">{stats.memberCount}</span>
+                    <div className="hidden md:flex items-center gap-8 px-6 py-4 border-l border-base-300/50">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-base-200/50">
+                          <Users className="h-4 w-4 text-base-content/60" />
                         </div>
-                      </Tooltip>
-                      <Tooltip label={`${stats.activeEventCount} active ${stats.activeEventCount === 1 ? 'event' : 'events'}`}>
-                        <div className="flex items-center gap-1.5">
-                          <Calendar className="h-4 w-4 text-base-content/50" />
-                          <span className="font-bold text-base-content">{stats.activeEventCount}</span>
+                        <div className="flex flex-col justify-center">
+                          <div className="font-black text-base-content text-sm leading-tight">{stats.memberCount}</div>
+                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.memberCount === 1 ? 'member' : 'members'}</span>
                         </div>
-                      </Tooltip>
-                      <Tooltip label={`${stats.listCount} ${stats.listCount === 1 ? 'wishlist' : 'wishlists'}`}>
-                        <div className="flex items-center gap-1.5">
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-base-200/50">
+                          <Calendar className="h-4 w-4 text-base-content/60" />
+                        </div>
+                        <div className="flex flex-col justify-center">
+                          <div className="font-black text-base-content text-sm leading-tight">{stats.activeEventCount}</div>
+                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <div className={`flex items-center justify-center w-8 h-8 rounded-lg ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
                           <List className={`h-4 w-4 ${config.accent}`} />
-                          <span className={`font-bold ${config.accent}`}>{stats.listCount}</span>
                         </div>
-                      </Tooltip>
+                        <div className="flex flex-col justify-center">
+                          <div className={`font-black text-sm leading-tight ${config.accent}`}>{stats.listCount}</div>
+                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.listCount === 1 ? 'wishlist' : 'wishlists'}</span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Right section - Actions */}

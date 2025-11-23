@@ -2058,6 +2058,16 @@
           "length": 255,
           "mappedType": "string"
         },
+        "color_hex": {
+          "name": "color_hex",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "length": 255,
+          "mappedType": "string"
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "int",

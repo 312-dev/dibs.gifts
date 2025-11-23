@@ -16,6 +16,7 @@ import {
   Label,
   Badge,
   Checkbox,
+  ColorPicker,
   Empty,
   Skeleton,
   Modal,
@@ -102,6 +103,18 @@ type WishlistItem = {
   dibs?: unknown;
 };
 
+// Helper to get contrasting text color for a background hex color
+function getContrastColor(hexColor: string): string {
+  // Remove # if present
+  const hex = hexColor.replace('#', '');
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+  // Calculate relative luminance
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.5 ? '#000000' : '#ffffff';
+}
+
 // Type for reaction data returned from API (used in View Reactions dialog)
 type ReactionData = {
   id: string;
@@ -171,6 +184,7 @@ export default function WishlistDetailPage() {
     thumbnailUrl: '',
     size: '',
     color: '',
+    colorHex: '',
     shipDirectlyToOwner: false,
   });
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
@@ -188,6 +202,7 @@ export default function WishlistDetailPage() {
     thumbnailUrl: '',
     size: '',
     color: '',
+    colorHex: '',
     shipDirectlyToOwner: false,
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
@@ -630,6 +645,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: newItem.thumbnailUrl || undefined,
         size: newItem.size || undefined,
         color: newItem.color || undefined,
+        colorHex: newItem.colorHex || undefined,
         shipDirectlyToOwner: newItem.shipDirectlyToOwner,
       });
       setShowAddItemDialog(false);
@@ -643,6 +659,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: '',
         size: '',
         color: '',
+        colorHex: '',
         shipDirectlyToOwner: false,
       });
       refetchItems();
@@ -664,6 +681,7 @@ export default function WishlistDetailPage() {
       thumbnailUrl: item.thumbnailUrl || '',
       size: item.size || '',
       color: item.color || '',
+      colorHex: (item as { colorHex?: string }).colorHex || '',
       shipDirectlyToOwner: item.shipDirectlyToOwner || false,
     });
     // Reset dib acknowledgment state
@@ -701,6 +719,7 @@ export default function WishlistDetailPage() {
         thumbnailUrl: editItemData.thumbnailUrl || null,
         size: editItemData.size || null,
         color: editItemData.color || null,
+        colorHex: editItemData.colorHex || null,
         shipDirectlyToOwner: editItemData.shipDirectlyToOwner,
       });
       setShowEditItemDialog(false);
@@ -1247,7 +1266,7 @@ export default function WishlistDetailPage() {
   const groupInfo = eventInfo?.group;
 
   // Format shipping address as single line
-  const formatAddressOneLine = (addr: { street?: string; city?: string; state?: string; zipCode?: string; country?: string } | null) => {
+  const formatAddressOneLine = (addr: { street?: string; city?: string; state?: string; zipCode?: string; country?: string; specialInstructions?: string } | null) => {
     if (!addr || !addr.street) return null;
     return `${addr.street}, ${addr.city}, ${addr.state} ${addr.zipCode}`;
   };
@@ -1658,15 +1677,15 @@ export default function WishlistDetailPage() {
             {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
               <div
                 ref={giftPreferencesRef}
-                className={`flex-1 sm:flex-[2] rounded-lg border border-warning/20 bg-warning/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+                className={`flex-1 sm:flex-[2] rounded-lg border border-accent/20 bg-accent/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
-                    <Lightbulb className="h-4 w-4 text-warning shrink-0" />
-                    <span className="text-xs font-semibold text-warning uppercase tracking-wide">Gift Ideas</span>
+                    <Lightbulb className="h-4 w-4 text-accent shrink-0" />
+                    <span className="text-xs font-semibold text-accent uppercase tracking-wide">Gift Ideas</span>
                   </div>
                   {isOwnWishlist && (
-                    <Link href="/account#gift-preferences" className="text-xs text-warning hover:underline shrink-0">
+                    <Link href="/account#gift-preferences" className="text-xs text-accent hover:underline shrink-0">
                       Edit
                     </Link>
                   )}
@@ -1706,6 +1725,14 @@ export default function WishlistDetailPage() {
                             }, {
                               onSuccess: () => {
                                 utils.wishlist.getById.invalidate({ id: wishlistId });
+                                notifications.success(
+                                  wishlist.settings?.showShippingAddress
+                                    ? 'Shipping address hidden from viewers'
+                                    : 'Shipping address visible to viewers'
+                                );
+                              },
+                              onError: (error) => {
+                                notifications.error('Failed to update visibility', error);
                               },
                             });
                           }}
@@ -1726,9 +1753,16 @@ export default function WishlistDetailPage() {
                 </div>
                 <div className="pl-6">
                   {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                    <p className="text-sm text-base-content/80">
-                      {formatAddressOneLine(wishlist.ownerShippingAddress)}
-                    </p>
+                    <div className="space-y-1">
+                      <p className="text-sm text-base-content/80">
+                        {formatAddressOneLine(wishlist.ownerShippingAddress)}
+                      </p>
+                      {wishlist.ownerShippingAddress.specialInstructions && (
+                        <p className="text-xs text-base-content/60 italic">
+                          {wishlist.ownerShippingAddress.specialInstructions}
+                        </p>
+                      )}
+                    </div>
                   ) : isOwnWishlist ? (
                     <p className="text-sm text-base-content/50 italic">
                       No shipping address set
@@ -1906,7 +1940,26 @@ export default function WishlistDetailPage() {
                                       </Badge>
                                     )}
                                     {item.size && <Badge variant="outline" className="text-xs">Size: {item.size}</Badge>}
-                                    {item.color && <Badge variant="outline" className="text-xs">Color: {item.color}</Badge>}
+                                    {item.color && (() => {
+                                      const colorHex = (item as { colorHex?: string }).colorHex;
+                                      const hasValidHex = colorHex && /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(colorHex);
+                                      return hasValidHex ? (
+                                        <Badge
+                                          className="text-xs font-medium"
+                                          style={{
+                                            backgroundColor: colorHex,
+                                            color: getContrastColor(colorHex),
+                                            borderColor: colorHex,
+                                          }}
+                                        >
+                                          {item.color}
+                                        </Badge>
+                                      ) : (
+                                        <Badge variant="outline" className="text-xs">
+                                          {item.color}
+                                        </Badge>
+                                      );
+                                    })()}
                                     {item.shipDirectlyToOwner && (
                                       <Tooltip label="Ship directly to owner">
                                         <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30">
@@ -2888,11 +2941,12 @@ export default function WishlistDetailPage() {
                   </div>
                   <div>
                     <Label htmlFor="itemColor">Color</Label>
-                    <Input
+                    <ColorPicker
                       id="itemColor"
                       value={newItem.color}
-                      onChange={(e) => setNewItem({ ...newItem, color: e.target.value })}
-                      placeholder="e.g., Blue"
+                      onChange={(value) => setNewItem({ ...newItem, color: value })}
+                      hexValue={newItem.colorHex}
+                      onHexChange={(hex) => setNewItem({ ...newItem, colorHex: hex })}
                     />
                   </div>
                 </div>
@@ -2922,28 +2976,44 @@ export default function WishlistDetailPage() {
                   </label>
                   {newItem.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
                     <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-                      <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="flex-1 text-xs">
-                        <p className="text-warning font-medium">Your shipping address is hidden</p>
+                        <p className="text-amber-700 dark:text-amber-500 font-medium">
+                          {wishlist?.ownerShippingAddress?.street ? 'Your shipping address is hidden' : 'No shipping address set'}
+                        </p>
                         <p className="text-base-content/60 mt-0.5">
-                          Gift givers won&apos;t see your address until you make it visible.{' '}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateWishlistSettings.mutate({
-                                wishlistId,
-                                settings: { showShippingAddress: true },
-                              }, {
-                                onSuccess: () => {
-                                  utils.wishlist.getById.invalidate({ id: wishlistId });
-                                  notifications.success('Shipping address is now visible to gift givers');
-                                },
-                              });
-                            }}
-                            className="link link-primary font-medium"
-                          >
-                            Enable visibility
-                          </button>
+                          {wishlist?.ownerShippingAddress?.street ? (
+                            <>
+                              Gift givers won&apos;t see your address until you make it visible.{' '}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateWishlistSettings.mutate({
+                                    wishlistId,
+                                    settings: { showShippingAddress: true },
+                                  }, {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Shipping address is now visible to gift givers');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error('Failed to update visibility', error);
+                                    },
+                                  });
+                                }}
+                                className="link link-primary font-medium"
+                              >
+                                Enable visibility
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <Link href="/account#shipping-address" className="link link-primary font-medium">
+                                Add a shipping address
+                              </Link>
+                              {' '}so gift givers know where to ship items.
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -3653,11 +3723,12 @@ export default function WishlistDetailPage() {
                   </div>
                   <div>
                     <Label htmlFor="editItemColor">Color</Label>
-                    <Input
+                    <ColorPicker
                       id="editItemColor"
                       value={editItemData.color}
-                      onChange={(e) => setEditItemData({ ...editItemData, color: e.target.value })}
-                      placeholder="e.g., Blue"
+                      onChange={(value) => setEditItemData({ ...editItemData, color: value })}
+                      hexValue={editItemData.colorHex}
+                      onHexChange={(hex) => setEditItemData({ ...editItemData, colorHex: hex })}
                     />
                   </div>
                 </div>
@@ -3687,28 +3758,44 @@ export default function WishlistDetailPage() {
                   </label>
                   {editItemData.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
                     <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-                      <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="flex-1 text-xs">
-                        <p className="text-warning font-medium">Your shipping address is hidden</p>
+                        <p className="text-amber-700 dark:text-amber-500 font-medium">
+                          {wishlist?.ownerShippingAddress?.street ? 'Your shipping address is hidden' : 'No shipping address set'}
+                        </p>
                         <p className="text-base-content/60 mt-0.5">
-                          Gift givers won&apos;t see your address until you make it visible.{' '}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateWishlistSettings.mutate({
-                                wishlistId,
-                                settings: { showShippingAddress: true },
-                              }, {
-                                onSuccess: () => {
-                                  utils.wishlist.getById.invalidate({ id: wishlistId });
-                                  notifications.success('Shipping address is now visible to gift givers');
-                                },
-                              });
-                            }}
-                            className="link link-primary font-medium"
-                          >
-                            Enable visibility
-                          </button>
+                          {wishlist?.ownerShippingAddress?.street ? (
+                            <>
+                              Gift givers won&apos;t see your address until you make it visible.{' '}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateWishlistSettings.mutate({
+                                    wishlistId,
+                                    settings: { showShippingAddress: true },
+                                  }, {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Shipping address is now visible to gift givers');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error('Failed to update visibility', error);
+                                    },
+                                  });
+                                }}
+                                className="link link-primary font-medium"
+                              >
+                                Enable visibility
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <Link href="/account#shipping-address" className="link link-primary font-medium">
+                                Add a shipping address
+                              </Link>
+                              {' '}so gift givers know where to ship items.
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -3855,10 +3942,15 @@ export default function WishlistDetailPage() {
               {/* Off-list toggle */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <p className="font-medium">Accept off-list gift ideas</p>
+                  <p className="font-medium">Accept off-list gifts</p>
                   <p className="text-sm text-base-content/60">
-                    Allow others to suggest gifts not on your list
+                    Allow others to get gifts not on your list
                   </p>
+                  {(wishlist?.settings?.allowOfflistIdeas ?? true) && !wishlist?.ownerGiftPreferences && (
+                    <p className="text-xs text-info mt-1">
+                      Tip: <a href="/account" className="link">Add gift ideas in your profile</a> to help gift-givers know what you like.
+                    </p>
+                  )}
                 </div>
                 <Switch
                   checked={wishlist?.settings?.allowOfflistIdeas ?? true}
@@ -3870,14 +3962,6 @@ export default function WishlistDetailPage() {
                       onSuccess: () => {
                         utils.wishlist.getById.invalidate({ id: wishlistId });
                         notifications.success('Settings updated');
-
-                        // If enabling off-list and no gift preferences, prompt to set them
-                        if (checked && !wishlist?.ownerGiftPreferences) {
-                          notifications.info(
-                            'Consider adding gift preferences',
-                            'Help gift-givers know what you like when going off-list'
-                          );
-                        }
                       },
                     });
                   }}

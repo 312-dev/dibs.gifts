@@ -5,7 +5,6 @@ import { InviteMembersDialog } from '@/shared/components/InviteMembersDialog';
 import { BannerDisplay } from '@/shared/components/BannerDisplay';
 import { BannerInlineEditor } from '@/shared/components/BannerInlineEditor';
 import { BannerSelector } from '@/shared/components/BannerSelector';
-import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { EventCard } from '@/shared/components/EventCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
@@ -33,7 +32,7 @@ import {
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { redirect, useParams, useRouter } from 'next/navigation';
+import { redirect, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
@@ -86,18 +85,26 @@ function getNextEvent(events: EventWithStats[] | undefined): EventWithStats | nu
 function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
   if (!members) return [];
   const now = new Date();
+  // Use UTC for "today" to match how birthDate is stored (date-only, interpreted as midnight UTC)
+  const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   return members
     .filter((m) => m.user.birthDate)
     .map((m) => {
       const birthDate = new Date(m.user.birthDate!);
-      const thisYear = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-      const nextYear = new Date(now.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
-      const next = thisYear >= now ? thisYear : nextYear;
-      const daysUntil = Math.ceil((next.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      // Extract month/day using UTC to avoid timezone shifts
+      const birthMonth = birthDate.getUTCMonth();
+      const birthDay = birthDate.getUTCDate();
+      const birthYear = birthDate.getUTCFullYear();
+
+      // Calculate this year's and next year's birthday in UTC
+      const thisYear = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+      const nextYear = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
+      const next = thisYear >= todayUTC ? thisYear : nextYear;
+      const daysUntil = Math.ceil((next.getTime() - todayUTC.getTime()) / (1000 * 60 * 60 * 24));
       // Calculate age they'll be turning on their next birthday
-      const turningAge = next.getFullYear() - birthDate.getFullYear();
-      // Format the birthday date (Month Day)
-      const birthdayDisplay = next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const turningAge = next.getUTCFullYear() - birthYear;
+      // Format the birthday date (Month Day) using UTC
+      const birthdayDisplay = next.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
       return { member: m, daysUntil, turningAge, birthdayDisplay, nextBirthday: next };
     })
     .filter((x) => x.daysUntil <= days)
@@ -115,6 +122,8 @@ function filterMembers(members: any[] | undefined, query: string) {
 
 export default function GroupDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const groupId = params.id as string;
 
   const { data: session } = useSession({
@@ -180,17 +189,25 @@ export default function GroupDetailPage() {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [showBannerSelector, setShowBannerSelector] = useState(false);
-  const [showCustomUpload, setShowCustomUpload] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<'overview' | 'events' | 'members'>('overview');
   const [activeEventTab, setActiveEventTab] = useState<'upcoming' | 'past'>('upcoming');
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
 
+  // Check for editBanner URL param to trigger reposition mode from settings redirect
+  useEffect(() => {
+    if (searchParams.get('editBanner') === 'true' && group?.bannerOriginalUrl) {
+      setIsRepositioning(true);
+      // Clean up URL param without navigation
+      router.replace(`/groups/${groupId}`, { scroll: false });
+    }
+  }, [searchParams, group?.bannerOriginalUrl, groupId, router]);
+
   // Check if current user is admin or super admin
-  const { data: myMemberships } = trpc.group.list.useQuery();
-  const currentMembership = myMemberships?.find((m) => m.group.id === groupId);
-  const isAdmin = currentMembership?.role === 'ADMIN';
+  const { data: membership } = trpc.group.getMyMembership.useQuery({ groupId });
+  const isAdmin = membership?.role === 'ADMIN';
   const isSuperAdmin = session?.user?.id === group?.superAdmin?.id;
+  const canEditBanner = isAdmin || isSuperAdmin;
 
   // Check if user can invite members
   // Admins can always invite; members can only invite if allowMemberInvites is explicitly set to true (default is false)
@@ -201,6 +218,40 @@ export default function GroupDetailPage() {
   const nextEvent = useMemo(() => getNextEvent(events), [events]);
   const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
   const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
+
+  // Split events into upcoming and past, sorted appropriately
+  const { upcomingEvents, pastEvents } = useMemo(() => {
+    const now = new Date();
+    const upcoming = (events?.filter((e) => new Date(e.startDate) >= now) || [])
+      .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()); // Soonest first
+    const past = (events?.filter((e) => new Date(e.startDate) < now) || [])
+      .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()); // Most recent first
+    return { upcomingEvents: upcoming, pastEvents: past };
+  }, [events]);
+
+  // Combined calendar items (events + birthdays) for the Events tab
+  type CalendarItem =
+    | { type: 'event'; data: EventWithStats; date: Date }
+    | { type: 'birthday'; data: typeof upcomingBirthdays[number]; date: Date };
+
+  const upcomingCalendarItems: CalendarItem[] = useMemo(() => {
+    const items: CalendarItem[] = [];
+
+    // Add upcoming events
+    upcomingEvents.forEach((event) => {
+      items.push({ type: 'event', data: event, date: new Date(event.startDate) });
+    });
+
+    // Add upcoming birthdays if enabled for this group
+    if (group?.settings?.enableBirthdays) {
+      upcomingBirthdays.forEach((birthday) => {
+        items.push({ type: 'birthday', data: birthday, date: birthday.nextBirthday });
+      });
+    }
+
+    // Sort by date
+    return items.sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays]);
 
   // tRPC utilities for invalidating queries
   const utils = trpc.useUtils();
@@ -232,7 +283,6 @@ export default function GroupDetailPage() {
     onSuccess: async () => {
       await utils.group.getById.invalidate();
       notifications.success('Banner uploaded!');
-      setShowCustomUpload(false);
     },
     onError: (error) => {
       notifications.error('Failed to upload banner', error);
@@ -277,27 +327,33 @@ export default function GroupDetailPage() {
     [selectUnsplashBanner, groupId]
   );
 
-  // Handle custom banner upload
+  // Handle custom banner upload - upload immediately without crop modal, then enter reposition mode
   const handleCustomUpload = useCallback(
-    (file: File) => {
+    async (file: File) => {
       setShowBannerSelector(false);
-      setShowCustomUpload(true);
-    },
-    []
-  );
 
-  // Handle custom banner upload from dialog
-  const handleCustomBannerUpload = useCallback(
-    async (imageData: string, filename: string, cropArea?: any) => {
-      await uploadCustomBanner.mutateAsync({
-        groupId,
-        imageData,
-        filename,
-        cropArea,
-      });
+      // Read file as data URL and upload directly (no cropping in modal)
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const imageData = reader.result as string;
+        try {
+          await uploadCustomBanner.mutateAsync({
+            groupId,
+            imageData,
+            filename: file.name,
+            // No cropArea - upload the full image as original
+          });
+          // After upload succeeds, enter repositioning mode so user can crop/position inline
+          setIsRepositioning(true);
+        } catch (error) {
+          notifications.error('Failed to upload banner', error);
+        }
+      };
+      reader.readAsDataURL(file);
     },
     [uploadCustomBanner, groupId]
   );
+
 
   // Handle remove banner
   const handleRemoveBanner = useCallback(async () => {
@@ -362,37 +418,6 @@ export default function GroupDetailPage() {
     );
   }
 
-  // Split events into upcoming and past, sorted appropriately
-  const now = new Date();
-  const upcomingEvents = (events?.filter((e) => new Date(e.startDate) >= now) || [])
-    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime()); // Soonest first
-  const pastEvents = (events?.filter((e) => new Date(e.startDate) < now) || [])
-    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()); // Most recent first
-
-  // Combined calendar items (events + birthdays) for the Events tab
-  type CalendarItem =
-    | { type: 'event'; data: EventWithStats; date: Date }
-    | { type: 'birthday'; data: typeof upcomingBirthdays[number]; date: Date };
-
-  const upcomingCalendarItems: CalendarItem[] = useMemo(() => {
-    const items: CalendarItem[] = [];
-
-    // Add upcoming events
-    upcomingEvents.forEach((event) => {
-      items.push({ type: 'event', data: event, date: new Date(event.startDate) });
-    });
-
-    // Add upcoming birthdays if enabled for this group
-    if (group?.settings?.enableBirthdays) {
-      upcomingBirthdays.forEach((birthday) => {
-        items.push({ type: 'birthday', data: birthday, date: birthday.nextBirthday });
-      });
-    }
-
-    // Sort by date
-    return items.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays]);
-
   return (
     <AppLayout user={session.user}>
       <div className="-mt-8 w-full">
@@ -425,7 +450,7 @@ export default function GroupDetailPage() {
                       bannerUrl={displayBannerUrl}
                       bannerPosition={group.bannerPosition}
                       bannerHeightPercent={group.bannerHeightPercent}
-                      canEdit={isAdmin}
+                      canEdit={canEditBanner}
                       onChangeBanner={() => setShowBannerSelector(true)}
                       onRepositionBanner={() => setIsRepositioning(true)}
                       onRemoveBanner={handleRemoveBanner}
@@ -437,7 +462,7 @@ export default function GroupDetailPage() {
             ) : (
               /* No banner - compact header with option to add one */
               <div className="h-24 md:h-32 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10">
-                {isAdmin && (
+                {canEditBanner && (
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/20 backdrop-blur-sm">
                     <Button
                       variant="default"
@@ -453,23 +478,14 @@ export default function GroupDetailPage() {
             )}
           </div>
 
-          {/* Banner Selector Dialogs */}
-          {isAdmin && (
-            <>
-              <BannerSelector
-                open={showBannerSelector}
-                onClose={() => setShowBannerSelector(false)}
-                onSelectUnsplash={handleSelectUnsplash}
-                onUploadCustom={handleCustomUpload}
-              />
-              <AvatarUploadDialog
-                open={showCustomUpload}
-                onOpenChange={setShowCustomUpload}
-                onUpload={handleCustomBannerUpload}
-                type="banner"
-                title="Upload Custom Banner"
-              />
-            </>
+          {/* Banner Selector Dialog */}
+          {canEditBanner && (
+            <BannerSelector
+              open={showBannerSelector}
+              onClose={() => setShowBannerSelector(false)}
+              onSelectUnsplash={handleSelectUnsplash}
+              onUploadCustom={handleCustomUpload}
+            />
           )}
 
           {/* Overlapping Avatar - positioned to float at midpoint */}
@@ -563,9 +579,12 @@ export default function GroupDetailPage() {
               >
                 <Calendar className="h-4 w-4" />
                 Events
-                {events && events.length > 0 && (
-                  <Badge className={`badge-sm ${activeMainTab === 'events' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${events.length} events`}>{events.length}</Badge>
-                )}
+                {(() => {
+                  const totalCount = (events?.length || 0) + (group?.settings?.enableBirthdays ? upcomingBirthdays.length : 0);
+                  return totalCount > 0 ? (
+                    <Badge className={`badge-sm ${activeMainTab === 'events' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${totalCount} events`}>{totalCount}</Badge>
+                  ) : null;
+                })()}
               </button>
               <button
                 onClick={() => setActiveMainTab('members')}
@@ -868,7 +887,7 @@ export default function GroupDetailPage() {
                     <Gamepad2 className="h-4 w-4" />
                     <span>Create Event</span>
                   </Button>
-                  {((activeEventTab === 'upcoming' && upcomingEvents.length > 6) ||
+                  {((activeEventTab === 'upcoming' && upcomingCalendarItems.length > 6) ||
                     (activeEventTab === 'past' && pastEvents.length > 6)) && (
                     <Button
                       variant="outline"
@@ -957,62 +976,134 @@ export default function GroupDetailPage() {
                   ))}
                 </div>
               ) : activeEventTab === 'upcoming' ? (
-                upcomingEvents.length > 0 ? (
+                upcomingCalendarItems.length > 0 ? (
                   <div className="flex flex-col gap-4">
-                    {(showAllEvents ? upcomingEvents : upcomingEvents.slice(0, 6)).map((event) => {
-                      const eventDate = new Date(event.startDate);
-                      const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-                      const day = eventDate.getUTCDate();
-                      const year = eventDate.getUTCFullYear().toString().slice(-2);
+                    {(showAllEvents ? upcomingCalendarItems : upcomingCalendarItems.slice(0, 6)).map((item, index) => {
+                      if (item.type === 'event') {
+                        const event = item.data;
+                        const eventDate = new Date(event.startDate);
+                        const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+                        const day = eventDate.getUTCDate();
+                        const year = eventDate.getUTCFullYear().toString().slice(-2);
 
-                      return (
-                        <Link key={event.id} href={`/events/${event.id}`}>
-                          <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
-                            <div className="bg-accent/10 border-b border-accent/30 px-6 py-4">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex flex-col gap-2 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    {event.icon ? (
-                                      <span className="text-2xl">{event.icon}</span>
-                                    ) : (
-                                      <PartyPopper className="h-6 w-6 text-accent" />
-                                    )}
-                                    <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
-                                      {event.name}
-                                    </h3>
+                        return (
+                          <Link key={`event-${event.id}`} href={`/events/${event.id}`}>
+                            <Card className="p-0 overflow-hidden flex flex-col h-full bg-accent/5 border-accent/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                              <div className="bg-accent/10 border-b border-accent/30 px-6 py-4">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex flex-col gap-2 flex-1">
+                                    <div className="flex items-center gap-2">
+                                      {event.icon ? (
+                                        <span className="text-2xl">{event.icon}</span>
+                                      ) : (
+                                        <PartyPopper className="h-6 w-6 text-accent" />
+                                      )}
+                                      <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
+                                        {event.name}
+                                      </h3>
+                                    </div>
+                                    <div className="text-xs font-semibold text-accent">
+                                      <AnimatedCountdown targetDate={eventDate} />
+                                    </div>
                                   </div>
-                                  <div className="text-xs font-semibold text-accent">
-                                    <AnimatedCountdown targetDate={eventDate} />
-                                  </div>
-                                </div>
-                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
-                                  <div className="text-3xl font-black leading-none text-accent">{day}</div>
-                                  <div className="text-xs font-semibold text-base-content/60 leading-tight">
-                                    {month} '{year}
+                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
+                                    <div className="text-3xl font-black leading-none text-accent">{day}</div>
+                                    <div className="text-xs font-semibold text-base-content/60 leading-tight">
+                                      {month} '{year}
+                                    </div>
                                   </div>
                                 </div>
                               </div>
-                            </div>
-                            <div className="flex-1 px-6 py-4">
-                              <div className="flex items-center gap-3">
-                                {event.members && event.members.length > 0 && (
-                                  <AvatarStack members={event.members} maxVisible={4} size="xs" />
-                                )}
-                                <div className="flex items-center gap-2 text-base-content/70">
-                                  <Gift className="h-4 w-4 text-accent" />
-                                  <span className="font-bold text-accent">{event.wishCount || 0}</span>
-                                  <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
-                                  {(event.wishCount || 0) > 0 && (
-                                    <span className="text-base-content/50 text-sm">
-                                      · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
-                                    </span>
+                              <div className="flex-1 px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  {event.members && event.members.length > 0 && (
+                                    <AvatarStack members={event.members} maxVisible={4} size="xs" />
                                   )}
+                                  <div className="flex items-center gap-2 text-base-content/70">
+                                    <Gift className="h-4 w-4 text-accent" />
+                                    <span className="font-bold text-accent">{event.wishCount || 0}</span>
+                                    <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                                    {(event.wishCount || 0) > 0 && (
+                                      <span className="text-base-content/50 text-sm">
+                                        · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </Card>
-                        </Link>
-                      );
+                            </Card>
+                          </Link>
+                        );
+                      } else {
+                        // Birthday item
+                        const birthday = item.data;
+                        const birthdayDate = birthday.nextBirthday;
+                        // Use UTC to match how birthDate is stored
+                        const month = birthdayDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+                        const day = birthdayDate.getUTCDate();
+                        const year = birthdayDate.getUTCFullYear().toString().slice(-2);
+
+                        // Link to birthday wishlist if available, otherwise just show the card without a link
+                        const birthdayHref = birthday.member.user.birthdayWishlistId
+                          ? `/wishlists/${birthday.member.user.birthdayWishlistId}`
+                          : null;
+
+                        const cardContent = (
+                            <Card className="p-0 overflow-hidden flex flex-col h-full bg-warning/5 border-warning/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                              <div className="bg-warning/10 border-b border-warning/30 px-6 py-4">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex flex-col gap-2 flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <Cake className="h-6 w-6 text-warning" />
+                                      <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
+                                        {birthday.member.user.displayName}&apos;s Birthday
+                                      </h3>
+                                    </div>
+                                    <div className="text-xs font-semibold text-warning">
+                                      <AnimatedCountdown targetDate={birthdayDate} />
+                                    </div>
+                                  </div>
+                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
+                                    <div className="text-3xl font-black leading-none text-warning">{day}</div>
+                                    <div className="text-xs font-semibold text-base-content/60 leading-tight">
+                                      {month} '{year}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex-1 px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <Avatar
+                                    src={birthday.member.user.avatarUrl || undefined}
+                                    alt={birthday.member.user.displayName}
+                                    fallback={birthday.member.user.displayName?.charAt(0) || '?'}
+                                    size="sm"
+                                    className="h-8 w-8 ring-2 ring-warning/20"
+                                  />
+                                  <div className="flex items-center gap-2 text-base-content/70">
+                                    {birthday.member.user.showAge && (
+                                      <>
+                                        <span className="font-bold text-warning">Turning {birthday.turningAge}</span>
+                                        <span className="text-base-content/50">•</span>
+                                      </>
+                                    )}
+                                    <span className="text-sm">
+                                      {birthday.daysUntil === 0 ? 'Today!' : birthday.daysUntil === 1 ? 'Tomorrow' : `In ${birthday.daysUntil} days`}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </Card>
+                        );
+
+                        return birthdayHref ? (
+                          <Link key={`birthday-${birthday.member.user.id}`} href={birthdayHref}>
+                            {cardContent}
+                          </Link>
+                        ) : (
+                          <div key={`birthday-${birthday.member.user.id}`}>{cardContent}</div>
+                        );
+                      }
                     })}
                   </div>
                 ) : (

@@ -24,10 +24,16 @@ interface MenuProps {
 }
 
 function MenuRoot({ children, position = 'bottom-end' }: MenuProps) {
-  const [opened, setOpened] = React.useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
 
   const close = React.useCallback(() => {
-    setOpened(false);
+    // DaisyUI dropdowns are focus-based, so we need to blur the active element
+    // and remove focus from the dropdown to close it
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    // Also remove focus from the dropdown itself
+    dropdownRef.current?.querySelector('[tabindex="0"]')?.blur();
   }, []);
 
   const positionClasses = {
@@ -42,8 +48,8 @@ function MenuRoot({ children, position = 'bottom-end' }: MenuProps) {
   };
 
   return (
-    <MenuContext.Provider value={{ opened, close }}>
-      <div className={cn('dropdown', positionClasses[position])}>
+    <MenuContext.Provider value={{ opened: false, close }}>
+      <div ref={dropdownRef} className={cn('dropdown', positionClasses[position])}>
         {children}
       </div>
     </MenuContext.Provider>

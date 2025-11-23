@@ -10,11 +10,11 @@ import { Heart, Users, Check, Gift, ExternalLink, Calendar, PartyPopper, Home } 
 
 type Tab = 'wishlists' | 'groups' | 'dibs' | 'events';
 
-const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: 'wishlists', label: 'Wishlists', icon: Heart },
-  { id: 'groups', label: 'Groups', icon: Users },
-  { id: 'dibs', label: 'Dibs', icon: Check },
-  { id: 'events', label: 'Events', icon: Gift },
+const tabs: { id: Tab; label: string; icon: React.ElementType; description: string }[] = [
+  { id: 'wishlists', label: 'Wishlists', icon: Heart, description: 'Create and manage your personal wishlists for birthdays, holidays, or any occasion. Share them with your group so everyone knows exactly what you want.' },
+  { id: 'groups', label: 'Groups', icon: Users, description: 'Bring your family or friends together in a private space. See everyone\'s wishlists, coordinate gifts, and plan events together.' },
+  { id: 'dibs', label: 'Dibs', icon: Check, description: 'Claim items from others\' wishlists to avoid duplicate gifts. Track what you\'ve purchased and keep it all a surprise.' },
+  { id: 'events', label: 'Events', icon: Gift, description: 'Plan gift-giving occasions like Christmas, birthdays, or reunions. See countdown timers and track how many items have been claimed.' },
 ];
 
 // --- Mock Data for Real Components ---
@@ -460,15 +460,15 @@ export const FeatureShowcase = () => {
         </div>
 
         {/* Tabs */}
-        <div className="flex justify-center mb-10">
+        <div className="flex justify-center mb-4">
           <div className="tabs tabs-box bg-base-100 p-1.5 rounded-2xl shadow-sm border border-base-200">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`tab h-10 px-6 rounded-xl transition-all duration-300 gap-2 font-bold ${
-                  activeTab === tab.id 
-                    ? 'bg-primary text-primary-content shadow-md' 
+                  activeTab === tab.id
+                    ? 'bg-primary text-primary-content shadow-md'
                     : 'hover:bg-base-200 text-base-content/60'
                 }`}
               >
@@ -477,6 +477,13 @@ export const FeatureShowcase = () => {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Feature Description */}
+        <div className="text-center mb-8 min-h-12">
+          <p className="text-base text-base-content/70 max-w-xl mx-auto animate-in fade-in duration-300" key={activeTab}>
+            {tabs.find((t) => t.id === activeTab)?.description}
+          </p>
         </div>
 
         {/* Content */}

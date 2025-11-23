@@ -1377,6 +1377,19 @@ export const groupRouter = router({
         { populate: ['user'], orderBy: { joinedAt: 'ASC' } }
       );
 
+      // If birthdays are enabled, fetch birthday wishlists for all members
+      let birthdayWishlistMap = new Map<string, string>();
+      if (shareBirthdays) {
+        const memberUserIds = memberships.map((m) => m.user.id);
+        const birthdayWishlists = await ctx.em.find(Wishlist, {
+          owner: { id: { $in: memberUserIds } },
+          type: WishlistType.BIRTHDAY,
+        });
+        for (const wishlist of birthdayWishlists) {
+          birthdayWishlistMap.set(wishlist.owner.id, wishlist.id);
+        }
+      }
+
       return memberships.map((membership) => {
         // Get effective display for this user in this group context
         const effectiveDisplay = getEffectiveUserDisplay(membership.user, membership);
@@ -1390,6 +1403,7 @@ export const groupRouter = router({
             avatarUrl: effectiveDisplay.effectiveAvatarUrl,
             birthDate: shareBirthdays ? membership.user.birthDate : undefined,
             showAge: shareBirthdays ? membership.user.showAge : undefined,
+            birthdayWishlistId: shareBirthdays ? birthdayWishlistMap.get(membership.user.id) : undefined,
             // IMPORTANT: Do NOT expose email to other group members for privacy
             // Only expose to the requesting user if it's their own membership
             ...(membership.user.id === requestingUser.id && { email: membership.user.email }),

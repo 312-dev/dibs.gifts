@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { Textarea } from '@/shared/ui/textarea';
 
 interface ShippingAddressStepProps {
   initialData?: {
@@ -10,6 +11,7 @@ interface ShippingAddressStepProps {
     state: string;
     zipCode: string;
     country: string;
+    specialInstructions?: string;
   };
   onComplete: (data: { shippingAddress?: ShippingAddressStepProps['initialData'] }) => void;
   onSkip: () => void;
@@ -29,6 +31,7 @@ export function ShippingAddressStep({
   const [state, setState] = useState(initialData?.state || '');
   const [zipCode, setZipCode] = useState(initialData?.zipCode || '');
   const [country, setCountry] = useState(initialData?.country || 'United States');
+  const [specialInstructions, setSpecialInstructions] = useState(initialData?.specialInstructions || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -54,6 +57,7 @@ export function ShippingAddressStep({
         state,
         zipCode,
         country,
+        specialInstructions: specialInstructions || undefined,
       },
     });
   };
@@ -175,6 +179,20 @@ export function ShippingAddressStep({
             />
             {errors.country && <p className="text-error text-sm">{errors.country}</p>}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="specialInstructions">Special Instructions (Optional)</Label>
+          <Textarea
+            id="specialInstructions"
+            value={specialInstructions}
+            onChange={(e) => setSpecialInstructions(e.target.value)}
+            placeholder="Gate code, building name, leave at door, etc."
+            rows={2}
+          />
+          <p className="text-base-content/50 text-xs">
+            Optional delivery notes visible to gift givers
+          </p>
         </div>
       </div>
 

@@ -260,6 +260,7 @@ export default function BookmarkletPage() {
         <PageHeader
           title="Add to Wishlist Button"
           description="Drag one button, save every gift idea with a satisfying click"
+          icon={Bookmark}
         />
 
         <div className="space-y-6">

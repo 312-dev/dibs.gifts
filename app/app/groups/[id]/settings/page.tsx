@@ -22,21 +22,23 @@ import {
   Stack,
   Avatar,
   FloatingSaveIndicator,
+  FileButton,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
-import { redirect, useParams } from 'next/navigation';
+import { redirect, useParams, useRouter } from 'next/navigation';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
-import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut } from 'lucide-react';
+import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut, ArrowLeft, Eye } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
 export default function GroupSettingsPage() {
   const params = useParams();
+  const router = useRouter();
   const groupId = params.id as string;
 
   const { data: session } = useSession({
@@ -125,7 +127,6 @@ export default function GroupSettingsPage() {
 
   // Avatar upload dialog states
   const [showGroupAvatarUpload, setShowGroupAvatarUpload] = useState(false);
-  const [showGroupBannerUpload, setShowGroupBannerUpload] = useState(false);
   const [showPerGroupAvatarUpload, setShowPerGroupAvatarUpload] = useState(false);
 
   // Confirmation dialog states
@@ -248,22 +249,34 @@ export default function GroupSettingsPage() {
     [uploadGroupAvatar, utils, groupId, refetch]
   );
 
-  // Handle group banner upload
+  // Handle group banner upload - upload then redirect to group page for inline editing
   const handleGroupBannerUpload = useCallback(
-    async (
-      imageData: string,
-      filename: string,
-      cropArea: { x: number; y: number; width: number; height: number }
-    ) => {
-      const result = await uploadGroupBanner.mutateAsync({ groupId, imageData, filename, cropArea });
-      // Update local state immediately for instant feedback
-      setBannerUrl(result.url);
-      // Invalidate and refetch to ensure consistency
-      await utils.group.getById.invalidate({ id: groupId });
-      await refetch();
-      notifications.success('Group banner updated!');
+    async (file: File) => {
+      // Read file as data URL
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const imageData = reader.result as string;
+        try {
+          const result = await uploadGroupBanner.mutateAsync({
+            groupId,
+            imageData,
+            filename: file.name,
+            // No cropArea - upload full image, crop on group page
+          });
+          // Update local state immediately for instant feedback
+          setBannerUrl(result.url);
+          // Invalidate and refetch to ensure consistency
+          await utils.group.getById.invalidate({ id: groupId });
+          notifications.success('Banner uploaded! Redirecting to edit...');
+          // Redirect to group page with editBanner param to trigger inline editor
+          router.push(`/groups/${groupId}?editBanner=true`);
+        } catch (error) {
+          notifications.error('Failed to upload banner', error);
+        }
+      };
+      reader.readAsDataURL(file);
     },
-    [uploadGroupBanner, utils, groupId, refetch]
+    [uploadGroupBanner, utils, groupId, router]
   );
 
   // Handle per-group avatar upload
@@ -387,7 +400,7 @@ export default function GroupSettingsPage() {
   if (groupLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl px-6 py-8 sm:px-8">
           {/* Header skeleton */}
           <div className="mb-8">
             <Skeleton className="mb-2 h-10 w-[250px]" />
@@ -461,7 +474,18 @@ export default function GroupSettingsPage() {
 
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-6xl px-4">
+      <div className="mx-auto max-w-4xl px-6 sm:px-8">
+        {/* Back Navigation */}
+        <div className="mb-4">
+          <Link
+            href={`/groups/${groupId}`}
+            className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </Link>
+        </div>
+
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-start justify-between">
@@ -476,15 +500,17 @@ export default function GroupSettingsPage() {
               </p>
             </div>
             <div className="flex gap-2">
-              {isAdmin ? (
+              <Link href={`/groups/${groupId}`}>
+                <Button variant="outline">
+                  <Eye className="mr-2 h-4 w-4" />
+                  View Group
+                </Button>
+              </Link>
+              {isAdmin && (
                 <Button variant="outline" onClick={() => setShowInviteDialog(true)}>
                   <UserPlus className="mr-2 h-4 w-4" />
                   Invite
                 </Button>
-              ) : (
-                <Link href={`/groups/${groupId}`}>
-                  <Button variant="outline">Back to Group</Button>
-                </Link>
               )}
             </div>
           </div>
@@ -526,7 +552,7 @@ export default function GroupSettingsPage() {
           </nav>
 
           {/* Main Content */}
-          <div className="flex-1 min-w-0 space-y-6 max-w-3xl">
+          <div className="flex-1 min-w-0 space-y-6">
           {/* Basic Information - Admin Only */}
           {isAdmin && (
             <Card id="basic-info" className="scroll-mt-24">
@@ -616,17 +642,16 @@ export default function GroupSettingsPage() {
                       />
                     </div>
                   )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setShowGroupBannerUpload(true)}
+                  <FileButton
+                    onChange={(files) => files[0] && handleGroupBannerUpload(files[0])}
+                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                    leftIcon={<Upload className="h-4 w-4" />}
                     className="w-full"
                   >
                     {bannerUrl ? 'Change Banner' : 'Upload Banner'}
-                  </Button>
+                  </FileButton>
                   <p className="text-base-content/60 mt-1 text-xs">
-                    Upload a custom banner for your group (recommended: 1200x400px)
-                  </p>
+                    Upload a custom banner for your group. You&apos;ll be taken to the group page to crop and position it.</p>
                 </div>
               </CardContent>
             </Card>
@@ -1124,15 +1149,6 @@ export default function GroupSettingsPage() {
           onUpload={handleGroupAvatarUpload}
           type="avatar"
           title="Upload Group Avatar"
-        />
-
-        {/* Group Banner Upload Dialog */}
-        <AvatarUploadDialog
-          open={showGroupBannerUpload}
-          onOpenChange={setShowGroupBannerUpload}
-          onUpload={handleGroupBannerUpload}
-          type="banner"
-          title="Upload Group Banner"
         />
 
         {/* Per-Group Avatar Upload Dialog */}

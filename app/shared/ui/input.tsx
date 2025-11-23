@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
+import { handleInputEnter } from '@/lib/utils/formKeyHandler';
 
 const inputVariants = cva('input input-bordered w-full', {
   variants: {
@@ -28,6 +29,8 @@ export interface InputProps
   size?: 'default' | 'sm' | 'lg' | 'md'; // Optional legacy size prop alias
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  /** Called when Enter is pressed. Useful for auto-save forms or modal inputs. */
+  onEnterSubmit?: () => void;
 }
 
 /**

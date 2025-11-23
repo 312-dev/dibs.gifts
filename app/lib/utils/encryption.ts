@@ -48,6 +48,7 @@ export interface ShippingAddress {
   state: string;
   zipCode: string;
   country: string;
+  specialInstructions?: string;
 }
 
 /**
@@ -122,10 +123,16 @@ export function decryptAddress(encryptedAddress: { encrypted: string }): Shippin
       state: '',
       zipCode: '',
       country: '',
+      specialInstructions: '',
     };
   }
 
-  return decryptData<ShippingAddress>(encryptedAddress.encrypted);
+  const address = decryptData<ShippingAddress>(encryptedAddress.encrypted);
+  // Ensure specialInstructions is always present (for backwards compatibility with existing addresses)
+  return {
+    ...address,
+    specialInstructions: address.specialInstructions ?? '',
+  };
 }
 
 /**

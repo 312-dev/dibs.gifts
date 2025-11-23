@@ -5,6 +5,7 @@ export { Badge } from './badge';
 export { Button } from './button';
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent } from './card';
 export { Checkbox } from './checkbox';
+export { ColorPicker, type ColorPickerProps } from './color-picker';
 export { ConfirmModal, type ConfirmModalProps } from './confirm-modal';
 export { DatePicker } from './date-picker';
 export { DateRangePicker } from './date-range-picker';

@@ -1,3 +1,5 @@
+'use client';
+
 import { ReactNode } from 'react';
 import { Navigation } from './Navigation';
 import { ThemeSync } from './ThemeSync';
@@ -16,7 +18,9 @@ export function AppLayout({ children, user }: AppLayoutProps) {
     <div className="bg-base-100 min-h-screen flex flex-col">
       <ThemeSync />
       <Navigation user={user} />
-      <main className="py-8 flex-1">{children}</main>
+      <main className="py-8 flex-1 [view-transition-name:page-content]">
+        {children}
+      </main>
       <Footer />
     </div>
   );

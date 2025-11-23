@@ -32,7 +32,7 @@ export default function DateRangePickerDemoPage() {
 
   return (
     <AppLayout user={session.user!}>
-      <PageContainer>
+      <PageContainer size="md">
         <PageHeader
           title="Date Range Picker Demo"
           description="Test the DateRangePicker component with checkbox toggle"

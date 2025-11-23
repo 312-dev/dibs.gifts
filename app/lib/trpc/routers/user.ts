@@ -108,6 +108,7 @@ const addressSchema = z.object({
   state: z.string(),
   zipCode: z.string(),
   country: z.string(),
+  specialInstructions: z.string().max(500).optional(),
 });
 
 export const userRouter = router({

@@ -3,6 +3,12 @@ import { raw } from '@mikro-orm/core';
 import { router, protectedProcedure } from '../init';
 import { Notification, NotificationType } from '../../../entities/notification/Notification.entity';
 import { User } from '../../../entities/user/User.entity';
+import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
+import { Event } from '../../../entities/event/Event.entity';
+import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
+import { Item } from '../../../entities/item/Item.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
+import { Comment } from '../../../entities/comment/Comment.entity';
 import { TRPCError } from '@trpc/server';
 
 export const notificationRouter = router({
@@ -179,6 +185,226 @@ export const notificationRouter = router({
         items: notifications,
         total,
         hasMore: (input?.offset ?? 0) + notifications.length < total,
+      };
+    }),
+
+  /**
+   * Get recent activity across all of user's groups for the carousel
+   * Prioritizes unique users, up to 5 activities
+   */
+  getCrossGroupActivity: protectedProcedure
+    .input(
+      z.object({
+        limit: z.number().min(1).max(10).optional().default(5),
+      }).optional()
+    )
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const limit = input?.limit ?? 5;
+
+      // Get all groups the user is a member of
+      const memberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group'] });
+
+      if (memberships.length === 0) {
+        return { activities: [] };
+      }
+
+      const groupIds = memberships.map((m) => m.group.id);
+
+      // Get all events for user's groups
+      const events = await ctx.em.find(Event, { group: { $in: groupIds } });
+      const eventIds = events.map((e) => e.id);
+
+      if (eventIds.length === 0) {
+        return { activities: [] };
+      }
+
+      // Get all wishlists for these events
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { event: { $in: eventIds }, type: WishlistType.EVENT },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+      const wishlistIds = wishlists.map((w) => w.id);
+
+      if (wishlistIds.length === 0) {
+        return { activities: [] };
+      }
+
+      // Get time window for activity (last 7 days for carousel)
+      const activityWindow = new Date();
+      activityWindow.setDate(activityWindow.getDate() - 7);
+
+      type RawActivity = {
+        id: string;
+        type: 'dib' | 'comment' | 'item_added';
+        action: string;
+        target: string;
+        createdAt: Date;
+        actor: {
+          id: string;
+          displayName: string | null;
+          avatarUrl: string | null;
+        };
+        groupName: string;
+        groupId: string;
+      };
+
+      const rawActivities: RawActivity[] = [];
+
+      // Get recent dibs (excluding requesting user's own items and own dibs)
+      const recentDibs = await ctx.em.find(
+        Dib,
+        {
+          item: { wishlist: { $in: wishlistIds } },
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 30,
+          populate: ['item', 'item.wishlist', 'item.wishlist.owner', 'item.wishlist.event', 'item.wishlist.event.group', 'user'],
+        }
+      );
+
+      for (const dib of recentDibs) {
+        if (!dib.item || !dib.item.wishlist.event) continue;
+        // Skip own dibs and dibs on own items
+        if (dib.user.id === user.id) continue;
+        if (dib.item.wishlist.owner.id === user.id) continue;
+
+        rawActivities.push({
+          id: `dib-${dib.id}`,
+          type: 'dib',
+          action: 'called dibs on',
+          target: `${dib.item.name}`,
+          createdAt: dib.createdAt,
+          actor: {
+            id: dib.user.id,
+            displayName: dib.user.displayName,
+            avatarUrl: dib.user.customAvatarUrl || dib.user.generatedAvatarUrl || null,
+          },
+          groupName: dib.item.wishlist.event.group.name,
+          groupId: dib.item.wishlist.event.group.id,
+        });
+      }
+
+      // Get recent items added by others to their wishlists
+      const recentItems = await ctx.em.find(
+        Item,
+        {
+          wishlist: { $in: wishlistIds },
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 30,
+          populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'addedByUser'],
+        }
+      );
+
+      for (const item of recentItems) {
+        if (!item.wishlist.event) continue;
+        const isOwnItem = !item.addedByUser || item.addedByUser.id === item.wishlist.owner.id;
+        // Skip items from own wishlist
+        if (item.wishlist.owner.id === user.id) continue;
+        // Skip suggestions (only show items owners added to their own lists)
+        if (!isOwnItem) continue;
+
+        rawActivities.push({
+          id: `item-${item.id}`,
+          type: 'item_added',
+          action: 'added',
+          target: `${item.name} to their wishlist`,
+          createdAt: item.createdAt,
+          actor: {
+            id: item.wishlist.owner.id,
+            displayName: item.wishlist.owner.displayName,
+            avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl || null,
+          },
+          groupName: item.wishlist.event.group.name,
+          groupId: item.wishlist.event.group.id,
+        });
+      }
+
+      // Get recent comments (not on own items, only visible ones)
+      const groups = memberships.map((m) => m.group);
+      const recentComments = await ctx.em.find(
+        Comment,
+        {
+          group: { $in: groups },
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 30,
+          populate: ['item', 'item.wishlist', 'item.wishlist.owner', 'user', 'group'],
+        }
+      );
+
+      for (const comment of recentComments) {
+        // Skip own comments
+        if (comment.user.id === user.id) continue;
+        // Skip comments on own items unless visible to owner
+        if (comment.item.wishlist.owner.id === user.id && !comment.visibleToOwner) continue;
+
+        rawActivities.push({
+          id: `comment-${comment.id}`,
+          type: 'comment',
+          action: 'commented on',
+          target: comment.item.name,
+          createdAt: comment.createdAt,
+          actor: {
+            id: comment.user.id,
+            displayName: comment.user.displayName,
+            avatarUrl: comment.user.customAvatarUrl || comment.user.generatedAvatarUrl || null,
+          },
+          groupName: comment.group.name,
+          groupId: comment.group.id,
+        });
+      }
+
+      // Sort by date (most recent first)
+      rawActivities.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+      // Prioritize unique users: collect up to `limit` activities with unique actors first
+      const result: RawActivity[] = [];
+      const seenActorIds = new Set<string>();
+
+      // First pass: get unique actors
+      for (const activity of rawActivities) {
+        if (result.length >= limit) break;
+        if (!seenActorIds.has(activity.actor.id)) {
+          seenActorIds.add(activity.actor.id);
+          result.push(activity);
+        }
+      }
+
+      // Second pass: if we don't have enough unique actors, fill with more recent activities
+      if (result.length < limit) {
+        for (const activity of rawActivities) {
+          if (result.length >= limit) break;
+          if (!result.some((r) => r.id === activity.id)) {
+            result.push(activity);
+          }
+        }
+      }
+
+      // Re-sort by date after prioritization
+      result.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+      return {
+        activities: result.map((a) => ({
+          id: a.id,
+          type: a.type,
+          action: a.action,
+          target: a.target,
+          createdAt: a.createdAt.toISOString(),
+          actor: a.actor,
+          groupName: a.groupName,
+          groupId: a.groupId,
+        })),
       };
     }),
 });

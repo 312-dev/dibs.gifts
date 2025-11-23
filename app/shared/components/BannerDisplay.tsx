@@ -24,6 +24,13 @@ interface BannerDisplayProps {
   className?: string;
 }
 
+// Base heights in pixels for each size variant
+const BASE_HEIGHTS = {
+  sm: { mobile: 192, desktop: 192 },  // 12rem
+  md: { mobile: 192, desktop: 256 },  // 12rem mobile, 16rem desktop
+  lg: { mobile: 256, desktop: 320 },  // 16rem mobile, 20rem desktop
+};
+
 export const BannerDisplay = React.memo(function BannerDisplay({
   bannerUrl,
   bannerPosition,
@@ -39,14 +46,20 @@ export const BannerDisplay = React.memo(function BannerDisplay({
 }: BannerDisplayProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [menuOpened, setMenuOpened] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
-  const baseHeightPx = {
-    sm: 192, // 12rem = 192px
-    md: typeof window !== 'undefined' && window.innerWidth >= 768 ? 256 : 192, // 16rem on md+, 12rem on mobile
-    lg: typeof window !== 'undefined' && window.innerWidth >= 768 ? 320 : 256, // 20rem on md+, 16rem on mobile
-  };
+  // Track when component is mounted to safely access window
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
-  const actualHeight = (baseHeightPx[height] * bannerHeightPercent) / 100;
+  // Calculate height - use mobile height during SSR, check window after mount
+  const isDesktop = isMounted && typeof window !== 'undefined' && window.innerWidth >= 768;
+  const baseHeight = isDesktop ? BASE_HEIGHTS[height].desktop : BASE_HEIGHTS[height].mobile;
+
+  // Ensure bannerHeightPercent has a valid value (default to 100 if undefined/null/0)
+  const effectiveHeightPercent = bannerHeightPercent || 100;
+  const actualHeight = (baseHeight * effectiveHeightPercent) / 100;
 
   const xPosition = bannerPosition?.x ?? 50;
   const yPosition = bannerPosition?.y ?? 50;

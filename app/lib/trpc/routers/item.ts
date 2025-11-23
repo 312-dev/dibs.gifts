@@ -106,6 +106,7 @@ export const itemRouter = router({
         thumbnailUrl: z.string().url().max(2000).optional().or(z.literal('')),
         size: z.string().max(100).optional(),
         color: z.string().max(100).optional(),
+        colorHex: z.string().max(20).optional(),
         shipDirectlyToOwner: z.boolean().optional(),
       })
     )
@@ -130,6 +131,7 @@ export const itemRouter = router({
       if (input.thumbnailUrl) item.thumbnailUrl = input.thumbnailUrl;
       if (input.size) item.size = input.size;
       if (input.color) item.color = input.color;
+      if (input.colorHex) item.colorHex = input.colorHex;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
       await ctx.em.persistAndFlush(item);
@@ -149,6 +151,7 @@ export const itemRouter = router({
         thumbnailUrl: z.string().url().max(2000).optional().nullable().or(z.literal('')),
         size: z.string().max(100).optional().nullable(),
         color: z.string().max(100).optional().nullable(),
+        colorHex: z.string().max(20).optional().nullable(),
         shipDirectlyToOwner: z.boolean().optional(),
       })
     )
@@ -174,6 +177,7 @@ export const itemRouter = router({
       if (input.thumbnailUrl !== undefined) item.thumbnailUrl = input.thumbnailUrl || undefined;
       if (input.size !== undefined) item.size = input.size || undefined;
       if (input.color !== undefined) item.color = input.color || undefined;
+      if (input.colorHex !== undefined) item.colorHex = input.colorHex || undefined;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
       await ctx.em.flush();

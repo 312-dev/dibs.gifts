@@ -29,7 +29,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText } from 'lucide-react';
+import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText, Heart } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 
 function getDaysUntil(date: Date): number {
@@ -159,17 +159,10 @@ export default function WishlistsPage() {
         <PageHeader
           title="My Wishlists"
           description="Create and manage your wishlists"
+          icon={Heart}
           extra={<HomePageToggle pageType="wishlists" />}
           action={
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="lg" asChild>
-                <Link href="/bookmarklet" className="flex items-center gap-2">
-                  <Bookmark className="h-4 w-4 shrink-0" />
-                  <span className="hidden sm:inline">Bookmarklet</span>
-                </Link>
-              </Button>
-              <Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create Wishlist</Button>
-            </div>
+            <Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create</Button>
           }
         />
 
@@ -230,12 +223,13 @@ export default function WishlistsPage() {
           <div className="flex flex-col gap-4">
             {displayedWishlists.map((wishlist) => {
               const group = (wishlist.event as { group?: { id: string; name: string; avatarUrl?: string } })?.group;
-              const event = wishlist.event as { id: string; name: string; startDate: Date } | undefined;
+              const event = wishlist.event as { id: string; name: string; startDate: Date; icon?: string } | undefined;
               const owner = wishlist.owner as { name?: string; displayName?: string; avatarUrl?: string; birthDate?: Date };
               // Use the effective avatar URL from the API response
               const effectiveAvatarUrl = (wishlist as any).ownerEffectiveAvatarUrl;
               const effectiveDisplayName = (wishlist as any).ownerEffectiveDisplayName;
-              const avatarSrc = group?.avatarUrl || effectiveAvatarUrl;
+              // When there's a group, always use group avatar (or null for fallback), never user's personal avatar
+              const avatarSrc = group ? group.avatarUrl : effectiveAvatarUrl;
               const avatarAlt = group?.name || effectiveDisplayName || owner?.displayName || owner?.name || 'User';
               const avatarFallback = avatarAlt.charAt(0).toUpperCase();
               const itemCount = (wishlist as any).itemCount || 0;
@@ -287,7 +281,7 @@ export default function WishlistsPage() {
                   <Card className="p-0 overflow-hidden card-twist-hover transition-all duration-200 cursor-pointer">
                     <div className="flex flex-col sm:flex-row items-stretch">
                       {/* Left section - Calendar and Title */}
-                      <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:basis-1/2`}>
+                      <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:w-[45%] sm:shrink-0`}>
                         {calendarData && (
                           <div className="flex-shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
                             <div className={`text-3xl font-black leading-none ${config.text}`}>
@@ -301,7 +295,11 @@ export default function WishlistsPage() {
                         <div className="flex-1 min-w-0 sm:flex-shrink">
                           <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-2">
-                              <config.icon className={`h-6 w-6 ${config.text}`} />
+                              {event?.icon ? (
+                                <span className="text-2xl leading-none">{event.icon}</span>
+                              ) : (
+                                <config.icon className={`h-6 w-6 ${config.text}`} />
+                              )}
                               <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
                                 {wishlist.event
                                   ? wishlist.event.name
@@ -323,7 +321,7 @@ export default function WishlistsPage() {
                       </div>
 
                       {/* Middle section - Owner/Group info */}
-                      <div className="flex-1 border-b sm:border-b-0 sm:border-r border-base-300/50 px-6 py-4 flex items-center gap-3">
+                      <div className="sm:w-[30%] sm:shrink-0 border-b sm:border-b-0 sm:border-r border-base-300/50 px-6 py-4 flex items-center gap-3">
                         {wishlist.event && group ? (
                           <div
                             onClick={(e) => {
@@ -371,7 +369,7 @@ export default function WishlistsPage() {
                       </div>
 
                       {/* Right section - Items count and CTA */}
-                      <div className="flex items-center gap-4 px-6 py-4 sm:flex-shrink-0">
+                      <div className="flex items-center justify-end gap-4 px-6 py-4 sm:w-[25%] sm:shrink-0">
                         <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
                           <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
                           <div className="text-xs font-semibold text-base-content/60">
@@ -406,6 +404,17 @@ export default function WishlistsPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* Bookmarklet link */}
+        <div className="mt-8 text-center">
+          <Link
+            href="/bookmarklet"
+            className="inline-flex items-center gap-1.5 text-sm text-base-content/50 hover:text-base-content/70 transition-colors"
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+            <span>Add items from any website with our bookmarklet</span>
+          </Link>
+        </div>
 
         {/* Create Wishlist Modal */}
         <Modal

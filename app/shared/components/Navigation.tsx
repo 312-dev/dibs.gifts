@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
-import { Bell, Gift, LogOut, Menu as MenuIcon } from 'lucide-react';
+import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -15,6 +15,8 @@ import { LogoWithCursor } from './LogoWithCursor';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
+import { useZoom } from '@/lib/hooks/useZoom';
+import { getNavigationDirection } from '@/lib/hooks/usePageTransition';
 
 interface NavigationProps {
   user: {
@@ -126,6 +128,25 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const pathname = usePathname();
   const router = useRouter();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
+
+  // Handle navigation with transition using View Transitions API
+  const handleNavigation = (href: string) => {
+    const direction = getNavigationDirection(pathname, href);
+
+    // Check if View Transitions API is supported
+    if (document.startViewTransition) {
+      // Set direction as a CSS custom property for the transition
+      document.documentElement.dataset.transitionDirection = direction;
+
+      document.startViewTransition(() => {
+        router.push(href);
+      });
+    } else {
+      // Fallback: just navigate
+      router.push(href);
+    }
+  };
 
   // Fetch real notification data
   const { data: notificationsData } = trpc.notification.list.useQuery(
@@ -215,7 +236,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         return (
                           <button
                             key={item.href}
-                            onClick={() => router.push(item.href)}
+                            onClick={() => handleNavigation(item.href)}
                             className={cn(
                               'flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors',
                               isActive
@@ -242,9 +263,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 const IconComponent = item.icon;
                 const isActive = isNavItemActive(item);
                 return (
-                  <Link
+                  <button
                     key={item.href}
-                    href={item.href}
+                    onClick={() => handleNavigation(item.href)}
                     className={cn(
                       'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
                       isActive
@@ -265,13 +286,52 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         animation: isActive ? 'underline-draw 300ms ease-out forwards' : 'none'
                       }}
                     />
-                  </Link>
+                  </button>
                 );
               })}
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Text Size Controls */}
+            <div className="hidden lg:flex items-center gap-1 rounded-full bg-primary-content/10 px-1 py-0.5">
+              <Tooltip label="Decrease text size" position="bottom">
+                <button
+                  onClick={decreaseZoom}
+                  disabled={!canDecrease}
+                  className={cn(
+                    'flex items-center justify-center h-7 w-7 rounded-full text-xs font-bold transition-colors',
+                    canDecrease
+                      ? 'text-primary-content hover:bg-primary-content/20'
+                      : 'text-primary-content/30 cursor-not-allowed'
+                  )}
+                  aria-label="Decrease text size"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                  <span className="sr-only">A</span>
+                </button>
+              </Tooltip>
+              <span className="text-xs font-medium text-primary-content/70 min-w-10 text-center">
+                {zoom}%
+              </span>
+              <Tooltip label="Increase text size" position="bottom">
+                <button
+                  onClick={increaseZoom}
+                  disabled={!canIncrease}
+                  className={cn(
+                    'flex items-center justify-center h-7 w-7 rounded-full text-xs font-bold transition-colors',
+                    canIncrease
+                      ? 'text-primary-content hover:bg-primary-content/20'
+                      : 'text-primary-content/30 cursor-not-allowed'
+                  )}
+                  aria-label="Increase text size"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="sr-only">A</span>
+                </button>
+              </Tooltip>
+            </div>
+
             {/* My Dibs shopping cart */}
             <Tooltip label="My Dibs" position="bottom">
               <Link

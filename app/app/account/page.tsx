@@ -29,9 +29,10 @@ import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle, Settings, Type, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
+import { useZoom, MIN_ZOOM, MAX_ZOOM, DEFAULT_ZOOM } from '@/lib/hooks/useZoom';
 
 export default function AccountPage() {
   const { data: session } = useSession({
@@ -154,12 +155,34 @@ export default function AccountPage() {
     state: '',
     zipCode: '',
     country: '',
+    specialInstructions: '',
   });
 
   // Account deletion state
   const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [showDeletePassword, setShowDeletePassword] = useState(false);
+
+  // Zoom settings
+  const { zoom, pendingZoom, setPendingZoom, commitZoom, resetZoom } = useZoom();
+
+  // Section definitions for table of contents - defined early so useScrollSpy can use them
+  const sections = [
+    { id: 'identity', label: 'Identity', icon: User },
+    { id: 'email-security', label: 'Email & Security', icon: Key },
+    { id: 'gift-preferences', label: 'Gift Preferences', icon: Gift },
+    { id: 'shipping-address', label: 'Shipping Address', icon: MapPin },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'appearance', label: 'Appearance', icon: Palette },
+    { id: 'landing-page', label: 'Landing Page', icon: Home },
+    { id: 'privacy-data', label: 'Privacy & Data', icon: Shield },
+  ];
+
+  // Track active section for scroll-spy - must be called before any early returns
+  const activeSection = useScrollSpy({
+    sectionIds: sections.map((s) => s.id),
+    offset: 120,
+  });
 
   const { data: deletionStatus, refetch: refetchDeletionStatus } = trpc.user.getAccountDeletionStatus.useQuery();
 
@@ -207,7 +230,10 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (shippingAddress && !hasLoadedAddress) {
-      setAddress(shippingAddress);
+      setAddress({
+        ...shippingAddress,
+        specialInstructions: shippingAddress.specialInstructions ?? '',
+      });
       setHasLoadedAddress(true);
     }
   }, [shippingAddress, hasLoadedAddress]);
@@ -374,30 +400,13 @@ export default function AccountPage() {
     return null;
   }
 
-  // Section definitions for table of contents
-  const sections = [
-    { id: 'identity', label: 'Identity', icon: User },
-    { id: 'email-security', label: 'Email & Security', icon: Key },
-    { id: 'gift-preferences', label: 'Gift Preferences', icon: Gift },
-    { id: 'shipping-address', label: 'Shipping Address', icon: MapPin },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'appearance', label: 'Appearance', icon: Palette },
-    { id: 'landing-page', label: 'Landing Page', icon: Home },
-    { id: 'privacy-data', label: 'Privacy & Data', icon: Shield },
-  ];
-
-  // Track active section for scroll-spy
-  const activeSection = useScrollSpy({
-    sectionIds: sections.map((s) => s.id),
-    offset: 120,
-  });
-
   return (
     <AppLayout user={session.user}>
-      <PageContainer size="lg">
+      <PageContainer size="md">
         <PageHeader
           title="Account Settings"
           description="Manage your profile and preferences"
+          icon={Settings}
         />
 
         <div className="flex gap-8">
@@ -814,6 +823,20 @@ export default function AccountPage() {
                   />
                 </div>
               </div>
+              <div>
+                <Label htmlFor="specialInstructions" className="text-sm font-medium">Special Instructions</Label>
+                <Textarea
+                  id="specialInstructions"
+                  value={address.specialInstructions}
+                  onChange={(e) => setAddress({ ...address, specialInstructions: e.target.value })}
+                  placeholder="Gate code, building name, leave at door, etc."
+                  rows={2}
+                  className="mt-1"
+                />
+                <p className="text-base-content/50 mt-1 text-xs">
+                  Optional delivery notes visible to gift givers when they view your wishlist
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -848,8 +871,53 @@ export default function AccountPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-6">
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
+
+              {/* Text Size / Zoom */}
+              <div className="border-t border-base-300 pt-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <Type className="h-5 w-5 text-base-content/70" />
+                  <div>
+                    <p className="text-sm font-medium">Text Size</p>
+                    <p className="text-xs text-base-content/60">Adjust the interface text size for this session</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="text-xs text-base-content/50 w-10">{MIN_ZOOM}%</span>
+                  <input
+                    type="range"
+                    min={MIN_ZOOM}
+                    max={MAX_ZOOM}
+                    step={10}
+                    value={pendingZoom}
+                    onChange={(e) => setPendingZoom(Number(e.target.value))}
+                    onMouseUp={commitZoom}
+                    onTouchEnd={commitZoom}
+                    className="range range-primary range-sm flex-1"
+                  />
+                  <span className="text-xs text-base-content/50 w-10 text-right">{MAX_ZOOM}%</span>
+                </div>
+                <div className="flex items-center justify-between mt-3">
+                  <span className="text-sm font-medium text-base-content">
+                    {pendingZoom !== zoom ? `Preview: ${pendingZoom}%` : `Current: ${zoom}%`}
+                  </span>
+                  {zoom !== DEFAULT_ZOOM && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={resetZoom}
+                      className="gap-1.5 text-base-content/60 hover:text-base-content"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset to default
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-base-content/50 mt-2">
+                  This setting is stored per browser session and will reset when you close the browser.
+                </p>
+              </div>
             </CardContent>
           </Card>
 

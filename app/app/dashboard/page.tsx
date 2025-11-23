@@ -11,6 +11,7 @@ import { Card, CardTitle, CardDescription, CardContent } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
 import { DashboardHeader } from '@/shared/components/DashboardHeader';
+import { ActivityCarousel } from '@/shared/components/ActivityCarousel';
 import Link from 'next/link';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
@@ -92,8 +93,13 @@ export default async function DashboardPage() {
           </Link>
         </div>
 
+        {/* Activity Carousel */}
+        <div className="mt-8">
+          <ActivityCarousel />
+        </div>
+
         {/* Dibs Checklist Widget */}
-        <div id="my-dibs" className="mt-8 scroll-mt-24">
+        <div id="my-dibs" className="scroll-mt-24">
           <DibsChecklist />
         </div>
       </PageContainer>

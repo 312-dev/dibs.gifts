@@ -4,15 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface TickerNumberProps {
   value: number;
-  maxDigits?: number;
 }
 
-export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
+export function TickerNumber({ value }: TickerNumberProps) {
   const prevValueRef = useRef(value);
   const [animatingIndices, setAnimatingIndices] = useState<Set<number>>(new Set());
   const formatDigits = useCallback(
-    (input: number) => input.toString().padStart(maxDigits, '0'),
-    [maxDigits]
+    (input: number) => input.toString(),
+    []
   );
   const [previousDigits, setPreviousDigits] = useState(() => formatDigits(value).split(''));
 
@@ -23,7 +22,9 @@ export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
       const currentDigits = formatDigits(value);
 
       const indices = new Set<number>();
-      for (let i = 0; i < maxDigits; i++) {
+      // Compare digits from the end to handle different lengths
+      const maxLen = Math.max(prevDigits.length, currentDigits.length);
+      for (let i = 0; i < maxLen; i++) {
         if (prevDigits[i] !== currentDigits[i]) {
           indices.add(i);
         }
@@ -39,7 +40,7 @@ export function TickerNumber({ value, maxDigits = 2 }: TickerNumberProps) {
 
       return () => clearTimeout(timer);
     }
-  }, [value, maxDigits, formatDigits]);
+  }, [value, formatDigits]);
 
   useEffect(() => {
     setPreviousDigits(formatDigits(prevValueRef.current).split(''));

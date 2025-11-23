@@ -11,7 +11,7 @@ import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity } from 'lucide-react';
+import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing } from 'lucide-react';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import type { ActivityItemData } from '@/shared/components/ActivityFeed';
@@ -231,6 +231,7 @@ export default function NotificationsPage() {
         <PageHeader
           title="Notifications"
           description="Stay updated on your wishlists and groups"
+          icon={BellRing}
           action={
             activeTab === 'notifications' ? (
               <div className="flex gap-2">

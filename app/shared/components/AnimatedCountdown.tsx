@@ -71,7 +71,7 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
   if (months > 0) {
     parts.push(
       <span key="months">
-        <TickerNumber value={months} maxDigits={2} /> {months === 1 ? 'month' : 'months'}
+        <TickerNumber value={months} /> month
       </span>
     );
   }
@@ -79,7 +79,7 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
     if (parts.length > 0) parts.push(', ');
     parts.push(
       <span key="days">
-        <TickerNumber value={days} maxDigits={2} /> {days === 1 ? 'day' : 'days'}
+        <TickerNumber value={days} /> {days === 1 ? 'day' : 'days'}
       </span>
     );
   }
@@ -87,7 +87,7 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
     if (parts.length > 0) parts.push(', ');
     parts.push(
       <span key="hours">
-        <TickerNumber value={hours} maxDigits={2} /> {hours === 1 ? 'hour' : 'hours'}
+        <TickerNumber value={hours} /> hrs
       </span>
     );
   }
@@ -95,7 +95,7 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
     if (parts.length > 0) parts.push(', ');
     parts.push(
       <span key="minutes">
-        <TickerNumber value={minutes} maxDigits={2} /> {minutes === 1 ? 'minute' : 'minutes'}
+        <TickerNumber value={minutes} /> min
       </span>
     );
   }
@@ -103,7 +103,7 @@ export function AnimatedCountdown({ targetDate, className = '' }: AnimatedCountd
     if (parts.length > 0) parts.push(', ');
     parts.push(
       <span key="seconds">
-        <TickerNumber value={seconds} maxDigits={2} /> {seconds === 1 ? 'second' : 'seconds'}
+        <TickerNumber value={seconds} /> sec
       </span>
     );
   }

@@ -59,6 +59,9 @@ export class Item {
   @Property({ nullable: true })
   color?: string;
 
+  @Property({ nullable: true })
+  colorHex?: string;
+
   @Property({ default: 0 })
   sortOrder: number = 0;
 

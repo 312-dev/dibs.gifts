@@ -6,6 +6,8 @@ import { SessionProvider } from '@/lib/auth/SessionProvider';
 import { ToastProvider } from '@/shared/components/ToastProvider';
 import { CookieConsent } from '@/shared/components/CookieConsent';
 import { PendingDeletionGuard } from '@/shared/components/PendingDeletionGuard';
+import { ZoomProvider } from '@/lib/hooks/useZoom';
+import { PageTransitionWrapper } from '@/shared/components/PageTransitionWrapper';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -79,12 +81,16 @@ export default function RootLayout({
       <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased bg-base-100 text-base-content`}>
         <SessionProvider>
           <TRPCProvider>
-            <ToastProvider>
-              <PendingDeletionGuard>
-                {children}
-              </PendingDeletionGuard>
-              <CookieConsent />
-            </ToastProvider>
+            <ZoomProvider>
+              <PageTransitionWrapper>
+                <ToastProvider>
+                  <PendingDeletionGuard>
+                    {children}
+                  </PendingDeletionGuard>
+                  <CookieConsent />
+                </ToastProvider>
+              </PageTransitionWrapper>
+            </ZoomProvider>
           </TRPCProvider>
         </SessionProvider>
       </body>
