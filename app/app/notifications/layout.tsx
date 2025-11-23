@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Notifications',
+  title: 'Notifications | dib.gifts',
 };
 
 export default function NotificationsLayout({

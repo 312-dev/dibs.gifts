@@ -72,12 +72,12 @@ const wishlistShowcaseItems: WishlistShowcaseItem[] = [
   },
 ];
 
-const photoCredits = [
-  {
-    label: 'Elena Mozhvilo · Unsplash',
-    href: 'https://unsplash.com/photos/a-close-up-of-a-bow-tie-wtkRGOBIpfc',
-  },
-];
+// Photo credit exported for use in footer
+export const heroPhotoCredit = {
+  photographer: 'Elena Mozhvilo',
+  photographerUrl: 'https://unsplash.com/@miracleday',
+  photoUrl: 'https://unsplash.com/photos/a-close-up-of-a-bow-tie-wtkRGOBIpfc',
+};
 
 export const HeroSection = () => {
   const [isHovering, setIsHovering] = React.useState(false);
@@ -198,7 +198,7 @@ export const HeroSection = () => {
               <Link href="/auth/signin" className="btn btn-primary btn-lg btn-3d btn-3d-primary text-lg px-10 h-14 font-bold shadow-primary/40">
                 Start Your Wishlist
               </Link>
-              <button onClick={scrollToHowItWorks} className="btn btn-ghost btn-lg text-lg gap-2 h-14 border-base-200/70 backdrop-blur">
+              <button onClick={scrollToHowItWorks} className="btn btn-lg text-lg gap-2 h-14 bg-base-100 text-base-content border-base-300 hover:bg-base-200">
                 See How It Works
                 <ChevronDown className="w-5 h-5" />
               </button>
@@ -285,14 +285,6 @@ export const HeroSection = () => {
             <div className="absolute -left-12 bottom-0 h-32 w-32 rounded-full bg-primary/30 blur-[90px] opacity-60 -z-10" />
           </div>
         </div>
-      </div>
-
-      <div className="relative z-10 mt-10 flex w-full max-w-6xl flex-wrap gap-4 text-xs text-base-content/60">
-        {photoCredits.map((credit) => (
-          <a key={credit.href} href={credit.href} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
-            {credit.label}
-          </a>
-        ))}
       </div>
 
       {showConfetti && buttonRect && <CanvasConfettiEffect variant="confetti-multi" duration={1200} buttonRect={buttonRect} />}

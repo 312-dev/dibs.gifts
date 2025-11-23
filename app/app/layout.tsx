@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { Nunito, Poppins, Caveat } from 'next/font/google';
 import './globals.css';
+import './scrollbar.css';
 import { TRPCProvider } from '@/lib/trpc/Provider';
 import { SessionProvider } from '@/lib/auth/SessionProvider';
 import { ToastProvider } from '@/shared/components/ToastProvider';
 import { CookieConsent } from '@/shared/components/CookieConsent';
 import { PendingDeletionGuard } from '@/shared/components/PendingDeletionGuard';
 import { ZoomProvider } from '@/lib/hooks/useZoom';
-import { PageTransitionWrapper } from '@/shared/components/PageTransitionWrapper';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -28,10 +28,7 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: {
-    default: 'dib.gifts',
-    template: '%s | dib.gifts',
-  },
+  title: 'dib.gifts',
   description: 'A collaborative wishlist application for families and friends',
   icons: {
     icon: [
@@ -82,14 +79,12 @@ export default function RootLayout({
         <SessionProvider>
           <TRPCProvider>
             <ZoomProvider>
-              <PageTransitionWrapper>
-                <ToastProvider>
-                  <PendingDeletionGuard>
-                    {children}
-                  </PendingDeletionGuard>
-                  <CookieConsent />
-                </ToastProvider>
-              </PageTransitionWrapper>
+              <ToastProvider>
+                <PendingDeletionGuard>
+                  {children}
+                </PendingDeletionGuard>
+                <CookieConsent />
+              </ToastProvider>
             </ZoomProvider>
           </TRPCProvider>
         </SessionProvider>

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
-import { Dib } from '../../../entities/dib/Dib.entity';
+import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
@@ -9,6 +9,30 @@ import { GroupMembership } from '../../../entities/group/GroupMembership.entity'
 import { Event } from '../../../entities/event/Event.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
+
+/**
+ * Calculate the spending amount for a dib, accounting for group dibs
+ * For group dibs: uses contributionAmount
+ * For individual dibs: uses item price * quantity
+ */
+function getDibSpendingAmount(dib: Dib, item: { price?: number | null; quantity?: number }): number {
+  // For group dibs, use the contribution amount
+  if (dib.type === DibType.GROUP_INITIATOR || dib.type === DibType.GROUP_PARTICIPANT) {
+    if (dib.contributionAmount != null) {
+      return Number(dib.contributionAmount);
+    }
+    // Fallback: if no contribution amount set, calculate based on item price
+    const price = item.price != null ? Number(item.price) : 0;
+    return price > 0 ? price : 0;
+  }
+
+  // For individual dibs, use item price * dib quantity
+  const price = item.price != null ? Number(item.price) : 0;
+  if (price > 0) {
+    return price * (dib.quantity || 1);
+  }
+  return 0;
+}
 
 export const spendRouter = router({
   /**
@@ -46,25 +70,19 @@ export const spendRouter = router({
         { populate: ['dibs', 'dibs.user', 'wishlist'] }
       );
 
-      // Filter items where current user has called dibs
-      const dibbedItems = items.filter((item) => {
-        const dibsArray = Array.from(item.dibs.getItems());
-        return dibsArray.some((dib) => dib.user.id === currentUser.id);
-      });
-
-      // Calculate total spent
+      // Calculate total spent for items where current user has called dibs
       let totalSpent = 0;
       let itemsClaimed = 0;
 
-      for (const item of dibbedItems) {
-        // Parse price as number (MikroORM returns decimal as string)
-        const price = item.price != null ? Number(item.price) : null;
-        if (price != null && price > 0) {
-          const quantity = item.quantity || 1;
-          totalSpent += price * quantity;
+      for (const item of items) {
+        const dibsArray = Array.from(item.dibs.getItems());
+        const userDib = dibsArray.find((dib) => dib.user.id === currentUser.id);
+
+        if (userDib) {
+          // Use contribution-aware spending calculation
+          totalSpent += getDibSpendingAmount(userDib, item);
+          itemsClaimed++;
         }
-        // Items without prices still count as claimed but don't add to spending
-        itemsClaimed++;
       }
 
       // Determine spend limit (priority: group per-member > group default > user personal > null)
@@ -140,12 +158,8 @@ export const spendRouter = router({
         };
       }
 
-      // Parse price as number (MikroORM returns decimal as string)
-      const price = item.price != null ? Number(item.price) : null;
-      if (price != null && price > 0) {
-        const quantity = item.quantity || 1;
-        spendingByOwner[owner.id].totalSpent += price * quantity;
-      }
+      // Use contribution-aware spending calculation
+      spendingByOwner[owner.id].totalSpent += getDibSpendingAmount(dib, item);
       spendingByOwner[owner.id].itemsClaimed++;
     }
 
@@ -260,14 +274,10 @@ export const spendRouter = router({
             };
           }
 
-          // Parse price as number (MikroORM returns decimal as string)
-          const price = item.price != null ? Number(item.price) : null;
-          if (price != null && price > 0) {
-            const quantity = item.quantity || 1;
-            const itemTotal = price * quantity;
-            spendingByRecipient[owner.id].totalSpent += itemTotal;
-            totalEventSpending += itemTotal;
-          }
+          // Use contribution-aware spending calculation
+          const itemTotal = getDibSpendingAmount(userDib, item);
+          spendingByRecipient[owner.id].totalSpent += itemTotal;
+          totalEventSpending += itemTotal;
           spendingByRecipient[owner.id].itemCount++;
         }
       }

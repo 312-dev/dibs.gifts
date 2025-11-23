@@ -37,6 +37,27 @@ export class Dib {
   @Property({ nullable: true })
   targetParticipants?: number;
 
+  @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  contributionAmount?: number;
+
+  @Property({ default: false })
+  participantPurchased: boolean = false;
+
+  @Property({ nullable: true, type: 'timestamp' })
+  participantPurchasedAt?: Date;
+
+  @Property({ default: false })
+  participantSettled: boolean = false;
+
+  @Property({ nullable: true, type: 'timestamp' })
+  participantSettledAt?: Date;
+
+  @Property({ default: false })
+  allowFlexibleContributions: boolean = false;
+
+  @Property({ nullable: true, type: 'timestamp' })
+  deadline?: Date;
+
   @Property({ default: true })
   isAnonymousToOutsiders: boolean = true;
 

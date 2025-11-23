@@ -13,6 +13,12 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.GROUP_DISBANDED]: true,
   [NotificationType.GROUP_DIB_FILLED]: false,
   [NotificationType.GROUP_DIB_JOINED]: true, // Notify initiator when someone joins their group dib
+  [NotificationType.GROUP_DIB_LEFT]: true, // Notify initiator when someone leaves their group dib
+  [NotificationType.GROUP_DIB_PROMOTED]: true, // Notify new initiator when promoted
+  [NotificationType.GROUP_DIB_PURCHASED]: true, // Notify participants when item is purchased
+  [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: true, // Notify initiator when contribution changes
+  [NotificationType.GROUP_DIB_DEADLINE]: true, // Notify initiator when deadline reached
+  [NotificationType.ITEM_PRICE_CHANGED]: true, // Notify initiator when item price changes
   [NotificationType.EVENT_STARTING]: true,
   [NotificationType.MAGIC_LINK]: false, // Never send extra emails for magic links
   [NotificationType.SUPER_ADMIN_ASSIGNED]: true,
@@ -464,5 +470,175 @@ export class NotificationService {
         actionUrl: `/wishlists/${wishlistId}`,
       }
     );
+  }
+
+  /**
+   * Notify the group dib initiator when someone leaves their group dib
+   */
+  static async notifyGroupDibLeft(
+    em: EntityManager,
+    initiatorUserIds: string[],
+    leaverName: string,
+    itemName: string,
+    wishlistId: string,
+    leaverId?: string
+  ): Promise<Notification[]> {
+    return this.createBulk(
+      em,
+      initiatorUserIds,
+      NotificationType.GROUP_DIB_LEFT,
+      'Someone Left Your Group Dib',
+      `${leaverName} left your group dib on "${itemName}"`,
+      NotificationPriority.MEDIUM,
+      {
+        wishlistId,
+        itemName,
+        actorId: leaverId,
+        actorName: leaverName,
+        actionUrl: `/wishlists/${wishlistId}`,
+      }
+    );
+  }
+
+  /**
+   * Notify a participant when they are promoted to group dib initiator
+   */
+  static async notifyGroupDibPromoted(
+    em: EntityManager,
+    promotedUserIds: string[],
+    itemName: string,
+    wishlistId: string
+  ): Promise<Notification[]> {
+    return this.createBulk(
+      em,
+      promotedUserIds,
+      NotificationType.GROUP_DIB_PROMOTED,
+      'You Are Now the Group Dib Initiator',
+      `You are now managing the group dib on "${itemName}"`,
+      NotificationPriority.HIGH,
+      {
+        wishlistId,
+        itemName,
+        actionUrl: `/wishlists/${wishlistId}`,
+      }
+    );
+  }
+
+  /**
+   * Notify participants when a group dib item is purchased
+   */
+  static async notifyGroupDibPurchased(
+    em: EntityManager,
+    participantUserIds: string[],
+    initiatorName: string,
+    itemName: string,
+    wishlistId: string,
+    initiatorId?: string
+  ): Promise<Notification[]> {
+    return this.createBulk(
+      em,
+      participantUserIds,
+      NotificationType.GROUP_DIB_PURCHASED,
+      'Group Dib Item Purchased',
+      `${initiatorName} purchased "${itemName}" - check your dibs list to settle up`,
+      NotificationPriority.HIGH,
+      {
+        wishlistId,
+        itemName,
+        actorId: initiatorId,
+        actorName: initiatorName,
+        actionUrl: `/wishlists`,
+      }
+    );
+  }
+
+  /**
+   * Notify initiator when someone changes their contribution amount
+   */
+  static async notifyContributionChanged(
+    em: EntityManager,
+    initiatorUserIds: string[],
+    changerName: string,
+    itemName: string,
+    previousAmount: number,
+    newAmount: number,
+    wishlistId: string,
+    changerId?: string
+  ): Promise<Notification[]> {
+    const direction = newAmount > previousAmount ? 'increased' : 'decreased';
+    return this.createBulk(
+      em,
+      initiatorUserIds,
+      NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED,
+      'Contribution Amount Changed',
+      `${changerName} ${direction} their contribution on "${itemName}" from $${previousAmount.toFixed(2)} to $${newAmount.toFixed(2)}`,
+      NotificationPriority.MEDIUM,
+      {
+        wishlistId,
+        itemName,
+        actorId: changerId,
+        actorName: changerName,
+        previousAmount,
+        newAmount,
+        actionUrl: `/wishlists/${wishlistId}`,
+      }
+    );
+  }
+
+  /**
+   * Notify initiator when a group dib deadline is reached
+   */
+  static async notifyGroupDibDeadline(
+    em: EntityManager,
+    initiatorUserId: string,
+    itemName: string,
+    wishlistId: string,
+    currentParticipants: number,
+    targetParticipants: number
+  ): Promise<Notification> {
+    return this.create({
+      em,
+      userId: initiatorUserId,
+      type: NotificationType.GROUP_DIB_DEADLINE,
+      title: 'Group Dib Deadline Reached',
+      message: `Your group dib on "${itemName}" has reached its deadline with ${currentParticipants}/${targetParticipants} participants`,
+      priority: NotificationPriority.HIGH,
+      metadata: {
+        wishlistId,
+        itemName,
+        currentParticipants,
+        targetParticipants,
+        actionUrl: `/wishlists/${wishlistId}`,
+      },
+    });
+  }
+
+  /**
+   * Notify initiator when an item's price changes
+   */
+  static async notifyItemPriceChanged(
+    em: EntityManager,
+    initiatorUserId: string,
+    itemName: string,
+    previousPrice: number,
+    newPrice: number,
+    wishlistId: string
+  ): Promise<Notification> {
+    const direction = newPrice > previousPrice ? 'increased' : 'decreased';
+    return this.create({
+      em,
+      userId: initiatorUserId,
+      type: NotificationType.ITEM_PRICE_CHANGED,
+      title: 'Group Dib Item Price Changed',
+      message: `The price of "${itemName}" ${direction} from $${previousPrice.toFixed(2)} to $${newPrice.toFixed(2)}. Your contribution has been adjusted.`,
+      priority: NotificationPriority.HIGH,
+      metadata: {
+        wishlistId,
+        itemName,
+        previousPrice,
+        newPrice,
+        actionUrl: `/wishlists/${wishlistId}`,
+      },
+    });
   }
 }

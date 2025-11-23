@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Sign In',
+  title: 'Sign In | dib.gifts',
 };
 
 export default function AuthLayout({

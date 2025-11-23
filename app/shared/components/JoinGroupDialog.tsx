@@ -61,6 +61,11 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
             className="text-center font-heading text-2xl tracking-widest uppercase"
             maxLength={8}
             autoFocus
+            onEnterSubmit={() => {
+              if (joinCode.length === 8 && !joinGroup.isPending) {
+                handleJoin();
+              }
+            }}
           />
           <Text size="xs" variant="muted">
             Join codes are 8 characters (letters and numbers)

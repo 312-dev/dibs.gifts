@@ -77,6 +77,24 @@ export class User {
     groupId?: string; // Only used when type is 'group'
   };
 
+  @Property({ type: 'jsonb', nullable: true })
+  paymentMethods?: {
+    venmo?: string;
+    paypal?: string;
+    zelle?: string;
+    cashapp?: string;
+  };
+
+  @Property({ type: 'jsonb', nullable: true })
+  emailPreferences?: {
+    groupDibJoined?: boolean;
+    groupDibLeft?: boolean;
+    groupDibPurchased?: boolean;
+    groupDibDeadline?: boolean;
+    contributionChanged?: boolean;
+    priceChanged?: boolean;
+  };
+
   @Property({ onCreate: () => new Date() })
   createdAt: Date = new Date();
 

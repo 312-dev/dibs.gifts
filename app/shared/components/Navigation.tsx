@@ -16,7 +16,6 @@ import { getAvatarUrl } from '@/lib/utils/avatar';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import { useZoom } from '@/lib/hooks/useZoom';
-import { getNavigationDirection } from '@/lib/hooks/usePageTransition';
 
 interface NavigationProps {
   user: {
@@ -130,24 +129,6 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
 
-  // Handle navigation with transition using View Transitions API
-  const handleNavigation = (href: string) => {
-    const direction = getNavigationDirection(pathname, href);
-
-    // Check if View Transitions API is supported
-    if (document.startViewTransition) {
-      // Set direction as a CSS custom property for the transition
-      document.documentElement.dataset.transitionDirection = direction;
-
-      document.startViewTransition(() => {
-        router.push(href);
-      });
-    } else {
-      // Fallback: just navigate
-      router.push(href);
-    }
-  };
-
   // Fetch real notification data
   const { data: notificationsData } = trpc.notification.list.useQuery(
     { limit: 10, unreadOnly: false },
@@ -234,9 +215,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         const IconComponent = item.icon;
                         const isActive = isNavItemActive(item);
                         return (
-                          <button
+                          <Link
                             key={item.href}
-                            onClick={() => handleNavigation(item.href)}
+                            href={item.href}
                             className={cn(
                               'flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors',
                               isActive
@@ -246,7 +227,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                           >
                             <IconComponent className="h-4 w-4" />
                             <span>{item.label}</span>
-                          </button>
+                          </Link>
                         );
                       })}
                   </nav>
@@ -263,9 +244,9 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 const IconComponent = item.icon;
                 const isActive = isNavItemActive(item);
                 return (
-                  <button
+                  <Link
                     key={item.href}
-                    onClick={() => handleNavigation(item.href)}
+                    href={item.href}
                     className={cn(
                       'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
                       isActive
@@ -286,7 +267,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         animation: isActive ? 'underline-draw 300ms ease-out forwards' : 'none'
                       }}
                     />
-                  </button>
+                  </Link>
                 );
               })}
             </div>

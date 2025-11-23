@@ -74,6 +74,7 @@
     justify-content: space-between;
     gap: 0;
   }
+
 }
 
 /* CSS custom properties for fonts */
@@ -428,110 +429,4 @@ p {
   animation: shake 0.5s ease-in-out;
 }
 
-/* Custom scrollbar for modals - always visible when content overflows */
-.modal-box {
-  /* Force scrollbar to always show when content overflows */
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
 
-/* WebKit browsers (Chrome, Safari, Edge) */
-.modal-box::-webkit-scrollbar {
-  width: 8px;
-}
-
-.modal-box::-webkit-scrollbar-track {
-  background: oklch(var(--b2));
-  border-radius: 4px;
-}
-
-.modal-box::-webkit-scrollbar-thumb {
-  background: oklch(var(--bc) / 0.25);
-  border-radius: 4px;
-  transition: background 0.2s ease;
-}
-
-.modal-box::-webkit-scrollbar-thumb:hover {
-  background: oklch(var(--bc) / 0.4);
-}
-
-/* Firefox */
-.modal-box {
-  scrollbar-width: thin;
-  scrollbar-color: oklch(var(--bc) / 0.25) oklch(var(--b2));
-}
-
-/* View Transitions API - Page slide animations */
-@keyframes slide-out-to-left {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(-80px);
-  }
-}
-
-@keyframes slide-out-to-right {
-  from {
-    opacity: 1;
-    transform: translateX(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateX(80px);
-  }
-}
-
-@keyframes slide-in-from-right {
-  from {
-    opacity: 0;
-    transform: translateX(80px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slide-in-from-left {
-  from {
-    opacity: 0;
-    transform: translateX(-80px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-/* View Transition styles - navigating left (Dashboard -> Groups) */
-html[data-transition-direction="left"]::view-transition-old(page-content) {
-  animation: slide-out-to-left 0.25s ease-in forwards;
-}
-
-html[data-transition-direction="left"]::view-transition-new(page-content) {
-  animation: slide-in-from-right 0.25s ease-out forwards;
-}
-
-/* View Transition styles - navigating right (Groups -> Dashboard) */
-html[data-transition-direction="right"]::view-transition-old(page-content) {
-  animation: slide-out-to-right 0.25s ease-in forwards;
-}
-
-html[data-transition-direction="right"]::view-transition-new(page-content) {
-  animation: slide-in-from-left 0.25s ease-out forwards;
-}
-
-/* Disable default crossfade for page content */
-::view-transition-old(page-content),
-::view-transition-new(page-content) {
-  mix-blend-mode: normal;
-}
-
-/* Keep root (nav, footer) static - no animation */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}

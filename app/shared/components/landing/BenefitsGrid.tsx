@@ -65,7 +65,7 @@ export const BenefitsGrid = () => {
             Why dib.gifts?
           </h2>
           <p className="text-lg text-base-content/60 max-w-2xl mx-auto">
-            Built for real groups—from families to teams
+            Wishlists that actually work for families and friend groups.
           </p>
         </div>
 

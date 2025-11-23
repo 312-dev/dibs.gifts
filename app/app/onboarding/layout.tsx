@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Get Started',
+  title: 'Get Started | dib.gifts',
 };
 
 export default function OnboardingLayout({

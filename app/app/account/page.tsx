@@ -32,6 +32,7 @@ import { getAvatarUrl } from '@/lib/utils/avatar';
 import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle, Settings, Type, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
+import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
 import { useZoom, MIN_ZOOM, MAX_ZOOM, DEFAULT_ZOOM } from '@/lib/hooks/useZoom';
 
 export default function AccountPage() {
@@ -252,7 +253,7 @@ export default function AccountPage() {
     async (data: typeof profileData) => {
       await updateProfile.mutateAsync({
         displayName: data.displayName,
-        birthDate: data.birthDate ? data.birthDate.toISOString().split('T')[0] : undefined,
+        birthDate: data.birthDate ? dateToInputValue(data.birthDate) : undefined,
         giftPreferences: data.giftPreferences,
         avatarStyle: data.avatarStyle,
         themePreference: data.themePreference,
@@ -306,12 +307,13 @@ export default function AccountPage() {
     }
   }, [regenerateAvatar, utils, lastRegenerateTime]);
 
-  const profileSaveStatus = useAutoSave({
+  const { status: profileStatus, error: profileError, saveNow: saveProfileNow } = useAutoSave({
     data: profileData,
     onSave: saveProfile,
     delay: 1000,
     enabled: !isLoading && !!user && hasLoadedProfile,
   });
+  const profileSaveStatus = { status: profileStatus, error: profileError };
 
   // Auto-save address data
   const saveAddress = useCallback(
@@ -321,12 +323,13 @@ export default function AccountPage() {
     [updateAddress]
   );
 
-  const addressSaveStatus = useAutoSave({
+  const { status: addressStatus, error: addressError, saveNow: saveAddressNow } = useAutoSave({
     data: address,
     onSave: saveAddress,
     delay: 1000,
     enabled: !isLoading && !!user && hasLoadedAddress,
   });
+  const addressSaveStatus = { status: addressStatus, error: addressError };
 
   // Clear regenerating state when profile save completes
   useEffect(() => {
@@ -570,6 +573,7 @@ export default function AccountPage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Your name"
                   className="mt-1"
+                  onEnterSubmit={saveProfileNow}
                 />
               </div>
 
@@ -582,11 +586,8 @@ export default function AccountPage() {
                   <input
                     type="date"
                     id="birthDate"
-                    value={birthDate ? birthDate.toISOString().split('T')[0] : ''}
-                    onChange={(e) => {
-                      const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
-                      setBirthDate(date);
-                    }}
+                    value={dateToInputValue(birthDate)}
+                    onChange={(e) => setBirthDate(inputValueToDate(e.target.value))}
                     className="input input-bordered flex-1"
                   />
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-base-content/70">
@@ -777,6 +778,7 @@ export default function AccountPage() {
                   onChange={(e) => setAddress({ ...address, street: e.target.value })}
                   placeholder="123 Main Street"
                   className="mt-1"
+                  onEnterSubmit={saveAddressNow}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -788,6 +790,7 @@ export default function AccountPage() {
                     onChange={(e) => setAddress({ ...address, city: e.target.value })}
                     placeholder="San Francisco"
                     className="mt-1"
+                    onEnterSubmit={saveAddressNow}
                   />
                 </div>
                 <div>
@@ -798,6 +801,7 @@ export default function AccountPage() {
                     onChange={(e) => setAddress({ ...address, state: e.target.value })}
                     placeholder="CA"
                     className="mt-1"
+                    onEnterSubmit={saveAddressNow}
                   />
                 </div>
               </div>
@@ -810,6 +814,7 @@ export default function AccountPage() {
                     onChange={(e) => setAddress({ ...address, zipCode: e.target.value })}
                     placeholder="94105"
                     className="mt-1"
+                    onEnterSubmit={saveAddressNow}
                   />
                 </div>
                 <div>
@@ -820,6 +825,7 @@ export default function AccountPage() {
                     onChange={(e) => setAddress({ ...address, country: e.target.value })}
                     placeholder="United States"
                     className="mt-1"
+                    onEnterSubmit={saveAddressNow}
                   />
                 </div>
               </div>

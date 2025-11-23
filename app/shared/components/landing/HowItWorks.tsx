@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ListPlus, Users, CheckCircle2, MousePointerClick, ShieldCheck } from 'lucide-react';
+import { ListPlus, Users, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Card, CardContent } from '@/shared/ui/card';
 
 const steps = [
@@ -39,15 +39,11 @@ export const HowItWorks = () => {
     <section id="how-it-works" className="py-16 px-4 bg-base-200/50">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full bg-base-100 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-base-content/70 border border-base-300 mb-4">
-            <MousePointerClick className="w-4 h-4" />
-            Built for every kind of group
-          </div>
           <h2 className="text-3xl md:text-4xl font-heading text-base-content mb-3">
-            Three friendly steps to keep gifting simple
+            How it works
           </h2>
           <p className="text-base text-base-content/60 max-w-2xl mx-auto">
-            Less reading, more doing—each card matches something groups handle every week.
+            Add gifts, share with your group, claim what you're buying.
           </p>
         </div>
 

@@ -43,6 +43,7 @@ import {
   Crown,
   Mail,
   UsersRound,
+  AlertCircle,
 } from 'lucide-react';
 
 export default function GroupsPage() {
@@ -55,7 +56,7 @@ export default function GroupsPage() {
   });
 
   const utils = trpc.useUtils();
-  const { data: groups, isLoading, refetch } = trpc.group.list.useQuery();
+  const { data: groups, isLoading, isError, refetch } = trpc.group.list.useQuery();
   const { data: pendingInvites = [], refetch: refetchInvites } = trpc.group.listPendingInvitesForUser.useQuery();
   const createGroup = trpc.group.create.useMutation();
   const leaveGroup = trpc.group.leaveGroup.useMutation();
@@ -339,6 +340,17 @@ export default function GroupsPage() {
               </Card>
             ))}
           </div>
+        ) : isError ? (
+          <Card className="border-2 border-dashed border-error/30">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="bg-error/10 mb-6 rounded-full p-5">
+                <AlertCircle className="h-12 w-12 text-error" />
+              </div>
+              <p className="text-lg font-semibold text-base-content mb-2">Something went wrong</p>
+              <p className="text-base-content/60 mb-6">We couldn&apos;t load your groups. Please try again.</p>
+              <Button onClick={() => refetch()} variant="outline">Try Again</Button>
+            </CardContent>
+          </Card>
         ) : groups && groups.length > 0 ? (
           <div className="space-y-4">
             {groups.map(({ group, role, isSuperAdmin, stats }) => {

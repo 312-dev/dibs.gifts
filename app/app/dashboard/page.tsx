@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { AppLayout } from '@/shared/components/AppLayout';
 
 export const metadata: Metadata = {
-  title: 'Dashboard',
+  title: 'Dashboard | dib.gifts',
 };
 import { PageContainer } from '@/shared/components/PageContainer';
 import { Card, CardTitle, CardDescription, CardContent } from '@/shared/ui';

@@ -39,9 +39,21 @@ export interface InputProps
  * Supports both inputSize and size props for backward compatibility
  */
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, inputSize, size, variant, type, leftIcon, rightIcon, ...props }, ref) => {
+  ({ className, inputSize, size, variant, type, leftIcon, rightIcon, onEnterSubmit, onKeyDown, ...props }, ref) => {
     // Support both inputSize (preferred) and size (legacy alias)
     const finalSize = inputSize || size || 'default';
+
+    // Combine onEnterSubmit with any existing onKeyDown
+    const handleKeyDown = React.useMemo(() => {
+      if (!onEnterSubmit && !onKeyDown) return undefined;
+
+      const enterHandler = onEnterSubmit ? handleInputEnter(onEnterSubmit) : undefined;
+
+      return (e: React.KeyboardEvent<HTMLInputElement>) => {
+        enterHandler?.(e);
+        onKeyDown?.(e);
+      };
+    }, [onEnterSubmit, onKeyDown]);
 
     if (leftIcon || rightIcon) {
       return (
@@ -53,7 +65,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         >
           {leftIcon && <span className="flex-shrink-0">{leftIcon}</span>}
-          <input type={type} className="grow bg-transparent" ref={ref} {...props} />
+          <input type={type} className="grow bg-transparent" ref={ref} onKeyDown={handleKeyDown} {...props} />
           {rightIcon && <span className="flex-shrink-0">{rightIcon}</span>}
         </label>
       );
@@ -64,6 +76,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         className={cn(inputVariants({ inputSize: finalSize, variant }), className)}
         ref={ref}
+        onKeyDown={handleKeyDown}
         {...props}
       />
     );

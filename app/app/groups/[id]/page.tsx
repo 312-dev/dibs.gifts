@@ -9,6 +9,7 @@ import { EventCard } from '@/shared/components/EventCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { HomePageToggle } from '@/shared/components/HomePageToggle';
+import { NotFound } from '@/shared/components/NotFound';
 import {
   Card,
   CardContent,
@@ -51,9 +52,11 @@ import {
   Star,
   UserPlus,
   Users,
+  UserX,
   Zap,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
 
 interface EventWithStats {
   id: string;
@@ -345,8 +348,8 @@ export default function GroupDetailPage() {
           });
           // After upload succeeds, enter repositioning mode so user can crop/position inline
           setIsRepositioning(true);
-        } catch (error) {
-          notifications.error('Failed to upload banner', error);
+        } catch {
+          // Error already handled by mutation's onError callback
         }
       };
       reader.readAsDataURL(file);
@@ -406,14 +409,14 @@ export default function GroupDetailPage() {
   if (!group) {
     return (
       <AppLayout user={session.user}>
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-base-content/60">Group not found</p>
-            <Link href="/groups">
-              <Button className="mt-4">Back to Groups</Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <NotFound
+          icon={UserX}
+          title="Group not found"
+          description="This group may have been deleted or you don't have access to it."
+          backHref="/groups"
+          backLabel="Back to Groups"
+          userEmail={session.user.email}
+        />
       </AppLayout>
     );
   }
@@ -1391,11 +1394,8 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventStartDate"
-                  value={newEventStartDate && !isNaN(newEventStartDate.getTime()) ? newEventStartDate.toISOString().split('T')[0] : ''}
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
-                    setNewEventStartDate(date);
-                  }}
+                  value={dateToInputValue(newEventStartDate)}
+                  onChange={(e) => setNewEventStartDate(inputValueToDate(e.target.value))}
                   className="w-full"
                 />
               </div>
@@ -1404,12 +1404,9 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventEndDate"
-                  value={newEventEndDate && !isNaN(newEventEndDate.getTime()) ? newEventEndDate.toISOString().split('T')[0] : ''}
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value + 'T00:00:00') : undefined;
-                    setNewEventEndDate(date);
-                  }}
-                  min={newEventStartDate && !isNaN(newEventStartDate.getTime()) ? newEventStartDate.toISOString().split('T')[0] : undefined}
+                  value={dateToInputValue(newEventEndDate)}
+                  onChange={(e) => setNewEventEndDate(inputValueToDate(e.target.value))}
+                  min={dateToInputValue(newEventStartDate)}
                   className="w-full"
                 />
                 <p className="text-xs text-base-content/60 mt-1">

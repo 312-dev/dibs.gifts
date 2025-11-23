@@ -7,6 +7,13 @@ import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
 import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
+import { NotFound } from '@/shared/components/NotFound';
+import {
+  StartGroupDibDialog,
+  JoinGroupDibDialog,
+  LeaveGroupDibDialog,
+  GroupDibSettingsDialog,
+} from '@/shared/components/GroupDibDialog';
 import {
   Card,
   CardContent,
@@ -31,6 +38,7 @@ import {
   Tooltip,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
+import { handleCommentEnter } from '@/lib/utils/formKeyHandler';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams, useSearchParams } from 'next/navigation';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
@@ -72,6 +80,7 @@ import {
   AlertTriangle,
   Package,
   Bookmark,
+  ListX,
 } from 'lucide-react';
 import {
   DndContext,
@@ -153,6 +162,18 @@ export default function WishlistDetailPage() {
     { wishlistId },
     { enabled: !!wishlistId }
   );
+
+  // Extract group info for group dib dialogs
+  const eventGroup = wishlist?.event as { group?: { id: string; name: string } } | undefined;
+  const eventGroupId = eventGroup?.group?.id;
+
+  // Get group details including member count
+  const { data: groupData } = trpc.group.getById.useQuery(
+    { id: eventGroupId || '' },
+    { enabled: !!eventGroupId }
+  );
+  const groupMemberCount = groupData?.members?.length ?? 0;
+
   const createItem = trpc.item.create.useMutation();
   const updateItem = trpc.item.update.useMutation();
   const deleteItem = trpc.item.delete.useMutation();
@@ -305,6 +326,22 @@ export default function WishlistDetailPage() {
   const [quantitySelectorItem, setQuantitySelectorItem] = useState<WishlistItem | null>(null);
   const [selectedDibQuantity, setSelectedDibQuantity] = useState(1);
 
+  // Group dib dialog state
+  const [showStartGroupDibDialog, setShowStartGroupDibDialog] = useState(false);
+  const [showJoinGroupDibDialog, setShowJoinGroupDibDialog] = useState(false);
+  const [showLeaveGroupDibDialog, setShowLeaveGroupDibDialog] = useState(false);
+  const [showGroupDibSettingsDialog, setShowGroupDibSettingsDialog] = useState(false);
+  const [selectedGroupDibItem, setSelectedGroupDibItem] = useState<WishlistItem | null>(null);
+
+  // Query for group dib details (for settings dialog)
+  const { data: groupDibDetails, refetch: refetchGroupDibDetails } =
+    trpc.dib.getGroupDibDetails.useQuery(
+      { itemId: selectedGroupDibItem?.id || '' },
+      {
+        enabled: !!selectedGroupDibItem && showGroupDibSettingsDialog,
+      }
+    );
+
   // Drag-and-drop state
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const reorderItems = trpc.item.reorderItems.useMutation();
@@ -454,6 +491,72 @@ export default function WishlistDetailPage() {
     const price = item.price ? Number(item.price) : 0;
     return price > 30 || price === 0;
   }, []);
+
+  // Check if item has an active group dib
+  const hasGroupDib = useCallback((item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    return dibsArray.some(
+      (dib: { type?: string }) =>
+        dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
+    );
+  }, []);
+
+  // Get the initiator's dib for a group dib item (has targetParticipants, etc.)
+  const getGroupDibInitiator = useCallback((item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    return dibsArray.find((dib: { type?: string }) => dib.type === 'GROUP_INITIATOR') as
+      | {
+          type: string;
+          targetParticipants?: number;
+          allowFlexibleContributions?: boolean;
+          deadline?: Date;
+          contributionAmount?: number;
+          user: { email: string; displayName?: string | null };
+        }
+      | undefined;
+  }, []);
+
+  // Check if current user is part of a group dib on this item
+  const isUserInGroupDib = useCallback(
+    (item: WishlistItem) => {
+      const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+      return dibsArray.some(
+        (dib: { type?: string; user?: { email?: string } }) =>
+          (dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT') &&
+          dib.user?.email === session?.user?.email
+      );
+    },
+    [session?.user?.email]
+  );
+
+  // Check if current user is the group dib initiator
+  const isUserGroupDibInitiator = useCallback(
+    (item: WishlistItem) => {
+      const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+      return dibsArray.some(
+        (dib: { type?: string; user?: { email?: string } }) =>
+          dib.type === 'GROUP_INITIATOR' && dib.user?.email === session?.user?.email
+      );
+    },
+    [session?.user?.email]
+  );
+
+  // Get current participant count for a group dib
+  const getGroupDibParticipantCount = useCallback((item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    return dibsArray.filter(
+      (dib: { type?: string }) =>
+        dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
+    ).length;
+  }, []);
+
+  // Get user's share amount for join dialog
+  const getUserShareAmount = useCallback((item: WishlistItem) => {
+    const initiator = getGroupDibInitiator(item);
+    if (!initiator || !item.price) return null;
+    const targetParticipants = initiator.targetParticipants || 2;
+    return Number(item.price) / targetParticipants;
+  }, [getGroupDibInitiator]);
 
   // Group items by priority (for drag-and-drop regions)
   // IMPORTANT: These useMemo hooks must be called before any early returns to satisfy React's Rules of Hooks
@@ -829,14 +932,40 @@ export default function WishlistDetailPage() {
     }
   };
 
-  const handleStartGroupDib = async (itemId: string) => {
-    try {
-      await startGroupDib.mutateAsync({ itemId });
-      refetchItems();
-      notifications.success('Group dib started! Others can now join in.');
-    } catch (error) {
-      notifications.error('Failed to start group dib', error);
+  // Open start group dib dialog
+  const handleStartGroupDib = (item: WishlistItem) => {
+    setSelectedGroupDibItem(item);
+    setShowStartGroupDibDialog(true);
+  };
+
+  // Handle clicking on "group dibbed!" button - opens settings or leave dialog based on click location
+  const handleGroupDibButtonClick = (
+    item: WishlistItem,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    e.stopPropagation();
+    setSelectedGroupDibItem(item);
+
+    // Check if click was on the settings icon (by checking target classes)
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-group-dib-settings]')) {
+      setShowGroupDibSettingsDialog(true);
+    } else {
+      // Clicking anywhere else triggers leave flow
+      setShowLeaveGroupDibDialog(true);
     }
+  };
+
+  // Open join group dib dialog
+  const handleJoinGroupDib = (item: WishlistItem) => {
+    setSelectedGroupDibItem(item);
+    setShowJoinGroupDibDialog(true);
+  };
+
+  // Success callback for group dib dialogs
+  const handleGroupDibSuccess = () => {
+    refetchItems();
+    setSelectedGroupDibItem(null);
   };
 
   const handleOpenCommentDialog = (itemId: string) => {
@@ -1136,14 +1265,14 @@ export default function WishlistDetailPage() {
   if (!wishlist) {
     return (
       <AppLayout user={session.user}>
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-base-content/60">Wishlist not found</p>
-            <Link href="/wishlists">
-              <Button className="mt-4">Back to Wishlists</Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <NotFound
+          icon={ListX}
+          title="Wishlist not found"
+          description="This wishlist may have been deleted or you don't have access to it."
+          backHref="/wishlists"
+          backLabel="Back to Wishlists"
+          userEmail={session.user.email}
+        />
       </AppLayout>
     );
   }
@@ -1273,9 +1402,6 @@ export default function WishlistDetailPage() {
 
   return (
     <AppLayout user={session.user}>
-      {/* Bookmarklet Tip - full width banner below nav, only for wishlist owner */}
-      <BookmarkletTip variant="banner" show={isOwnWishlist} />
-
       <div className="mx-auto max-w-4xl">
         {/* Navigation Bar: Back Link + Actions */}
         <div className="mb-4 flex items-center justify-between">
@@ -1530,14 +1656,20 @@ export default function WishlistDetailPage() {
             if (eventInfo?.startDate) {
               targetDate = new Date(eventInfo.startDate);
             } else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
+              // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
               const birthDate = new Date(wishlist.ownerBirthDate);
-              const today = new Date();
-              today.setHours(0, 0, 0, 0);
-              const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-              thisYearBirthday.setHours(0, 0, 0, 0);
-              const daysSince = Math.floor((today.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+              const now = new Date();
+              const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
+              // Extract birthday month/day using UTC
+              const birthMonth = birthDate.getUTCMonth();
+              const birthDay = birthDate.getUTCDate();
+
+              // Get this year's birthday in UTC
+              const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+              const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
               targetDate = daysSince > 7
-                ? new Date(today.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate())
+                ? new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay))
                 : thisYearBirthday;
             }
 
@@ -1618,18 +1750,22 @@ export default function WishlistDetailPage() {
               }
               // For BIRTHDAY wishlists, calculate next occurrence of birthday
               else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
+                // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
                 const birthDate = new Date(wishlist.ownerBirthDate);
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
+                const now = new Date();
+                const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
-                // Get this year's birthday
-                const thisYearBirthday = new Date(today.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-                thisYearBirthday.setHours(0, 0, 0, 0);
+                // Extract birthday month/day using UTC
+                const birthMonth = birthDate.getUTCMonth();
+                const birthDay = birthDate.getUTCDate();
+
+                // Get this year's birthday in UTC
+                const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
 
                 // If this year's birthday has passed (more than 7 days ago), use next year
-                const daysSince = Math.floor((today.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+                const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
                 if (daysSince > 7) {
-                  targetDate = new Date(today.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+                  targetDate = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
                 } else {
                   targetDate = thisYearBirthday;
                 }
@@ -1645,7 +1781,7 @@ export default function WishlistDetailPage() {
               let turningAge: number | null = null;
               if (wishlist.type === 'BIRTHDAY' && wishlist.ownerShowAge && wishlist.ownerBirthDate) {
                 const birthDate = new Date(wishlist.ownerBirthDate);
-                turningAge = targetDate.getFullYear() - birthDate.getFullYear();
+                turningAge = targetDate.getUTCFullYear() - birthDate.getUTCFullYear();
               }
 
               return (
@@ -1794,15 +1930,7 @@ export default function WishlistDetailPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-base-content">Items</h2>
             {isOwnWishlist && (
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="lg" asChild>
-                  <Link href="/bookmarklet" className="flex items-center gap-2">
-                    <Bookmark className="h-4 w-4 shrink-0" />
-                    <span className="hidden sm:inline">Bookmarklet</span>
-                  </Link>
-                </Button>
-                <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
-              </div>
+              <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
             )}
           </div>
 
@@ -2140,7 +2268,26 @@ export default function WishlistDetailPage() {
                             {/* Right section: Dibs button (prominent) - same size as thumbnail */}
                             {!isOwnWishlist && (
                               <div className="shrink-0 flex flex-col items-center">
-                                {isItemDibbedByCurrentUser(item) ? (
+                                {/* User is part of a group dib on this item */}
+                                {isUserInGroupDib(item) ? (
+                                  <button
+                                    onClick={(e) => handleGroupDibButtonClick(item, e)}
+                                    className="h-24 w-24 rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-1 transition-all hover:bg-secondary/30 relative"
+                                  >
+                                    <Users className="h-6 w-6 text-secondary" />
+                                    <span className="text-xs font-medium text-secondary">group dibbed!</span>
+                                    <span className="text-[10px] text-base-content/60">
+                                      {getGroupDibParticipantCount(item)}/{getGroupDibInitiator(item)?.targetParticipants || '?'}
+                                    </span>
+                                    {/* Settings icon */}
+                                    <div
+                                      data-group-dib-settings
+                                      className="absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/20 transition-colors"
+                                    >
+                                      <Settings className="h-3.5 w-3.5 text-secondary" />
+                                    </div>
+                                  </button>
+                                ) : isItemDibbedByCurrentUser(item) ? (
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
@@ -2152,6 +2299,24 @@ export default function WishlistDetailPage() {
                                     <Check className="h-8 w-8 text-success" />
                                     <span className="text-xs font-medium text-success">dibbed!</span>
                                   </button>
+                                ) : hasGroupDib(item) ? (
+                                  /* Item has an active group dib - show join button */
+                                  <div className="h-24 w-24 flex flex-col gap-1">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleJoinGroupDib(item);
+                                      }}
+                                      className="flex-1 rounded bg-secondary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-secondary/90 hover:scale-105 group"
+                                    >
+                                      <Users className="h-6 w-6 text-secondary-content transition-transform group-hover:scale-110" />
+                                      <span className="text-[11px] font-semibold text-secondary-content">join group dib</span>
+                                    </button>
+                                    {/* Progress indicator */}
+                                    <div className="h-5 flex items-center justify-center text-[10px] text-base-content/60">
+                                      {getGroupDibParticipantCount(item)}/{getGroupDibInitiator(item)?.targetParticipants || '?'} joined
+                                    </div>
+                                  </div>
                                 ) : !isItemDibbed(item) ? (
                                   item.quantity === 1 && isGroupDibEligible(item) ? (
                                     /* Single quantity eligible item - show dib button + group dib row below */
@@ -2174,9 +2339,8 @@ export default function WishlistDetailPage() {
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            handleStartGroupDib(item.id);
+                                            handleStartGroupDib(item);
                                           }}
-                                          disabled={startGroupDib.isPending}
                                           className="flex-1 h-full rounded bg-secondary/80 flex items-center justify-center gap-1 transition-all hover:bg-secondary"
                                         >
                                           <Users className="h-3.5 w-3.5 text-secondary-content" />
@@ -2263,15 +2427,10 @@ export default function WishlistDetailPage() {
                                                   <textarea
                                                     value={editCommentText}
                                                     onChange={(e) => setEditCommentText(e.target.value)}
-                                                    onKeyDown={(e) => {
-                                                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                                        e.preventDefault();
-                                                        handleSaveEditComment();
-                                                      } else if (e.key === 'Escape') {
-                                                        setEditingCommentId(null);
-                                                        setEditCommentText('');
-                                                      }
-                                                    }}
+                                                    onKeyDown={handleCommentEnter(handleSaveEditComment, () => {
+                                                      setEditingCommentId(null);
+                                                      setEditCommentText('');
+                                                    })}
                                                     className="textarea textarea-bordered textarea-sm w-full min-h-[60px]"
                                                     autoFocus
                                                   />
@@ -2505,14 +2664,13 @@ export default function WishlistDetailPage() {
                                                               e.target.style.height = 'auto';
                                                               e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
                                                             }}
-                                                            onKeyDown={(e) => {
-                                                              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                                                handleInlineExpandedCommentSubmit(item.id);
-                                                              } else if (e.key === 'Escape') {
+                                                            onKeyDown={handleCommentEnter(
+                                                              () => handleInlineExpandedCommentSubmit(item.id),
+                                                              () => {
                                                                 setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
                                                                 setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
                                                               }
-                                                            }}
+                                                            )}
                                                             placeholder={`Reply to ${inlineReplyingTo[item.id]?.userName}...`}
                                                             className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-2 py-1.5 text-xs focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                                             rows={1}
@@ -2609,14 +2767,13 @@ export default function WishlistDetailPage() {
                                       e.target.style.height = 'auto';
                                       e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
                                     }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                        handleInlineExpandedCommentSubmit(item.id);
-                                      } else if (e.key === 'Escape' && inlineReplyingTo[item.id]) {
+                                    onKeyDown={handleCommentEnter(
+                                      () => handleInlineExpandedCommentSubmit(item.id),
+                                      inlineReplyingTo[item.id] ? () => {
                                         setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
                                         setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
-                                      }
-                                    }}
+                                      } : undefined
+                                    )}
                                     placeholder={inlineReplyingTo[item.id] ? `Reply to ${inlineReplyingTo[item.id]?.userName}...` : "Write a comment..."}
                                     className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                                     rows={1}
@@ -2777,13 +2934,25 @@ export default function WishlistDetailPage() {
           </div>
         )}
 
+        {/* Bookmarklet link - only for wishlist owner */}
+        {isOwnWishlist && (
+          <div className="mt-8 text-center">
+            <Link
+              href="/bookmarklet"
+              className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
+            >
+              <Bookmark className="h-4 w-4" />
+              <span>Add items from any website with our bookmarklet</span>
+            </Link>
+          </div>
+        )}
+
         {/* Add Item Dialog */}
         <Modal
           opened={showAddItemDialog}
           onClose={() => setShowAddItemDialog(false)}
           title="Add New Item"
           size="xl"
-          className="max-h-[80vh] overflow-y-auto"
         >
           <Stack gap="md">
             <Text size="sm" variant="muted">
@@ -2862,6 +3031,7 @@ export default function WishlistDetailPage() {
                     value={newItem.name}
                     onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
                     placeholder="e.g., Wireless Headphones"
+                    onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
                 </div>
                 <div>
@@ -2873,6 +3043,7 @@ export default function WishlistDetailPage() {
                       onChange={(e) => setNewItem({ ...newItem, url: e.target.value })}
                       placeholder="https://..."
                       className="flex-1"
+                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                     />
                     <Button
                       type="button"
@@ -2900,6 +3071,7 @@ export default function WishlistDetailPage() {
                       value={newItem.price}
                       onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
                       placeholder="0.00"
+                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                     />
                   </div>
                   <div>
@@ -2911,6 +3083,7 @@ export default function WishlistDetailPage() {
                       value={newItem.quantity}
                       onChange={(e) => setNewItem({ ...newItem, quantity: e.target.value })}
                       placeholder="1"
+                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                     />
                   </div>
                 </div>
@@ -2937,6 +3110,7 @@ export default function WishlistDetailPage() {
                       value={newItem.size}
                       onChange={(e) => setNewItem({ ...newItem, size: e.target.value })}
                       placeholder="e.g., XL"
+                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                     />
                   </div>
                   <div>
@@ -3053,10 +3227,11 @@ export default function WishlistDetailPage() {
                 onChange={(e) => setCommentText(e.target.value)}
                 placeholder="Share your thoughts about this item..."
                 rows={4}
+                onEnterSubmit={() => commentText.trim() && !createComment.isPending && handleCreateComment()}
               />
               <p className="text-base-content/60 mt-1 text-xs">
                 💡 This comment is only visible to members of your group. The list owner cannot see
-                it.
+                it. Press Enter to submit, Shift+Enter for a new line.
               </p>
             </div>
 
@@ -3177,11 +3352,9 @@ export default function WishlistDetailPage() {
                               rows={2}
                               className="text-sm"
                               autoFocus
+                              onEnterSubmit={handleSaveEditComment}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                  e.preventDefault();
-                                  handleSaveEditComment();
-                                } else if (e.key === 'Escape') {
+                                if (e.key === 'Escape') {
                                   setEditingCommentId(null);
                                   setEditCommentText('');
                                 }
@@ -3320,10 +3493,8 @@ export default function WishlistDetailPage() {
                     placeholder={replyingToUserName ? `Reply to ${replyingToUserName}...` : "Add a comment..."}
                     rows={2}
                     className="text-sm"
+                    onEnterSubmit={handleInlineCommentSubmit}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                        handleInlineCommentSubmit();
-                      }
                       if (e.key === 'Escape' && replyingToUserName) {
                         handleCancelReply();
                       }
@@ -3634,6 +3805,7 @@ export default function WishlistDetailPage() {
                     value={editItemData.name}
                     onChange={(e) => setEditItemData({ ...editItemData, name: e.target.value })}
                     placeholder="e.g., Wireless Headphones"
+                    onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
                 </div>
                 <div>
@@ -3645,6 +3817,7 @@ export default function WishlistDetailPage() {
                       onChange={(e) => setEditItemData({ ...editItemData, url: e.target.value })}
                       placeholder="https://..."
                       className="flex-1"
+                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                     />
                     <Button
                       type="button"
@@ -3676,6 +3849,7 @@ export default function WishlistDetailPage() {
                         onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
                         placeholder="0.00"
                         className="pl-7"
+                        onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                       />
                     </div>
                   </div>
@@ -3690,6 +3864,7 @@ export default function WishlistDetailPage() {
                         setEditItemData({ ...editItemData, quantity: e.target.value })
                       }
                       placeholder="1"
+                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                     />
                   </div>
                 </div>
@@ -3719,6 +3894,7 @@ export default function WishlistDetailPage() {
                       value={editItemData.size}
                       onChange={(e) => setEditItemData({ ...editItemData, size: e.target.value })}
                       placeholder="e.g., XL"
+                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                     />
                   </div>
                   <div>
@@ -3948,7 +4124,7 @@ export default function WishlistDetailPage() {
                   </p>
                   {(wishlist?.settings?.allowOfflistIdeas ?? true) && !wishlist?.ownerGiftPreferences && (
                     <p className="text-xs text-info mt-1">
-                      Tip: <a href="/account" className="link">Add gift ideas in your profile</a> to help gift-givers know what you like.
+                      Tip: <a href="/account" target="_blank" rel="noopener noreferrer" className="link">Add gift ideas in your profile</a> to help gift-givers know what you like.
                     </p>
                   )}
                 </div>
@@ -4013,6 +4189,59 @@ export default function WishlistDetailPage() {
             </Group>
           </Stack>
         </Modal>
+
+        {/* Group Dib Dialogs */}
+        <StartGroupDibDialog
+          isOpen={showStartGroupDibDialog}
+          onClose={() => {
+            setShowStartGroupDibDialog(false);
+            setSelectedGroupDibItem(null);
+          }}
+          itemId={selectedGroupDibItem?.id || ''}
+          itemName={selectedGroupDibItem?.name || ''}
+          itemPrice={selectedGroupDibItem?.price ?? null}
+          groupMemberCount={groupMemberCount}
+          onSuccess={handleGroupDibSuccess}
+        />
+
+        <JoinGroupDibDialog
+          isOpen={showJoinGroupDibDialog}
+          onClose={() => {
+            setShowJoinGroupDibDialog(false);
+            setSelectedGroupDibItem(null);
+          }}
+          itemId={selectedGroupDibItem?.id || ''}
+          itemName={selectedGroupDibItem?.name || ''}
+          shareAmount={selectedGroupDibItem ? getUserShareAmount(selectedGroupDibItem) : null}
+          onSuccess={handleGroupDibSuccess}
+        />
+
+        <LeaveGroupDibDialog
+          isOpen={showLeaveGroupDibDialog}
+          onClose={() => {
+            setShowLeaveGroupDibDialog(false);
+            setSelectedGroupDibItem(null);
+          }}
+          itemId={selectedGroupDibItem?.id || ''}
+          itemName={selectedGroupDibItem?.name || ''}
+          onSuccess={handleGroupDibSuccess}
+        />
+
+        <GroupDibSettingsDialog
+          isOpen={showGroupDibSettingsDialog}
+          onClose={() => {
+            setShowGroupDibSettingsDialog(false);
+            setSelectedGroupDibItem(null);
+          }}
+          itemId={selectedGroupDibItem?.id || ''}
+          itemName={selectedGroupDibItem?.name || ''}
+          groupDibDetails={groupDibDetails ?? null}
+          isInitiator={selectedGroupDibItem ? isUserGroupDibInitiator(selectedGroupDibItem) : false}
+          onSuccess={() => {
+            handleGroupDibSuccess();
+            refetchGroupDibDetails();
+          }}
+        />
       </div>
 
       {/* Confetti celebration effect for dibs */}

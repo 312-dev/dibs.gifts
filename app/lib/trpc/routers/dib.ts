@@ -332,7 +332,13 @@ export const dibRouter = router({
     }),
 
   startGroupDib: protectedProcedure
-    .input(z.object({ itemId: z.string(), targetParticipants: z.number().min(2).max(20).optional() }))
+    .input(z.object({
+      itemId: z.string(),
+      targetParticipants: z.number().min(2).max(20),
+      allowFlexibleContributions: z.boolean().optional(),
+      deadline: z.string().datetime().optional(),
+      preset: z.enum(['even', 'cover_more']).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       // SECURITY: Use transaction to prevent race conditions
       return await ctx.em.transactional(async (em) => {
@@ -365,12 +371,23 @@ export const dibRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item already has a dib' });
         }
 
+        // Calculate contribution amount based on preset
+        const baseShare = price > 0 ? price / input.targetParticipants : undefined;
+        let initiatorContribution = baseShare;
+        if (input.preset === 'cover_more' && baseShare) {
+          // Initiator covers 1.5x the base share
+          initiatorContribution = baseShare * 1.5;
+        }
+
         // Create group dib as initiator
         const groupDibId = `group_${Date.now()}_${user.id}`;
         const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item, undefined);
         dib.groupDibId = groupDibId;
-        dib.targetParticipants = input.targetParticipants || 2;
+        dib.targetParticipants = input.targetParticipants;
         dib.group = item.wishlist.event?.group;
+        dib.contributionAmount = initiatorContribution;
+        dib.allowFlexibleContributions = input.allowFlexibleContributions ?? false;
+        dib.deadline = input.deadline ? new Date(input.deadline) : undefined;
 
         em.persist(dib);
         await em.flush();
@@ -396,7 +413,14 @@ export const dibRouter = router({
           }
         }
 
-        return dib;
+        return {
+          id: dib.id,
+          groupDibId: dib.groupDibId,
+          targetParticipants: dib.targetParticipants,
+          contributionAmount: dib.contributionAmount,
+          allowFlexibleContributions: dib.allowFlexibleContributions,
+          deadline: dib.deadline,
+        };
       }); // End of transaction
     }),
 
@@ -445,10 +469,17 @@ export const dibRouter = router({
         }
       }
 
+      // Calculate base share for the joiner
+      const price = item.price ? Number(item.price) : 0;
+      const baseShare = price > 0 && initiatorDib.targetParticipants
+        ? price / initiatorDib.targetParticipants
+        : undefined;
+
       // Create participant dib linked to the group dib
       const dib = new Dib(user, DibType.GROUP_PARTICIPANT, 1, item, undefined);
       dib.groupDibId = initiatorDib.groupDibId;
       dib.group = group;
+      dib.contributionAmount = baseShare;
 
       await ctx.em.persistAndFlush(dib);
 
@@ -461,7 +492,13 @@ export const dibRouter = router({
         item.wishlist.id
       );
 
-      return dib;
+      // TODO: Send email if initiator has email preferences enabled
+
+      return {
+        id: dib.id,
+        contributionAmount: dib.contributionAmount,
+        groupDibId: dib.groupDibId,
+      };
     }),
 
   undoDibs: protectedProcedure
@@ -594,5 +631,464 @@ export const dibRouter = router({
 
       await ctx.em.removeAndFlush(dib);
       return { success: true };
+    }),
+
+  /**
+   * Leave a group dib (for participants, not initiator)
+   * Notifies the initiator when someone leaves
+   */
+  leaveGroupDib: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Find the user's dib on this item
+      const userDib = await ctx.em.findOne(Dib, { item, user }, { populate: ['group'] });
+      if (!userDib) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'You have not dibbed this item' });
+      }
+
+      // If user is the initiator, handle differently
+      if (userDib.type === DibType.GROUP_INITIATOR) {
+        // Find all participants in this group dib
+        const allDibs = await ctx.em.find(
+          Dib,
+          { groupDibId: userDib.groupDibId },
+          { populate: ['user'], orderBy: { createdAt: 'ASC' } }
+        );
+
+        const participants = allDibs.filter((d) => d.type === DibType.GROUP_PARTICIPANT);
+
+        if (participants.length > 0) {
+          // Promote the oldest participant to initiator
+          const newInitiator = participants[0];
+          newInitiator.type = DibType.GROUP_INITIATOR;
+          newInitiator.targetParticipants = userDib.targetParticipants;
+          newInitiator.allowFlexibleContributions = userDib.allowFlexibleContributions;
+          newInitiator.deadline = userDib.deadline;
+
+          // Notify the new initiator
+          await NotificationService.notifyGroupDibPromoted(
+            ctx.em,
+            [newInitiator.user.id],
+            item.name,
+            item.wishlist.id
+          );
+
+          // Remove the old initiator's dib
+          await ctx.em.removeAndFlush(userDib);
+
+          return { success: true, promoted: newInitiator.user.id };
+        } else {
+          // No participants, just dissolve the group dib
+          await ctx.em.removeAndFlush(userDib);
+          return { success: true, dissolved: true };
+        }
+      }
+
+      // For participants: find the initiator and notify them
+      const initiatorDib = await ctx.em.findOne(
+        Dib,
+        { groupDibId: userDib.groupDibId, type: DibType.GROUP_INITIATOR },
+        { populate: ['user'] }
+      );
+
+      if (initiatorDib) {
+        await NotificationService.notifyGroupDibLeft(
+          ctx.em,
+          [initiatorDib.user.id],
+          user.displayName,
+          item.name,
+          item.wishlist.id
+        );
+        // TODO: Send email if initiator has email preferences enabled
+      }
+
+      await ctx.em.removeAndFlush(userDib);
+      return { success: true };
+    }),
+
+  /**
+   * Update contribution amount for a group dib participant
+   */
+  updateContributionAmount: protectedProcedure
+    .input(z.object({
+      itemId: z.string(),
+      amount: z.number().min(0),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const price = item.price ? Number(item.price) : 0;
+      if (price === 0) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cannot set contribution for unpriced items' });
+      }
+
+      // Find user's dib
+      const userDib = await ctx.em.findOne(Dib, { item, user });
+      if (!userDib || !userDib.groupDibId) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'You are not part of a group dib for this item' });
+      }
+
+      // Find the initiator dib
+      const initiatorDib = await ctx.em.findOne(
+        Dib,
+        { groupDibId: userDib.groupDibId, type: DibType.GROUP_INITIATOR },
+        { populate: ['user'] }
+      );
+      if (!initiatorDib) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Group dib initiator not found' });
+      }
+
+      // Check if flexible contributions are allowed
+      if (!initiatorDib.allowFlexibleContributions) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Flexible contributions are not enabled for this group dib' });
+      }
+
+      // Calculate base share and current allocations
+      const baseShare = initiatorDib.targetParticipants ? price / initiatorDib.targetParticipants : 0;
+      const allDibs = await ctx.em.find(Dib, { groupDibId: userDib.groupDibId });
+      const totalAllocated = allDibs.reduce((sum, d) => {
+        if (d.id === userDib.id) return sum; // Exclude current user's amount
+        return sum + (d.contributionAmount ? Number(d.contributionAmount) : 0);
+      }, 0);
+
+      const maxAllowedAmount = price - totalAllocated;
+      if (input.amount > maxAllowedAmount) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `Maximum contribution allowed is $${maxAllowedAmount.toFixed(2)}`,
+        });
+      }
+
+      const previousAmount = userDib.contributionAmount ? Number(userDib.contributionAmount) : baseShare;
+      const isReducingBelowBase = input.amount < baseShare;
+
+      userDib.contributionAmount = input.amount;
+      await ctx.em.flush();
+
+      // Notify initiator of the change
+      if (initiatorDib.user.id !== user.id) {
+        await NotificationService.notifyContributionChanged(
+          ctx.em,
+          [initiatorDib.user.id],
+          user.displayName,
+          item.name,
+          previousAmount,
+          input.amount,
+          item.wishlist.id
+        );
+        // TODO: Send email if initiator has email preferences enabled
+      }
+
+      return {
+        success: true,
+        contributionAmount: userDib.contributionAmount,
+        isReducingBelowBase,
+      };
+    }),
+
+  /**
+   * Update group dib settings (initiator only)
+   */
+  updateGroupDibSettings: protectedProcedure
+    .input(z.object({
+      itemId: z.string(),
+      targetParticipants: z.number().min(2).max(20).optional(),
+      allowFlexibleContributions: z.boolean().optional(),
+      deadline: z.string().datetime().nullable().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Find the initiator dib (must be owned by current user)
+      const initiatorDib = await ctx.em.findOne(Dib, {
+        item,
+        user,
+        type: DibType.GROUP_INITIATOR,
+      });
+      if (!initiatorDib) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can update settings' });
+      }
+
+      // Get current participants count
+      const allDibs = await ctx.em.find(Dib, { groupDibId: initiatorDib.groupDibId });
+      const currentParticipantCount = allDibs.length;
+
+      // Validate target participants change
+      if (input.targetParticipants !== undefined) {
+        if (input.targetParticipants < currentParticipantCount) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Cannot reduce target below current participant count (${currentParticipantCount})`,
+          });
+        }
+        initiatorDib.targetParticipants = input.targetParticipants;
+      }
+
+      // Handle flexible contributions toggle
+      if (input.allowFlexibleContributions !== undefined) {
+        // Check if any participant has customized their contribution
+        if (initiatorDib.allowFlexibleContributions && !input.allowFlexibleContributions) {
+          const price = item.price ? Number(item.price) : 0;
+          const baseShare = initiatorDib.targetParticipants ? price / initiatorDib.targetParticipants : 0;
+
+          const hasCustomContributions = allDibs.some((d) => {
+            if (d.type === DibType.GROUP_INITIATOR) return false;
+            const contribution = d.contributionAmount ? Number(d.contributionAmount) : 0;
+            return Math.abs(contribution - baseShare) > 0.01; // Allow small floating point differences
+          });
+
+          if (hasCustomContributions) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: 'Cannot disable flexible contributions when participants have customized amounts',
+            });
+          }
+        }
+        initiatorDib.allowFlexibleContributions = input.allowFlexibleContributions;
+      }
+
+      // Update deadline
+      if (input.deadline !== undefined) {
+        initiatorDib.deadline = input.deadline ? new Date(input.deadline) : undefined;
+      }
+
+      await ctx.em.flush();
+
+      return {
+        success: true,
+        targetParticipants: initiatorDib.targetParticipants,
+        allowFlexibleContributions: initiatorDib.allowFlexibleContributions,
+        deadline: initiatorDib.deadline,
+      };
+    }),
+
+  /**
+   * Get detailed information about a group dib
+   */
+  getGroupDibDetails: protectedProcedure
+    .input(z.object({ itemId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const price = item.price ? Number(item.price) : 0;
+
+      // Find all dibs for this item
+      const allDibs = await ctx.em.find(
+        Dib,
+        { item },
+        { populate: ['user', 'group'], orderBy: { createdAt: 'ASC' } }
+      );
+
+      const initiatorDib = allDibs.find((d) => d.type === DibType.GROUP_INITIATOR);
+      if (!initiatorDib) {
+        return null; // No group dib exists
+      }
+
+      const groupDibs = allDibs.filter((d) => d.groupDibId === initiatorDib.groupDibId);
+      const baseShare = initiatorDib.targetParticipants && price > 0
+        ? price / initiatorDib.targetParticipants
+        : 0;
+
+      const totalAllocated = groupDibs.reduce(
+        (sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0),
+        0
+      );
+      const unallocated = price - totalAllocated;
+
+      const participants = groupDibs.map((d) => ({
+        id: d.id,
+        visibleToUser: true,
+        userId: d.user.id,
+        displayName: d.user.displayName,
+        avatarUrl: d.user.customAvatarUrl || d.user.generatedAvatarUrl,
+        type: d.type,
+        contributionAmount: d.contributionAmount ? Number(d.contributionAmount) : baseShare,
+        participantPurchased: d.participantPurchased,
+        participantSettled: d.participantSettled,
+        paymentMethods: d.user.paymentMethods,
+        isCurrentUser: d.user.id === user.id,
+      }));
+
+      return {
+        groupDibId: initiatorDib.groupDibId,
+        itemId: item.id,
+        itemName: item.name,
+        itemPrice: price,
+        targetParticipants: initiatorDib.targetParticipants,
+        currentParticipants: groupDibs.length,
+        baseShare,
+        totalAllocated,
+        unallocated,
+        allowFlexibleContributions: initiatorDib.allowFlexibleContributions,
+        deadline: initiatorDib.deadline,
+        participants,
+        isInitiator: initiatorDib.user.id === user.id,
+        isParticipant: groupDibs.some((d) => d.user.id === user.id),
+      };
+    }),
+
+  /**
+   * Mark a participant as settled (paid) - initiator only
+   */
+  markParticipantSettled: protectedProcedure
+    .input(z.object({
+      itemId: z.string(),
+      participantUserId: z.string(),
+      settled: z.boolean(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify current user is the initiator
+      const initiatorDib = await ctx.em.findOne(Dib, {
+        item,
+        user,
+        type: DibType.GROUP_INITIATOR,
+      });
+      if (!initiatorDib) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can mark participants as settled' });
+      }
+
+      // Find the participant's dib
+      const participantDib = await ctx.em.findOne(Dib, {
+        item,
+        user: { id: input.participantUserId },
+        groupDibId: initiatorDib.groupDibId,
+      });
+      if (!participantDib) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Participant not found in this group dib' });
+      }
+
+      participantDib.participantSettled = input.settled;
+      participantDib.participantSettledAt = input.settled ? new Date() : undefined;
+      await ctx.em.flush();
+
+      return { success: true, settled: participantDib.participantSettled };
+    }),
+
+  /**
+   * Mark own contribution as paid (participant marks themselves as having paid)
+   */
+  markParticipantPaid: protectedProcedure
+    .input(z.object({
+      itemId: z.string(),
+      paid: z.boolean(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const dib = await ctx.em.findOne(Dib, {
+        item: { id: input.itemId },
+        user,
+      });
+      if (!dib || !dib.groupDibId) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'You are not part of a group dib for this item' });
+      }
+
+      dib.participantPurchased = input.paid;
+      dib.participantPurchasedAt = input.paid ? new Date() : undefined;
+      await ctx.em.flush();
+
+      return { success: true, paid: dib.participantPurchased };
+    }),
+
+  /**
+   * Mark a group dib as purchased (initiator only)
+   * Absorbs any unallocated amount to the initiator's contribution
+   * Notifies all participants
+   */
+  markGroupDibPurchased: protectedProcedure
+    .input(z.object({
+      itemId: z.string(),
+      purchased: z.boolean(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify current user is the initiator
+      const initiatorDib = await ctx.em.findOne(Dib, {
+        item,
+        user,
+        type: DibType.GROUP_INITIATOR,
+      });
+      if (!initiatorDib) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can mark as purchased' });
+      }
+
+      const price = item.price ? Number(item.price) : 0;
+
+      // Get all participants
+      const allDibs = await ctx.em.find(
+        Dib,
+        { groupDibId: initiatorDib.groupDibId },
+        { populate: ['user'] }
+      );
+
+      if (input.purchased) {
+        // Calculate unallocated and absorb to initiator
+        const totalAllocatedByOthers = allDibs
+          .filter((d) => d.id !== initiatorDib.id)
+          .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+
+        const initiatorFinalAmount = price - totalAllocatedByOthers;
+        initiatorDib.contributionAmount = initiatorFinalAmount;
+      }
+
+      // Mark all dibs as purchased/unpurchased
+      for (const dib of allDibs) {
+        dib.purchased = input.purchased;
+        dib.purchasedAt = input.purchased ? new Date() : undefined;
+      }
+
+      await ctx.em.flush();
+
+      // Notify all participants except the initiator
+      const participantUserIds = allDibs
+        .filter((d) => d.user.id !== user.id)
+        .map((d) => d.user.id);
+
+      if (participantUserIds.length > 0 && input.purchased) {
+        await NotificationService.notifyGroupDibPurchased(
+          ctx.em,
+          participantUserIds,
+          user.displayName,
+          item.name,
+          item.wishlist.id
+        );
+        // TODO: Send email to participants with email preferences enabled
+      }
+
+      return {
+        success: true,
+        purchased: input.purchased,
+        initiatorFinalContribution: initiatorDib.contributionAmount,
+      };
     }),
 });

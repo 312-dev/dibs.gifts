@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Heart } from 'lucide-react';
+import { heroPhotoCredit } from './HeroSection';
 
 const GiftBow = () => (
   <svg
@@ -50,10 +51,21 @@ export const LandingFooter = () => {
             Made with <Heart className="w-3 h-3 text-error fill-error" /> for groups who love giving
           </p>
 
-          {/* Copyright */}
-          <p className="text-base-content/30 text-xs">
-            © {currentYear} dib.gifts
-          </p>
+          {/* Copyright and photo credits */}
+          <div className="text-base-content/30 text-xs flex flex-wrap justify-center gap-x-3 gap-y-1">
+            <span>© {currentYear} dib.gifts</span>
+            <span>·</span>
+            <span>
+              Photo by{' '}
+              <a href={heroPhotoCredit.photographerUrl} target="_blank" rel="noreferrer" className="hover:underline">
+                {heroPhotoCredit.photographer}
+              </a>
+              {' '}on{' '}
+              <a href="https://unsplash.com" target="_blank" rel="noreferrer" className="hover:underline">
+                Unsplash
+              </a>
+            </span>
+          </div>
         </div>
       </div>
     </footer>

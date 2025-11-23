@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Check Your Email',
+  title: 'Check Your Email | dib.gifts',
 };
 
 export default function VerifyRequestLayout({

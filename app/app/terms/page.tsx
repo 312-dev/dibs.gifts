@@ -3,7 +3,7 @@ import { PageContainer } from '@/shared/components/PageContainer';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service',
+  title: 'Terms of Service | dib.gifts',
   description: 'Terms of Service for dib.gifts - The rules and guidelines for using our wishlist service.',
 };
 

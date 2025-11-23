@@ -1,0 +1,11 @@
+/* Custom scrollbar styles - hide native scrollbar for custom implementation */
+
+/* Hide native scrollbar but keep functionality */
+.scrollbar-none {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}

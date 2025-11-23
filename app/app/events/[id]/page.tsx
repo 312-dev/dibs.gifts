@@ -31,6 +31,7 @@ import { redirect, useParams } from 'next/navigation';
 import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
+import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
   ListChecks,
@@ -43,7 +44,9 @@ import {
   Settings,
   Trash2,
   ArrowLeft,
+  CalendarX2,
 } from 'lucide-react';
+import { NotFound } from '@/shared/components/NotFound';
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -159,17 +162,9 @@ export default function EventDetailPage() {
       setEditName(event.name);
       setEditDescription(event.description || '');
       setEditIcon(event.icon || '🎁');
-      const startDate = new Date(event.startDate);
-      startDate.setHours(12, 0, 0, 0);
-      setEditStartDate(startDate);
-
-      if (event.endDate) {
-        const endDate = new Date(event.endDate);
-        endDate.setHours(12, 0, 0, 0);
-        setEditEndDate(endDate);
-      } else {
-        setEditEndDate(undefined);
-      }
+      // Parse dates - they're stored as UTC, keep them as-is
+      setEditStartDate(new Date(event.startDate));
+      setEditEndDate(event.endDate ? new Date(event.endDate) : undefined);
       setEditConfettiStyle((event as any).confettiStyle || ConfettiStyle.CONFETTI_MULTI);
       setShowEditDialog(true);
     }
@@ -268,14 +263,14 @@ export default function EventDetailPage() {
   if (!event) {
     return (
       <AppLayout user={session.user}>
-        <Card>
-          <CardContent className="py-12 text-center">
-            <p className="text-base-content/60">Event not found</p>
-            <Link href="/groups">
-              <Button className="mt-4">Back to Groups</Button>
-            </Link>
-          </CardContent>
-        </Card>
+        <NotFound
+          icon={CalendarX2}
+          title="Event not found"
+          description="This event may have been deleted or you don't have access to it."
+          backHref="/groups"
+          backLabel="Back to Groups"
+          userEmail={session.user.email}
+        />
       </AppLayout>
     );
   }
@@ -318,8 +313,20 @@ export default function EventDetailPage() {
 
         {/* Hero Card */}
         <Card className="overflow-hidden mb-8 bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/20">
-          <CardHeader className="bg-gradient-to-r from-accent/15 to-accent/5 border-b border-accent/20 pb-6">
-            <div className="flex flex-col md:flex-row md:items-center gap-6">
+          <CardHeader className="relative bg-gradient-to-r from-accent/15 to-accent/5 border-b border-accent/20 pb-6">
+            {/* Banner backdrop with vignetting */}
+            {event.group.bannerUrl && (
+              <>
+                <div
+                  className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
+                  style={{ backgroundImage: `url(${event.group.bannerUrl})` }}
+                />
+                {/* Subtle vignette */}
+                <div className="absolute inset-0 bg-gradient-to-r from-base-100/20 via-transparent to-base-100/20" />
+                <div className="absolute inset-0 bg-gradient-to-b from-base-100/10 via-transparent to-base-100/30" />
+              </>
+            )}
+            <div className="relative flex flex-col md:flex-row md:items-center gap-6">
               {/* Emoji Avatar */}
               <div className="shrink-0 self-start md:self-center">
                 <div className="flex items-center justify-center h-28 w-28 md:h-32 md:w-32 rounded-full bg-base-100 ring-4 ring-accent/30 shadow-lg">
@@ -514,11 +521,8 @@ export default function EventDetailPage() {
                 <input
                   type="date"
                   id="editEventStartDate"
-                  value={editStartDate ? editStartDate.toISOString().split('T')[0] : ''}
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
-                    setEditStartDate(date);
-                  }}
+                  value={dateToInputValue(editStartDate)}
+                  onChange={(e) => setEditStartDate(inputValueToDate(e.target.value))}
                   className="input w-full"
                 />
               </div>
@@ -527,12 +531,9 @@ export default function EventDetailPage() {
                 <input
                   type="date"
                   id="editEventEndDate"
-                  value={editEndDate ? editEndDate.toISOString().split('T')[0] : ''}
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
-                    setEditEndDate(date);
-                  }}
-                  min={editStartDate ? editStartDate.toISOString().split('T')[0] : undefined}
+                  value={dateToInputValue(editEndDate)}
+                  onChange={(e) => setEditEndDate(inputValueToDate(e.target.value))}
+                  min={dateToInputValue(editStartDate)}
                   className="input w-full"
                 />
               </div>

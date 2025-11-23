@@ -29,7 +29,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText, Heart } from 'lucide-react';
+import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText, Heart, AlertCircle } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 
 function getDaysUntil(date: Date): number {
@@ -51,7 +51,7 @@ export default function WishlistsPage() {
     },
   });
 
-  const { data: wishlists, isLoading, refetch } = trpc.wishlist.listByUser.useQuery({});
+  const { data: wishlists, isLoading, isError, refetch } = trpc.wishlist.listByUser.useQuery({});
   const createWishlist = trpc.wishlist.create.useMutation();
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
@@ -218,6 +218,17 @@ export default function WishlistsPage() {
               </Card>
             ))}
           </div>
+        ) : isError ? (
+          <Card className="border-2 border-dashed border-error/30">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <div className="bg-error/10 mb-6 rounded-full p-5">
+                <AlertCircle className="h-12 w-12 text-error" />
+              </div>
+              <p className="text-lg font-semibold text-base-content mb-2">Something went wrong</p>
+              <p className="text-base-content/60 mb-6">We couldn&apos;t load your wishlists. Please try again.</p>
+              <Button onClick={() => refetch()} variant="outline">Try Again</Button>
+            </CardContent>
+          </Card>
         ) : wishlists && wishlists.length > 0 ? (
           displayedWishlists.length > 0 ? (
           <div className="flex flex-col gap-4">
@@ -243,18 +254,22 @@ export default function WishlistsPage() {
                 eventDateToUse = new Date(event.startDate);
               } else if (wishlist.type === 'BIRTHDAY' && owner?.birthDate) {
                 // For BIRTHDAY wishlists, calculate next occurrence of birthday
+                // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
                 const birthDate = new Date(owner.birthDate);
-                const todayForCalc = new Date();
-                todayForCalc.setHours(0, 0, 0, 0);
+                const now = new Date();
+                const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
-                // Get this year's birthday
-                const thisYearBirthday = new Date(todayForCalc.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-                thisYearBirthday.setHours(0, 0, 0, 0);
+                // Extract birthday month/day using UTC
+                const birthMonth = birthDate.getUTCMonth();
+                const birthDay = birthDate.getUTCDate();
+
+                // Get this year's birthday in UTC
+                const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
 
                 // If this year's birthday has passed (more than 7 days ago), use next year
-                const daysSince = Math.floor((todayForCalc.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+                const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
                 if (daysSince > 7) {
-                  eventDateToUse = new Date(todayForCalc.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+                  eventDateToUse = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
                 } else {
                   eventDateToUse = thisYearBirthday;
                 }
@@ -409,9 +424,9 @@ export default function WishlistsPage() {
         <div className="mt-8 text-center">
           <Link
             href="/bookmarklet"
-            className="inline-flex items-center gap-1.5 text-sm text-base-content/50 hover:text-base-content/70 transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
           >
-            <Bookmark className="h-3.5 w-3.5" />
+            <Bookmark className="h-4 w-4" />
             <span>Add items from any website with our bookmarklet</span>
           </Link>
         </div>

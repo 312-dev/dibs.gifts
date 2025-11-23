@@ -574,7 +574,7 @@ export default function GroupSettingsPage() {
                     id="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Adams Family"
+                    placeholder="e.g., The Johnsons"
                   />
                 </div>
                 <div>

@@ -119,8 +119,8 @@ export function BannerInlineEditor({
           Drag to reposition, scroll to zoom
         </div>
 
-        {/* Save button in top right */}
-        <div className="absolute top-4 right-4 flex gap-2 pointer-events-auto z-10">
+        {/* Save/Cancel buttons in bottom right */}
+        <div className="absolute bottom-4 right-4 flex gap-2 pointer-events-auto z-10">
           <Button
             variant="ghost"
             size="sm"

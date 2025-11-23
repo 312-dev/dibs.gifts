@@ -4,11 +4,12 @@ import { Item, ItemPriority } from '../../../entities/item/Item.entity';
 import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
-import { Dib } from '../../../entities/dib/Dib.entity';
+import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { scrapeUrlMetadata } from '../../utils/url-scraper';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage/local';
+import { NotificationService } from '../../services/notification.service';
 
 export const itemRouter = router({
   fetchMetadata: protectedProcedure
@@ -167,6 +168,11 @@ export const itemRouter = router({
         });
       }
 
+      // Track price change for group dib handling
+      const previousPrice = item.price ? Number(item.price) : 0;
+      const newPrice = input.price !== undefined ? (input.price || 0) : previousPrice;
+      const priceChanged = input.price !== undefined && previousPrice !== newPrice;
+
       // Update fields
       if (input.name !== undefined) item.name = input.name;
       if (input.notes !== undefined) item.notes = input.notes || undefined;
@@ -181,6 +187,41 @@ export const itemRouter = router({
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
       await ctx.em.flush();
+
+      // Handle price change for group dibs
+      if (priceChanged && newPrice > 0) {
+        // Find any group dib initiator for this item
+        const initiatorDib = await ctx.em.findOne(
+          Dib,
+          { item, type: DibType.GROUP_INITIATOR },
+          { populate: ['user'] }
+        );
+
+        if (initiatorDib) {
+          const priceDifference = newPrice - previousPrice;
+
+          if (priceDifference > 0) {
+            // Price increased: auto-allocate difference to initiator
+            const currentContribution = initiatorDib.contributionAmount
+              ? Number(initiatorDib.contributionAmount)
+              : 0;
+            initiatorDib.contributionAmount = currentContribution + priceDifference;
+            await ctx.em.flush();
+
+            // Notify initiator about the price change
+            await NotificationService.notifyItemPriceChanged(
+              ctx.em,
+              initiatorDib.user.id,
+              item.name,
+              previousPrice,
+              newPrice,
+              item.wishlist.id
+            );
+          }
+          // For price decreases, we don't auto-adjust - initiator can manually redistribute
+        }
+      }
+
       return item;
     }),
 

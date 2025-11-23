@@ -6,39 +6,40 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { WishlistRow } from '@/shared/components/WishlistRow';
 import { AvatarStack } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { Heart, Users, Check, Gift, ExternalLink, Calendar, PartyPopper, Home } from 'lucide-react';
+import { Heart, Users, Check, Gift, ExternalLink, PartyPopper, Home } from 'lucide-react';
+import { generateAvatar } from '@/lib/utils/avatar';
 
 type Tab = 'wishlists' | 'groups' | 'dibs' | 'events';
 
 const tabs: { id: Tab; label: string; icon: React.ElementType; description: string }[] = [
-  { id: 'wishlists', label: 'Wishlists', icon: Heart, description: 'Create and manage your personal wishlists for birthdays, holidays, or any occasion. Share them with your group so everyone knows exactly what you want.' },
-  { id: 'groups', label: 'Groups', icon: Users, description: 'Bring your family or friends together in a private space. See everyone\'s wishlists, coordinate gifts, and plan events together.' },
-  { id: 'dibs', label: 'Dibs', icon: Check, description: 'Claim items from others\' wishlists to avoid duplicate gifts. Track what you\'ve purchased and keep it all a surprise.' },
-  { id: 'events', label: 'Events', icon: Gift, description: 'Plan gift-giving occasions like Christmas, birthdays, or reunions. See countdown timers and track how many items have been claimed.' },
+  { id: 'wishlists', label: 'Wishlists', icon: Heart, description: 'Your lists for birthdays, holidays, or whenever. Share with your group so they know what to get.' },
+  { id: 'groups', label: 'Groups', icon: Users, description: 'A private space for family or friends. See everyone\'s lists and coordinate gifts.' },
+  { id: 'dibs', label: 'Dibs', icon: Check, description: 'Claim items so nobody buys the same thing. Mark when you\'ve purchased.' },
+  { id: 'events', label: 'Events', icon: Gift, description: 'Countdowns, gift tracking, and everyone\'s wishlists in one place.' },
 ];
 
 // --- Mock Data for Real Components ---
 
 const mockOwner = {
   id: 'user-1',
-  name: 'Sarah Adams',
+  name: 'Sarah Chen',
   displayName: 'Sarah',
-  avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah&backgroundColor=ffd5dc',
+  avatarUrl: generateAvatar('sarah-chen', 'thumbs'),
   email: 'sarah@example.com',
 };
 
 const mockGroup = {
   id: 'group-1',
-  name: 'Adams Crew',
-  avatarUrl: undefined,
+  name: 'Chen Family',
+  avatarUrl: generateAvatar('chen-family-group', 'bottts'),
 };
 
 const mockMembers = [
-  { id: '1', displayName: 'Mom', email: 'mom@example.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Mom&backgroundColor=b6e3f4' },
-  { id: '2', displayName: 'Dad', email: 'dad@example.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Dad&backgroundColor=d1d4f9' },
-  { id: '3', displayName: 'Sarah', email: 'sarah@example.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah&backgroundColor=ffd5dc' },
-  { id: '4', displayName: 'Mike', email: 'mike@example.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Mike&backgroundColor=c0aede' },
-  { id: '5', displayName: 'Emma', email: 'emma@example.com', avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffdfbf' },
+  { id: '1', displayName: 'Mom', email: 'mom@example.com', avatarUrl: generateAvatar('mom-chen', 'thumbs') },
+  { id: '2', displayName: 'Dad', email: 'dad@example.com', avatarUrl: generateAvatar('dad-chen', 'thumbs') },
+  { id: '3', displayName: 'Sarah', email: 'sarah@example.com', avatarUrl: generateAvatar('sarah-chen', 'thumbs') },
+  { id: '4', displayName: 'Mike', email: 'mike@example.com', avatarUrl: generateAvatar('mike-chen', 'thumbs') },
+  { id: '5', displayName: 'Emma', email: 'emma@example.com', avatarUrl: generateAvatar('emma-chen', 'thumbs') },
 ];
 
 const mockUpcomingEvents = [
@@ -179,6 +180,23 @@ const WishlistsPreview = () => (
         showEventInfo={true}
       />
     </div>
+    <div className="opacity-80">
+      <WishlistRow
+        wishlist={{
+          id: 'w-3',
+          name: "Home Office Upgrades",
+          type: 'GENERAL',
+          owner: mockOwner,
+        }}
+        itemCount={5}
+        claimedItems={2}
+        totalItems={5}
+        ownerEffectiveDisplayName="Sarah"
+        ownerEffectiveAvatarUrl={mockOwner.avatarUrl}
+        isCurrentUser={true}
+        showEventInfo={true}
+      />
+    </div>
   </div>
 );
 
@@ -187,39 +205,30 @@ const GroupsPreview = () => (
     <div className="bg-base-100 rounded-xl p-6 border border-base-300 shadow-sm">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center shadow-inner">
-            <Home className="h-8 w-8 text-primary" />
+          <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center">
+            <Home className="h-7 w-7 text-primary" />
           </div>
-          <div>
-            <h4 className="font-heading text-xl font-bold text-base-content">Adams Crew</h4>
-            <p className="text-base-content/60 font-medium">Group Space</p>
-          </div>
+          <h4 className="font-heading text-xl font-bold text-base-content">Chen Family</h4>
         </div>
         <button className="btn btn-sm btn-outline">Settings</button>
       </div>
 
-      <div className="mb-6">
-        <h5 className="text-sm font-bold text-base-content/40 uppercase tracking-wider mb-3">Members</h5>
+      <div className="mb-5">
         <div className="flex items-center gap-4">
           <AvatarStack members={mockMembers} size="md" />
-          <div className="text-sm text-base-content/60 font-medium">
-            + 2 pending
-          </div>
+          <span className="text-sm text-base-content/50">+ 2 pending</span>
         </div>
       </div>
 
-      <div className="space-y-3">
-        <h5 className="text-sm font-bold text-base-content/40 uppercase tracking-wider mb-1">Upcoming Events</h5>
-        <div className="flex items-center justify-between p-4 bg-base-200/50 rounded-xl border border-base-200">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">🎄</span>
-            <div>
-              <span className="font-bold text-base-content block">Christmas Exchange</span>
-              <span className="text-xs text-base-content/60">Dec 25 · All members</span>
-            </div>
+      <div className="flex items-center justify-between p-4 bg-base-200/50 rounded-xl border border-base-200">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">🎄</span>
+          <div>
+            <span className="font-bold text-base-content block">Christmas Exchange</span>
+            <span className="text-xs text-base-content/60">Dec 25</span>
           </div>
-          <div className="badge badge-neutral font-mono">33 days</div>
         </div>
+        <div className="badge badge-neutral font-mono">33 days</div>
       </div>
     </div>
   </div>
@@ -237,14 +246,11 @@ const DibsPreview = () => {
       <style>{dibStrikethroughStyle}</style>
       <div className="rounded-[28px] border border-base-300 bg-base-200 shadow-xl overflow-hidden">
         <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
               <Gift className="h-5 w-5 text-primary" />
             </div>
-            <div>
-              <p className="text-sm text-base-content/60">Your claimed gifts</p>
-              <h4 className="font-heading text-2xl font-bold text-base-content">My Dibs List</h4>
-            </div>
+            <h4 className="font-heading text-xl font-bold text-base-content">My Dibs</h4>
           </div>
           <div className="text-sm text-right text-base-content/60 leading-tight">
             <p>
@@ -259,12 +265,9 @@ const DibsPreview = () => {
           </div>
         </div>
 
-        <div className="px-6 pb-4 text-xs text-base-content/60 flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1 rounded-full border border-base-300 px-3 py-1 bg-base-100 text-base-content">
-            <Check className="h-3 w-3 text-success" />
-            Purchased visible
-          </span>
-          <span>All group events</span>
+        <div className="px-6 pb-4 text-xs text-base-content/50 flex items-center gap-2">
+          <Check className="h-3 w-3 text-success" />
+          <span>Showing purchased</span>
         </div>
 
         <div className="relative">
@@ -403,26 +406,16 @@ const LandingEventCard = ({ event, variant }: { event: LandingEvent; variant: 'u
 };
 
 const EventsPreview = () => (
-  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none pointer-events-none">
-    <div className="flex items-center gap-3">
-      <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-accent/10">
-        <Calendar className="h-5 w-5 text-accent" />
-      </div>
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-base-content/50">Group · Events</p>
-        <p className="text-base-content font-bold">Exactly how your group keeps events straight</p>
-      </div>
-    </div>
-
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+  <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none pointer-events-none">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {mockUpcomingEvents.map((event) => (
         <LandingEventCard key={event.id} event={event} variant="upcoming" />
       ))}
     </div>
 
-    <div className="space-y-4">
-      <p className="text-sm font-semibold text-base-content/60 uppercase tracking-widest">Past highlights</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="space-y-3">
+      <p className="text-sm text-base-content/50">Past</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {mockPastEvents.map((event) => (
           <LandingEventCard key={event.id} event={event} variant="past" />
         ))}

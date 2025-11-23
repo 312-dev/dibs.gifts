@@ -1,4 +1,78 @@
 /**
+ * Date-only field utilities
+ *
+ * For date-only fields (birthDate, event startDate/endDate), we store dates as UTC midnight.
+ * When displaying or editing these dates, we use UTC methods to avoid timezone shifts.
+ *
+ * Example: A user in Central Time (UTC-6) enters "December 30, 2024"
+ * - We store it as 2024-12-30T00:00:00.000Z (UTC midnight)
+ * - When displaying, we use getUTCDate(), getUTCMonth(), etc. to show "December 30"
+ * - This ensures the date appears the same regardless of the user's timezone
+ */
+
+/**
+ * Convert a Date object to YYYY-MM-DD string for HTML date inputs.
+ * Uses UTC to avoid timezone shifts for date-only fields.
+ */
+export function dateToInputValue(date: Date | string | null | undefined): string {
+  if (!date) return '';
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(dateObj.getTime())) return '';
+
+  const year = dateObj.getUTCFullYear();
+  const month = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dateObj.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Convert a YYYY-MM-DD string from HTML date input to a Date object.
+ * Creates a UTC midnight date to avoid timezone issues.
+ */
+export function inputValueToDate(value: string): Date | undefined {
+  if (!value) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  // Create UTC midnight date
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/**
+ * Get the date parts (year, month, day) from a date using UTC.
+ * Useful for displaying date-only fields without timezone shifts.
+ */
+export function getUTCDateParts(date: Date | string | null | undefined): { year: number; month: number; day: number } | null {
+  if (!date) return null;
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(dateObj.getTime())) return null;
+
+  return {
+    year: dateObj.getUTCFullYear(),
+    month: dateObj.getUTCMonth(), // 0-indexed
+    day: dateObj.getUTCDate(),
+  };
+}
+
+/**
+ * Format a date-only field for display using UTC.
+ * Ensures consistent display regardless of user's timezone.
+ */
+export function formatDateUTC(date: Date | string | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+  if (!date) return '';
+  const dateObj = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(dateObj.getTime())) return '';
+
+  const defaultOptions: Intl.DateTimeFormatOptions = {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+    ...options,
+  };
+
+  return dateObj.toLocaleDateString('en-US', defaultOptions);
+}
+
+/**
  * Format a date as relative time (e.g., "2 days ago", "in 5 hours")
  * Uses proper month/year calculations
  */

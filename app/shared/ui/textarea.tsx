@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
+import { handleCommentEnter } from '@/lib/utils/formKeyHandler';
 
 const textareaVariants = cva('textarea textarea-bordered w-full', {
   variants: {
@@ -27,6 +28,12 @@ export interface TextareaProps
     VariantProps<typeof textareaVariants> {
   minRows?: number;
   size?: 'default' | 'sm' | 'lg' | 'md'; // Optional legacy size prop alias
+  /**
+   * Called when Enter is pressed (for comment-style textareas).
+   * When set, Enter submits and Shift+Enter inserts a newline.
+   * If not set, Enter inserts a newline as normal.
+   */
+  onEnterSubmit?: () => void;
 }
 
 /**
@@ -35,15 +42,28 @@ export interface TextareaProps
  * Supports both textareaSize and size props for backward compatibility
  */
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, textareaSize, size, variant, minRows = 3, ...props }, ref) => {
+  ({ className, textareaSize, size, variant, minRows = 3, onEnterSubmit, onKeyDown, ...props }, ref) => {
     // Support both textareaSize (preferred) and size (legacy alias)
     const finalSize = textareaSize || size || 'default';
+
+    // Combine onEnterSubmit with any existing onKeyDown
+    const handleKeyDown = React.useMemo(() => {
+      if (!onEnterSubmit && !onKeyDown) return undefined;
+
+      const enterHandler = onEnterSubmit ? handleCommentEnter(onEnterSubmit) : undefined;
+
+      return (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        enterHandler?.(e);
+        onKeyDown?.(e);
+      };
+    }, [onEnterSubmit, onKeyDown]);
 
     return (
       <textarea
         className={cn(textareaVariants({ textareaSize: finalSize, variant }), className)}
         ref={ref}
         rows={minRows}
+        onKeyDown={handleKeyDown}
         {...props}
       />
     );

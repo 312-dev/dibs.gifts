@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useDebounce } from './useDebounce';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -22,11 +22,47 @@ export function useAutoSave<T>({
   const updateCount = useRef(0);
   const lastSavedData = useRef<T | null>(null);
   const onSaveRef = useRef(onSave);
+  const dataRef = useRef(data);
 
-  // Keep the onSave ref up to date
+  // Keep refs up to date
   useEffect(() => {
     onSaveRef.current = onSave;
   }, [onSave]);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  // Internal save function
+  const performSave = useCallback(async (dataToSave: T) => {
+    // Skip if data hasn't changed from last save
+    if (JSON.stringify(dataToSave) === JSON.stringify(lastSavedData.current)) {
+      return;
+    }
+
+    setStatus('saving');
+    setError(null);
+
+    try {
+      await onSaveRef.current(dataToSave);
+      lastSavedData.current = dataToSave;
+      setStatus('saved');
+
+      // Reset to idle after 2 seconds
+      setTimeout(() => {
+        setStatus('idle');
+      }, 2000);
+    } catch (err) {
+      setStatus('error');
+      setError(err instanceof Error ? err.message : 'Failed to save');
+    }
+  }, []);
+
+  // Manual save function - triggers immediate save with current data
+  const saveNow = useCallback(() => {
+    if (!enabled || status === 'saving') return;
+    performSave(dataRef.current);
+  }, [enabled, status, performSave]);
 
   useEffect(() => {
     // Skip if not enabled
@@ -41,34 +77,10 @@ export function useAutoSave<T>({
       return;
     }
 
-    // Skip if data hasn't changed
-    if (JSON.stringify(debouncedData) === JSON.stringify(lastSavedData.current)) {
-      return;
-    }
-
-    const save = async () => {
-      setStatus('saving');
-      setError(null);
-
-      try {
-        await onSaveRef.current(debouncedData);
-        lastSavedData.current = debouncedData;
-        setStatus('saved');
-
-        // Reset to idle after 2 seconds
-        setTimeout(() => {
-          setStatus('idle');
-        }, 2000);
-      } catch (err) {
-        setStatus('error');
-        setError(err instanceof Error ? err.message : 'Failed to save');
-      }
-    };
-
-    save();
+    performSave(debouncedData);
     // We intentionally use debouncedData instead of data to avoid triggering on every change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedData, enabled]);
 
-  return { status, error };
+  return { status, error, saveNow };
 }

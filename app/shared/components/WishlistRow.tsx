@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Card, Avatar, Badge } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { ArrowRight, CheckCircle2, Cake, PartyPopper, FileText } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Cake, PartyPopper, FileText, ListTodo } from 'lucide-react';
 
 interface WishlistRowProps {
   wishlist: {
     id: string;
     name: string;
-    type: 'BIRTHDAY' | 'EVENT' | 'CUSTOM';
+    type: 'BIRTHDAY' | 'EVENT' | 'CUSTOM' | 'GENERAL';
     event?: {
       id: string;
       name: string;
@@ -87,16 +87,21 @@ export function WishlistRow({
   if (wishlist.event?.startDate) {
     eventDateToUse = new Date(wishlist.event.startDate);
   } else if (wishlist.type === 'BIRTHDAY' && owner?.birthDate) {
+    // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
     const birthDate = new Date(owner.birthDate);
-    const todayForCalc = new Date();
-    todayForCalc.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
 
-    const thisYearBirthday = new Date(todayForCalc.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-    thisYearBirthday.setHours(0, 0, 0, 0);
+    // Extract birthday month/day using UTC
+    const birthMonth = birthDate.getUTCMonth();
+    const birthDay = birthDate.getUTCDate();
 
-    const daysSince = Math.floor((todayForCalc.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+    // Get this year's birthday in UTC
+    const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+
+    const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
     if (daysSince > 7) {
-      eventDateToUse = new Date(todayForCalc.getFullYear() + 1, birthDate.getMonth(), birthDate.getDate());
+      eventDateToUse = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
     } else {
       eventDateToUse = thisYearBirthday;
     }
@@ -117,6 +122,7 @@ export function WishlistRow({
     BIRTHDAY: { bg: 'bg-accent/10', border: 'border-accent/30', text: 'text-accent', icon: Cake },
     EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: PartyPopper },
     CUSTOM: { bg: 'bg-secondary/10', border: 'border-secondary/30', text: 'text-secondary', icon: FileText },
+    GENERAL: { bg: 'bg-neutral/10', border: 'border-neutral/30', text: 'text-neutral-content', icon: ListTodo },
   };
 
   const config = typeConfig[wishlist.type];
@@ -200,9 +206,9 @@ export function WishlistRow({
         <div className="flex flex-col sm:flex-row items-stretch">
           {/* Left section - Calendar and Title */}
           {showEventInfo && (
-            <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:basis-1/2`}>
+            <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 py-4 flex items-center gap-3 sm:w-[45%] sm:shrink-0`}>
               {calendarData && (
-                <div className="flex-shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
+                <div className="shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
                   <div className={`text-3xl font-black leading-none ${config.text}`}>
                     {calendarData.day}
                   </div>
@@ -211,11 +217,11 @@ export function WishlistRow({
                   </div>
                 </div>
               )}
-              <div className="flex-1 min-w-0 sm:flex-shrink">
-                <div className="flex flex-col gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
-                    <config.icon className={`h-6 w-6 ${config.text}`} />
-                    <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
+                    <config.icon className={`h-5 w-5 shrink-0 ${config.text}`} />
+                    <h3 className="text-base font-bold leading-tight font-heading text-base-content truncate">
                       {wishlist.event ? wishlist.event.name : wishlist.name}
                     </h3>
                   </div>
@@ -230,7 +236,7 @@ export function WishlistRow({
           )}
 
           {/* Middle section - Owner/Group info */}
-          <div className="flex-1 border-b sm:border-b-0 sm:border-r border-base-300/50 px-6 py-4 flex items-center gap-3">
+          <div className="flex-1 border-b sm:border-b-0 sm:border-r border-base-300/50 px-4 py-4 flex items-center gap-3">
             {wishlist.event && group ? (
               <div
                 onClick={(e) => {
@@ -278,14 +284,14 @@ export function WishlistRow({
           </div>
 
           {/* Right section - Items count and CTA */}
-          <div className="flex items-center gap-4 px-6 py-4 sm:flex-shrink-0">
-            <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
-              <div className={`text-2xl font-black ${config.text}`}>{items}</div>
+          <div className="flex items-center justify-end gap-3 px-4 py-4 shrink-0">
+            <div className={`rounded-lg ${config.bg} border ${config.border} px-3 py-2 text-center w-16`}>
+              <div className={`text-xl font-black ${config.text}`}>{items}</div>
               <div className="text-xs font-semibold text-base-content/60">
                 {items === 1 ? 'item' : 'items'}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
+            <div className="flex items-center gap-1 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
               View
               <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </div>

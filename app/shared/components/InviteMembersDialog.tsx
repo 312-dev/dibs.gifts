@@ -277,12 +277,7 @@ export function InviteMembersDialog({
                       onChange={(e) => setEmailToInvite(e.target.value)}
                       placeholder="Enter email address"
                       leftIcon={<Mail className="h-4 w-4" />}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleSendEmailInvite();
-                        }
-                      }}
+                      onEnterSubmit={handleSendEmailInvite}
                     />
                   </div>
                   <Button

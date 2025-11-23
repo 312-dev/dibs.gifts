@@ -3,6 +3,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
+import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
 
 interface ProfileSetupStepProps {
   initialData: {
@@ -43,7 +44,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
     onComplete({
       displayName,
-      birthDate: birthDate ? birthDate.toISOString().split('T')[0] : '',
+      birthDate: dateToInputValue(birthDate),
       giftPreferences,
       allowOfflistIdeas: initialData.allowOfflistIdeas,
     });
@@ -78,10 +79,9 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
           <input
             type="date"
             id="birthDate"
-            value={birthDate ? birthDate.toISOString().split('T')[0] : ''}
+            value={dateToInputValue(birthDate)}
             onChange={(e) => {
-              const date = e.target.value ? new Date(e.target.value + 'T12:00:00') : undefined;
-              setBirthDate(date);
+              setBirthDate(inputValueToDate(e.target.value));
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });
             }}
             className={`input w-full ${errors.birthDate ? 'border-error' : ''}`}
