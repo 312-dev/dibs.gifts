@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils/cn';
-import { User, Plus, Mail, Check, MessageCircle } from 'lucide-react';
+import { User, Plus, Mail, Check, MessageCircle, Bot } from 'lucide-react';
 
 interface ActivityItemProps {
   id: string;
@@ -168,7 +168,11 @@ export function ActivityItem({
     )}>
       <div className="flex items-start gap-3">
         {/* Actor Avatar */}
-        {actor.avatar ? (
+        {actor.name === 'System' ? (
+          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-base-300 text-base-content/70">
+            <Bot className="h-4 w-4" />
+          </div>
+        ) : actor.avatar ? (
           <div
             className={cn(
               'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-semibold',
@@ -193,23 +197,27 @@ export function ActivityItem({
 
         {/* Activity Content */}
         <div className="flex-1 min-w-0 pt-0.5">
-          <p className="text-sm text-base-content/90 leading-snug break-words">
-            <span className="font-semibold text-base-content">{actor.name}</span>{' '}
-            <span className="text-base-content/70">{action}</span>
-            {subject && (
-              <>
-                {' '}
-                <span className="font-medium text-base-content">{subject}</span>
-              </>
-            )}
-            {context && (
-              <>
-                {' '}
-                <span className="text-base-content/60">{context}</span>
-              </>
-            )}
+          {/* Actor name */}
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-sm text-base-content">{actor.name}</span>
+          </div>
+          {/* Action/Title on its own line */}
+          <p className="text-xs text-base-content/50 mt-0.5">
+            {action}
           </p>
-          <span className="inline-block text-xs text-base-content/50 mt-1">
+          {/* Subject (item name, etc.) */}
+          {subject && (
+            <p className="text-sm font-medium text-base-content/90 mt-1 break-words">
+              {subject}
+            </p>
+          )}
+          {/* Context (additional message) */}
+          {context && (
+            <p className="text-sm text-base-content/60 mt-0.5 break-words">
+              {context}
+            </p>
+          )}
+          <span className="inline-block text-xs text-base-content/50 mt-1.5">
             {timestamp}
           </span>
         </div>

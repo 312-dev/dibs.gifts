@@ -16,7 +16,7 @@ import { GroupInvite } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
-import { uploadImage } from '../../storage/local';
+import { uploadImage } from '../../storage';
 import {
   sendEmailChangeVerificationEmail,
   sendEmailChangeNotificationEmail,
@@ -242,6 +242,74 @@ export const userRouter = router({
       await ctx.em.persistAndFlush(user);
       return { success: true };
     }),
+
+  // Group dib preferences: payment methods and email notifications
+  updateGroupDibPreferences: protectedProcedure
+    .input(
+      z.object({
+        paymentMethods: z.object({
+          venmo: z.string().max(100).optional(),
+          paypal: z.string().max(100).optional(),
+          zelle: z.string().max(100).optional(),
+          cashapp: z.string().max(100).optional(),
+        }).optional(),
+        emailPreferences: z.object({
+          groupDibJoined: z.boolean().optional(),
+          groupDibLeft: z.boolean().optional(),
+          groupDibPurchased: z.boolean().optional(),
+          groupDibDeadline: z.boolean().optional(),
+          contributionChanged: z.boolean().optional(),
+          priceChanged: z.boolean().optional(),
+        }).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      if (input.paymentMethods !== undefined) {
+        user.paymentMethods = {
+          ...user.paymentMethods,
+          ...input.paymentMethods,
+        };
+      }
+
+      if (input.emailPreferences !== undefined) {
+        user.emailPreferences = {
+          ...user.emailPreferences,
+          ...input.emailPreferences,
+        };
+      }
+
+      await ctx.em.persistAndFlush(user);
+      return { success: true };
+    }),
+
+  getGroupDibPreferences: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    return {
+      paymentMethods: user.paymentMethods ?? {
+        venmo: undefined,
+        paypal: undefined,
+        zelle: undefined,
+        cashapp: undefined,
+      },
+      emailPreferences: user.emailPreferences ?? {
+        groupDibJoined: true,
+        groupDibLeft: true,
+        groupDibPurchased: true,
+        groupDibDeadline: true,
+        contributionChanged: true,
+        priceChanged: true,
+      },
+    };
+  }),
 
   getShippingAddress: protectedProcedure.query(async ({ ctx }) => {
     const email = ctx.user.email;

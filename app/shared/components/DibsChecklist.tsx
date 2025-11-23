@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ChevronDown, Eye, EyeOff, ExternalLink, Gift, Undo2 } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, ExternalLink, Gift, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -24,12 +24,40 @@ interface UndoToast {
   timeoutId: NodeJS.Timeout;
 }
 
+interface PendingPurchase {
+  dibId: string;
+  itemName: string;
+}
+
+// Helper to check if a dib is a group dib
+const isGroupDib = (dibType?: string | null): boolean => {
+  return dibType === 'GROUP_INITIATOR' || dibType === 'GROUP_PARTICIPANT';
+};
+
+// Get effective price for a dib - uses contribution amount for group dibs
+const getDibPrice = (dib: {
+  dibType?: string | null;
+  contributionAmount?: number | null;
+  quantity: number;
+  item?: { price: number | null } | null;
+  giftIdea?: { price: number | null } | null;
+}): number => {
+  // For group dibs, use contribution amount
+  if (isGroupDib(dib.dibType) && dib.contributionAmount != null) {
+    return dib.contributionAmount;
+  }
+  // For regular dibs, use item/giftIdea price * quantity
+  const price = dib.item?.price ?? dib.giftIdea?.price ?? 0;
+  return price * dib.quantity;
+};
+
 export function DibsChecklist() {
   const [showPurchased, setShowPurchased] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState('all');
   const [isDark, setIsDark] = useState<boolean | null>(null); // null until mounted
   const [isPriceHovered, setIsPriceHovered] = useState(false);
   const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
+  const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(null);
   const undoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const utils = trpc.useUtils();
@@ -89,14 +117,14 @@ export function DibsChecklist() {
   }, [dibs]);
 
   // Dibs filtered by event only (for calculating totals)
-  // Also filter out dibs without items (e.g., if item was deleted)
+  // Also filter out dibs without items or gift ideas (e.g., if item was deleted)
   const eventFilteredDibs = useMemo(() => {
     if (!dibs) return [];
-    return dibs
-      .filter((dib): dib is typeof dib & { item: NonNullable<typeof dib.item> } => {
-        if (!dib.item) return false;
-        return selectedEvent === 'all' || dib.event?.id === selectedEvent;
-      });
+    return dibs.filter((dib) => {
+      // Must have either item or giftIdea
+      if (!dib.item && !dib.giftIdea) return false;
+      return selectedEvent === 'all' || dib.event?.id === selectedEvent;
+    });
   }, [dibs, selectedEvent]);
 
   // Dibs filtered by event AND visibility (for display)
@@ -108,16 +136,17 @@ export function DibsChecklist() {
 
   // Calculate totals from event-filtered dibs (not visibility-filtered)
   // This ensures hiding purchased items doesn't affect the total cost counter
+  // Uses contribution amount for group dibs, full price for regular dibs
   const purchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => dib.purchased && dib.item)
-      .reduce((sum, dib) => sum + (dib.item?.price || 0) * dib.quantity, 0);
+      .filter((dib) => dib.purchased && (dib.item || dib.giftIdea))
+      .reduce((sum, dib) => sum + getDibPrice(dib), 0);
   }, [eventFilteredDibs]);
 
   const unpurchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => !dib.purchased && dib.item)
-      .reduce((sum, dib) => sum + (dib.item?.price || 0) * dib.quantity, 0);
+      .filter((dib) => !dib.purchased && (dib.item || dib.giftIdea))
+      .reduce((sum, dib) => sum + getDibPrice(dib), 0);
   }, [eventFilteredDibs]);
 
   const grandTotal = purchasedTotal + unpurchasedTotal;
@@ -130,15 +159,13 @@ export function DibsChecklist() {
     return eventFilteredDibs.filter((dib) => !dib.purchased).length;
   }, [eventFilteredDibs]);
 
-  const handleTogglePurchased = useCallback(
-    async (dibId: string, itemName: string, currentPurchased: boolean) => {
+  const executePurchase = useCallback(
+    async (dibId: string, itemName: string, newPurchased: boolean) => {
       // Clear any existing undo timeout
       if (undoTimeoutRef.current) {
         clearTimeout(undoTimeoutRef.current);
         setUndoToast(null);
       }
-
-      const newPurchased = !currentPurchased;
 
       try {
         await markPurchased.mutateAsync({ dibId, purchased: newPurchased });
@@ -163,19 +190,47 @@ export function DibsChecklist() {
     [markPurchased]
   );
 
+  const handleTogglePurchased = useCallback(
+    async (dibId: string, itemName: string, currentPurchased: boolean) => {
+      const newPurchased = !currentPurchased;
+
+      // If marking as purchased, show confirmation dialog
+      if (newPurchased) {
+        setPendingPurchase({ dibId, itemName });
+        return;
+      }
+
+      // If unmarking, just execute immediately
+      await executePurchase(dibId, itemName, newPurchased);
+    },
+    [executePurchase]
+  );
+
+  const handleConfirmPurchase = useCallback(async () => {
+    if (!pendingPurchase) return;
+    await executePurchase(pendingPurchase.dibId, pendingPurchase.itemName, true);
+    setPendingPurchase(null);
+  }, [pendingPurchase, executePurchase]);
+
+  const handleCancelPurchase = useCallback(() => {
+    setPendingPurchase(null);
+  }, []);
+
   const handleUndo = useCallback(async () => {
     if (!undoToast) return;
 
     // Clear timeout
     clearTimeout(undoToast.timeoutId);
     undoTimeoutRef.current = null;
+    const savedToast = undoToast;
+    setUndoToast(null);
 
-    const revertTo = undoToast.action === 'purchased' ? false : true;
+    const revertTo = savedToast.action === 'purchased' ? false : true;
 
     try {
-      await markPurchased.mutateAsync({ dibId: undoToast.dibId, purchased: revertTo });
-    } finally {
-      setUndoToast(null);
+      await markPurchased.mutateAsync({ dibId: savedToast.dibId, purchased: revertTo });
+    } catch {
+      // Error handled by mutation
     }
   }, [undoToast, markPurchased]);
 
@@ -268,6 +323,40 @@ export function DibsChecklist() {
       style={{ background: getBackgroundStyle() }}
     >
       <style>{strikethroughStyle}</style>
+
+      {/* Purchase Confirmation Dialog */}
+      {pendingPurchase && (
+        <div className="modal modal-open">
+          <div className="modal-box max-w-sm">
+            <h3 className="font-bold text-lg">Mark as Purchased?</h3>
+            <p className="py-4 text-base-content/80">
+              Marking <strong>{pendingPurchase.itemName}</strong> as purchased will prevent anyone else from claiming this item.
+            </p>
+            <div className="modal-action">
+              <button
+                onClick={handleCancelPurchase}
+                className="btn btn-ghost"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmPurchase}
+                disabled={markPurchased.isPending}
+                className="btn btn-primary"
+              >
+                {markPurchased.isPending ? (
+                  <span className="loading loading-spinner loading-sm"></span>
+                ) : (
+                  'Mark Purchased'
+                )}
+              </button>
+            </div>
+          </div>
+          <div className="modal-backdrop" onClick={handleCancelPurchase}>
+            <button>close</button>
+          </div>
+        </div>
+      )}
 
       {/* Undo Toast */}
       {undoToast && (
@@ -399,18 +488,23 @@ export function DibsChecklist() {
           ) : (
             filteredDibs.map((dib) => {
               const isChecked = dib.purchased;
+              const itemName = dib.item?.name || dib.giftIdea?.name || 'Unknown Item';
+              const itemIsGroupDib = isGroupDib(dib.dibType);
+              const effectivePrice = getDibPrice(dib);
+              const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? null;
+
               return (
                 <div
                   key={dib.id}
                   className="relative h-24 flex items-center px-6 group hover:bg-base-content/5 transition-colors cursor-pointer"
-                  onClick={() => handleTogglePurchased(dib.id, dib.item.name, dib.purchased)}
+                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
                 >
                   {/* Checkbox on the ruler line */}
                   <div className="absolute -left-0 w-14 flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleTogglePurchased(dib.id, dib.item.name, dib.purchased)}
+                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
                       className="checkbox checkbox-sm checkbox-primary pointer-events-auto"
                       onClick={(e) => e.stopPropagation()}
                     />
@@ -425,8 +519,14 @@ export function DibsChecklist() {
                       )}
                       style={{ fontFamily: 'Caveat, cursive' }}
                     >
-                      <p className="text-2xl font-semibold leading-snug text-base-content">
-                        {dib.item.name}
+                      <p className="text-2xl font-semibold leading-snug text-base-content flex items-center gap-2">
+                        {itemName}
+                        {itemIsGroupDib && (
+                          <span className="inline-flex items-center gap-1 text-sm font-normal text-secondary bg-secondary/10 px-2 py-0.5 rounded-full" style={{ fontFamily: 'inherit' }}>
+                            <Users className="h-3 w-3" />
+                            group dib
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 mt-1">
@@ -457,9 +557,13 @@ export function DibsChecklist() {
                   {/* Price on far right */}
                   <div className="ml-4 text-right">
                     <p className="text-xl font-semibold text-base-content">
-                      {formatCurrency(dib.item.price)}
+                      {formatCurrency(effectivePrice)}
                     </p>
-                    {dib.quantity > 1 && (
+                    {/* Show quantity for regular dibs, or "your share" for group dibs */}
+                    {itemIsGroupDib && itemPrice != null && (
+                      <p className="text-xs text-secondary">your share</p>
+                    )}
+                    {!itemIsGroupDib && dib.quantity > 1 && (
                       <p className="text-xs text-base-content/60">x{dib.quantity}</p>
                     )}
                   </div>

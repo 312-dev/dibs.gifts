@@ -13,48 +13,48 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <Toaster
-        position="top-right"
+        position="bottom-right"
         gutter={12}
         containerStyle={{
-          top: 100,
+          bottom: 20,
           right: 20,
           zIndex: 9999,
         }}
         toastOptions={{
           duration: 5000,
           style: {
-            background: 'var(--color-base-100)',
-            color: 'var(--color-base-content)',
-            border: '1px solid var(--color-base-300)',
             borderRadius: '0.75rem',
             padding: '16px 20px',
             fontSize: '0.9375rem',
             fontFamily: 'var(--font-nunito)',
             maxWidth: '380px',
             boxShadow: '0 10px 40px rgba(0, 0, 0, 0.15), 0 4px 12px rgba(0, 0, 0, 0.1)',
+            background: 'var(--color-base-100)',
+            color: 'var(--color-base-content)',
+            border: '1px solid var(--color-base-300)',
           },
           success: {
             duration: 5000,
             style: {
-              background: 'var(--color-base-100)',
-              color: 'var(--color-base-content)',
-              borderLeft: '4px solid var(--color-success)',
+              background: 'var(--color-success)',
+              color: 'var(--color-success-content)',
+              border: 'none',
             },
             iconTheme: {
-              primary: 'var(--color-success)',
-              secondary: 'var(--color-base-100)',
+              primary: 'var(--color-success-content)',
+              secondary: 'var(--color-success)',
             },
           },
           error: {
             duration: 6000,
             style: {
-              background: 'var(--color-base-100)',
-              color: 'var(--color-base-content)',
-              borderLeft: '4px solid var(--color-error)',
+              background: 'var(--color-error)',
+              color: 'var(--color-error-content)',
+              border: 'none',
             },
             iconTheme: {
-              primary: 'var(--color-error)',
-              secondary: 'var(--color-base-100)',
+              primary: 'var(--color-error-content)',
+              secondary: 'var(--color-error)',
             },
           },
         }}

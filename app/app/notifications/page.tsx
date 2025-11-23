@@ -450,7 +450,7 @@ export default function NotificationsPage() {
             ) : myActivities.length > 0 ? (
               <Card>
                 <CardContent className="p-0">
-                  <NotificationActivityFeed activities={myActivities} pageSize={5} />
+                  <NotificationActivityFeed activities={myActivities} />
                 </CardContent>
               </Card>
             ) : (

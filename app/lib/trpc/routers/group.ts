@@ -20,7 +20,7 @@ import {
 } from '../../utils/invite-tokens';
 import { getAvatarUrl } from '../../utils/avatar';
 import { getEffectiveUserDisplay } from '../../utils/identity';
-import { uploadImage } from '../../storage/local';
+import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
 
@@ -931,7 +931,18 @@ export const groupRouter = router({
       invite.usedCount += 1;
       invite.lastUsedAt = new Date();
 
-      await ctx.em.persistAndFlush([membership, invite, ...wishlists]);
+      // Clear all other active invites for this user related to this group
+      const otherPendingInvites = await ctx.em.find(GroupInvite, {
+        group: invite.group,
+        emailInvitedUser: user.email.toLowerCase(),
+        isActive: true,
+        id: { $ne: invite.id },
+      });
+      for (const pendingInvite of otherPendingInvites) {
+        pendingInvite.isActive = false;
+      }
+
+      await ctx.em.persistAndFlush([membership, invite, ...wishlists, ...otherPendingInvites]);
 
       // Notify group admins
       const adminMemberships = await ctx.em.find(GroupMembership, {
@@ -1148,7 +1159,18 @@ export const groupRouter = router({
       // Update lastUsedAt
       invite.lastUsedAt = new Date();
 
-      await ctx.em.persistAndFlush([membership, invite, ...wishlists]);
+      // Clear all active invites for this user related to this group
+      // This includes any pending email invites they may have received
+      const pendingInvites = await ctx.em.find(GroupInvite, {
+        group: invite.group,
+        emailInvitedUser: user.email.toLowerCase(),
+        isActive: true,
+      });
+      for (const pendingInvite of pendingInvites) {
+        pendingInvite.isActive = false;
+      }
+
+      await ctx.em.persistAndFlush([membership, invite, ...wishlists, ...pendingInvites]);
 
       // Send notification to group admins about the new member
       const adminMemberships = await ctx.em.find(GroupMembership, {

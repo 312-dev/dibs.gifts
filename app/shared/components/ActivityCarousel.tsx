@@ -201,7 +201,8 @@ export function ActivityCarousel() {
             {/* Avatar */}
             <Avatar
               src={currentActivity.actor.avatarUrl}
-              name={currentActivity.actor.displayName || 'User'}
+              alt={currentActivity.actor.displayName || 'User'}
+              fallback={(currentActivity.actor.displayName || 'U').charAt(0).toUpperCase()}
               size="lg"
               className="shrink-0"
             />

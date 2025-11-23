@@ -12,9 +12,9 @@
   --color-info: oklch(45% 0.2 240);
   --color-info-content: oklch(98% 0.01 240);
 
-  /* Deeper success green - distinct from accent, more emerald */
-  --color-success: oklch(45% 0.16 145);
-  --color-success-content: oklch(98% 0.01 145);
+  /* Pastel success green - soft and pleasant */
+  --color-success: oklch(85% 0.12 145);
+  --color-success-content: oklch(30% 0.12 145);
 
   /* Bright golden yellow - clean and vibrant */
   --color-warning: oklch(78% 0.18 75);

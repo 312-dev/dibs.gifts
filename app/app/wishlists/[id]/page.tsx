@@ -81,6 +81,8 @@ import {
   Package,
   Bookmark,
   ListX,
+  Ruler,
+  Paintbrush,
 } from 'lucide-react';
 import {
   DndContext,
@@ -135,6 +137,136 @@ type ReactionData = {
   };
 };
 
+// Shipping address type
+type ShippingAddress = {
+  street?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
+  specialInstructions?: string;
+};
+
+// Copyable address line component
+function CopyableAddressLine({ text, className }: { text: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <span
+      className={`cursor-pointer hover:text-primary transition-colors ${copied ? 'text-success' : ''} ${className || ''}`}
+      onClick={handleCopy}
+      title="Click to copy"
+    >
+      {copied ? '✓ Copied!' : text}
+    </span>
+  );
+}
+
+// Shipping address tooltip with copy functionality
+
+function ShippingAddressTooltip({
+  address,
+  children
+}: {
+  address: ShippingAddress | null | undefined;
+  children: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  if (!address?.street) {
+    return (
+      <Tooltip label="Ship directly to owner">
+        {children as React.ReactElement}
+      </Tooltip>
+    );
+  }
+
+  const addressLines = [
+    { label: 'street', value: address.street },
+    { label: 'city', value: [address.city, address.state, address.zipCode].filter(Boolean).join(', ') },
+    { label: 'country', value: address.country },
+  ].filter(line => line.value);
+
+  const fullAddress = addressLines.map(l => l.value).join('\n');
+
+  const copyToClipboard = async (text: string, label: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopied(label);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  const handleMouseEnter = () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setIsOpen(true);
+  };
+
+  const handleMouseLeave = () => {
+    timeoutRef.current = setTimeout(() => setIsOpen(false), 150);
+  };
+
+  return (
+    <div
+      className="relative inline-block"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {children}
+      {isOpen && (
+        <div
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 p-3 shadow-lg bg-base-100 border border-base-300 rounded-lg min-w-[220px]"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
+          <div className="space-y-1">
+            {addressLines.map((line, i) => (
+              <div
+                key={i}
+                className={`cursor-pointer hover:bg-base-200 -mx-2 px-2 py-1 rounded transition-colors ${copied === line.label ? 'bg-success/10' : ''}`}
+                onClick={() => copyToClipboard(line.value!, line.label)}
+              >
+                <span className={`text-sm select-all ${copied === line.label ? 'text-success' : 'text-base-content'}`}>
+                  {copied === line.label ? '✓ Copied!' : line.value}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="border-t border-base-300 mt-2 pt-2">
+            <button
+              className="btn btn-xs btn-ghost w-full gap-1.5"
+              onClick={() => copyToClipboard(fullAddress, 'full')}
+            >
+              {copied === 'full' ? (
+                <>
+                  <Check className="h-3 w-3 text-success" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  Copy full address
+                </>
+              )}
+            </button>
+          </div>
+          <p className={`text-[10px] text-center mt-2 ${copied ? 'text-success' : 'text-base-content/40'}`}>
+            {copied ? '(copied!)' : '(click text to copy)'}
+          </p>
+          {/* Arrow */}
+          <div className="absolute left-1/2 -translate-x-1/2 -bottom-1.5 w-3 h-3 bg-base-100 border-r border-b border-base-300 rotate-45" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function WishlistDetailPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -167,12 +299,12 @@ export default function WishlistDetailPage() {
   const eventGroup = wishlist?.event as { group?: { id: string; name: string } } | undefined;
   const eventGroupId = eventGroup?.group?.id;
 
-  // Get group details including member count
-  const { data: groupData } = trpc.group.getById.useQuery(
-    { id: eventGroupId || '' },
+  // Get group member count
+  const { data: groupMembers } = trpc.group.listMembers.useQuery(
+    { groupId: eventGroupId || '' },
     { enabled: !!eventGroupId }
   );
-  const groupMemberCount = groupData?.members?.length ?? 0;
+  const groupMemberCount = groupMembers?.length ?? 0;
 
   const createItem = trpc.item.create.useMutation();
   const updateItem = trpc.item.update.useMutation();
@@ -332,6 +464,10 @@ export default function WishlistDetailPage() {
   const [showLeaveGroupDibDialog, setShowLeaveGroupDibDialog] = useState(false);
   const [showGroupDibSettingsDialog, setShowGroupDibSettingsDialog] = useState(false);
   const [selectedGroupDibItem, setSelectedGroupDibItem] = useState<WishlistItem | null>(null);
+
+  // Undo dib confirmation state
+  const [showUndoDibConfirm, setShowUndoDibConfirm] = useState(false);
+  const [pendingUndoDibItem, setPendingUndoDibItem] = useState<WishlistItem | null>(null);
 
   // Query for group dib details (for settings dialog)
   const { data: groupDibDetails, refetch: refetchGroupDibDetails } =
@@ -922,14 +1058,29 @@ export default function WishlistDetailPage() {
     }
   };
 
-  const handleUndoDibs = async (itemId: string) => {
+  // Show confirmation dialog before undoing dibs
+  const handleUndoDibsClick = (item: WishlistItem) => {
+    setPendingUndoDibItem(item);
+    setShowUndoDibConfirm(true);
+  };
+
+  const handleConfirmUndoDibs = async () => {
+    if (!pendingUndoDibItem) return;
     try {
-      await undoDibs.mutateAsync({ itemId });
+      await undoDibs.mutateAsync({ itemId: pendingUndoDibItem.id });
       refetchItems();
       notifications.success('Dibs removed!');
     } catch (error) {
       notifications.error('Failed to undo dibs', error);
+    } finally {
+      setShowUndoDibConfirm(false);
+      setPendingUndoDibItem(null);
     }
+  };
+
+  const handleCancelUndoDibs = () => {
+    setShowUndoDibConfirm(false);
+    setPendingUndoDibItem(null);
   };
 
   // Open start group dib dialog
@@ -938,7 +1089,9 @@ export default function WishlistDetailPage() {
     setShowStartGroupDibDialog(true);
   };
 
-  // Handle clicking on "group dibbed!" button - opens settings or leave dialog based on click location
+  // Handle clicking on "group dibbed!" button
+  // - For initiators: always open settings dialog
+  // - For participants: open leave dialog (unless clicking settings icon)
   const handleGroupDibButtonClick = (
     item: WishlistItem,
     e: React.MouseEvent<HTMLButtonElement>
@@ -946,13 +1099,18 @@ export default function WishlistDetailPage() {
     e.stopPropagation();
     setSelectedGroupDibItem(item);
 
-    // Check if click was on the settings icon (by checking target classes)
-    const target = e.target as HTMLElement;
-    if (target.closest('[data-group-dib-settings]')) {
+    // If user is the initiator, always open settings
+    if (isUserGroupDibInitiator(item)) {
       setShowGroupDibSettingsDialog(true);
     } else {
-      // Clicking anywhere else triggers leave flow
-      setShowLeaveGroupDibDialog(true);
+      // For participants, check if click was on the settings icon
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-group-dib-settings]')) {
+        setShowGroupDibSettingsDialog(true);
+      } else {
+        // Clicking anywhere else triggers leave flow
+        setShowLeaveGroupDibDialog(true);
+      }
     }
   };
 
@@ -1391,13 +1549,18 @@ export default function WishlistDetailPage() {
   // };
 
   // Extract event and group info for the backlink
-  const eventInfo = wishlist.event as { id: string; name: string; icon?: string; startDate?: string | Date; group?: { id: string; name: string } } | null;
+  const eventInfo = wishlist.event as { id: string; name: string; icon?: string; startDate?: string | Date; group?: { id: string; name: string; bannerUrl?: string } } | null;
   const groupInfo = eventInfo?.group;
 
   // Format shipping address as single line
   const formatAddressOneLine = (addr: { street?: string; city?: string; state?: string; zipCode?: string; country?: string; specialInstructions?: string } | null) => {
     if (!addr || !addr.street) return null;
-    return `${addr.street}, ${addr.city}, ${addr.state} ${addr.zipCode}`;
+    const parts = [
+      addr.street,
+      addr.city,
+      [addr.state, addr.zipCode].filter(Boolean).join(' ')
+    ].filter(Boolean);
+    return parts.join(', ');
   };
 
   return (
@@ -1648,7 +1811,20 @@ export default function WishlistDetailPage() {
         </div>
 
         {/* Wishlist Header */}
-        <div className="mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5">
+        <div className="relative mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5 overflow-hidden">
+          {/* Banner backdrop with vignetting */}
+          {groupInfo?.bannerUrl && (
+            <>
+              <div
+                className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
+                style={{ backgroundImage: `url(${groupInfo.bannerUrl})` }}
+              />
+              {/* Subtle vignette */}
+              <div className="absolute inset-0 bg-gradient-to-r from-base-100/20 via-transparent to-base-100/20" />
+              <div className="absolute inset-0 bg-gradient-to-b from-base-100/10 via-transparent to-base-100/30" />
+            </>
+          )}
+
           {/* Countdown Bar */}
           {(() => {
             let targetDate: Date | null = null;
@@ -1676,7 +1852,7 @@ export default function WishlistDetailPage() {
             if (!targetDate) return null;
 
             return (
-              <div className="mb-4 pb-4 border-b border-base-300 flex items-center justify-center gap-2">
+              <div className="relative mb-4 pb-4 border-b border-base-300 flex items-center justify-center gap-2">
                 <Calendar className="h-4 w-4 text-primary shrink-0" />
                 <span className="text-sm font-semibold text-base-content">
                   <AnimatedCountdown targetDate={targetDate} />
@@ -1685,12 +1861,12 @@ export default function WishlistDetailPage() {
             );
           })()}
 
-          <div className="flex items-start gap-4">
+          <div className="relative flex items-start gap-5">
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
               alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
               fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
-              size="lg"
+              size="xxl"
             />
             <div className="flex-1 min-w-0">
               {/* Event and Group context - prominent and clickable */}
@@ -1809,11 +1985,11 @@ export default function WishlistDetailPage() {
 
           {/* Info Cards - Side by Side */}
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
-            {/* Gift Preferences - Takes 2/3 width */}
-            {(isOwnWishlist || (wishlist.ownerGiftPreferences && wishlist.settings?.allowOfflistIdeas !== false)) && (
+            {/* Gift Preferences - Takes 3/4 width (hidden when allowOfflistIdeas is off) */}
+            {wishlist.settings?.allowOfflistIdeas !== false && (isOwnWishlist || wishlist.ownerGiftPreferences) && (
               <div
                 ref={giftPreferencesRef}
-                className={`flex-1 sm:flex-[2] rounded-lg border border-accent/20 bg-accent/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
+                className={`flex-1 sm:flex-[3] rounded-lg border border-accent/20 bg-accent/5 px-3 py-2.5 transition-transform ${shakeGiftPreferences ? 'animate-shake' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
@@ -1842,8 +2018,7 @@ export default function WishlistDetailPage() {
 
             {/* Shipping Address - Takes 1/3 width */}
             {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
-              <Tooltip label="Preferred shipping address for gifts">
-              <div className="flex-1 rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
+              <div className="flex-1 sm:min-w-[33%] rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4 text-base-content/60 shrink-0" />
@@ -1889,12 +2064,29 @@ export default function WishlistDetailPage() {
                 </div>
                 <div className="pl-6">
                   {wishlist.ownerShippingAddress && wishlist.ownerShippingAddress.street ? (
-                    <div className="space-y-1">
-                      <p className="text-sm text-base-content/80">
-                        {formatAddressOneLine(wishlist.ownerShippingAddress)}
-                      </p>
+                    <div className="space-y-0.5">
+                      <CopyableAddressLine
+                        text={wishlist.ownerShippingAddress.street}
+                        className="block text-sm text-base-content/80"
+                      />
+                      {(wishlist.ownerShippingAddress.city || wishlist.ownerShippingAddress.state || wishlist.ownerShippingAddress.zipCode) && (
+                        <CopyableAddressLine
+                          text={[
+                            wishlist.ownerShippingAddress.city,
+                            wishlist.ownerShippingAddress.state,
+                            wishlist.ownerShippingAddress.zipCode
+                          ].filter(Boolean).join(', ')}
+                          className="block text-sm text-base-content/80"
+                        />
+                      )}
+                      {wishlist.ownerShippingAddress.country && (
+                        <CopyableAddressLine
+                          text={wishlist.ownerShippingAddress.country}
+                          className="block text-sm text-base-content/80"
+                        />
+                      )}
                       {wishlist.ownerShippingAddress.specialInstructions && (
-                        <p className="text-xs text-base-content/60 italic">
+                        <p className="text-xs text-base-content/60 italic mt-1">
                           {wishlist.ownerShippingAddress.specialInstructions}
                         </p>
                       )}
@@ -1906,7 +2098,6 @@ export default function WishlistDetailPage() {
                   ) : null}
                 </div>
               </div>
-              </Tooltip>
             )}
           </div>
 
@@ -2067,34 +2258,49 @@ export default function WishlistDetailPage() {
                                         ${item.price.toFixed(2)}
                                       </Badge>
                                     )}
-                                    {item.size && <Badge variant="outline" className="text-xs">Size: {item.size}</Badge>}
+                                    {item.size && (
+                                      <Tooltip label="Size">
+                                        <Badge variant="outline" className="text-xs gap-1">
+                                          <Ruler className="h-3 w-3" />
+                                          {item.size}
+                                        </Badge>
+                                      </Tooltip>
+                                    )}
                                     {item.color && (() => {
                                       const colorHex = (item as { colorHex?: string }).colorHex;
                                       const hasValidHex = colorHex && /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(colorHex);
-                                      return hasValidHex ? (
-                                        <Badge
-                                          className="text-xs font-medium"
-                                          style={{
-                                            backgroundColor: colorHex,
-                                            color: getContrastColor(colorHex),
-                                            borderColor: colorHex,
-                                          }}
-                                        >
-                                          {item.color}
-                                        </Badge>
-                                      ) : (
-                                        <Badge variant="outline" className="text-xs">
-                                          {item.color}
-                                        </Badge>
+                                      return (
+                                        <Tooltip label="Color">
+                                          {hasValidHex ? (
+                                            <Badge
+                                              className="text-xs font-medium gap-1"
+                                              style={{
+                                                backgroundColor: colorHex,
+                                                color: getContrastColor(colorHex),
+                                                borderColor: colorHex,
+                                              }}
+                                            >
+                                              <Paintbrush className="h-3 w-3" />
+                                              {item.color}
+                                            </Badge>
+                                          ) : (
+                                            <Badge variant="outline" className="text-xs gap-1">
+                                              <Paintbrush className="h-3 w-3" />
+                                              {item.color}
+                                            </Badge>
+                                          )}
+                                        </Tooltip>
                                       );
                                     })()}
                                     {item.shipDirectlyToOwner && (
-                                      <Tooltip label="Ship directly to owner">
-                                        <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30">
+                                      <ShippingAddressTooltip
+                                        address={wishlist.settings?.showShippingAddress ? wishlist.ownerShippingAddress : null}
+                                      >
+                                        <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30 cursor-pointer">
                                           <Package className="h-3 w-3" />
                                           Ship to me
                                         </Badge>
-                                      </Tooltip>
+                                      </ShippingAddressTooltip>
                                     )}
                                   </div>
                                 </div>
@@ -2291,7 +2497,7 @@ export default function WishlistDetailPage() {
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleUndoDibs(item.id);
+                                      handleUndoDibsClick(item);
                                     }}
                                     disabled={undoDibs.isPending}
                                     className="h-24 w-24 rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-1 transition-all hover:bg-success/30"
@@ -4235,13 +4441,68 @@ export default function WishlistDetailPage() {
           }}
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
-          groupDibDetails={groupDibDetails ?? null}
+          groupDibDetails={
+            groupDibDetails
+              ? {
+                  targetParticipants: groupDibDetails.targetParticipants,
+                  currentParticipants: groupDibDetails.currentParticipants,
+                  allowFlexibleContributions: groupDibDetails.allowFlexibleContributions,
+                  deadline: groupDibDetails.deadline ?? null,
+                  participants: groupDibDetails.participants.map((p) => ({
+                    userId: p.userId,
+                    displayName: p.displayName,
+                    avatarUrl: p.avatarUrl ?? null,
+                    contributionAmount: p.contributionAmount,
+                    participantSettled: p.participantSettled,
+                    isCurrentUser: p.isCurrentUser,
+                    type: p.type,
+                  })),
+                  baseShare: groupDibDetails.baseShare,
+                  unallocated: groupDibDetails.unallocated,
+                  itemPrice: groupDibDetails.itemPrice,
+                }
+              : null
+          }
           isInitiator={selectedGroupDibItem ? isUserGroupDibInitiator(selectedGroupDibItem) : false}
           onSuccess={() => {
             handleGroupDibSuccess();
             refetchGroupDibDetails();
           }}
         />
+
+        {/* Undo Dib Confirmation Dialog */}
+        {showUndoDibConfirm && pendingUndoDibItem && (
+          <div className="modal modal-open">
+            <div className="modal-box max-w-sm">
+              <h3 className="font-bold text-lg">Remove Dibs?</h3>
+              <p className="py-4 text-base-content/80">
+                Are you sure you want to remove your dibs on <strong>{pendingUndoDibItem.name}</strong>?
+              </p>
+              <div className="modal-action">
+                <button
+                  onClick={handleCancelUndoDibs}
+                  className="btn btn-ghost"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmUndoDibs}
+                  disabled={undoDibs.isPending}
+                  className="btn btn-warning"
+                >
+                  {undoDibs.isPending ? (
+                    <span className="loading loading-spinner loading-sm"></span>
+                  ) : (
+                    'Remove Dibs'
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="modal-backdrop" onClick={handleCancelUndoDibs}>
+              <button>close</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Confetti celebration effect for dibs */}

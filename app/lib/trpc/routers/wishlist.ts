@@ -109,28 +109,17 @@ export const wishlistRouter = router({
 
     // SECURITY: Shipping address should only be shown to:
     // 1. The owner themselves
-    // 2. Authenticated users who have claimed (dibbed) an item with shipDirectlyToOwner
+    // 2. Authenticated users when showShippingAddress is enabled
     // NOT to anonymous visitors even if showShippingAddress is enabled
     let ownerShippingAddress = null;
-    const isPersonalList = !wishlist.event;
-    const showShippingAddressSetting = isPersonalList && wishlist.settings.showShippingAddress === true;
+    const showShippingAddressSetting = wishlist.settings.showShippingAddress === true;
 
     if (isOwner) {
       // Owner can always see their own address
       ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
     } else if (viewer && showShippingAddressSetting) {
-      // For authenticated users, check if they have a dib on an item that requires shipping
-      const viewerDibsOnDirectShipItems = await ctx.em.count(Dib, {
-        user: viewer,
-        item: {
-          wishlist: { id: wishlist.id },
-          shipDirectlyToOwner: true,
-        },
-      });
-
-      if (viewerDibsOnDirectShipItems > 0) {
-        ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
-      }
+      // Authenticated users can see address when setting is enabled
+      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
     }
 
     // Optionally fetch group members for avatar stack (similar to event.getById pattern)

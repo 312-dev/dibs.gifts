@@ -1,0 +1,56 @@
+name: Scheduled Jobs
+
+on:
+  schedule:
+    # Run daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Job to run'
+        required: true
+        default: 'cleanup-deleted-accounts'
+        type: choice
+        options:
+          - cleanup-deleted-accounts
+          - all
+
+jobs:
+  cleanup-deleted-accounts:
+    name: Cleanup Deleted Accounts
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'cleanup-deleted-accounts' || github.event.inputs.job == 'all' }}
+
+    steps:
+      - name: Trigger cleanup endpoint
+        run: |
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-deleted-accounts" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json")
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response: $body"
+          echo "HTTP Status: $http_code"
+
+          if [ "$http_code" -ne 200 ]; then
+            echo "Cleanup endpoint returned non-200 status"
+            exit 1
+          fi
+
+      - name: Log completion
+        run: |
+          echo "Account cleanup job completed at $(date -u)"
+
+  # Add more scheduled jobs here as needed
+  # Example:
+  # send-reminder-emails:
+  #   name: Send Reminder Emails
+  #   runs-on: ubuntu-latest
+  #   if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'send-reminders' || github.event.inputs.job == 'all' }}
+  #   steps:
+  #     - name: Trigger reminder endpoint
+  #       run: |
+  #         curl -X POST "${{ secrets.APP_URL }}/api/cron/send-reminders" \
+  #           -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

@@ -818,10 +818,10 @@ export default function GroupDetailPage() {
 
                 {/* Birthdays Widget */}
                 {group.settings?.enableBirthdays && (
-                  <Card className="bg-gradient-to-br from-warning/5 via-base-200 to-base-200 border-warning/20">
+                  <Card className="bg-gradient-to-br from-info/5 via-base-200 to-base-200 border-info/20">
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2 text-lg">
-                        <Cake className="h-5 w-5 text-warning" />
+                        <Cake className="h-5 w-5 text-info" />
                         Upcoming Birthdays
                       </CardTitle>
                     </CardHeader>
@@ -835,7 +835,7 @@ export default function GroupDetailPage() {
                                 alt={member.user.displayName}
                                 fallback={member.user.displayName?.charAt(0) || '?'}
                                 size="sm"
-                                className="h-9 w-9 ring-2 ring-warning/20"
+                                className="h-9 w-9 ring-2 ring-info/20"
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="font-semibold text-sm text-base-content truncate">
@@ -847,10 +847,10 @@ export default function GroupDetailPage() {
                                   )}
                                 </p>
                                 <p className="text-xs text-base-content/60 mt-0.5">
-                                  {daysUntil === 0 && <PartyPopper className="inline h-3 w-3 mr-1 text-warning" />}
+                                  {daysUntil === 0 && <PartyPopper className="inline h-3 w-3 mr-1 text-info" />}
                                   {birthdayDisplay}
                                   <span className="mx-1.5 text-base-content/30">•</span>
-                                  <span className="font-medium text-warning">
+                                  <span className="font-medium text-info">
                                     {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
                                   </span>
                                 </p>
@@ -1052,22 +1052,22 @@ export default function GroupDetailPage() {
                           : null;
 
                         const cardContent = (
-                            <Card className="p-0 overflow-hidden flex flex-col h-full bg-warning/5 border-warning/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
-                              <div className="bg-warning/10 border-b border-warning/30 px-6 py-4">
+                            <Card className="p-0 overflow-hidden flex flex-col h-full bg-info/5 border-info/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                              <div className="bg-info/10 border-b border-info/30 px-6 py-4">
                                 <div className="flex items-start justify-between gap-3">
                                   <div className="flex flex-col gap-2 flex-1">
                                     <div className="flex items-center gap-2">
-                                      <Cake className="h-6 w-6 text-warning" />
+                                      <Cake className="h-6 w-6 text-info" />
                                       <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
                                         {birthday.member.user.displayName}&apos;s Birthday
                                       </h3>
                                     </div>
-                                    <div className="text-xs font-semibold text-warning">
+                                    <div className="text-xs font-semibold text-info">
                                       <AnimatedCountdown targetDate={birthdayDate} />
                                     </div>
                                   </div>
                                   <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
-                                    <div className="text-3xl font-black leading-none text-warning">{day}</div>
+                                    <div className="text-3xl font-black leading-none text-info">{day}</div>
                                     <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                       {month} '{year}
                                     </div>
@@ -1081,12 +1081,12 @@ export default function GroupDetailPage() {
                                     alt={birthday.member.user.displayName}
                                     fallback={birthday.member.user.displayName?.charAt(0) || '?'}
                                     size="sm"
-                                    className="h-8 w-8 ring-2 ring-warning/20"
+                                    className="h-8 w-8 ring-2 ring-info/20"
                                   />
                                   <div className="flex items-center gap-2 text-base-content/70">
                                     {birthday.member.user.showAge && (
                                       <>
-                                        <span className="font-bold text-warning">Turning {birthday.turningAge}</span>
+                                        <span className="font-bold text-info">Turning {birthday.turningAge}</span>
                                         <span className="text-base-content/50">•</span>
                                       </>
                                     )}

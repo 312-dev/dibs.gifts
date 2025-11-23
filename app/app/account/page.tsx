@@ -22,6 +22,7 @@ import {
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
 import { ThemeToggle } from '@/shared/components/ThemeToggle';
 import { NotificationSettings } from '@/shared/components/NotificationSettings';
+import { GroupDibsSettings } from '@/shared/components/GroupDibsSettings';
 import { trpc } from '@/lib/trpc/client';
 import { useSession, signOut } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
@@ -863,6 +864,9 @@ export default function AccountPage() {
               <NotificationSettings />
             </CardContent>
           </Card>
+
+          {/* Group Dibs Settings */}
+          <GroupDibsSettings />
 
           {/* Appearance */}
           <Card id="appearance" className="scroll-mt-24">

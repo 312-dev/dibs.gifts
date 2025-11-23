@@ -28,8 +28,63 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: 'dib.gifts',
-  description: 'A collaborative wishlist application for families and friends',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://dib.gifts'),
+  title: {
+    default: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+    template: '%s | dib.gifts',
+  },
+  description:
+    'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends to avoid duplicate gifts. Free, easy, and fun!',
+  keywords: [
+    'wishlist',
+    'gift registry',
+    'birthday wishlist',
+    'christmas wishlist',
+    'holiday gifts',
+    'gift coordination',
+    'family wishlist',
+    'gift ideas',
+    'wedding registry alternative',
+    'baby shower registry',
+  ],
+  authors: [{ name: 'dib.gifts' }],
+  creator: 'dib.gifts',
+  publisher: 'dib.gifts',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://dib.gifts',
+    siteName: 'dib.gifts',
+    title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+    description:
+      'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends to avoid duplicate gifts.',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'dib.gifts - Collaborative Wishlist App',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+    description:
+      'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving to avoid duplicate gifts.',
+    images: ['/og-image.png'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
   icons: {
     icon: [
       {
@@ -41,6 +96,11 @@ export const metadata: Metadata = {
         media: '(prefers-color-scheme: dark)',
       },
     ],
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/manifest.json',
+  alternates: {
+    canonical: 'https://dib.gifts',
   },
 };
 

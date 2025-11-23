@@ -1,27 +1,21 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { ActivityItem } from './ActivityItem';
-import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityItem';
 import type { ActivityItemData } from './ActivityFeed';
 import { trpc } from '@/lib/trpc/client';
-import { cn } from '@/lib/utils/cn';
-import { ChevronLeft, ChevronRight, Bell } from 'lucide-react';
+import { Bell } from 'lucide-react';
 
 interface NotificationActivityFeedProps {
   activities: ActivityItemData[];
-  /** Maximum number of parent activities to show per page (default: 5) */
-  pageSize?: number;
 }
 
 export function NotificationActivityFeed({
   activities,
-  pageSize = 5,
 }: NotificationActivityFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const markedAsReadRef = useRef<Set<string>>(new Set());
-  const [currentPage, setCurrentPage] = useState(0);
 
   const utils = trpc.useUtils();
   const markAsReadMutation = trpc.notification.markAsRead.useMutation({
@@ -31,19 +25,6 @@ export function NotificationActivityFeed({
       utils.notification.list.invalidate();
     },
   });
-
-  // Group activities by user
-  const groupedActivities = useMemo(
-    () => groupActivitiesByUser(activities),
-    [activities]
-  );
-
-  // Paginate grouped activities
-  const totalPages = Math.ceil(groupedActivities.length / pageSize);
-  const paginatedGroups = useMemo(
-    () => groupedActivities.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
-    [groupedActivities, currentPage, pageSize]
-  );
 
   const markNotificationAsRead = useCallback((id: string) => {
     // Prevent duplicate marking
@@ -93,35 +74,6 @@ export function NotificationActivityFeed({
     };
   }, [activities, markNotificationAsRead]);
 
-  const handlePrevPage = () => {
-    setCurrentPage((prev) => Math.max(0, prev - 1));
-  };
-
-  const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1));
-  };
-
-  const renderActivityItem = (activity: ActivityItemData, isNested?: boolean) => (
-    <div
-      key={activity.id}
-      data-notification-id={activity.isRead ? undefined : activity.id}
-    >
-      <ActivityItem
-        id={activity.id}
-        type={activity.type}
-        actor={activity.actor}
-        action={activity.action}
-        subject={activity.subject}
-        context={activity.context}
-        timestamp={activity.timestamp}
-        variant="full"
-        priority={activity.priority}
-        isRead={activity.isRead}
-        isNested={isNested}
-      />
-    </div>
-  );
-
   if (activities.length === 0) {
     return (
       <div className="py-10 px-4 text-center">
@@ -135,48 +87,26 @@ export function NotificationActivityFeed({
   }
 
   return (
-    <div ref={containerRef}>
-      <div className="divide-y divide-base-200">
-        {paginatedGroups.map((group) => (
-          <GroupedActivityItem
-            key={group.main.id}
-            mainActivity={group.main}
-            nestedActivities={group.nested}
-            renderActivity={renderActivityItem}
+    <div ref={containerRef} className="divide-y divide-base-200">
+      {activities.map((activity) => (
+        <div
+          key={activity.id}
+          data-notification-id={activity.isRead ? undefined : activity.id}
+        >
+          <ActivityItem
+            id={activity.id}
+            type={activity.type}
+            actor={activity.actor}
+            action={activity.action}
+            subject={activity.subject}
+            context={activity.context}
+            timestamp={activity.timestamp}
+            variant="full"
+            priority={activity.priority}
+            isRead={activity.isRead}
           />
-        ))}
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="px-4 py-2 border-t border-base-200 flex items-center justify-between">
-          <button
-            onClick={handlePrevPage}
-            disabled={currentPage === 0}
-            className={cn(
-              'btn btn-xs btn-ghost gap-1',
-              currentPage === 0 && 'btn-disabled opacity-40'
-            )}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            Prev
-          </button>
-          <span className="text-xs text-base-content/60">
-            {currentPage + 1} / {totalPages}
-          </span>
-          <button
-            onClick={handleNextPage}
-            disabled={currentPage === totalPages - 1}
-            className={cn(
-              'btn btn-xs btn-ghost gap-1',
-              currentPage === totalPages - 1 && 'btn-disabled opacity-40'
-            )}
-          >
-            Next
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
         </div>
-      )}
+      ))}
     </div>
   );
 }
