@@ -34,7 +34,7 @@ import {
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useParams, useRouter } from 'next/navigation';
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import {
@@ -131,11 +131,42 @@ export default function GroupDetailPage() {
     refetch: refetchEvents,
   } = trpc.event.listByGroup.useQuery({ groupId, includeStats: true });
   const { data: members, isLoading: membersLoading } = trpc.group.listMembers.useQuery({ groupId });
-  const { data: activityData, isLoading: activityLoading } = trpc.group.getRecentActivity.useQuery({ groupId, limit: 5 });
+  // Activity pagination state
+  const [allActivities, setAllActivities] = useState<any[]>([]);
+  const [activityCursor, setActivityCursor] = useState<string | null>(null);
+  const prevCursorRef = useRef<string | null>(null);
+
+  const { data: activityData, isLoading: activityLoading, isFetching: activityFetching } = trpc.group.getRecentActivity.useQuery(
+    { groupId, limit: 5, cursor: activityCursor ?? undefined }
+  );
+
+  // Handle activity data updates for pagination
+  useEffect(() => {
+    if (activityData) {
+      if (activityCursor && activityCursor !== prevCursorRef.current) {
+        // Append new activities when loading more
+        setAllActivities((prev) => [...prev, ...activityData.activities]);
+        prevCursorRef.current = activityCursor;
+      } else if (!activityCursor) {
+        // Reset on initial load
+        setAllActivities(activityData.activities);
+        prevCursorRef.current = null;
+      }
+    }
+  }, [activityData, activityCursor]);
 
   // Cast events to the proper type
   const events = eventsData as EventWithStats[] | undefined;
-  const activity = activityData as any[] | undefined;
+  const activity = activityCursor ? allActivities : activityData?.activities;
+  const hasMoreActivity = activityData?.hasMore ?? false;
+  const nextActivityCursor = activityData?.nextCursor ?? null;
+  const isLoadingMore = activityFetching && !!activityCursor;
+
+  const handleLoadMoreActivity = useCallback(() => {
+    if (nextActivityCursor && !activityFetching) {
+      setActivityCursor(nextActivityCursor);
+    }
+  }, [nextActivityCursor, activityFetching]);
   const createEvent = trpc.event.create.useMutation();
 
   const [showCreateEventDialog, setShowCreateEventDialog] = useState(false);
@@ -611,33 +642,55 @@ export default function GroupDetailPage() {
                         ))}
                       </div>
                     ) : activity && activity.length > 0 ? (
-                      <div className="divide-y divide-base-300">
-                        {activity.map((item) => (
-                          <div key={item.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                            <Avatar
-                              src={item.actor?.avatarUrl || undefined}
-                              alt={item.actor?.displayName || 'User'}
-                              fallback={item.actor?.displayName?.charAt(0) || '?'}
-                              className="h-9 w-9 shrink-0"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm leading-relaxed">
-                                <span className="font-semibold text-base-content">{item.actor?.displayName || 'Someone'}</span>
-                                <span className="text-base-content/60"> {item.action} </span>
-                                {item.wishlistUrl && item.target ? (
-                                  <Link href={item.wishlistUrl} className="font-medium text-accent hover:underline">
-                                    {item.target}
-                                  </Link>
-                                ) : item.target ? (
-                                  <span className="font-medium text-accent">{item.target}</span>
-                                ) : null}
-                              </p>
-                              <p className="text-xs text-base-content/50 mt-0.5">
-                                {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
-                              </p>
+                      <div className="space-y-0">
+                        <div className="divide-y divide-base-300">
+                          {activity.map((item) => (
+                            <div key={item.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                              <Avatar
+                                src={item.actor?.avatarUrl || undefined}
+                                alt={item.actor?.displayName || 'User'}
+                                fallback={item.actor?.displayName?.charAt(0) || '?'}
+                                className="h-9 w-9 shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm leading-relaxed">
+                                  <span className="font-semibold text-base-content">{item.actor?.displayName || 'Someone'}</span>
+                                  <span className="text-base-content/60"> {item.action} </span>
+                                  {item.wishlistUrl && item.target ? (
+                                    <Link href={item.wishlistUrl} className="font-medium text-accent hover:underline">
+                                      {item.target}
+                                    </Link>
+                                  ) : item.target ? (
+                                    <span className="font-medium text-accent">{item.target}</span>
+                                  ) : null}
+                                </p>
+                                <p className="text-xs text-base-content/50 mt-0.5">
+                                  {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                                </p>
+                              </div>
                             </div>
+                          ))}
+                        </div>
+                        {hasMoreActivity && (
+                          <div className="pt-4 border-t border-base-300 mt-3">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={handleLoadMoreActivity}
+                              disabled={isLoadingMore}
+                              className="w-full"
+                            >
+                              {isLoadingMore ? (
+                                <>
+                                  <span className="loading loading-spinner loading-sm mr-2" />
+                                  Loading...
+                                </>
+                              ) : (
+                                'Load more activity'
+                              )}
+                            </Button>
                           </div>
-                        ))}
+                        )}
                       </div>
                     ) : (
                       <div className="text-center py-12">
@@ -694,34 +747,32 @@ export default function GroupDetailPage() {
                       {upcomingBirthdays.length > 0 ? (
                         <div className="space-y-2">
                           {upcomingBirthdays.map(({ member, daysUntil, turningAge, birthdayDisplay }) => (
-                            <div key={member.id} className="flex items-center gap-3 p-3 rounded-lg border border-base-300 bg-base-100">
+                            <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-base-300 bg-base-100">
                               <Avatar
                                 src={member.user.avatarUrl || undefined}
                                 alt={member.user.displayName}
                                 fallback={member.user.displayName?.charAt(0) || '?'}
                                 size="sm"
-                                className="h-10 w-10 ring-2 ring-warning/20"
+                                className="h-9 w-9 ring-2 ring-warning/20"
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="font-semibold text-sm text-base-content truncate">
                                   {member.user.displayName}
+                                  {member.user.showAge && (
+                                    <span className="font-normal text-base-content/50 ml-1">
+                                      turns {turningAge}
+                                    </span>
+                                  )}
                                 </p>
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                  {daysUntil === 0 && <span className="text-xs">🎉</span>}
-                                  <p className="text-xs text-base-content/60">
-                                    {birthdayDisplay}
-                                  </p>
-                                  <span className="text-xs text-base-content/40">·</span>
-                                  <p className="text-xs font-medium text-warning">
+                                <p className="text-xs text-base-content/60 mt-0.5">
+                                  {daysUntil === 0 && <span className="mr-1">🎉</span>}
+                                  {birthdayDisplay}
+                                  <span className="mx-1.5 text-base-content/30">•</span>
+                                  <span className="font-medium text-warning">
                                     {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
-                                  </p>
-                                </div>
+                                  </span>
+                                </p>
                               </div>
-                              {member.user.showAge && (
-                                <span className="badge badge-warning badge-sm font-bold">
-                                  {turningAge}
-                                </span>
-                              )}
                             </div>
                           ))}
                         </div>

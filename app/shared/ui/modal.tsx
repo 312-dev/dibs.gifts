@@ -40,7 +40,10 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
 
     return (
       <div className="modal modal-open" style={zIndex ? { zIndex } : undefined}>
-        <div ref={ref} className={cn('modal-box', sizeMap[size], className)}>
+        <div
+          ref={ref}
+          className={cn('modal-box max-h-[80vh] overflow-y-auto', sizeMap[size], className)}
+        >
           {title && (
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-heading text-xl font-bold leading-tight">{title}</h3>

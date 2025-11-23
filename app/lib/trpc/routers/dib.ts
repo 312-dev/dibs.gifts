@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { Item } from '../../../entities/item/Item.entity';
+import { GiftIdea } from '../../../entities/gift-idea/GiftIdea.entity';
 import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
@@ -23,7 +24,7 @@ export const dibRouter = router({
   }),
 
   /**
-   * Get all dibs for the current user with item, wishlist, and event info
+   * Get all dibs for the current user with item/giftIdea, wishlist, and event info
    */
   getMyDibs: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
@@ -38,6 +39,11 @@ export const dibRouter = router({
           'item.wishlist',
           'item.wishlist.owner',
           'item.wishlist.event',
+          'giftIdea',
+          'giftIdea.wishlist',
+          'giftIdea.wishlist.owner',
+          'giftIdea.wishlist.event',
+          'giftIdea.addedByUser',
         ],
         orderBy: { createdAt: 'DESC' },
       }
@@ -45,7 +51,15 @@ export const dibRouter = router({
 
     // Get all events for these dibs to fetch group info
     const eventIds = dibs
-      .map((dib) => (dib.item?.wishlist as { event?: { id: string } } | undefined)?.event?.id)
+      .map((dib) => {
+        if (dib.item) {
+          return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
+        }
+        if (dib.giftIdea) {
+          return (dib.giftIdea.wishlist as { event?: { id: string } } | undefined)?.event?.id;
+        }
+        return undefined;
+      })
       .filter((id): id is string => !!id);
 
     const events = eventIds.length > 0
@@ -56,24 +70,77 @@ export const dibRouter = router({
     // Filter out dibs with missing data and map to response format
     return dibs
       .filter((dib) => {
-        // Skip dibs where item or wishlist data is missing
-        const item = dib.item;
-        if (!item) return false;
-        const wishlist = item.wishlist as { id?: string; owner?: { id?: string } } | undefined;
-        if (!wishlist?.id || !wishlist?.owner?.id) return false;
-        return true;
+        // Must have either item or giftIdea with valid wishlist data
+        if (dib.item) {
+          const wishlist = dib.item.wishlist as { id?: string; owner?: { id?: string } } | undefined;
+          return wishlist?.id && wishlist?.owner?.id;
+        }
+        if (dib.giftIdea) {
+          const wishlist = dib.giftIdea.wishlist as { id?: string; owner?: { id?: string } } | undefined;
+          return wishlist?.id && wishlist?.owner?.id;
+        }
+        return false;
       })
       .map((dib) => {
-        const item = dib.item as Item & {
+        // Handle item-based dibs
+        if (dib.item) {
+          const item = dib.item as Item & {
+            wishlist: {
+              id: string;
+              name: string;
+              owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
+              event?: { id: string; name: string };
+            };
+          };
+
+          const eventId = item.wishlist?.event?.id;
+          const event = eventId ? eventMap.get(eventId) : undefined;
+
+          return {
+            id: dib.id,
+            createdAt: dib.createdAt,
+            purchased: dib.purchased,
+            purchasedAt: dib.purchasedAt,
+            quantity: dib.quantity,
+            type: 'item' as const,
+            item: {
+              id: item.id,
+              name: item.name,
+              price: item.price != null ? Number(item.price) : null,
+              thumbnailUrl: item.thumbnailUrl,
+            },
+            giftIdea: null,
+            wishlist: {
+              id: item.wishlist.id,
+              name: item.wishlist.name,
+              owner: {
+                id: item.wishlist.owner.id,
+                displayName: item.wishlist.owner.displayName,
+                avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
+              },
+            },
+            event: event
+              ? {
+                  id: event.id,
+                  name: event.name,
+                  groupId: (event.group as { id: string } | undefined)?.id,
+                }
+              : null,
+          };
+        }
+
+        // Handle gift idea-based dibs
+        const giftIdea = dib.giftIdea as GiftIdea & {
           wishlist: {
             id: string;
             name: string;
             owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
             event?: { id: string; name: string };
           };
+          addedByUser: { id: string; displayName: string };
         };
 
-        const eventId = item.wishlist?.event?.id;
+        const eventId = giftIdea.wishlist?.event?.id;
         const event = eventId ? eventMap.get(eventId) : undefined;
 
         return {
@@ -82,19 +149,23 @@ export const dibRouter = router({
           purchased: dib.purchased,
           purchasedAt: dib.purchasedAt,
           quantity: dib.quantity,
-          item: {
-            id: item.id,
-            name: item.name,
-            price: item.price != null ? Number(item.price) : null,
-            thumbnailUrl: item.thumbnailUrl,
+          type: 'giftIdea' as const,
+          item: null,
+          giftIdea: {
+            id: giftIdea.id,
+            name: giftIdea.name,
+            price: giftIdea.price != null ? Number(giftIdea.price) : null,
+            thumbnailUrl: giftIdea.thumbnailUrl,
+            addedByUserId: giftIdea.addedByUser.id,
+            addedByUserDisplayName: giftIdea.addedByUser.displayName,
           },
           wishlist: {
-            id: item.wishlist.id,
-            name: item.wishlist.name,
+            id: giftIdea.wishlist.id,
+            name: giftIdea.wishlist.name,
             owner: {
-              id: item.wishlist.owner.id,
-              displayName: item.wishlist.owner.displayName,
-              avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
+              id: giftIdea.wishlist.owner.id,
+              displayName: giftIdea.wishlist.owner.displayName,
+              avatarUrl: giftIdea.wishlist.owner.customAvatarUrl || giftIdea.wishlist.owner.generatedAvatarUrl,
             },
           },
           event: event
@@ -224,7 +295,7 @@ export const dibRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: `Only ${availableQuantity} available to claim` });
       }
 
-      const dib = new Dib(item, user, DibType.INDIVIDUAL, requestedQuantity);
+      const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, item, undefined);
       await ctx.em.persistAndFlush(dib);
 
       // Send notifications to other group members (excluding the dibber and wishlist owner)
@@ -282,7 +353,7 @@ export const dibRouter = router({
 
       // Create group dib as initiator
       const groupDibId = `group_${Date.now()}_${user.id}`;
-      const dib = new Dib(item, user, DibType.GROUP_INITIATOR, 1);
+      const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item, undefined);
       dib.groupDibId = groupDibId;
       dib.targetParticipants = input.targetParticipants || 2;
       dib.group = item.wishlist.event?.group;
@@ -359,7 +430,7 @@ export const dibRouter = router({
       }
 
       // Create participant dib linked to the group dib
-      const dib = new Dib(item, user, DibType.GROUP_PARTICIPANT, 1);
+      const dib = new Dib(user, DibType.GROUP_PARTICIPANT, 1, item, undefined);
       dib.groupDibId = initiatorDib.groupDibId;
       dib.group = group;
 
@@ -442,5 +513,70 @@ export const dibRouter = router({
       );
 
       return { dibbers };
+    }),
+
+  /**
+   * Call dibs on a gift idea
+   */
+  callDibsOnGiftIdea: protectedProcedure
+    .input(z.object({ giftIdeaId: z.string(), quantity: z.number().min(1).optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const giftIdea = await ctx.em.findOne(
+        GiftIdea,
+        { id: input.giftIdeaId },
+        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'addedByUser', 'dibs'] }
+      );
+      if (!giftIdea) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Can't dib on your own idea
+      if (giftIdea.addedByUser.id === user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You cannot call dibs on your own gift idea',
+        });
+      }
+
+      // Check existing dibs
+      const existingDibs = await ctx.em.find(Dib, { giftIdea }, { populate: ['group'] });
+      const claimedQuantity = existingDibs.reduce((sum, dib) => sum + dib.quantity, 0);
+      const availableQuantity = giftIdea.quantity - claimedQuantity;
+
+      const requestedQuantity = input.quantity ?? 1;
+
+      if (availableQuantity <= 0) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Gift idea already fully claimed' });
+      }
+
+      if (requestedQuantity > availableQuantity) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: `Only ${availableQuantity} available to claim` });
+      }
+
+      const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, undefined, giftIdea);
+      await ctx.em.persistAndFlush(dib);
+
+      return dib;
+    }),
+
+  /**
+   * Undo dibs on a gift idea
+   */
+  undoDibsOnGiftIdea: protectedProcedure
+    .input(z.object({ giftIdeaId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const dib = await ctx.em.findOne(Dib, {
+        giftIdea: { id: input.giftIdeaId },
+        user,
+      });
+
+      if (!dib) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      await ctx.em.removeAndFlush(dib);
+      return { success: true };
     }),
 });

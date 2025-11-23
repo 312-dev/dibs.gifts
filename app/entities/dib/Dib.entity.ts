@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
+import { GiftIdea } from '../gift-idea/GiftIdea.entity';
 
 export enum DibType {
   INDIVIDUAL = 'INDIVIDUAL',
@@ -15,8 +16,11 @@ export class Dib {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @ManyToOne(() => Item)
-  item!: Item;
+  @ManyToOne(() => Item, { nullable: true })
+  item?: Item;
+
+  @ManyToOne(() => GiftIdea, { nullable: true })
+  giftIdea?: GiftIdea;
 
   @ManyToOne(() => User)
   user!: User;
@@ -48,10 +52,17 @@ export class Dib {
   @Property({ nullable: true })
   purchasedAt?: Date;
 
-  constructor(item: Item, user: User, type: DibType = DibType.INDIVIDUAL, quantity: number = 1) {
-    this.item = item;
+  constructor(
+    user: User,
+    type: DibType = DibType.INDIVIDUAL,
+    quantity: number = 1,
+    item?: Item,
+    giftIdea?: GiftIdea
+  ) {
     this.user = user;
     this.type = type;
     this.quantity = quantity;
+    this.item = item;
+    this.giftIdea = giftIdea;
   }
 }

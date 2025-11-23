@@ -5,6 +5,7 @@ import { eventRouter } from './event';
 import { wishlistRouter } from './wishlist';
 import { itemRouter } from './item';
 import { dibRouter } from './dib';
+import { giftIdeaRouter } from './giftIdea';
 import { commentRouter } from './comment';
 import { reactionRouter } from './reaction';
 import { notificationRouter } from './notification';
@@ -18,6 +19,7 @@ export const appRouter = router({
   wishlist: wishlistRouter,
   item: itemRouter,
   dib: dibRouter,
+  giftIdea: giftIdeaRouter,
   comment: commentRouter,
   reaction: reactionRouter,
   notification: notificationRouter,

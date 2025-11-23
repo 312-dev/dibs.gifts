@@ -1533,33 +1533,40 @@ export default function WishlistDetailPage() {
                   )}
                 </div>
               )}
-              <h1 className="text-2xl font-bold truncate">
-                {wishlist.event ? (
-                  <>
-                    {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
-                  </>
-                ) : wishlist.type === 'BIRTHDAY' ? (
-                  <span className="inline-flex items-center gap-3">
-                    {isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`}
-                    {wishlist.ownerShowAge && wishlist.ownerBirthDate && (() => {
-                      const birthDate = new Date(wishlist.ownerBirthDate);
-                      const now = new Date();
-                      const thisYearBirthday = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
-                      const age = thisYearBirthday <= now
-                        ? now.getFullYear() - birthDate.getFullYear()
-                        : now.getFullYear() - birthDate.getFullYear() - 1;
-                      const turningAge = age + 1;
-                      return (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-3 py-1 text-sm font-semibold text-white shadow-sm">
-                          🎂 Turning {turningAge}
-                        </span>
-                      );
-                    })()}
-                  </span>
-                ) : (
-                  wishlist.name
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold truncate">
+                  {wishlist.event ? (
+                    <>
+                      {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
+                    </>
+                  ) : wishlist.type === 'BIRTHDAY' ? (
+                    <span className="inline-flex items-center gap-3">
+                      {isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`}
+                      {wishlist.ownerShowAge && wishlist.ownerBirthDate && (() => {
+                        const birthDate = new Date(wishlist.ownerBirthDate);
+                        const now = new Date();
+                        const thisYearBirthday = new Date(now.getFullYear(), birthDate.getMonth(), birthDate.getDate());
+                        const age = thisYearBirthday <= now
+                          ? now.getFullYear() - birthDate.getFullYear()
+                          : now.getFullYear() - birthDate.getFullYear() - 1;
+                        const turningAge = age + 1;
+                        return (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-pink-500 to-violet-500 px-3 py-1 text-sm font-semibold text-white shadow-sm">
+                            🎂 Turning {turningAge}
+                          </span>
+                        );
+                      })()}
+                    </span>
+                  ) : (
+                    wishlist.name
+                  )}
+                </h1>
+                {isOwnWishlist && (
+                  <Badge className="badge-sm bg-accent/20 text-accent border-0">
+                    You
+                  </Badge>
                 )}
-              </h1>
+              </div>
               {wishlist.lastItemActivity && (
                 <p className="mt-1 text-sm text-base-content/50">
                   Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}

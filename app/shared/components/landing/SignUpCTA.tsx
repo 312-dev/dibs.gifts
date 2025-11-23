@@ -92,24 +92,25 @@ export const SignUpCTA = () => {
             </CardContent>
 
             <CardContent className="p-8 sm:p-10">
-              <div className="flex flex-wrap items-start gap-4 mb-6 justify-between">
+              <div className="mb-6">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-xs uppercase tracking-[0.25em] text-base-content/50 font-semibold">Step 1</p>
+                  <Link
+                    href="/auth/signin"
+                    className="btn btn-outline btn-sm whitespace-nowrap"
+                    aria-label="Already have an account? Sign in"
+                  >
+                    Already have an account? <span className="font-semibold">Sign in</span>
+                  </Link>
+                </div>
                 <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
+                  <div className="h-12 w-12 shrink-0 rounded-2xl bg-primary/10 flex items-center justify-center">
                     <ShieldCheck className="w-6 h-6 text-primary" />
                   </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.25em] text-base-content/50 font-semibold">Step 1</p>
-                    <h3 className="text-2xl font-heading font-bold text-base-content">Email yourself a secure sign-in link</h3>
-                  </div>
+                  <h3 className="text-2xl font-heading font-bold text-base-content leading-tight">
+                    Email yourself a secure sign-in link
+                  </h3>
                 </div>
-                <Link
-                  href="/auth/signin"
-                  className="btn btn-outline btn-sm whitespace-nowrap"
-                  aria-label="Already have an account? Sign in"
-                >
-                  Already have an account?
-                  <span className="font-semibold">Sign in</span>
-                </Link>
               </div>
 
               {error && (

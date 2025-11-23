@@ -10,6 +10,7 @@ import { Event } from './entities/event/Event.entity';
 import { Wishlist } from './entities/wishlist/Wishlist.entity';
 import { Item } from './entities/item/Item.entity';
 import { Dib } from './entities/dib/Dib.entity';
+import { GiftIdea } from './entities/gift-idea/GiftIdea.entity';
 import { Comment } from './entities/comment/Comment.entity';
 import { CommentRead } from './entities/comment_read/CommentRead.entity';
 import { Reaction } from './entities/reaction/Reaction.entity';
@@ -30,6 +31,7 @@ export default defineConfig({
     Wishlist,
     Item,
     Dib,
+    GiftIdea,
     Comment,
     CommentRead,
     Reaction,

@@ -87,12 +87,12 @@ export default function SignInPage() {
               <Mail className="h-8 w-8 text-success" />
             </div>
             <CardTitle>Check your email</CardTitle>
-            <CardDescription>
+            <CardDescription className="text-center">
               We sent a magic link to <strong className="text-base-content">{email}</strong>
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-base-content/70 text-sm text-center">
+          <CardContent className="space-y-4 text-center">
+            <p className="text-base-content/70 text-sm">
               Click the link in the email to sign in. The link will expire in 24 hours.
             </p>
             <div className="divider text-xs text-base-content/50">Didn&apos;t receive it?</div>

@@ -1684,7 +1684,13 @@ export const groupRouter = router({
     }),
 
   getRecentActivity: protectedProcedure
-    .input(z.object({ groupId: z.string().uuid(), limit: z.number().optional().default(10) }))
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        limit: z.number().optional().default(10),
+        cursor: z.string().optional(), // ISO date string for cursor-based pagination
+      })
+    )
     .query(async ({ ctx, input }) => {
       const requestingUser = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!requestingUser) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
@@ -1707,7 +1713,7 @@ export const groupRouter = router({
       const eventIds = events.map((e) => e.id);
 
       if (eventIds.length === 0) {
-        return [];
+        return { activities: [], nextCursor: null, hasMore: false };
       }
 
       // Get all wishlists for these events with owner info
@@ -1720,12 +1726,15 @@ export const groupRouter = router({
       const wishlistMap = new Map(wishlists.map((w) => [w.id, w]));
 
       if (wishlistIds.length === 0) {
-        return [];
+        return { activities: [], nextCursor: null, hasMore: false };
       }
 
       // Get time window for activity (last 30 days)
       const activityWindow = new Date();
       activityWindow.setDate(activityWindow.getDate() - 30);
+
+      // For pagination, use cursor as the upper bound if provided
+      const cursorDate = input.cursor ? new Date(input.cursor) : null;
 
       // Collect raw activity from multiple sources
       type RawActivity = {
@@ -2019,6 +2028,24 @@ export const groupRouter = router({
       // Re-sort and limit
       consolidated.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-      return consolidated.slice(0, input.limit);
+      // Apply cursor filtering if cursor is provided
+      let filteredActivities = consolidated;
+      if (cursorDate) {
+        filteredActivities = consolidated.filter((a) => a.createdAt < cursorDate);
+      }
+
+      // Get one more than limit to check if there are more results
+      const limitPlusOne = filteredActivities.slice(0, input.limit + 1);
+      const hasMore = limitPlusOne.length > input.limit;
+      const activities = limitPlusOne.slice(0, input.limit);
+
+      // Get next cursor from last item
+      const nextCursor = hasMore && activities.length > 0 ? activities[activities.length - 1].createdAt.toISOString() : null;
+
+      return {
+        activities,
+        nextCursor,
+        hasMore,
+      };
     }),
 });
