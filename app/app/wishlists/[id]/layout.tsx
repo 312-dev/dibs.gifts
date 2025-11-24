@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { getORM } from '@/lib/db/orm';
 import { Wishlist, WishlistType } from '@/entities/wishlist/Wishlist.entity';
+import { User } from '@/entities/user/User.entity';
+import { Event } from '@/entities/event/Event.entity';
+import { Group } from '@/entities/group/Group.entity';
 import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { auth } from '@/lib/auth/auth-options';
 
@@ -23,11 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const [session, orm] = await Promise.all([auth(), getORM()]);
     const em = orm.em.fork();
 
-    const wishlist = await em.findOne(
-      Wishlist,
-      { id },
-      { populate: ['owner', 'event', 'event.group'] }
-    );
+    // Use fields instead of populate to avoid Turbopack entity hydration issues
+    const wishlist = await em.findOne(Wishlist, { id }, { fields: ['name', 'type', 'owner', 'event'] });
 
     if (!wishlist) {
       return {
@@ -37,29 +37,42 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       };
     }
 
+    // Fetch related entities separately using their IDs
+    const ownerId = typeof wishlist.owner === 'string' ? wishlist.owner : wishlist.owner?.id;
+    const eventId = typeof wishlist.event === 'string' ? wishlist.event : wishlist.event?.id;
+
+    const [owner, event] = await Promise.all([
+      ownerId ? em.findOne(User, { id: ownerId }, { fields: ['displayName', 'email'] }) : null,
+      eventId ? em.findOne(Event, { id: eventId }, { fields: ['name', 'icon', 'group'] }) : null,
+    ]);
+
+    // Fetch group if event exists
+    const groupId = event ? (typeof event.group === 'string' ? event.group : event.group?.id) : null;
+    const group = groupId ? await em.findOne(Group, { id: groupId }, { fields: ['id'] }) : null;
+
     // Build title and description based on wishlist type
     let title: string;
     let description: string;
 
-    if (wishlist.owner) {
-      const isOwnWishlist = wishlist.owner.email === session?.user?.email;
-      let ownerName = wishlist.owner.displayName || 'Someone';
+    if (owner) {
+      const isOwnWishlist = owner.email === session?.user?.email;
+      let ownerName = owner.displayName || 'Someone';
 
       // Try to get group-specific display name if this is an event wishlist
-      if (wishlist.event?.group) {
+      if (group && ownerId) {
         const membership = await em.findOne(GroupMembership, {
-          user: wishlist.owner,
-          group: wishlist.event.group,
+          user: { id: ownerId },
+          group: { id: group.id },
         });
         if (membership?.perGroupDisplayName) {
           ownerName = membership.perGroupDisplayName;
         }
       }
 
-      if (wishlist.event) {
-        const emoji = wishlist.event.icon || '🎁';
+      if (event) {
+        const emoji = event.icon || '🎁';
         title = `${emoji} ${ownerName}'s List`;
-        description = `View ${ownerName}'s wishlist for ${wishlist.event.name}. See gift ideas and coordinate with others to avoid duplicate gifts.`;
+        description = `View ${ownerName}'s wishlist for ${event.name}. See gift ideas and coordinate with others to avoid duplicate gifts.`;
       } else if (wishlist.type === WishlistType.BIRTHDAY) {
         title = isOwnWishlist ? '🎂 My Birthday' : `🎂 ${ownerName}'s Birthday`;
         description = isOwnWishlist
