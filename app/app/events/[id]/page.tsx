@@ -214,7 +214,7 @@ export default function EventDetailPage() {
   if (eventLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           {/* Hero Skeleton */}
           <Card className="overflow-hidden mb-8">
             <CardHeader className="bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 pb-8">
@@ -283,7 +283,7 @@ export default function EventDetailPage() {
 
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         {/* Top Row: Back Link with Avatars + Action Buttons */}
         <div className="flex items-center justify-between mb-3">
           <Link

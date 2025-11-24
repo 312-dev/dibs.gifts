@@ -1485,7 +1485,7 @@ export default function WishlistDetailPage() {
   if (wishlistLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           {/* Header skeleton */}
           <div className="mb-8">
             <div className="mb-4 flex items-start justify-between">
@@ -1679,7 +1679,7 @@ export default function WishlistDetailPage() {
 
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         {/* Navigation Bar: Back Link + Actions */}
         <div className="mb-4 flex items-center justify-between">
           {/* Back Navigation - Simple back link */}
@@ -2439,7 +2439,7 @@ export default function WishlistDetailPage() {
                               </div>
 
                               {item.notes && (
-                                <p className="text-base-content/60 mt-1 text-sm line-clamp-2">{item.notes}</p>
+                                <p className="text-base-content/60 mt-1 text-sm">{item.notes}</p>
                               )}
 
                               {/* Bottom row: Reactions + See comments link */}
