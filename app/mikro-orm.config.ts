@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { defineConfig, GeneratedCacheAdapter } from '@mikro-orm/core';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { Migrator } from '@mikro-orm/migrations';
@@ -28,6 +30,24 @@ import { VerificationToken } from './entities/auth/VerificationToken.entity';
 const requireSSL =
   process.env.NODE_ENV === 'production' ||
   process.env.DATABASE_URL?.includes('sslmode=require');
+
+// Load metadata cache only in production and only if the file exists
+// The cache is generated at build time via: npx mikro-orm cache:generate --combined
+const metadataCachePath = join(__dirname, 'temp', 'metadata.json');
+const useMetadataCache =
+  process.env.NODE_ENV === 'production' && existsSync(metadataCachePath);
+
+// Only load the metadata if the cache file exists (avoids error during cache generation)
+// We use a function to defer the require() call until it's actually needed
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function loadMetadataCache(): any {
+  if (useMetadataCache) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('./temp/metadata.json');
+  }
+  return null;
+}
+const metadataCache = loadMetadataCache();
 
 export default defineConfig({
   driver: PostgreSqlDriver,
@@ -80,13 +100,11 @@ export default defineConfig({
   ensureDatabase: process.env.NODE_ENV === 'development',
   // Use pre-generated metadata cache in production to avoid class name minification issues
   // The cache is generated at build time via: npx mikro-orm cache:generate --combined
-  metadataCache:
-    process.env.NODE_ENV === 'production'
-      ? {
-          enabled: true,
-          adapter: GeneratedCacheAdapter,
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          options: { data: require('./temp/metadata.json') },
-        }
-      : { enabled: false },
+  metadataCache: useMetadataCache
+    ? {
+        enabled: true,
+        adapter: GeneratedCacheAdapter,
+        options: { data: metadataCache },
+      }
+    : { enabled: false },
 });
