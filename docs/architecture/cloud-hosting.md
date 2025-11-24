@@ -1,6 +1,6 @@
 # Cloud Hosting Architecture
 
-This document provides a comprehensive architecture for deploying the Adams Family Wishlist application to the cloud with the most cost-effective and stable solution.
+This document provides a comprehensive architecture for deploying the DibGifts application to the cloud with the most cost-effective and stable solution.
 
 ## Architecture Overview
 
@@ -69,12 +69,12 @@ Create `app.yaml` in your repository root (for App Spec deployments):
 
 ```yaml
 # app.yaml - DigitalOcean App Platform Spec
-name: wishlist
+name: dibgifts
 region: nyc
 services:
   - name: web
     github:
-      repo: your-username/wishlist
+      repo: your-username/dibgifts
       branch: main
       deploy_on_push: true
     source_dir: /app
@@ -95,7 +95,7 @@ services:
         value: ${APP_URL}
       - key: DATABASE_URL
         type: SECRET
-        value: ${wishlist-db.DATABASE_URL}
+        value: ${dibgifts-db.DATABASE_URL}
       - key: NEXTAUTH_SECRET
         type: SECRET
       - key: ENCRYPTION_KEY
@@ -111,7 +111,7 @@ services:
       - key: SMTP_PASS
         type: SECRET
       - key: SMTP_FROM
-        value: "Wishlist <noreply@yourdomain.com>"
+        value: "DibGifts <noreply@yourdomain.com>"
       - key: STORAGE_PROVIDER
         value: s3
       - key: S3_ENDPOINT
@@ -128,7 +128,7 @@ services:
         value: https://your-space.nyc3.cdn.digitaloceanspaces.com
 
 databases:
-  - name: wishlist-db
+  - name: dibgifts-db
     engine: PG
     production: true
     version: "16"
@@ -168,7 +168,7 @@ databases:
 
 ```bash
 # The connection string will look like:
-DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25060/wishlist?sslmode=require"
+DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25060/dibgifts?sslmode=require"
 ```
 
 ### Connection Pooling
@@ -177,7 +177,7 @@ DigitalOcean provides a connection pool URL automatically. Use it for production
 
 ```bash
 # Connection pool URL (recommended for serverless/App Platform)
-DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/wishlist?sslmode=require"
+DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/dibgifts?sslmode=require"
 #                                                                                                            ^^^^^ Port 25061 = pooled
 ```
 
@@ -199,7 +199,7 @@ Run migrations as part of the deployment process (see GitHub Actions workflow be
 ### Setup
 
 1. Create a Space in the DigitalOcean console
-2. Name it (e.g., `wishlist-uploads`)
+2. Name it (e.g., `dibgifts-uploads`)
 3. Choose same region as App Platform
 4. Enable CDN
 5. Generate Spaces access keys (Settings > API > Spaces Keys)
@@ -209,17 +209,17 @@ Run migrations as part of the deployment process (see GitHub Actions workflow be
 ```bash
 STORAGE_PROVIDER=s3
 S3_ENDPOINT=https://nyc3.digitaloceanspaces.com
-S3_BUCKET=wishlist-uploads
+S3_BUCKET=dibgifts-uploads
 S3_ACCESS_KEY=DO00xxxxxxxxxxxxx
 S3_SECRET_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 S3_REGION=nyc3
-CDN_URL=https://wishlist-uploads.nyc3.cdn.digitaloceanspaces.com
+CDN_URL=https://dibgifts-uploads.nyc3.cdn.digitaloceanspaces.com
 ```
 
 ### Directory Structure in Spaces
 
 ```
-wishlist-uploads/
+dibgifts-uploads/
 ├── avatars/
 ├── banners/
 ├── items/
@@ -282,7 +282,7 @@ SMTP_HOST=email-smtp.us-east-1.amazonaws.com
 SMTP_PORT=587
 SMTP_USER=AKIAXXXXXXXXXXXXXXXX
 SMTP_PASS=BxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxG
-SMTP_FROM="Wishlist <noreply@yourdomain.com>"
+SMTP_FROM="DibGifts <noreply@yourdomain.com>"
 ```
 
 ### DNS Records (Example for yourdomain.com)
@@ -368,7 +368,7 @@ Triggers:
 | Secret | Description |
 |--------|-------------|
 | `DIGITALOCEAN_ACCESS_TOKEN` | DigitalOcean API token |
-| `REGISTRY_NAME` | Container registry name (e.g., `wishlist`) |
+| `REGISTRY_NAME` | Container registry name (e.g., `dibgifts`) |
 | `APP_ID` | App Platform app ID |
 | `APP_URL` | Production URL (e.g., `https://yourdomain.com`) |
 | `CRON_SECRET` | Secret for authenticating cron requests |
@@ -413,16 +413,16 @@ SMTP_HOST=email-smtp.us-east-1.amazonaws.com
 SMTP_PORT=587
 SMTP_USER=AKIA...
 SMTP_PASS=...
-SMTP_FROM="Wishlist <noreply@yourdomain.com>"
+SMTP_FROM="DibGifts <noreply@yourdomain.com>"
 
 # File Storage (DigitalOcean Spaces)
 STORAGE_PROVIDER=s3
 S3_ENDPOINT=https://nyc3.digitaloceanspaces.com
-S3_BUCKET=wishlist-uploads
+S3_BUCKET=dibgifts-uploads
 S3_ACCESS_KEY=DO00...
 S3_SECRET_KEY=...
 S3_REGION=nyc3
-CDN_URL=https://wishlist-uploads.nyc3.cdn.digitaloceanspaces.com
+CDN_URL=https://dibgifts-uploads.nyc3.cdn.digitaloceanspaces.com
 ```
 
 ### Optional
@@ -533,7 +533,7 @@ doctl databases backups restore <database-id> <backup-id>
 
 ```bash
 # Sync Spaces to local backup
-s3cmd sync s3://wishlist-uploads ./backups/
+s3cmd sync s3://dibgifts-uploads ./backups/
 ```
 
 ---

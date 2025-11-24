@@ -1,6 +1,6 @@
 # Cloudflare Security Configuration
 
-This document outlines the recommended Cloudflare (Free Tier) configuration for the Adams Family Wishlist application. These settings provide defense-in-depth security without requiring application code changes.
+This document outlines the recommended Cloudflare (Free Tier) configuration for the DibGifts application. These settings provide defense-in-depth security without requiring application code changes.
 
 ## Prerequisites
 

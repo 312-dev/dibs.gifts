@@ -39,9 +39,9 @@ DigitalOcean Managed Databases provide:
 | **Node plan** | 1 GB RAM / 1 vCPU / 10 GB Disk ($15/mo) |
 | **Datacenter** | Same as your registry (e.g., `NYC3`) |
 | **VPC Network** | Default |
-| **Cluster name** | `wishlist-db` |
+| **Cluster name** | `dibgifts-db` |
 | **Project** | Default (or create a new one) |
-| **Tags** | `wishlist`, `production` |
+| **Tags** | `dibgifts`, `production` |
 
 #### 3. Create the Cluster
 
@@ -55,7 +55,7 @@ The database will take 5-10 minutes to provision.
 
 ```bash
 # Create the database cluster
-doctl databases create wishlist-db \
+doctl databases create dibgifts-db \
   --engine pg \
   --version 16 \
   --region nyc3 \
@@ -67,7 +67,7 @@ doctl databases list
 
 # Output when ready:
 # ID          Name          Engine    Version    Status    Region
-# xxx-xxx     wishlist-db   pg        16         online    nyc3
+# xxx-xxx     dibgifts-db   pg        16         online    nyc3
 ```
 
 ---
@@ -83,7 +83,7 @@ By default, DigitalOcean creates a database called `defaultdb`. Create a dedicat
 1. Click on your database cluster
 2. Go to **Users & Databases** tab
 3. In the **Databases** section, click **Add Database**
-4. Name: `wishlist`
+4. Name: `dibgifts`
 5. Click **Save**
 
 #### Using doctl:
@@ -94,7 +94,7 @@ doctl databases list
 # Note the ID column
 
 # Create a new database
-doctl databases db create YOUR_DATABASE_ID wishlist
+doctl databases db create YOUR_DATABASE_ID dibgifts
 ```
 
 ### 2. Create Application User (Optional but Recommended)
@@ -105,14 +105,14 @@ Create a dedicated user instead of using `doadmin`:
 
 1. In **Users & Databases** tab
 2. Click **Add User**
-3. Name: `wishlist_app`
+3. Name: `dibgifts_app`
 4. Click **Save**
 5. Note the generated password
 
 #### Using doctl:
 
 ```bash
-doctl databases user create YOUR_DATABASE_ID wishlist_app
+doctl databases user create YOUR_DATABASE_ID dibgifts_app
 ```
 
 ---
@@ -131,26 +131,26 @@ You'll see two connection strings:
 
 **Direct Connection (Port 25060):**
 ```
-postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25060/wishlist?sslmode=require
+postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25060/dibgifts?sslmode=require
 ```
 
 **Connection Pool (Port 25061) - Recommended:**
 ```
-postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/wishlist?sslmode=require
+postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/dibgifts?sslmode=require
 ```
 
 **Always use the connection pool URL for production** - it handles connection limits better.
 
 ### 3. Construct Your DATABASE_URL
 
-Replace the database name with `wishlist`:
+Replace the database name with `dibgifts`:
 
 ```bash
 # Format:
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE?sslmode=require"
 
 # Example with connection pooling:
-DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/wishlist?sslmode=require"
+DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/dibgifts?sslmode=require"
 ```
 
 ---
@@ -199,10 +199,10 @@ docker run -it --rm postgres:16 psql "YOUR_DATABASE_URL"
 
 ```bash
 # Test with psql
-psql "postgresql://doadmin:PASSWORD@HOST:25061/wishlist?sslmode=require"
+psql "postgresql://doadmin:PASSWORD@HOST:25061/dibgifts?sslmode=require"
 
 # You should see:
-# wishlist=>
+# dibgifts=>
 
 # Run a simple query
 SELECT version();
@@ -217,7 +217,7 @@ Update your local `.env.local`:
 
 ```bash
 # app/.env.local
-DATABASE_URL="postgresql://doadmin:PASSWORD@HOST:25061/wishlist?sslmode=require"
+DATABASE_URL="postgresql://doadmin:PASSWORD@HOST:25061/dibgifts?sslmode=require"
 ```
 
 Run migrations:
@@ -331,10 +331,10 @@ Always include `?sslmode=require` in your connection string.
 
 ```bash
 # Create the database
-doctl databases db create YOUR_DATABASE_ID wishlist
+doctl databases db create YOUR_DATABASE_ID dibgifts
 
 # Or via psql
-CREATE DATABASE wishlist;
+CREATE DATABASE dibgifts;
 ```
 
 ### Migrations Failing
@@ -353,7 +353,7 @@ npm run migration:up -- --force
 ## Checklist
 
 - [ ] Database cluster created
-- [ ] Application database created (`wishlist`)
+- [ ] Application database created (`dibgifts`)
 - [ ] Connection string obtained
 - [ ] Trusted sources configured
 - [ ] Local connection tested

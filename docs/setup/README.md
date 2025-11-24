@@ -1,6 +1,6 @@
 # Production Setup Guide
 
-This guide walks you through setting up the Adams Family Wishlist (dib.gifts) application from scratch to production deployment.
+This guide walks you through setting up the DibGifts (dib.gifts) application from scratch to production deployment.
 
 ## Overview
 
@@ -61,7 +61,7 @@ SMTP_HOST=email-smtp.us-east-1.amazonaws.com
 SMTP_PORT=587
 SMTP_USER=AKIA...
 SMTP_PASS=...
-SMTP_FROM="Wishlist <noreply@yourdomain.com>"
+SMTP_FROM="DibGifts <noreply@yourdomain.com>"
 
 # File Storage (DigitalOcean Spaces)
 STORAGE_PROVIDER=s3
