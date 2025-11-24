@@ -20,7 +20,7 @@ export const SignUpCTA = () => {
     setError(null);
 
     try {
-      const result = await signIn('email', {
+      const result = await signIn('resend', {
         email,
         redirect: false,
         callbackUrl: '/dashboard',

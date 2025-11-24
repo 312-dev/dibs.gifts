@@ -55,7 +55,7 @@ export default function AccountScheduledDeletionPage() {
     setError(null);
 
     try {
-      const result = await signIn('email', {
+      const result = await signIn('resend', {
         email,
         redirect: false,
         callbackUrl: '/auth/account-scheduled-deletion',
