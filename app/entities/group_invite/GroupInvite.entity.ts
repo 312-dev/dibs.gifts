@@ -9,7 +9,7 @@ export enum InviteType {
   EMAIL = 'EMAIL',
 }
 
-@Entity()
+@Entity({ tableName: 'group_invite' })
 export class GroupInvite {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

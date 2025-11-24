@@ -11,7 +11,7 @@ import { Wishlist } from '../wishlist/Wishlist.entity';
 import { User } from '../user/User.entity';
 import { Dib } from '../dib/Dib.entity';
 
-@Entity()
+@Entity({ tableName: 'gift_idea' })
 export class GiftIdea {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

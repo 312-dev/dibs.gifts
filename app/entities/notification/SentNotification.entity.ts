@@ -11,7 +11,7 @@ import { NotificationType, NotificationPriority } from './Notification.entity';
  * This serves as an immutable audit log of user actions that triggered notifications.
  * Users cannot delete these - they persist as a historical record.
  */
-@Entity()
+@Entity({ tableName: 'sent_notification' })
 export class SentNotification {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

@@ -2,7 +2,7 @@ import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
-@Entity()
+@Entity({ tableName: 'email_change_request' })
 export class EmailChangeRequest {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

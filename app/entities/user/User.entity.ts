@@ -6,7 +6,7 @@ import {
 } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 
-@Entity()
+@Entity({ tableName: 'user' })
 export class User {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

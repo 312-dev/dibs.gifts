@@ -29,7 +29,7 @@ export enum NotificationPriority {
   HIGH = 'HIGH',
 }
 
-@Entity()
+@Entity({ tableName: 'notification' })
 @Index({ properties: ['user', 'isRead', 'createdAt'] }) // Composite index for unread notifications query
 @Index({ properties: ['user', 'type'] }) // Index for filtering by type
 export class Notification {

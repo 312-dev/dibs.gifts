@@ -22,7 +22,7 @@ export enum WishlistVisibility {
   GROUPS_AND_LINK = 'GROUPS_AND_LINK', // Groups + anyone with the share token link
 }
 
-@Entity()
+@Entity({ tableName: 'wishlist' })
 export class Wishlist {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

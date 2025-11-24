@@ -8,7 +8,7 @@ import { Group } from '../group/Group.entity';
  * Tracks when a user last read comments on an item within a group.
  * Used to determine unread badge counts.
  */
-@Entity()
+@Entity({ tableName: 'comment_read' })
 @Unique({ properties: ['item', 'user', 'group'] })
 export class CommentRead {
   @PrimaryKey({ type: 'uuid' })

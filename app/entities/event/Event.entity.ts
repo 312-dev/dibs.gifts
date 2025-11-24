@@ -16,7 +16,7 @@ export enum ConfettiStyle {
   LEAVES = 'leaves',
 }
 
-@Entity()
+@Entity({ tableName: 'event' })
 export class Event {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
