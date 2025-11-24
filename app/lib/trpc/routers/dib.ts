@@ -15,13 +15,74 @@ import { getEffectiveDisplayName } from '../../utils/identity';
 export const dibRouter = router({
   /**
    * Get count of active dibs (unpurchased dibs - items not crossed off yet)
+   * Only counts dibs from wishlists the user still has access to
    */
   getActiveDibsCount: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-    // Count all unpurchased dibs for the user (items not crossed off)
-    const count = await ctx.em.count(Dib, { user, purchased: false });
+    // Fetch all unpurchased dibs with wishlist/event info to filter by access
+    const dibs = await ctx.em.find(
+      Dib,
+      { user, purchased: false },
+      {
+        populate: [
+          'item.wishlist',
+          'item.wishlist.event',
+          'giftIdea.wishlist',
+          'giftIdea.wishlist.event',
+        ],
+      }
+    );
+
+    // Get all events to fetch group info
+    const eventIds = dibs
+      .map((dib) => {
+        if (dib.item) {
+          return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
+        }
+        if (dib.giftIdea) {
+          return (dib.giftIdea.wishlist as { event?: { id: string } } | undefined)?.event?.id;
+        }
+        return undefined;
+      })
+      .filter((id): id is string => !!id);
+
+    const events = eventIds.length > 0
+      ? await ctx.em.find(Event, { id: { $in: eventIds } }, { populate: ['group'] })
+      : [];
+    const eventMap = new Map(events.map((e) => [e.id, e]));
+
+    // Get group IDs and check membership
+    const groupIds = events
+      .map((e) => (e.group as { id: string } | undefined)?.id)
+      .filter((id): id is string => !!id);
+
+    const userMemberships = groupIds.length > 0
+      ? await ctx.em.find(GroupMembership, { user, group: { id: { $in: groupIds } } })
+      : [];
+    const memberGroupIds = new Set(userMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Count only dibs the user still has access to
+    const count = dibs.filter((dib) => {
+      const wishlist = dib.item
+        ? (dib.item.wishlist as { id?: string; status?: string; event?: { id: string } } | undefined)
+        : (dib.giftIdea?.wishlist as { id?: string; status?: string; event?: { id: string } } | undefined);
+
+      if (!wishlist?.id) return false;
+      if (wishlist.status === WishlistStatus.ARCHIVED) return false;
+
+      // Check group membership for event-based wishlists
+      if (wishlist.event?.id) {
+        const event = eventMap.get(wishlist.event.id);
+        const groupId = (event?.group as { id: string } | undefined)?.id;
+        if (groupId && !memberGroupIds.has(groupId)) {
+          return false;
+        }
+      }
+
+      return true;
+    }).length;
 
     return { count };
   }),
