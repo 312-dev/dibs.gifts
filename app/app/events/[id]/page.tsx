@@ -85,8 +85,8 @@ export default function EventDetailPage() {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editIcon, setEditIcon] = useState('');
-  const [editStartDate, setEditStartDate] = useState<Date | undefined>();
-  const [editEndDate, setEditEndDate] = useState<Date | undefined>();
+  const [editStartDate, setEditStartDate] = useState('');
+  const [editEndDate, setEditEndDate] = useState('');
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [editConfettiStyle, setEditConfettiStyle] = useState<ConfettiStyleType>(ConfettiStyle.CONFETTI_MULTI);
   const [showPreviewConfetti, setShowPreviewConfetti] = useState(false);
@@ -128,15 +128,18 @@ export default function EventDetailPage() {
   if (!session?.user) return null;
 
   const handleEditEvent = async () => {
-    if (!event || !editStartDate) return;
+    const startDateValue = inputValueToDate(editStartDate);
+    const endDateValue = editEndDate ? inputValueToDate(editEndDate) : undefined;
+
+    if (!event || !startDateValue) return;
     try {
       await updateEvent.mutateAsync({
         id: eventId,
         name: editName,
         description: editDescription || undefined,
         icon: editIcon || undefined,
-        startDate: editStartDate,
-        endDate: editEndDate || undefined,
+        startDate: startDateValue,
+        endDate: endDateValue,
         confettiStyle: editConfettiStyle,
       });
       setShowEditDialog(false);
@@ -163,8 +166,8 @@ export default function EventDetailPage() {
       setEditDescription(event.description || '');
       setEditIcon(event.icon || '🎁');
       // Parse dates - they're stored as UTC, keep them as-is
-      setEditStartDate(new Date(event.startDate));
-      setEditEndDate(event.endDate ? new Date(event.endDate) : undefined);
+      setEditStartDate(dateToInputValue(event.startDate));
+      setEditEndDate(event.endDate ? dateToInputValue(event.endDate) : '');
       setEditConfettiStyle((event as any).confettiStyle || ConfettiStyle.CONFETTI_MULTI);
       setShowEditDialog(true);
     }
@@ -521,8 +524,8 @@ export default function EventDetailPage() {
                 <input
                   type="date"
                   id="editEventStartDate"
-                  value={dateToInputValue(editStartDate)}
-                  onChange={(e) => setEditStartDate(inputValueToDate(e.target.value))}
+                  value={editStartDate}
+                  onChange={(e) => setEditStartDate(e.target.value)}
                   className="input w-full"
                 />
               </div>
@@ -531,9 +534,9 @@ export default function EventDetailPage() {
                 <input
                   type="date"
                   id="editEventEndDate"
-                  value={dateToInputValue(editEndDate)}
-                  onChange={(e) => setEditEndDate(inputValueToDate(e.target.value))}
-                  min={dateToInputValue(editStartDate)}
+                  value={editEndDate}
+                  onChange={(e) => setEditEndDate(e.target.value)}
+                  min={editStartDate || undefined}
                   className="input w-full"
                 />
               </div>
