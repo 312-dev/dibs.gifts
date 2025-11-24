@@ -1,15 +1,18 @@
-import { Entity, Property, PrimaryKeyProp } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 
-@Entity({ tableName: 'verification_token' })
 export class VerificationToken {
-  @Property({ type: 'string', primary: true })
   identifier!: string;
-
-  @Property({ type: 'string', primary: true })
   token!: string;
-
-  @Property({ type: 'timestamp' })
   expires!: Date;
-
-  [PrimaryKeyProp]?: ['identifier', 'token'];
 }
+
+export const VerificationTokenSchema = new EntitySchema<VerificationToken>({
+  class: VerificationToken,
+  name: 'VerificationToken',
+  tableName: 'verification_token',
+  properties: {
+    identifier: { type: 'string', primary: true },
+    token: { type: 'string', primary: true },
+    expires: { type: 'timestamp' },
+  },
+});

@@ -1,43 +1,38 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Unique } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { User } from '../user/User.entity';
 
-@Entity({ tableName: 'account' })
-@Unique({ properties: ['provider', 'providerAccountId'] })
 export class Account {
-  @PrimaryKey({ type: 'integer' })
   id!: number;
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => User, { onDelete: 'cascade' })
   user!: User;
-
-  @Property({ type: 'string' })
   type!: string;
-
-  @Property({ type: 'string' })
   provider!: string;
-
-  @Property({ type: 'string' })
   providerAccountId!: string;
-
-  @Property({ type: 'text', nullable: true })
   refreshToken?: string;
-
-  @Property({ type: 'text', nullable: true })
   accessToken?: string;
-
-  @Property({ type: 'bigint', nullable: true })
   expiresAt?: number;
-
-  @Property({ type: 'text', nullable: true })
   tokenType?: string;
-
-  @Property({ type: 'text', nullable: true })
   scope?: string;
-
-  @Property({ type: 'text', nullable: true })
   idToken?: string;
-
-  @Property({ type: 'text', nullable: true })
   sessionState?: string;
 }
+
+export const AccountSchema = new EntitySchema<Account>({
+  class: Account,
+  name: 'Account',
+  tableName: 'account',
+  uniques: [{ properties: ['provider', 'providerAccountId'] }],
+  properties: {
+    id: { type: 'integer', primary: true },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    type: { type: 'string' },
+    provider: { type: 'string' },
+    providerAccountId: { type: 'string' },
+    refreshToken: { type: 'text', nullable: true },
+    accessToken: { type: 'text', nullable: true },
+    expiresAt: { type: 'bigint', nullable: true },
+    tokenType: { type: 'text', nullable: true },
+    scope: { type: 'text', nullable: true },
+    idToken: { type: 'text', nullable: true },
+    sessionState: { type: 'text', nullable: true },
+  },
+});

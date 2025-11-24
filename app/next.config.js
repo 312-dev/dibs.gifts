@@ -6,10 +6,11 @@ const nextConfig = {
 
   experimental: {
     // Disable server minification to preserve class names for MikroORM
-    // Without this, class names get minified to single letters (d, c, v)
-    // causing "Duplicate entity names" errors in production
     serverMinification: false,
   },
+
+  // Empty turbopack config to silence the "no turbopack config" warning
+  turbopack: {},
 
   images: {
     remotePatterns: [

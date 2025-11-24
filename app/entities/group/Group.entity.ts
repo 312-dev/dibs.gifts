@@ -1,72 +1,52 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
-@Entity({ tableName: 'group' })
+export interface BannerPosition {
+  y: number;
+  x?: number;
+  zoom?: number;
+  cropArea?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+}
+
+export interface GroupShippingAddress {
+  encrypted: string;
+}
+
+export interface GroupSettings {
+  enableBirthdays?: boolean;
+  dibsLockoutDays?: number;
+  groupDibsEnabled?: boolean;
+  groupDibsMinPrice?: number;
+  spendLimitsEnabled?: boolean;
+  defaultSpendLimit?: number;
+  perMemberLimits?: {
+    [userId: string]: number;
+  };
+  maxMembers?: number;
+  inviteCodesEnabled?: boolean;
+  allowMemberInvites?: boolean;
+  enableSpendingRatioBar?: boolean;
+}
+
 export class Group {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @Property({ type: 'string' })
   name!: string;
-
-  @Property({ type: 'text', nullable: true })
   description?: string;
-
-  @Property({ type: 'string', nullable: true })
   avatarUrl?: string;
-
-  @Property({ type: 'string', nullable: true })
   bannerUrl?: string;
-
-  @Property({ type: 'string', nullable: true })
-  bannerOriginalUrl?: string; // Full uncropped banner for repositioning
-
-  @Property({ type: 'jsonb', nullable: true })
-  bannerPosition?: {
-    y: number; // Vertical offset percentage (0-100)
-    x?: number; // Horizontal offset percentage (0-100)
-    zoom?: number; // Zoom level (1-3)
-    cropArea?: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    };
-  };
-
-  @Property({ type: 'integer', nullable: true })
-  bannerHeightPercent?: number; // Height percentage (100 = default, 130 = 30% taller)
-
-  @Property({ type: 'jsonb', nullable: true })
-  shippingAddress?: {
-    encrypted: string;
-  };
-
-  @Property({ type: 'jsonb' })
-  settings: {
-    enableBirthdays?: boolean;
-    dibsLockoutDays?: number;
-    groupDibsEnabled?: boolean;
-    groupDibsMinPrice?: number;
-    spendLimitsEnabled?: boolean;
-    defaultSpendLimit?: number;
-    perMemberLimits?: {
-      [userId: string]: number;
-    };
-    maxMembers?: number; // Default 50
-    inviteCodesEnabled?: boolean; // Default true
-    allowMemberInvites?: boolean; // Default false - only admins can invite members by default
-    enableSpendingRatioBar?: boolean; // Default false - shows spending visualization on event pages
-  } = {};
-
-  @ManyToOne(() => User)
+  bannerOriginalUrl?: string;
+  bannerPosition?: BannerPosition;
+  bannerHeightPercent?: number;
+  shippingAddress?: GroupShippingAddress;
+  settings: GroupSettings = {};
   superAdmin!: User;
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
-
-  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   constructor(name: string, superAdmin: User) {
@@ -74,3 +54,24 @@ export class Group {
     this.superAdmin = superAdmin;
   }
 }
+
+export const GroupSchema = new EntitySchema<Group>({
+  class: Group,
+  name: 'Group',
+  tableName: 'group',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    name: { type: 'string' },
+    description: { type: 'text', nullable: true },
+    avatarUrl: { type: 'string', nullable: true },
+    bannerUrl: { type: 'string', nullable: true },
+    bannerOriginalUrl: { type: 'string', nullable: true },
+    bannerPosition: { type: 'jsonb', nullable: true },
+    bannerHeightPercent: { type: 'integer', nullable: true },
+    shippingAddress: { type: 'jsonb', nullable: true },
+    settings: { type: 'jsonb' },
+    superAdmin: { kind: 'm:1', entity: () => User },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    updatedAt: { type: 'datetime', onUpdate: () => new Date() },
+  },
+});

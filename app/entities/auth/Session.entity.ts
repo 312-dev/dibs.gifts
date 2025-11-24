@@ -1,18 +1,21 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { User } from '../user/User.entity';
 
-@Entity({ tableName: 'session' })
 export class Session {
-  @PrimaryKey({ type: 'integer' })
   id!: number;
-
-  @Property({ type: 'string', unique: true })
   sessionToken!: string;
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => User, { onDelete: 'cascade' })
   user!: User;
-
-  @Property({ type: 'timestamp' })
   expires!: Date;
 }
+
+export const SessionSchema = new EntitySchema<Session>({
+  class: Session,
+  name: 'Session',
+  tableName: 'session',
+  properties: {
+    id: { type: 'integer', primary: true },
+    sessionToken: { type: 'string', unique: true },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    expires: { type: 'timestamp' },
+  },
+});

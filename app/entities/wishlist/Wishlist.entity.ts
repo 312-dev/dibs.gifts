@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { Event } from '../event/Event.entity';
@@ -19,59 +19,33 @@ export enum WishlistVisibility {
   PUBLIC = 'PUBLIC',
   SPECIFIC_GROUPS = 'SPECIFIC_GROUPS',
   ALL_MY_GROUPS = 'ALL_MY_GROUPS',
-  GROUPS_AND_LINK = 'GROUPS_AND_LINK', // Groups + anyone with the share token link
+  GROUPS_AND_LINK = 'GROUPS_AND_LINK',
 }
 
-@Entity({ tableName: 'wishlist' })
+export interface WishlistSettings {
+  allowOfflistIdeas?: boolean;
+  allowGroupDibs?: boolean;
+  showShippingAddress?: boolean;
+}
+
 export class Wishlist {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @ManyToOne(() => User)
   owner!: User;
-
-  @ManyToOne(() => Event, { nullable: true })
   event?: Event;
-
-  @Enum(() => WishlistType)
   type!: WishlistType;
-
-  @Property({ type: 'string' })
   name!: string;
-
-  @Property({ type: 'text', nullable: true })
   description?: string;
-
-  @Enum(() => WishlistVisibility)
   visibility: WishlistVisibility = WishlistVisibility.ALL_MY_GROUPS;
-
-  @Property({ type: 'array', nullable: true })
   sharedWithGroupIds?: string[];
-
-  @Property({ type: 'string', nullable: true })
-  shareToken?: string; // Token for shareable links (regeneratable)
-
-  @Enum(() => WishlistStatus)
+  shareToken?: string;
   status: WishlistStatus = WishlistStatus.ACTIVE;
-
-  @Property({ type: 'jsonb' })
-  settings: {
-    allowOfflistIdeas?: boolean;
-    allowGroupDibs?: boolean;
-    showShippingAddress?: boolean; // Only applies to personal (non-group) lists
-  } = {
+  settings: WishlistSettings = {
     allowOfflistIdeas: true,
     allowGroupDibs: false,
     showShippingAddress: false,
   };
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
-
-  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
-
-  @Property({ nullable: true, type: 'timestamp' })
   archivedAt?: Date;
 
   constructor(owner: User, type: WishlistType, name: string) {
@@ -80,3 +54,33 @@ export class Wishlist {
     this.name = name;
   }
 }
+
+export const WishlistSchema = new EntitySchema<Wishlist>({
+  class: Wishlist,
+  name: 'Wishlist',
+  tableName: 'wishlist',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    owner: { kind: 'm:1', entity: () => User },
+    event: { kind: 'm:1', entity: () => Event, nullable: true },
+    type: { enum: true, items: () => WishlistType },
+    name: { type: 'string' },
+    description: { type: 'text', nullable: true },
+    visibility: {
+      enum: true,
+      items: () => WishlistVisibility,
+      default: WishlistVisibility.ALL_MY_GROUPS,
+    },
+    sharedWithGroupIds: { type: 'array', nullable: true },
+    shareToken: { type: 'string', nullable: true },
+    status: {
+      enum: true,
+      items: () => WishlistStatus,
+      default: WishlistStatus.ACTIVE,
+    },
+    settings: { type: 'jsonb' },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    updatedAt: { type: 'datetime', onUpdate: () => new Date() },
+    archivedAt: { type: 'timestamp', nullable: true },
+  },
+});

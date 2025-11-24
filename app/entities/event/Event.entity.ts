@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 
@@ -16,59 +16,27 @@ export enum ConfettiStyle {
   LEAVES = 'leaves',
 }
 
-@Entity({ tableName: 'event' })
+export interface EventBannerPosition {
+  y: number;
+}
+
 export class Event {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @ManyToOne(() => Group)
   group!: Group;
-
-  @Property({ type: 'string' })
   name!: string;
-
-  @Property({ type: 'string', nullable: true })
   description?: string;
-
-  @Property({ type: 'string', nullable: true })
-  icon?: string; // Emoji icon for the event
-
-  @Property({ type: 'date' })
+  icon?: string;
   startDate!: Date;
-
-  @Property({ type: 'date', nullable: true })
   endDate?: Date;
-
-  @Property({ type: 'string', nullable: true })
   bannerUrl?: string;
-
-  @Property({ type: 'string', nullable: true })
-  bannerOriginalUrl?: string; // Full uncropped banner for repositioning
-
-  @Property({ type: 'jsonb', nullable: true })
-  bannerPosition?: {
-    y: number; // Vertical offset percentage (0-100)
-  };
-
-  @Enum(() => EventMembershipMode)
+  bannerOriginalUrl?: string;
+  bannerPosition?: EventBannerPosition;
   membershipMode: EventMembershipMode = EventMembershipMode.ALL_MEMBERS;
-
-  @Property({ type: 'boolean', default: true })
   isActive: boolean = true;
-
-  @Property({ type: 'boolean', default: false })
   showSpendingRatioBar: boolean = false;
-
-  @Enum({ items: () => ConfettiStyle, default: ConfettiStyle.CONFETTI_MULTI })
   confettiStyle: ConfettiStyle = ConfettiStyle.CONFETTI_MULTI;
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
-
-  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
-
-  @Property({ nullable: true, type: 'timestamp' })
   deletedAt?: Date;
 
   constructor(group: Group, name: string, startDate: Date) {
@@ -77,3 +45,36 @@ export class Event {
     this.startDate = startDate;
   }
 }
+
+export const EventSchema = new EntitySchema<Event>({
+  class: Event,
+  name: 'Event',
+  tableName: 'event',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    group: { kind: 'm:1', entity: () => Group },
+    name: { type: 'string' },
+    description: { type: 'string', nullable: true },
+    icon: { type: 'string', nullable: true },
+    startDate: { type: 'date' },
+    endDate: { type: 'date', nullable: true },
+    bannerUrl: { type: 'string', nullable: true },
+    bannerOriginalUrl: { type: 'string', nullable: true },
+    bannerPosition: { type: 'jsonb', nullable: true },
+    membershipMode: {
+      enum: true,
+      items: () => EventMembershipMode,
+      default: EventMembershipMode.ALL_MEMBERS,
+    },
+    isActive: { type: 'boolean', default: true },
+    showSpendingRatioBar: { type: 'boolean', default: false },
+    confettiStyle: {
+      enum: true,
+      items: () => ConfettiStyle,
+      default: ConfettiStyle.CONFETTI_MULTI,
+    },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    updatedAt: { type: 'datetime', onUpdate: () => new Date() },
+    deletedAt: { type: 'timestamp', nullable: true },
+  },
+});

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npx mikro-orm cache:generate --combined && next build",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -33,6 +33,8 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource/caveat": "^5.2.8",
+    "@fontsource/poppins": "^5.2.7",
     "@hookform/resolvers": "^5.2.2",
     "@mantine/core": "^8.3.8",
     "@mantine/hooks": "^8.3.8",
