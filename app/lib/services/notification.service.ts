@@ -882,6 +882,7 @@ export class NotificationService {
 
   /**
    * Notify initiator when a group dib deadline is reached
+   * Note: This is a system-triggered event (cron job), no actor to log
    */
   static async notifyGroupDibDeadline(
     em: EntityManager,
@@ -910,6 +911,7 @@ export class NotificationService {
 
   /**
    * Notify initiator when an item's price changes
+   * Note: This is a system-triggered event (price monitoring), no actor to log
    */
   static async notifyItemPriceChanged(
     em: EntityManager,

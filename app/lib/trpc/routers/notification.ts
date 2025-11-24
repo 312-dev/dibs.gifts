@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { raw } from '@mikro-orm/core';
 import { router, protectedProcedure } from '../init';
 import { Notification, NotificationType } from '../../../entities/notification/Notification.entity';
+import { SentNotification } from '../../../entities/notification/SentNotification.entity';
 import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
