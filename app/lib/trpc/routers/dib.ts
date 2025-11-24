@@ -7,6 +7,7 @@ import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { NotificationType, NotificationPriority } from '../../../entities/notification/Notification.entity';
+import { WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
@@ -69,17 +70,18 @@ export const dibRouter = router({
       : [];
     const eventMap = new Map(events.map((e) => [e.id, e]));
 
-    // Filter out dibs with missing data and map to response format
+    // Filter out dibs with missing data or archived wishlists, then map to response format
     return dibs
       .filter((dib) => {
         // Must have either item or giftIdea with valid wishlist data
+        // Also exclude dibs from archived wishlists
         if (dib.item) {
-          const wishlist = dib.item.wishlist as { id?: string; owner?: { id?: string } } | undefined;
-          return wishlist?.id && wishlist?.owner?.id;
+          const wishlist = dib.item.wishlist as { id?: string; owner?: { id?: string }; status?: string } | undefined;
+          return wishlist?.id && wishlist?.owner?.id && wishlist?.status !== WishlistStatus.ARCHIVED;
         }
         if (dib.giftIdea) {
-          const wishlist = dib.giftIdea.wishlist as { id?: string; owner?: { id?: string } } | undefined;
-          return wishlist?.id && wishlist?.owner?.id;
+          const wishlist = dib.giftIdea.wishlist as { id?: string; owner?: { id?: string }; status?: string } | undefined;
+          return wishlist?.id && wishlist?.owner?.id && wishlist?.status !== WishlistStatus.ARCHIVED;
         }
         return false;
       })

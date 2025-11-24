@@ -158,7 +158,7 @@ function CopyableAddressLine({ text, className }: { text: string; className?: st
   };
 
   return (
-    <Tooltip label={copied ? 'Copied!' : 'Click to copy'}>
+    <Tooltip label={copied ? 'Copied!' : 'Click to copy'} className="block">
       <div
         className={`cursor-pointer hover:text-primary transition-colors ${copied ? 'text-success' : ''} ${className || ''}`}
         onClick={handleCopy}
@@ -845,6 +845,16 @@ export default function WishlistDetailPage() {
     }
   }, [inlineCommentInputs]);
 
+  // Check if item to delete has any purchased dibs
+  // IMPORTANT: This useMemo must be called before any early returns to satisfy React's Rules of Hooks
+  const itemToDeleteHasPurchasedDib = useMemo(() => {
+    if (!itemToDelete) return false;
+    const dibsArray = Array.isArray(itemToDelete.dibs) ? itemToDelete.dibs : [];
+    return dibsArray.some((dib: { purchased?: boolean; participantPurchased?: boolean }) =>
+      dib.purchased || dib.participantPurchased
+    );
+  }, [itemToDelete]);
+
   if (!session?.user) return null;
 
   // Helper: Convert file to base64 data URL
@@ -1057,15 +1067,6 @@ export default function WishlistDetailPage() {
       notifications.error('Failed to reveal dibbers', error);
     }
   };
-
-  // Check if item to delete has any purchased dibs
-  const itemToDeleteHasPurchasedDib = useMemo(() => {
-    if (!itemToDelete) return false;
-    const dibsArray = Array.isArray(itemToDelete.dibs) ? itemToDelete.dibs : [];
-    return dibsArray.some((dib: { purchased?: boolean; participantPurchased?: boolean }) =>
-      dib.purchased || dib.participantPurchased
-    );
-  }, [itemToDelete]);
 
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
