@@ -83,7 +83,8 @@ Click **Edit** next to your web service and add all required environment variabl
 
 | Variable | Value | Secret |
 |----------|-------|--------|
-| `DATABASE_URL` | Your connection string from Step 4 | Yes |
+| `DATABASE_URL` | Pool connection string (port 25061) from Step 4 | Yes |
+| `DATABASE_URL_DIRECT` | Direct connection string (port 25060) for migrations | Yes |
 
 #### Authentication & Security
 
@@ -223,43 +224,95 @@ Wait for SSL certificate provisioning (automatic, takes a few minutes).
 
 ---
 
-## Run Initial Database Migration
+## Run Database Migrations
 
-### Option 1: Via Console (Recommended for First Deploy)
+### Understanding Connection Types
+
+DigitalOcean Managed PostgreSQL provides two connection types:
+
+| Port | Type | Use Case |
+|------|------|----------|
+| **25060** | Direct | Migrations (required - poolers don't support `ensureDatabase`) |
+| **25061** | Pool | Runtime app connections (better connection management) |
+
+**Important:** Migrations must use the direct connection (port 25060), not the pool.
+
+### Environment Variables Required
+
+Add both connection strings to your app:
+
+| Variable | Value | Use |
+|----------|-------|-----|
+| `DATABASE_URL` | Pool URL (port 25061) | Runtime |
+| `DATABASE_URL_DIRECT` | Direct URL (port 25060) | Migrations |
+
+**Example:**
+```bash
+# Pool connection for app runtime
+DATABASE_URL="postgresql://doadmin:PASS@host:25061/dibgifts-pool?sslmode=require"
+
+# Direct connection for migrations
+DATABASE_URL_DIRECT="postgresql://doadmin:PASS@host:25060/dibgifts?sslmode=require"
+```
+
+### Option 1: Build Command (Recommended)
+
+Run migrations as part of the build process:
+
+1. Go to app **Settings** > **Components** > Edit your web service
+2. Update **Build Command** to:
+
+```bash
+npm install && npm run migration:up:direct && npm run build
+```
+
+This runs migrations before each deployment using the direct connection.
+
+### Option 2: Pre-Deploy Job
+
+Add a dedicated migration job in your App Spec:
+
+```yaml
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: your-org/wishlist
+      branch: main
+    source_dir: app
+    build_command: npm install
+    run_command: npm run migration:up:direct
+    envs:
+      - key: DATABASE_URL_DIRECT
+        scope: RUN_TIME
+        value: ${your-direct-connection-string}
+```
+
+### Option 3: Via Console (Manual/First Deploy)
 
 1. In App Platform, click **Console** tab
 2. Select your web component
 3. Run:
 
 ```bash
-npm run migration:up
+DATABASE_URL=$DATABASE_URL_DIRECT npm run migration:up
 ```
 
-### Option 2: Via doctl
+Or if `DATABASE_URL_DIRECT` is set:
+
+```bash
+npm run migration:up:direct
+```
+
+### Option 4: Via doctl
 
 ```bash
 # Open console connection
 doctl apps console YOUR_APP_ID web
 
-# Then run migrations
-npm run migration:up
+# Then run migrations with direct connection
+DATABASE_URL=$DATABASE_URL_DIRECT npm run migration:up
 ```
-
-### Option 3: Via Deployment Command
-
-Edit your app spec to run migrations on deploy:
-
-1. Go to **Settings** > **App Spec**
-2. Find your web service
-3. Add run command:
-
-```yaml
-services:
-  - name: web
-    run_command: npm run migration:up && node server.js
-```
-
-**Note:** This runs migrations on every deploy, which is safe for MikroORM.
 
 ---
 

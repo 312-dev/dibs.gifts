@@ -20,6 +20,7 @@
     "mikro-orm": "mikro-orm",
     "migration:create": "mikro-orm migration:create",
     "migration:up": "mikro-orm migration:up",
+    "migration:up:direct": "DATABASE_URL=$DATABASE_URL_DIRECT mikro-orm migration:up",
     "migration:down": "mikro-orm migration:down",
     "migration:list": "mikro-orm migration:list",
     "schema:update": "mikro-orm schema:update --run",

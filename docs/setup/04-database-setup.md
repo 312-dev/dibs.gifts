@@ -384,7 +384,28 @@ Leave a few connections free for running migrations and admin tasks directly.
 
 - **Pool passwords are plaintext** in connection settings—keep them secure
 - **Don't use `pg_dump` with transaction mode pools**—connect directly to the cluster for backups
-- **Use direct connection for migrations**—run `npm run migration:up` against the direct URL (port 25060), not the pool
+- **Use direct connection for migrations**—run `npm run migration:up:direct` which uses `DATABASE_URL_DIRECT` (port 25060), not the pool
+
+### Migration Configuration
+
+For deployments, you need **two** database connection strings:
+
+| Variable | Port | Use |
+|----------|------|-----|
+| `DATABASE_URL` | 25061 (pool) | App runtime |
+| `DATABASE_URL_DIRECT` | 25060 (direct) | Migrations |
+
+The `migration:up:direct` script automatically uses `DATABASE_URL_DIRECT`:
+
+```bash
+# In package.json:
+"migration:up:direct": "DATABASE_URL=$DATABASE_URL_DIRECT mikro-orm migration:up"
+```
+
+**Why two connections?**
+- MikroORM's `ensureDatabase` check doesn't work with connection poolers
+- Direct connections are required for schema changes
+- Pool connections are better for runtime (connection reuse, limits)
 
 ### Verify Pool is Working
 
@@ -448,10 +469,13 @@ npm run migration:up -- --force
 - [ ] Application database created (`dibgifts`)
 - [ ] Connection pool created (`dibgifts-pool`)
 - [ ] Pool connection string obtained (port 25061)
+- [ ] Direct connection string obtained (port 25060)
 - [ ] Trusted sources configured
 - [ ] Local connection tested
 - [ ] Migrations run successfully
-- [ ] GitHub secret added (`DATABASE_URL` with pool URL)
+- [ ] GitHub/App secrets added:
+  - [ ] `DATABASE_URL` - pool URL (port 25061) for runtime
+  - [ ] `DATABASE_URL_DIRECT` - direct URL (port 25060) for migrations
 
 ---
 

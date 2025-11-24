@@ -35,7 +35,24 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 npm run migration:up
 ```
 
-### Migration Strategy
+### Migration Strategy for DigitalOcean
+
+When using DigitalOcean Managed PostgreSQL with connection pooling:
+
+1. **Use direct connection (port 25060) for migrations** - Connection poolers don't support MikroORM's `ensureDatabase` check
+2. **Use pool connection (port 25061) for runtime** - Better connection management for the app
+
+**Environment Variables:**
+- `DATABASE_URL` - Pool connection string (port 25061) for runtime
+- `DATABASE_URL_DIRECT` - Direct connection string (port 25060) for migrations
+
+**Run migrations with direct connection:**
+```bash
+# Uses DATABASE_URL_DIRECT environment variable
+npm run migration:up:direct
+```
+
+### Migration Strategy (General)
 
 1. Always run migrations before deploying new code
 2. Migrations are located in `app/migrations/`
