@@ -1,5 +1,6 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class Account {
   id!: number;
@@ -15,6 +16,8 @@ export class Account {
   idToken?: string;
   sessionState?: string;
 }
+
+preserveEntityName(Account, 'Account');
 
 export const AccountSchema = new EntitySchema<Account>({
   class: Account,

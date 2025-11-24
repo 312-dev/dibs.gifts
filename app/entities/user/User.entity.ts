@@ -1,5 +1,6 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 // Type definitions for JSON fields
 export interface ShippingAddress {
@@ -82,6 +83,8 @@ export class User {
     this.birthDate = birthDate;
   }
 }
+
+preserveEntityName(User, 'User');
 
 export const UserSchema = new EntitySchema<User>({
   class: User,

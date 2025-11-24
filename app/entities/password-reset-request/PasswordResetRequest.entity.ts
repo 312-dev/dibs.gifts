@@ -1,6 +1,7 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class PasswordResetRequest {
   id: string = randomUUID();
@@ -16,6 +17,8 @@ export class PasswordResetRequest {
     this.expiresAt = expiresAt;
   }
 }
+
+preserveEntityName(PasswordResetRequest, 'PasswordResetRequest');
 
 export const PasswordResetRequestSchema = new EntitySchema<PasswordResetRequest>({
   class: PasswordResetRequest,

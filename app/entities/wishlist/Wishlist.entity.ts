@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { Event } from '../event/Event.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum WishlistType {
   BIRTHDAY = 'BIRTHDAY',
@@ -54,6 +55,8 @@ export class Wishlist {
     this.name = name;
   }
 }
+
+preserveEntityName(Wishlist, 'Wishlist');
 
 export const WishlistSchema = new EntitySchema<Wishlist>({
   class: Wishlist,

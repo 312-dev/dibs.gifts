@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { Group } from './Group.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum GroupRole {
   ADMIN = 'ADMIN',
@@ -23,6 +24,8 @@ export class GroupMembership {
     this.role = role;
   }
 }
+
+preserveEntityName(GroupMembership, 'GroupMembership');
 
 export const GroupMembershipSchema = new EntitySchema<GroupMembership>({
   class: GroupMembership,
