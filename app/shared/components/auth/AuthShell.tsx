@@ -6,11 +6,11 @@ import { Check } from 'lucide-react';
 
 const defaultHighlights = [
   'Share one wishlist link with every group you organize',
-  'Quiet dibs keep surprises safe and prevent duplicate gifts',
+  'Calling dibs keeps surprises safe and prevents duplicate gifts',
   'Email magic links mean nobody has to remember a password',
 ];
 
-const defaultTitle = 'The calmest way to keep gifts organized for every group';
+const defaultTitle = 'The simplest way to keep gifts organized for every group';
 const defaultDescription = 'Plan birthdays, holidays, reunions, and secret gift swaps without spreadsheets or chat chaos.';
 
 type AuthShellProps = {

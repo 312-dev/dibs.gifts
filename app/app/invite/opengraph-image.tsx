@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
+export const revalidate = 86400; // 24 hours
 
 export const alt = 'You\'ve been invited to join a group on dib.gifts';
 export const size = {
