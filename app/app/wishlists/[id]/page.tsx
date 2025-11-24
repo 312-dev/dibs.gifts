@@ -2329,9 +2329,9 @@ export default function WishlistDetailPage() {
                                     {item.name}
                                   </h3>
                                   <div className="mt-1 flex flex-wrap items-center gap-2">
-                                    {item.price && (
+                                    {item.price != null && (
                                       <Badge className="bg-success/15 text-success border-success/30 font-semibold">
-                                        ${item.price.toFixed(2)}
+                                        ${Number(item.price).toFixed(2)}
                                       </Badge>
                                     )}
                                     {item.size && (
@@ -3176,9 +3176,9 @@ export default function WishlistDetailPage() {
                             </div>
                             <div className="flex-1">
                               <h3 className="text-lg font-semibold">{item.name}</h3>
-                              {item.price && (
+                              {item.price != null && (
                                 <Badge className="bg-success/15 text-success border-success/30 font-semibold mt-1">
-                                  ${item.price.toFixed(2)}
+                                  ${Number(item.price).toFixed(2)}
                                 </Badge>
                               )}
                             </div>

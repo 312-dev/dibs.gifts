@@ -393,14 +393,17 @@ export default function GroupsPage() {
                   {/* Banner section */}
                   {group.bannerUrl && (
                     <div
-                      className="w-full h-20 bg-cover bg-center"
+                      className="relative w-full h-20 bg-cover bg-center"
                       style={{
                         backgroundImage: `url(${group.bannerUrl})`,
                         backgroundPosition: group.bannerPosition
                           ? `${group.bannerPosition.x ?? 50}% ${group.bannerPosition.y ?? 50}%`
                           : 'center',
                       }}
-                    />
+                    >
+                      {/* Dark mode dimming overlay */}
+                      <div className="absolute inset-0 bg-black/0 dark:bg-black/40 pointer-events-none" />
+                    </div>
                   )}
                   <div className="flex flex-col sm:flex-row items-stretch">
                     {/* Left section - Avatar and Name */}

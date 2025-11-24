@@ -3,7 +3,6 @@ import { getORM } from '@/lib/db/orm';
 import { Wishlist, WishlistType } from '@/entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { auth } from '@/lib/auth/auth-options';
-import { getEffectiveDisplayName } from '@/lib/utils/identity';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -23,6 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const [session, orm] = await Promise.all([auth(), getORM()]);
     const em = orm.em.fork();
+
     const wishlist = await em.findOne(
       Wishlist,
       { id },
@@ -42,17 +42,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     let description: string;
 
     if (wishlist.owner) {
-      const isOwnWishlist = wishlist.owner?.email === session?.user?.email;
+      const isOwnWishlist = wishlist.owner.email === session?.user?.email;
+      let ownerName = wishlist.owner.displayName || 'Someone';
 
-      // Get effective display name (respects per-group display name)
-      let ownerMembership: GroupMembership | null = null;
+      // Try to get group-specific display name if this is an event wishlist
       if (wishlist.event?.group) {
-        ownerMembership = await em.findOne(GroupMembership, {
+        const membership = await em.findOne(GroupMembership, {
           user: wishlist.owner,
           group: wishlist.event.group,
         });
+        if (membership?.perGroupDisplayName) {
+          ownerName = membership.perGroupDisplayName;
+        }
       }
-      const ownerName = getEffectiveDisplayName(wishlist.owner, ownerMembership);
 
       if (wishlist.event) {
         const emoji = wishlist.event.icon || '🎁';

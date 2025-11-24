@@ -189,7 +189,7 @@ export const HeroSection = () => {
             .
           </h1>
           <p className="text-xl md:text-2xl text-base-content/80 mb-10 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-            Share one simple link, let people quietly call dibs, and keep track of who is getting what—without spreadsheets,
+            Share one simple link, let people call dibs, and keep track of who is getting what—without spreadsheets,
             group chat chaos, or surprise duplicate gifts.
           </p>
 
@@ -198,13 +198,13 @@ export const HeroSection = () => {
               <Link href="/auth/signin" className="btn btn-primary btn-lg btn-3d btn-3d-primary text-lg px-10 h-14 font-bold shadow-primary/40">
                 Start Your Wishlist
               </Link>
-              <button onClick={scrollToHowItWorks} className="btn btn-lg text-lg gap-2 h-14 bg-base-100 text-base-content border-base-300 hover:bg-base-200">
+              <button onClick={scrollToHowItWorks} className="btn btn-lg text-lg gap-2 px-10 h-14 font-bold bg-base-100 text-base-content border-base-300 hover:bg-base-200">
                 See How It Works
                 <ChevronDown className="w-5 h-5" />
               </button>
             </div>
-            <Link href="/auth/signin" aria-label="Already using dib.gifts? Sign in" className="btn btn-outline btn-sm sm:btn-md uppercase tracking-wide">
-              Already using dib.gifts? <span className="font-semibold">Sign in</span>
+            <Link href="/auth/signin" aria-label="Already using dib.gifts? Sign in" className="btn btn-ghost btn-sm sm:btn-md">
+              Already have an account? <span className="font-semibold">Sign in</span>
             </Link>
           </div>
         </div>
