@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Users, DollarSign, Mail } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Users, DollarSign, Mail, UserPlus, UserMinus, ShoppingCart, Clock, RefreshCw, TrendingDown } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import {
   Card,
@@ -10,21 +10,60 @@ import {
   CardDescription,
   CardContent,
   Input,
-  Button,
   Label,
+  Switch,
+  FloatingSaveIndicator,
 } from '@/shared/ui';
-import { notifications } from '@/shared/lib/toast';
+import { useAutoSave } from '@/lib/hooks/useAutoSave';
+
+// Email notification type info for group dibs
+const GROUP_DIB_EMAIL_TYPES = [
+  {
+    key: 'groupDibJoined',
+    label: 'Participant Joined',
+    description: 'When someone joins a group dib you organize',
+    icon: UserPlus,
+  },
+  {
+    key: 'groupDibLeft',
+    label: 'Participant Left',
+    description: 'When someone leaves a group dib you organize',
+    icon: UserMinus,
+  },
+  {
+    key: 'groupDibPurchased',
+    label: 'Gift Purchased',
+    description: 'When a group dib you participate in is marked as purchased',
+    icon: ShoppingCart,
+  },
+  {
+    key: 'groupDibDeadline',
+    label: 'Deadline Reminders',
+    description: 'Reminders before group dib contribution deadlines',
+    icon: Clock,
+  },
+  {
+    key: 'contributionChanged',
+    label: 'Contribution Changed',
+    description: 'When a participant changes their contribution amount',
+    icon: RefreshCw,
+  },
+  {
+    key: 'priceChanged',
+    label: 'Price Impact',
+    description: 'When item price changes affect your contribution',
+    icon: TrendingDown,
+  },
+] as const;
+
+type EmailPreferenceKey = typeof GROUP_DIB_EMAIL_TYPES[number]['key'];
 
 export function GroupDibsSettings() {
   const utils = trpc.useUtils();
   const { data: preferences, isLoading } = trpc.user.getGroupDibPreferences.useQuery();
   const updatePreferences = trpc.user.updateGroupDibPreferences.useMutation({
     onSuccess: () => {
-      notifications.success('Group dib settings saved');
       utils.user.getGroupDibPreferences.invalidate();
-    },
-    onError: (error) => {
-      notifications.error('Failed to save settings', error.message);
     },
   });
 
@@ -35,15 +74,17 @@ export function GroupDibsSettings() {
   const [cashapp, setCashapp] = useState('');
 
   // Email preferences state
-  const [emailGroupDibJoined, setEmailGroupDibJoined] = useState(true);
-  const [emailGroupDibLeft, setEmailGroupDibLeft] = useState(true);
-  const [emailGroupDibPurchased, setEmailGroupDibPurchased] = useState(true);
-  const [emailGroupDibDeadline, setEmailGroupDibDeadline] = useState(true);
-  const [emailContributionChanged, setEmailContributionChanged] = useState(true);
-  const [emailPriceChanged, setEmailPriceChanged] = useState(true);
+  const [emailPrefs, setEmailPrefs] = useState<Record<EmailPreferenceKey, boolean>>({
+    groupDibJoined: true,
+    groupDibLeft: true,
+    groupDibPurchased: true,
+    groupDibDeadline: true,
+    contributionChanged: true,
+    priceChanged: true,
+  });
 
-  // Track if there are unsaved changes
-  const [hasChanges, setHasChanges] = useState(false);
+  // Pending toggles for optimistic updates
+  const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
 
   // Load preferences
   useEffect(() => {
@@ -52,62 +93,82 @@ export function GroupDibsSettings() {
       setPaypal(preferences.paymentMethods?.paypal || '');
       setZelle(preferences.paymentMethods?.zelle || '');
       setCashapp(preferences.paymentMethods?.cashapp || '');
-      setEmailGroupDibJoined(preferences.emailPreferences?.groupDibJoined ?? true);
-      setEmailGroupDibLeft(preferences.emailPreferences?.groupDibLeft ?? true);
-      setEmailGroupDibPurchased(preferences.emailPreferences?.groupDibPurchased ?? true);
-      setEmailGroupDibDeadline(preferences.emailPreferences?.groupDibDeadline ?? true);
-      setEmailContributionChanged(preferences.emailPreferences?.contributionChanged ?? true);
-      setEmailPriceChanged(preferences.emailPreferences?.priceChanged ?? true);
+      setEmailPrefs({
+        groupDibJoined: preferences.emailPreferences?.groupDibJoined ?? true,
+        groupDibLeft: preferences.emailPreferences?.groupDibLeft ?? true,
+        groupDibPurchased: preferences.emailPreferences?.groupDibPurchased ?? true,
+        groupDibDeadline: preferences.emailPreferences?.groupDibDeadline ?? true,
+        contributionChanged: preferences.emailPreferences?.contributionChanged ?? true,
+        priceChanged: preferences.emailPreferences?.priceChanged ?? true,
+      });
     }
   }, [preferences]);
 
-  // Track changes
-  useEffect(() => {
-    if (!preferences) return;
-    const paymentChanged =
-      venmo !== (preferences.paymentMethods?.venmo || '') ||
-      paypal !== (preferences.paymentMethods?.paypal || '') ||
-      zelle !== (preferences.paymentMethods?.zelle || '') ||
-      cashapp !== (preferences.paymentMethods?.cashapp || '');
-    const emailChanged =
-      emailGroupDibJoined !== (preferences.emailPreferences?.groupDibJoined ?? true) ||
-      emailGroupDibLeft !== (preferences.emailPreferences?.groupDibLeft ?? true) ||
-      emailGroupDibPurchased !== (preferences.emailPreferences?.groupDibPurchased ?? true) ||
-      emailGroupDibDeadline !== (preferences.emailPreferences?.groupDibDeadline ?? true) ||
-      emailContributionChanged !== (preferences.emailPreferences?.contributionChanged ?? true) ||
-      emailPriceChanged !== (preferences.emailPreferences?.priceChanged ?? true);
-    setHasChanges(paymentChanged || emailChanged);
-  }, [
-    preferences,
-    venmo,
-    paypal,
-    zelle,
-    cashapp,
-    emailGroupDibJoined,
-    emailGroupDibLeft,
-    emailGroupDibPurchased,
-    emailGroupDibDeadline,
-    emailContributionChanged,
-    emailPriceChanged,
-  ]);
+  // Memoized payment methods data for auto-save
+  const paymentMethodsData = useMemo(
+    () => ({
+      venmo,
+      paypal,
+      zelle,
+      cashapp,
+    }),
+    [venmo, paypal, zelle, cashapp]
+  );
 
-  const handleSave = () => {
-    updatePreferences.mutate({
-      paymentMethods: {
-        venmo: venmo || undefined,
-        paypal: paypal || undefined,
-        zelle: zelle || undefined,
-        cashapp: cashapp || undefined,
-      },
-      emailPreferences: {
-        groupDibJoined: emailGroupDibJoined,
-        groupDibLeft: emailGroupDibLeft,
-        groupDibPurchased: emailGroupDibPurchased,
-        groupDibDeadline: emailGroupDibDeadline,
-        contributionChanged: emailContributionChanged,
-        priceChanged: emailPriceChanged,
-      },
-    });
+  // Auto-save callback for payment methods
+  const savePaymentMethods = useCallback(
+    async (data: typeof paymentMethodsData) => {
+      await updatePreferences.mutateAsync({
+        paymentMethods: {
+          venmo: data.venmo || undefined,
+          paypal: data.paypal || undefined,
+          zelle: data.zelle || undefined,
+          cashapp: data.cashapp || undefined,
+        },
+        emailPreferences: emailPrefs,
+      });
+    },
+    [updatePreferences, emailPrefs]
+  );
+
+  // Auto-save for payment methods
+  const paymentSaveStatus = useAutoSave({
+    data: paymentMethodsData,
+    onSave: savePaymentMethods,
+    delay: 1000,
+    enabled: !!preferences,
+  });
+
+  // Handle email preference toggle with optimistic update
+  const handleEmailToggle = async (key: EmailPreferenceKey, checked: boolean) => {
+    setPendingToggles((prev) => ({ ...prev, [key]: checked }));
+    const newEmailPrefs = { ...emailPrefs, [key]: checked };
+    setEmailPrefs(newEmailPrefs);
+
+    try {
+      await updatePreferences.mutateAsync({
+        paymentMethods: {
+          venmo: venmo || undefined,
+          paypal: paypal || undefined,
+          zelle: zelle || undefined,
+          cashapp: cashapp || undefined,
+        },
+        emailPreferences: newEmailPrefs,
+      });
+    } finally {
+      setPendingToggles((prev) => {
+        const { [key]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
+
+  // Get effective email pref value (optimistic)
+  const getEmailPrefValue = (key: EmailPreferenceKey) => {
+    if (pendingToggles[key] !== undefined) {
+      return pendingToggles[key];
+    }
+    return emailPrefs[key];
   };
 
   if (isLoading) {
@@ -132,148 +193,112 @@ export function GroupDibsSettings() {
   }
 
   return (
-    <Card id="group-dibs" className="scroll-mt-24">
-      <CardHeader className="pb-4">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-            <Users className="h-5 w-5 text-base-content/70" />
+    <>
+      <Card id="group-dibs" className="scroll-mt-24">
+        <CardHeader className="pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+              <DollarSign className="h-5 w-5 text-base-content/70" />
+            </div>
+            <div>
+              <CardTitle>Group Dibs Payment Methods</CardTitle>
+              <CardDescription>Share how participants can pay you when you organize a group gift</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <Label htmlFor="venmo">Venmo</Label>
+            <Input
+              id="venmo"
+              placeholder="@username"
+              value={venmo}
+              onChange={(e) => setVenmo(e.target.value)}
+            />
           </div>
           <div>
-            <CardTitle>Group Dibs</CardTitle>
-            <CardDescription>Payment methods and notification preferences for group gifting</CardDescription>
+            <Label htmlFor="paypal">PayPal</Label>
+            <Input
+              id="paypal"
+              placeholder="email or @username"
+              value={paypal}
+              onChange={(e) => setPaypal(e.target.value)}
+            />
           </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-8">
-        {/* Payment Methods Section */}
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <DollarSign className="h-4 w-4 text-base-content/70" />
-            <h3 className="font-medium">Payment Methods</h3>
+          <div>
+            <Label htmlFor="zelle">Zelle</Label>
+            <Input
+              id="zelle"
+              placeholder="email or phone"
+              value={zelle}
+              onChange={(e) => setZelle(e.target.value)}
+            />
           </div>
-          <p className="text-sm text-base-content/60 mb-4">
-            Share how group dib participants can pay you when you organize a group gift.
-            These will be shown to other participants after they join.
+          <div>
+            <Label htmlFor="cashapp">Cash App</Label>
+            <Input
+              id="cashapp"
+              placeholder="$cashtag"
+              value={cashapp}
+              onChange={(e) => setCashapp(e.target.value)}
+            />
+          </div>
+          <p className="text-xs text-base-content/60">
+            These will be shown to other participants after they join your group dibs.
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="venmo">Venmo</Label>
-              <Input
-                id="venmo"
-                placeholder="@username"
-                value={venmo}
-                onChange={(e) => setVenmo(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="paypal">PayPal</Label>
-              <Input
-                id="paypal"
-                placeholder="email or @username"
-                value={paypal}
-                onChange={(e) => setPaypal(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="zelle">Zelle</Label>
-              <Input
-                id="zelle"
-                placeholder="email or phone"
-                value={zelle}
-                onChange={(e) => setZelle(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cashapp">Cash App</Label>
-              <Input
-                id="cashapp"
-                placeholder="$cashtag"
-                value={cashapp}
-                onChange={(e) => setCashapp(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Email Preferences Section */}
-        <div className="border-t border-base-300 pt-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Mail className="h-4 w-4 text-base-content/70" />
-            <h3 className="font-medium">Email Notifications</h3>
+      {/* Group Dibs Email Notifications */}
+      <Card id="group-dibs-emails" className="scroll-mt-24">
+        <CardHeader className="pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
+              <Mail className="h-5 w-5 text-base-content/70" />
+            </div>
+            <div>
+              <CardTitle>Group Dibs Email Notifications</CardTitle>
+              <CardDescription>Choose which group dib events trigger email notifications</CardDescription>
+            </div>
           </div>
-          <p className="text-sm text-base-content/60 mb-4">
-            Choose which group dib events trigger email notifications.
-          </p>
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailGroupDibJoined}
-                onChange={(e) => setEmailGroupDibJoined(e.target.checked)}
-              />
-              <span className="text-sm">When someone joins my group dib</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailGroupDibLeft}
-                onChange={(e) => setEmailGroupDibLeft(e.target.checked)}
-              />
-              <span className="text-sm">When someone leaves my group dib</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailGroupDibPurchased}
-                onChange={(e) => setEmailGroupDibPurchased(e.target.checked)}
-              />
-              <span className="text-sm">When a group dib I&apos;m in is marked as purchased</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailGroupDibDeadline}
-                onChange={(e) => setEmailGroupDibDeadline(e.target.checked)}
-              />
-              <span className="text-sm">Deadline reminders for group dibs</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailContributionChanged}
-                onChange={(e) => setEmailContributionChanged(e.target.checked)}
-              />
-              <span className="text-sm">When a participant changes their contribution</span>
-            </label>
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm checkbox-primary"
-                checked={emailPriceChanged}
-                onChange={(e) => setEmailPriceChanged(e.target.checked)}
-              />
-              <span className="text-sm">When item price changes affect my contribution</span>
-            </label>
-          </div>
-        </div>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {GROUP_DIB_EMAIL_TYPES.map((emailType) => {
+            const Icon = emailType.icon;
+            const enabled = getEmailPrefValue(emailType.key);
+            const isPending = pendingToggles[emailType.key] !== undefined;
 
-        {/* Save Button */}
-        {hasChanges && (
-          <div className="flex justify-end pt-4 border-t border-base-300">
-            <Button
-              onClick={handleSave}
-              disabled={updatePreferences.isPending}
-            >
-              {updatePreferences.isPending ? 'Saving...' : 'Save Changes'}
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            return (
+              <div
+                key={emailType.key}
+                className="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-base-200 p-2 text-base-content/70">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="font-medium">{emailType.label}</span>
+                    <p className="text-sm text-base-content/60">{emailType.description}</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={enabled}
+                  onCheckedChange={(checked) => handleEmailToggle(emailType.key, checked)}
+                  disabled={isPending}
+                  className={enabled ? 'toggle-primary' : ''}
+                />
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+
+      {/* Floating save indicator for payment methods */}
+      <FloatingSaveIndicator
+        status={paymentSaveStatus.status}
+        error={paymentSaveStatus.error}
+      />
+    </>
   );
 }

@@ -30,7 +30,7 @@ import { redirect } from 'next/navigation';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
 import { getAvatarUrl } from '@/lib/utils/avatar';
-import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle, Settings, Type, RotateCcw } from 'lucide-react';
+import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle, Settings, Type, RotateCcw, DollarSign, Users } from 'lucide-react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { dateToInputValue } from '@/shared/lib/date-utils';
@@ -194,6 +194,8 @@ export default function AccountPage() {
     { id: 'gift-preferences', label: 'Gift Preferences', icon: Gift },
     { id: 'shipping-address', label: 'Shipping Address', icon: MapPin },
     { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'group-dibs', label: 'Group Dibs', icon: DollarSign },
+    { id: 'group-dibs-emails', label: 'Group Dib Emails', icon: Users },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'landing-page', label: 'Landing Page', icon: Home },
     { id: 'privacy-data', label: 'Privacy & Data', icon: Shield },
