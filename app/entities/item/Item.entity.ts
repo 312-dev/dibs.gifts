@@ -19,7 +19,7 @@ export enum ItemPriority {
   HIGH = 'HIGH',
 }
 
-@Entity()
+@Entity({ tableName: 'item' })
 @Index({ properties: ['wishlist', 'priority', 'sortOrder'] }) // Composite index for common query pattern
 export class Item {
   @PrimaryKey({ type: 'uuid' })

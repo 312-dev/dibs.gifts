@@ -2,7 +2,7 @@ import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
-@Entity()
+@Entity({ tableName: 'password_reset_request' })
 export class PasswordResetRequest {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

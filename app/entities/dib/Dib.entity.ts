@@ -11,7 +11,7 @@ export enum DibType {
   GROUP_PARTICIPANT = 'GROUP_PARTICIPANT',
 }
 
-@Entity()
+@Entity({ tableName: 'dib' })
 @Index({ properties: ['item', 'user'] }) // Composite index for checking if user dibbed an item
 export class Dib {
   @PrimaryKey({ type: 'uuid' })

@@ -1,6 +1,6 @@
 import { Entity, Property, PrimaryKeyProp } from '@mikro-orm/core';
 
-@Entity()
+@Entity({ tableName: 'verification_token' })
 export class VerificationToken {
   @Property({ type: 'string', primary: true })
   identifier!: string;

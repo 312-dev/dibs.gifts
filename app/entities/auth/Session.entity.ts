@@ -1,7 +1,7 @@
 import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
 import { User } from '../user/User.entity';
 
-@Entity()
+@Entity({ tableName: 'session' })
 export class Session {
   @PrimaryKey({ type: 'integer' })
   id!: number;

@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 import { User } from '../user/User.entity';
 
-@Entity()
+@Entity({ tableName: 'group_block' })
 export class GroupBlock {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

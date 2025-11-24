@@ -8,7 +8,7 @@ export enum GroupRole {
   MEMBER = 'MEMBER',
 }
 
-@Entity()
+@Entity({ tableName: 'group_membership' })
 @Index({ properties: ['user', 'group'] }) // Composite index for common lookup pattern
 @Index({ properties: ['group', 'role'] }) // Index for finding admins of a group
 @Unique({ properties: ['user', 'group'] }) // Ensure user can only be in a group once

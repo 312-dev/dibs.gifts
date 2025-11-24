@@ -4,7 +4,7 @@ import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
 
-@Entity()
+@Entity({ tableName: 'reaction' })
 export class Reaction {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();

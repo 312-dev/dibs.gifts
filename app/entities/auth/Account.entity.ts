@@ -1,7 +1,7 @@
 import { Entity, PrimaryKey, Property, ManyToOne, Unique } from '@mikro-orm/core';
 import { User } from '../user/User.entity';
 
-@Entity()
+@Entity({ tableName: 'account' })
 @Unique({ properties: ['provider', 'providerAccountId'] })
 export class Account {
   @PrimaryKey({ type: 'integer' })
