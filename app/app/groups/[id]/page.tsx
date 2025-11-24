@@ -56,7 +56,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
+import { inputValueToDate } from '@/shared/lib/date-utils';
 
 interface EventWithStats {
   id: string;
@@ -186,8 +186,8 @@ export default function GroupDetailPage() {
   const [newEventName, setNewEventName] = useState('');
   const [newEventDescription, setNewEventDescription] = useState('');
   const [newEventIcon, setNewEventIcon] = useState('');
-  const [newEventStartDate, setNewEventStartDate] = useState<Date | undefined>(undefined);
-  const [newEventEndDate, setNewEventEndDate] = useState<Date | undefined>(undefined);
+  const [newEventStartDate, setNewEventStartDate] = useState('');
+  const [newEventEndDate, setNewEventEndDate] = useState('');
   const [eventMembershipMode, setEventMembershipMode] = useState<'ALL_MEMBERS' | 'SELECTED_USERS'>('ALL_MEMBERS');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [isRepositioning, setIsRepositioning] = useState(false);
@@ -366,7 +366,10 @@ export default function GroupDetailPage() {
   if (!session?.user) return null;
 
   const handleCreateEvent = async () => {
-    if (!newEventStartDate) return;
+    const startDateValue = inputValueToDate(newEventStartDate);
+    const endDateValue = newEventEndDate ? inputValueToDate(newEventEndDate) : undefined;
+
+    if (!startDateValue) return;
 
     try {
       await createEvent.mutateAsync({
@@ -374,8 +377,8 @@ export default function GroupDetailPage() {
         name: newEventName,
         description: newEventDescription || undefined,
         icon: newEventIcon || undefined,
-        startDate: newEventStartDate,
-        endDate: newEventEndDate,
+        startDate: startDateValue,
+        endDate: endDateValue,
         membershipMode: eventMembershipMode,
         selectedUserIds: eventMembershipMode === 'SELECTED_USERS' ? selectedUserIds : undefined,
       });
@@ -383,8 +386,8 @@ export default function GroupDetailPage() {
       setNewEventName('');
       setNewEventDescription('');
       setNewEventIcon('');
-      setNewEventStartDate(undefined);
-      setNewEventEndDate(undefined);
+      setNewEventStartDate('');
+      setNewEventEndDate('');
       setEventMembershipMode('ALL_MEMBERS');
       setSelectedUserIds([]);
       refetchEvents();
@@ -1400,8 +1403,8 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventStartDate"
-                  value={dateToInputValue(newEventStartDate)}
-                  onChange={(e) => setNewEventStartDate(inputValueToDate(e.target.value))}
+                  value={newEventStartDate}
+                  onChange={(e) => setNewEventStartDate(e.target.value)}
                   className="w-full"
                 />
               </div>
@@ -1410,9 +1413,9 @@ export default function GroupDetailPage() {
                 <Input
                   type="date"
                   id="eventEndDate"
-                  value={dateToInputValue(newEventEndDate)}
-                  onChange={(e) => setNewEventEndDate(inputValueToDate(e.target.value))}
-                  min={dateToInputValue(newEventStartDate)}
+                  value={newEventEndDate}
+                  onChange={(e) => setNewEventEndDate(e.target.value)}
+                  min={newEventStartDate || undefined}
                   className="w-full"
                 />
                 <p className="text-xs text-base-content/60 mt-1">

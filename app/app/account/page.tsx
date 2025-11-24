@@ -33,7 +33,7 @@ import { getAvatarUrl } from '@/lib/utils/avatar';
 import { Upload, Trash2, Pencil, Crop, RefreshCw, Loader2, Mail, Clock, X, Home, Gift, Key, Eye, EyeOff, Download, Shield, ExternalLink, User, Bell, Palette, MapPin, AlertTriangle, Settings, Type, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
+import { dateToInputValue } from '@/shared/lib/date-utils';
 import { useZoom, MIN_ZOOM, MAX_ZOOM, DEFAULT_ZOOM } from '@/lib/hooks/useZoom';
 
 export default function AccountPage() {
@@ -84,7 +84,7 @@ export default function AccountPage() {
   });
 
   const [displayName, setDisplayName] = useState('');
-  const [birthDate, setBirthDate] = useState<Date | undefined>(undefined);
+  const [birthDate, setBirthDate] = useState('');
   const [giftPreferences, setGiftPreferences] = useState('');
   const [avatarStyle, setAvatarStyle] = useState<'thumbs' | 'avataaars' | 'bottts' | 'lorelei'>(
     'thumbs'
@@ -234,13 +234,7 @@ export default function AccountPage() {
   useEffect(() => {
     if (user && !hasLoadedProfile) {
       setDisplayName(user.displayName || '');
-      // Convert birthDate to Date object
-      if (user.birthDate) {
-        const date = typeof user.birthDate === 'string'
-          ? new Date(user.birthDate)
-          : user.birthDate;
-        setBirthDate(date);
-      }
+      setBirthDate(user.birthDate ? dateToInputValue(user.birthDate) : '');
       setGiftPreferences(user.giftPreferences || '');
       setAvatarStyle(user.avatarStyle || 'thumbs');
       setThemePreference(user.themePreference || 'system');
@@ -273,7 +267,7 @@ export default function AccountPage() {
     async (data: typeof profileData) => {
       await updateProfile.mutateAsync({
         displayName: data.displayName,
-        birthDate: data.birthDate ? dateToInputValue(data.birthDate) : undefined,
+        birthDate: data.birthDate || undefined,
         giftPreferences: data.giftPreferences,
         avatarStyle: data.avatarStyle,
         themePreference: data.themePreference,
@@ -606,8 +600,8 @@ export default function AccountPage() {
                   <input
                     type="date"
                     id="birthDate"
-                    value={dateToInputValue(birthDate)}
-                    onChange={(e) => setBirthDate(inputValueToDate(e.target.value))}
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
                     className="input input-bordered flex-1"
                   />
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-base-content/70">
@@ -1310,6 +1304,15 @@ export default function AccountPage() {
           <p className="text-sm text-base-content/60">
             Add a password to your account for faster sign-in. You can still use magic links.
           </p>
+          <div className="rounded-lg bg-base-200 p-3 text-xs text-base-content/70">
+            <p className="font-medium text-base-content/80 mb-1">Password requirements:</p>
+            <ul className="list-disc list-inside space-y-0.5">
+              <li>At least 12 characters</li>
+              <li>One uppercase letter</li>
+              <li>One lowercase letter</li>
+              <li>One number</li>
+            </ul>
+          </div>
           <div>
             <Label htmlFor="setPassword" className="text-sm font-medium">
               Password
@@ -1320,9 +1323,9 @@ export default function AccountPage() {
                 type={showPasswords.new ? 'text' : 'password'}
                 value={passwordForm.password}
                 onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })}
-                placeholder="Enter password (min 8 characters)"
+                placeholder="Enter password"
                 required
-                minLength={8}
+                minLength={12}
               />
               <button
                 type="button"
@@ -1422,6 +1425,15 @@ export default function AccountPage() {
               </button>
             </div>
           </div>
+          <div className="rounded-lg bg-base-200 p-3 text-xs text-base-content/70">
+            <p className="font-medium text-base-content/80 mb-1">Password requirements:</p>
+            <ul className="list-disc list-inside space-y-0.5">
+              <li>At least 12 characters</li>
+              <li>One uppercase letter</li>
+              <li>One lowercase letter</li>
+              <li>One number</li>
+            </ul>
+          </div>
           <div>
             <Label htmlFor="newPassword" className="text-sm font-medium">
               New Password
@@ -1432,9 +1444,9 @@ export default function AccountPage() {
                 type={showPasswords.new ? 'text' : 'password'}
                 value={changePasswordForm.newPassword}
                 onChange={(e) => setChangePasswordForm({ ...changePasswordForm, newPassword: e.target.value })}
-                placeholder="Enter new password (min 8 characters)"
+                placeholder="Enter new password"
                 required
-                minLength={8}
+                minLength={12}
               />
               <button
                 type="button"
