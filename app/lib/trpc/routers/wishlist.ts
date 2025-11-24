@@ -127,16 +127,18 @@ export const wishlistRouter = router({
 
     // SECURITY: Shipping address should only be shown to:
     // 1. The owner themselves
-    // 2. Authenticated users when showShippingAddress is enabled
-    // NOT to anonymous visitors even if showShippingAddress is enabled
+    // 2. Users who share a group with the owner AND there are "ship to me" items
+    // NOT to public/anonymous visitors or users who only have link access
     let ownerShippingAddress = null;
-    const showShippingAddressSetting = wishlist.settings.showShippingAddress === true;
+
+    // Determine if viewer is in a mutual group with owner
+    const viewerIsInMutualGroup = viewerSharesGroup || !!viewerMembershipInEventGroup;
 
     if (isOwner) {
       // Owner can always see their own address
       ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
-    } else if (viewer && showShippingAddressSetting) {
-      // Authenticated users can see address when setting is enabled
+    } else if (viewer && hasDirectShipItems && viewerIsInMutualGroup) {
+      // Only show address to users who share a group with owner
       ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
     }
 
