@@ -392,10 +392,10 @@ export function JoinGroupDibDialog({
               <p className="font-medium truncate">{itemName}</p>
             </div>
 
-            {shareAmount != null && shareAmount > 0 && (
+            {shareAmount != null && Number(shareAmount) > 0 && (
               <div className="text-center py-4">
                 <p className="text-sm text-base-content/70">Your share will be</p>
-                <p className="text-3xl font-bold text-primary">${shareAmount.toFixed(2)}</p>
+                <p className="text-3xl font-bold text-primary">${Number(shareAmount).toFixed(2)}</p>
               </div>
             )}
 
@@ -612,7 +612,7 @@ export function GroupDibSettingsDialog({
   if (!isOpen || !groupDibDetails) return null;
 
   const hasCustomContributions = groupDibDetails.participants.some(
-    (p) => p.type !== 'GROUP_INITIATOR' && Math.abs(p.contributionAmount - groupDibDetails.baseShare) > 0.01
+    (p) => p.type !== 'GROUP_INITIATOR' && Math.abs(Number(p.contributionAmount) - Number(groupDibDetails.baseShare)) > 0.01
   );
 
   return (
@@ -679,7 +679,7 @@ export function GroupDibSettingsDialog({
                           )}
                         </p>
                         <p className="text-xs text-base-content/60">
-                          ${p.contributionAmount.toFixed(2)}
+                          ${Number(p.contributionAmount).toFixed(2)}
                         </p>
                       </div>
                     </div>
@@ -748,15 +748,15 @@ export function GroupDibSettingsDialog({
             <div className="bg-base-200 rounded-lg p-3 space-y-1">
               <div className="flex justify-between text-sm">
                 <span>Total price:</span>
-                <span>${groupDibDetails.itemPrice.toFixed(2)}</span>
+                <span>${Number(groupDibDetails.itemPrice).toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Allocated:</span>
-                <span>${(groupDibDetails.itemPrice - groupDibDetails.unallocated).toFixed(2)}</span>
+                <span>${(Number(groupDibDetails.itemPrice) - Number(groupDibDetails.unallocated)).toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm text-warning">
                 <span>Unallocated:</span>
-                <span>${groupDibDetails.unallocated.toFixed(2)}</span>
+                <span>${Number(groupDibDetails.unallocated).toFixed(2)}</span>
               </div>
             </div>
           </div>
