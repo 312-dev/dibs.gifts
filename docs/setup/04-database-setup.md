@@ -291,21 +291,98 @@ psql "YOUR_DATABASE_URL" < backup.sql
 
 ---
 
-## Connection Pooling Settings
+## Connection Pooling Setup
 
-DigitalOcean provides built-in connection pooling (PgBouncer).
+DigitalOcean provides built-in connection pooling via PgBouncer. Connection pooling is **essential** for production deployments as it efficiently manages database connections and prevents connection exhaustion.
 
-### Default Pool Configuration
+### Why Connection Pooling?
 
-- **Pool Mode:** Transaction (recommended for serverless)
-- **Pool Size:** Varies by database tier
-- **Port:** 25061 (vs 25060 for direct)
+- **Prevents connection exhaustion:** Serverless/edge functions can quickly exhaust direct connections
+- **Better performance:** Reuses existing connections instead of creating new ones
+- **Required for App Platform:** Highly recommended when running on DigitalOcean App Platform
 
-### View Pool Settings
+### Create a Connection Pool
 
-1. Go to database cluster
-2. Click **Settings** tab
-3. View **Connection Pools** section
+#### Using Console (Recommended):
+
+1. Go to your database cluster in DigitalOcean
+2. Click the **Connection Pools** tab
+3. Click **Create Connection Pool**
+4. Configure the pool:
+
+| Setting | Value |
+|---------|-------|
+| **Pool Name** | `dibgifts-pool` |
+| **Database** | `dibgifts` |
+| **User** | `doadmin` (or your app user) |
+| **Mode** | `Transaction` (recommended for serverless) |
+| **Pool Size** | `22` (default, adjust based on tier) |
+
+5. Click **Create Pool**
+
+#### Using doctl CLI:
+
+```bash
+# Create a connection pool
+doctl databases pool create YOUR_DATABASE_ID dibgifts-pool \
+  --db dibgifts \
+  --user doadmin \
+  --mode transaction \
+  --size 22
+
+# List existing pools
+doctl databases pool list YOUR_DATABASE_ID
+
+# Get pool connection details
+doctl databases pool get YOUR_DATABASE_ID dibgifts-pool
+```
+
+### Pool Modes Explained
+
+| Mode | Description | Use Case |
+|------|-------------|----------|
+| **Transaction** | Connection returned after each transaction | Serverless, App Platform (recommended) |
+| **Session** | Connection held for entire session | Long-running connections |
+| **Statement** | Connection returned after each statement | Rarely used |
+
+### Get Pool Connection String
+
+After creating the pool, get the connection string:
+
+1. Click on your pool name
+2. Copy the **Connection string**
+
+The pool connection string uses port **25061** (vs 25060 for direct):
+
+```bash
+# Pool URL (recommended for production)
+DATABASE_URL="postgresql://doadmin:PASSWORD@db-postgresql-nyc3-xxxxx-do-user-xxxxx-0.b.db.ondigitalocean.com:25061/dibgifts-pool?sslmode=require"
+```
+
+**Important:** Use the pool name (`dibgifts-pool`) in the URL, not the database name.
+
+### Pool Size Guidelines
+
+| Database Tier | Max Direct Connections | Recommended Pool Size |
+|---------------|------------------------|----------------------|
+| Basic (1GB) | 25 | 22 |
+| Basic (2GB) | 50 | 45 |
+| Basic (4GB) | 100 | 90 |
+
+Leave a few connections free for admin tasks and migrations.
+
+### Verify Pool is Working
+
+```bash
+# Test the pool connection
+psql "postgresql://doadmin:PASSWORD@HOST:25061/dibgifts-pool?sslmode=require"
+
+# You should see:
+# dibgifts-pool=>
+
+# Check active connections
+SELECT count(*) FROM pg_stat_activity;
+```
 
 ---
 
@@ -354,11 +431,12 @@ npm run migration:up -- --force
 
 - [ ] Database cluster created
 - [ ] Application database created (`dibgifts`)
-- [ ] Connection string obtained
+- [ ] Connection pool created (`dibgifts-pool`)
+- [ ] Pool connection string obtained (port 25061)
 - [ ] Trusted sources configured
 - [ ] Local connection tested
 - [ ] Migrations run successfully
-- [ ] GitHub secret added (`DATABASE_URL`)
+- [ ] GitHub secret added (`DATABASE_URL` with pool URL)
 
 ---
 

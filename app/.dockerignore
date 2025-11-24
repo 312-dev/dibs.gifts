@@ -64,5 +64,5 @@ docker-compose.yml
 playwright-report
 test-results
 
-# MikroORM CLI (not needed in container)
-mikro-orm.config.ts
+# Note: mikro-orm.config.ts is intentionally NOT ignored
+# It's needed for running migrations in the container
