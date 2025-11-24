@@ -500,7 +500,7 @@ export default function GroupDetailPage() {
           )}
 
           {/* Overlapping Avatar - positioned to float at midpoint */}
-          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-24' : '-mt-16'}`}>
+          <div className="relative mx-auto max-w-4xl z-10 -mt-16">
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex justify-start">
                 <div className="ring-8 ring-base-100 rounded-full">
