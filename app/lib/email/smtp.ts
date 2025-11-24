@@ -1,9 +1,6 @@
-import * as nodemailer from 'nodemailer';
-import type { Transporter } from 'nodemailer';
+import { Resend } from 'resend';
 import {
   emailColors,
-  emailFonts,
-  emailSizing,
   getBaseUrl,
   getBaseEmailStyles,
   wrapEmailHtml,
@@ -13,41 +10,12 @@ import {
   getActionButtonWithFallback,
 } from './branding';
 
-let transporter: Transporter | null = null;
+let resend: Resend | null = null;
 
-/**
- * Get or create the email transporter.
- *
- * SECURITY: Uses STARTTLS for encryption on port 587, or implicit TLS on port 465.
- * The 'secure' option is set based on the port:
- * - Port 465: true (implicit TLS)
- * - Port 587: false (STARTTLS upgrade)
- */
-export async function getEmailTransporter() {
-  if (transporter) return transporter;
-
-  const port = parseInt(process.env.SMTP_PORT || '587');
-
-  // Port 465 uses implicit TLS, other ports use STARTTLS
-  const useImplicitTLS = port === 465;
-
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port,
-    secure: useImplicitTLS,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-    // Require TLS for non-implicit TLS connections (STARTTLS)
-    requireTLS: !useImplicitTLS,
-    tls: {
-      // Reject unauthorized certificates in production
-      rejectUnauthorized: process.env.NODE_ENV === 'production',
-    },
-  });
-
-  return transporter;
+function getResendClient() {
+  if (resend) return resend;
+  resend = new Resend(process.env.RESEND_API_KEY);
+  return resend;
 }
 
 export interface EmailOptions {
@@ -58,21 +26,24 @@ export interface EmailOptions {
 }
 
 export async function sendEmail(options: EmailOptions) {
-  const transporter = await getEmailTransporter();
-
-  const mailOptions = {
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to: options.to,
-    subject: options.subject,
-    text: options.text,
-    html: options.html || options.text,
-  };
+  const client = getResendClient();
 
   try {
-    const info = await transporter.sendMail(mailOptions);
-    return { success: true, messageId: info.messageId };
+    const { data, error } = await client.emails.send({
+      from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
+      to: options.to,
+      subject: options.subject,
+      text: options.text,
+      html: options.html || options.text,
+    });
+
+    if (error) {
+      console.error('[EMAIL] Failed to send email:', error.message);
+      return { success: false, error };
+    }
+
+    return { success: true, messageId: data?.id };
   } catch (error) {
-    // Log without exposing sensitive details
     console.error('[EMAIL] Failed to send email');
     return { success: false, error };
   }
