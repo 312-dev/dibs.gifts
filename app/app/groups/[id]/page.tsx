@@ -500,7 +500,7 @@ export default function GroupDetailPage() {
           )}
 
           {/* Overlapping Avatar - positioned to float at midpoint */}
-          <div className="relative -mt-16 mx-auto max-w-4xl z-10">
+          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-24' : '-mt-16'}`}>
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex justify-start">
                 <div className="ring-8 ring-base-100 rounded-full">
@@ -516,7 +516,7 @@ export default function GroupDetailPage() {
           </div>
 
           {/* Full-width Content Container with Rounded Top Corners */}
-          <div className="relative -mt-16 w-full bg-base-100 rounded-t-3xl shadow-xl pt-20 z-0">
+          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-24 pt-28' : '-mt-16 pt-20'}`}>
             <div className="mx-auto max-w-4xl">
               {/* Header Bar */}
               <div className="px-4 sm:px-6 lg:px-8">

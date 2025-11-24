@@ -587,10 +587,9 @@ export default function GroupSettingsPage() {
                     id="description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="A brief description of your group (supports Markdown)"
+                    placeholder="A brief description of your group"
                     rows={4}
                   />
-                  <p className="text-helper text-base-content/60 mt-1">Supports Markdown formatting</p>
                 </div>
               </CardContent>
             </Card>
