@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class Comment {
   id: string = randomUUID();
@@ -35,6 +36,8 @@ export class Comment {
     this.replyToUser = replyToUser;
   }
 }
+
+preserveEntityName(Comment, 'Comment');
 
 export const CommentSchema = new EntitySchema<Comment>({
   class: Comment,

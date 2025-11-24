@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Wishlist } from '../wishlist/Wishlist.entity';
 import { User } from '../user/User.entity';
 import type { Dib } from '../dib/Dib.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class GiftIdea {
   id: string = randomUUID();
@@ -26,6 +27,8 @@ export class GiftIdea {
     this.name = name;
   }
 }
+
+preserveEntityName(GiftIdea, 'GiftIdea');
 
 export const GiftIdeaSchema = new EntitySchema<GiftIdea>({
   class: GiftIdea,

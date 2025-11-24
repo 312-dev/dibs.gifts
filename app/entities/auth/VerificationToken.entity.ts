@@ -1,10 +1,13 @@
 import { EntitySchema } from '@mikro-orm/core';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class VerificationToken {
   identifier!: string;
   token!: string;
   expires!: Date;
 }
+
+preserveEntityName(VerificationToken, 'VerificationToken');
 
 export const VerificationTokenSchema = new EntitySchema<VerificationToken>({
   class: VerificationToken,

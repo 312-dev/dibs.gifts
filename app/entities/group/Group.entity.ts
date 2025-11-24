@@ -1,6 +1,7 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export interface BannerPosition {
   y: number;
@@ -54,6 +55,8 @@ export class Group {
     this.superAdmin = superAdmin;
   }
 }
+
+preserveEntityName(Group, 'Group');
 
 export const GroupSchema = new EntitySchema<Group>({
   class: Group,

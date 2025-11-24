@@ -1,6 +1,7 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum NotificationType {
   GROUP_INVITE = 'GROUP_INVITE',
@@ -57,6 +58,8 @@ export class Notification {
     this.priority = priority;
   }
 }
+
+preserveEntityName(Notification, 'Notification');
 
 export const NotificationSchema = new EntitySchema<Notification>({
   class: Notification,

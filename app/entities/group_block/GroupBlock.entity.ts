@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class GroupBlock {
   id: string = randomUUID();
@@ -16,6 +17,8 @@ export class GroupBlock {
     this.blockedBy = blockedBy;
   }
 }
+
+preserveEntityName(GroupBlock, 'GroupBlock');
 
 export const GroupBlockSchema = new EntitySchema<GroupBlock>({
   class: GroupBlock,

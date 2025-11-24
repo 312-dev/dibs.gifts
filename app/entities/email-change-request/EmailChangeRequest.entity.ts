@@ -1,6 +1,7 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class EmailChangeRequest {
   id: string = randomUUID();
@@ -18,6 +19,8 @@ export class EmailChangeRequest {
     this.expiresAt = expiresAt;
   }
 }
+
+preserveEntityName(EmailChangeRequest, 'EmailChangeRequest');
 
 export const EmailChangeRequestSchema = new EntitySchema<EmailChangeRequest>({
   class: EmailChangeRequest,

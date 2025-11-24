@@ -4,6 +4,7 @@ import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
 import type { GiftIdea } from '../gift-idea/GiftIdea.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum DibType {
   INDIVIDUAL = 'INDIVIDUAL',
@@ -47,6 +48,8 @@ export class Dib {
     this.giftIdea = giftIdea;
   }
 }
+
+preserveEntityName(Dib, 'Dib');
 
 export const DibSchema = new EntitySchema<Dib>({
   class: Dib,

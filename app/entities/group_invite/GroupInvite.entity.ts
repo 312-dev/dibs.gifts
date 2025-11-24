@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 import { User } from '../user/User.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum InviteType {
   CODE = 'CODE',
@@ -37,6 +38,8 @@ export class GroupInvite {
     this.expiresAt = expiresAt;
   }
 }
+
+preserveEntityName(GroupInvite, 'GroupInvite');
 
 export const GroupInviteSchema = new EntitySchema<GroupInvite>({
   class: GroupInvite,

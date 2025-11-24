@@ -1,6 +1,7 @@
 import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum EventMembershipMode {
   ALL_MEMBERS = 'ALL_MEMBERS',
@@ -45,6 +46,8 @@ export class Event {
     this.startDate = startDate;
   }
 }
+
+preserveEntityName(Event, 'Event');
 
 export const EventSchema = new EntitySchema<Event>({
   class: Event,

@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class CommentRead {
   id: string = randomUUID();
@@ -18,6 +19,8 @@ export class CommentRead {
     this.lastReadAt = new Date();
   }
 }
+
+preserveEntityName(CommentRead, 'CommentRead');
 
 export const CommentReadSchema = new EntitySchema<CommentRead>({
   class: CommentRead,

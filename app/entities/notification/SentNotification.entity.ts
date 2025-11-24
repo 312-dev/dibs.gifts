@@ -2,6 +2,7 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { NotificationType, NotificationPriority } from './Notification.entity';
+import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export class SentNotification {
   id: string = randomUUID();
@@ -30,6 +31,8 @@ export class SentNotification {
     this.priority = priority;
   }
 }
+
+preserveEntityName(SentNotification, 'SentNotification');
 
 export const SentNotificationSchema = new EntitySchema<SentNotification>({
   class: SentNotification,
