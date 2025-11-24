@@ -36,7 +36,7 @@ export class Wishlist {
   @Enum(() => WishlistType)
   type!: WishlistType;
 
-  @Property()
+  @Property({ type: 'string' })
   name!: string;
 
   @Property({ type: 'text', nullable: true })
@@ -48,7 +48,7 @@ export class Wishlist {
   @Property({ type: 'array', nullable: true })
   sharedWithGroupIds?: string[];
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   shareToken?: string; // Token for shareable links (regeneratable)
 
   @Enum(() => WishlistStatus)
@@ -65,10 +65,10 @@ export class Wishlist {
     showShippingAddress: false,
   };
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   @Property({ nullable: true, type: 'timestamp' })

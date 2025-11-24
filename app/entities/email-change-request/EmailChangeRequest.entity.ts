@@ -11,19 +11,19 @@ export class EmailChangeRequest {
   @ManyToOne(() => User, { onDelete: 'cascade' })
   user!: User;
 
-  @Property()
+  @Property({ type: 'string' })
   newEmail!: string;
 
-  @Property()
+  @Property({ type: 'string' })
   token!: string;
 
-  @Property()
+  @Property({ type: 'datetime' })
   expiresAt!: Date;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   isUsed: boolean = false;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(user: User, newEmail: string, token: string, expiresAt: Date) {

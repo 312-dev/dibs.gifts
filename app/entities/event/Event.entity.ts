@@ -24,13 +24,13 @@ export class Event {
   @ManyToOne(() => Group)
   group!: Group;
 
-  @Property()
+  @Property({ type: 'string' })
   name!: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   description?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   icon?: string; // Emoji icon for the event
 
   @Property({ type: 'date' })
@@ -39,10 +39,10 @@ export class Event {
   @Property({ type: 'date', nullable: true })
   endDate?: Date;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   bannerUrl?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   bannerOriginalUrl?: string; // Full uncropped banner for repositioning
 
   @Property({ type: 'jsonb', nullable: true })
@@ -53,19 +53,19 @@ export class Event {
   @Enum(() => EventMembershipMode)
   membershipMode: EventMembershipMode = EventMembershipMode.ALL_MEMBERS;
 
-  @Property({ default: true })
+  @Property({ type: 'boolean', default: true })
   isActive: boolean = true;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   showSpendingRatioBar: boolean = false;
 
   @Enum({ items: () => ConfettiStyle, default: ConfettiStyle.CONFETTI_MULTI })
   confettiStyle: ConfettiStyle = ConfettiStyle.CONFETTI_MULTI;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   @Property({ nullable: true, type: 'timestamp' })

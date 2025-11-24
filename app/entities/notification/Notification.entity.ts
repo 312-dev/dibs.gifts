@@ -45,7 +45,7 @@ export class Notification {
   @Enum(() => NotificationPriority)
   priority: NotificationPriority = NotificationPriority.MEDIUM;
 
-  @Property()
+  @Property({ type: 'string' })
   title!: string;
 
   @Property({ type: 'text' })
@@ -54,16 +54,16 @@ export class Notification {
   @Property({ type: 'jsonb', nullable: true })
   metadata?: Record<string, unknown>;
 
-  @Property({ default: false, index: true }) // Index for filtering read/unread
+  @Property({ type: 'boolean', default: false, index: true }) // Index for filtering read/unread
   isRead: boolean = false;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   emailSent: boolean = false;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   pushSent: boolean = false;
 
-  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by date
+  @Property({ type: 'datetime', onCreate: () => new Date(), index: true }) // Index for sorting by date
   createdAt: Date = new Date();
 
   @Property({ nullable: true, type: 'timestamp' })

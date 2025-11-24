@@ -32,46 +32,46 @@ export class Dib {
   @Enum(() => DibType)
   type: DibType = DibType.INDIVIDUAL;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   groupDibId?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'integer', nullable: true })
   targetParticipants?: number;
 
   @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   contributionAmount?: number;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   participantPurchased: boolean = false;
 
   @Property({ nullable: true, type: 'timestamp' })
   participantPurchasedAt?: Date;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   participantSettled: boolean = false;
 
   @Property({ nullable: true, type: 'timestamp' })
   participantSettledAt?: Date;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   allowFlexibleContributions: boolean = false;
 
   @Property({ nullable: true, type: 'timestamp' })
   deadline?: Date;
 
-  @Property({ default: true })
+  @Property({ type: 'boolean', default: true })
   isAnonymousToOutsiders: boolean = true;
 
-  @Property({ default: 1 })
+  @Property({ type: 'integer', default: 1 })
   quantity: number = 1;
 
-  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by creation date
+  @Property({ type: 'datetime', onCreate: () => new Date(), index: true }) // Index for sorting by creation date
   createdAt: Date = new Date();
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   purchased: boolean = false;
 
-  @Property({ nullable: true })
+  @Property({ type: 'datetime', nullable: true })
   purchasedAt?: Date;
 
   constructor(

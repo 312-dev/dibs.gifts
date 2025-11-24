@@ -23,7 +23,7 @@ export class CommentRead {
   @ManyToOne(() => Group)
   group!: Group;
 
-  @Property()
+  @Property({ type: 'datetime' })
   lastReadAt: Date = new Date();
 
   constructor(item: Item, user: User, group: Group) {

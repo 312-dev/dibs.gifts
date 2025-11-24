@@ -34,52 +34,52 @@ export class Item {
   @ManyToOne(() => User, { nullable: true })
   assignedTo?: User;
 
-  @Property()
+  @Property({ type: 'string' })
   name!: string;
 
   @Property({ type: 'text', nullable: true })
   notes?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   url?: string;
 
   @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number;
 
-  @Property({ default: 1 })
+  @Property({ type: 'integer', default: 1 })
   quantity: number = 1;
 
   @Enum(() => ItemPriority)
   priority: ItemPriority = ItemPriority.MEDIUM;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   thumbnailUrl?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   size?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   color?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   colorHex?: string;
 
-  @Property({ default: 0 })
+  @Property({ type: 'integer', default: 0 })
   sortOrder: number = 0;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   allowGroupDibs: boolean = false;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   shipDirectlyToOwner: boolean = false;
 
-  @Property({ default: 0 })
+  @Property({ type: 'integer', default: 0 })
   viewCount: number = 0;
 
-  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by creation date
+  @Property({ type: 'datetime', onCreate: () => new Date(), index: true }) // Index for sorting by creation date
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date(), index: true }) // Index for sorting by update date
+  @Property({ type: 'datetime', onUpdate: () => new Date(), index: true }) // Index for sorting by update date
   updatedAt: Date = new Date();
 
   @OneToMany('Dib', 'item')

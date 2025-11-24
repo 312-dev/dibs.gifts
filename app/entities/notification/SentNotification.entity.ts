@@ -26,21 +26,21 @@ export class SentNotification {
   @Enum(() => NotificationPriority)
   priority: NotificationPriority = NotificationPriority.MEDIUM;
 
-  @Property()
+  @Property({ type: 'string' })
   title!: string;
 
   @Property({ type: 'text' })
   message!: string;
 
   /** Number of users who received this notification */
-  @Property({ default: 0 })
+  @Property({ type: 'integer', default: 0 })
   recipientCount: number = 0;
 
   /** Contextual data about the action */
   @Property({ type: 'jsonb', nullable: true })
   metadata?: Record<string, unknown>;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(

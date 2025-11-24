@@ -22,34 +22,34 @@ export class GiftIdea {
   @ManyToOne(() => User)
   addedByUser!: User;
 
-  @Property()
+  @Property({ type: 'string' })
   name!: string;
 
   @Property({ type: 'text', nullable: true })
   notes?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   url?: string;
 
   @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   price?: number;
 
-  @Property({ default: 1 })
+  @Property({ type: 'integer', default: 1 })
   quantity: number = 1;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   thumbnailUrl?: string;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   visibleToGroup: boolean = false;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   allowGroupDibs: boolean = false;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   @OneToMany('Dib', 'giftIdea')

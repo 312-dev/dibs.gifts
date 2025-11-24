@@ -18,10 +18,10 @@ export class Reaction {
   @ManyToOne(() => Group)
   group!: Group;
 
-  @Property()
+  @Property({ type: 'string' })
   emoji!: string;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(item: Item, user: User, group: Group, emoji: string) {

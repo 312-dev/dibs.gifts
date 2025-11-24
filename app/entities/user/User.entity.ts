@@ -11,11 +11,11 @@ export class User {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @Property()
+  @Property({ type: 'string' })
   @Unique()
   email!: string;
 
-  @Property()
+  @Property({ type: 'string' })
   displayName!: string;
 
   @Property({ type: 'date' })
@@ -26,34 +26,34 @@ export class User {
     encrypted: string; // Encrypted JSON string
   };
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   customAvatarUrl?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   originalAvatarUrl?: string; // Uncropped original for re-cropping
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   generatedAvatarUrl?: string;
 
-  @Property({ default: 'thumbs' })
+  @Property({ type: 'string', default: 'thumbs' })
   avatarStyle: 'thumbs' | 'avataaars' | 'bottts' | 'lorelei' = 'thumbs';
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   avatarSeed?: string; // Random seed for avatar generation
 
-  @Property({ default: 'system' })
+  @Property({ type: 'string', default: 'system' })
   themePreference: 'light' | 'dark' | 'system' = 'system';
 
   @Property({ type: 'text', nullable: true })
   giftPreferences?: string;
 
-  @Property({ default: true })
+  @Property({ type: 'boolean', default: true })
   allowOfflistIdeas: boolean = true;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   hasCompletedOnboarding: boolean = false;
 
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   showAge: boolean = false;
 
   @Property({ type: 'jsonb', nullable: true })
@@ -95,10 +95,10 @@ export class User {
     priceChanged?: boolean;
   };
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   @Property({ nullable: true, type: 'timestamp' })
@@ -110,11 +110,11 @@ export class User {
 
   // Session version - incremented on password change to invalidate old sessions
   // When JWT's sessionVersion doesn't match, the session is rejected
-  @Property({ default: 0 })
+  @Property({ type: 'integer', default: 0 })
   sessionVersion: number = 0;
 
   // Bookmarklet token for unauthenticated item addition
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   bookmarkletToken?: string;
 
   // Timestamp when bookmarklet token was created/regenerated (expires after 90 days)

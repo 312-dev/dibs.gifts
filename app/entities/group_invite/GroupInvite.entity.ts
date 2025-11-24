@@ -18,7 +18,7 @@ export class GroupInvite {
   @ManyToOne(() => Group, { onDelete: 'cascade' })
   group!: Group;
 
-  @Property()
+  @Property({ type: 'string' })
   token!: string; // For CODE: plaintext code, For LINK: plaintext token
 
   @Enum(() => InviteType)
@@ -27,25 +27,25 @@ export class GroupInvite {
   @ManyToOne(() => User)
   createdBy!: User;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   emailInvitedUser?: string; // For email invites only
 
-  @Property({ default: 0 })
+  @Property({ type: 'integer', default: 0 })
   usedCount: number = 0;
 
-  @Property({ nullable: true })
+  @Property({ type: 'integer', nullable: true })
   maxUses?: number; // null = unlimited
 
-  @Property()
+  @Property({ type: 'datetime' })
   expiresAt!: Date; // 30 days from creation
 
-  @Property({ default: true })
+  @Property({ type: 'boolean', default: true })
   isActive: boolean = true;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ nullable: true })
+  @Property({ type: 'datetime', nullable: true })
   lastUsedAt?: Date;
 
   constructor(group: Group, token: string, type: InviteType, createdBy: User, expiresAt: Date) {

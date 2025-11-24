@@ -7,19 +7,19 @@ export class Group {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @Property()
+  @Property({ type: 'string' })
   name!: string;
 
   @Property({ type: 'text', nullable: true })
   description?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   avatarUrl?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   bannerUrl?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   bannerOriginalUrl?: string; // Full uncropped banner for repositioning
 
   @Property({ type: 'jsonb', nullable: true })
@@ -35,7 +35,7 @@ export class Group {
     };
   };
 
-  @Property({ nullable: true })
+  @Property({ type: 'integer', nullable: true })
   bannerHeightPercent?: number; // Height percentage (100 = default, 130 = 30% taller)
 
   @Property({ type: 'jsonb', nullable: true })
@@ -63,10 +63,10 @@ export class Group {
   @ManyToOne(() => User)
   superAdmin!: User;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   constructor(name: string, superAdmin: User) {
