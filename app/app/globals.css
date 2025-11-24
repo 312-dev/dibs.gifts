@@ -93,6 +93,13 @@
   --text-size-h1: 2.5rem; /* 40px */
 }
 
+/* Scale down to 90% on mobile for better text density */
+@media (max-width: 768px) {
+  html {
+    font-size: 90%;
+  }
+}
+
 body {
   font-family: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--text-size-body);
