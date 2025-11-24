@@ -1,25 +1,13 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 import { User } from '../user/User.entity';
 
-@Entity({ tableName: 'group_block' })
 export class GroupBlock {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => Group, { onDelete: 'cascade' })
   group!: Group;
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => User, { onDelete: 'cascade' })
   blockedUser!: User;
-
-  @ManyToOne(() => User)
   blockedBy!: User;
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(group: Group, blockedUser: User, blockedBy: User) {
@@ -28,3 +16,16 @@ export class GroupBlock {
     this.blockedBy = blockedBy;
   }
 }
+
+export const GroupBlockSchema = new EntitySchema<GroupBlock>({
+  class: GroupBlock,
+  name: 'GroupBlock',
+  tableName: 'group_block',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    group: { kind: 'm:1', entity: () => Group, deleteRule: 'cascade' },
+    blockedUser: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    blockedBy: { kind: 'm:1', entity: () => User },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+  },
+});

@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Group } from '../group/Group.entity';
 import { User } from '../user/User.entity';
@@ -9,46 +9,27 @@ export enum InviteType {
   EMAIL = 'EMAIL',
 }
 
-@Entity({ tableName: 'group_invite' })
 export class GroupInvite {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => Group, { onDelete: 'cascade' })
   group!: Group;
-
-  @Property({ type: 'string' })
-  token!: string; // For CODE: plaintext code, For LINK: plaintext token
-
-  @Enum(() => InviteType)
-  type!: InviteType; // CODE | LINK | EMAIL
-
-  @ManyToOne(() => User)
+  token!: string;
+  type!: InviteType;
   createdBy!: User;
-
-  @Property({ type: 'string', nullable: true })
-  emailInvitedUser?: string; // For email invites only
-
-  @Property({ type: 'integer', default: 0 })
+  emailInvitedUser?: string;
   usedCount: number = 0;
-
-  @Property({ type: 'integer', nullable: true })
-  maxUses?: number; // null = unlimited
-
-  @Property({ type: 'datetime' })
-  expiresAt!: Date; // 30 days from creation
-
-  @Property({ type: 'boolean', default: true })
+  maxUses?: number;
+  expiresAt!: Date;
   isActive: boolean = true;
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
-
-  @Property({ type: 'datetime', nullable: true })
   lastUsedAt?: Date;
 
-  constructor(group: Group, token: string, type: InviteType, createdBy: User, expiresAt: Date) {
+  constructor(
+    group: Group,
+    token: string,
+    type: InviteType,
+    createdBy: User,
+    expiresAt: Date
+  ) {
     this.group = group;
     this.token = token;
     this.type = type;
@@ -56,3 +37,23 @@ export class GroupInvite {
     this.expiresAt = expiresAt;
   }
 }
+
+export const GroupInviteSchema = new EntitySchema<GroupInvite>({
+  class: GroupInvite,
+  name: 'GroupInvite',
+  tableName: 'group_invite',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    group: { kind: 'm:1', entity: () => Group, deleteRule: 'cascade' },
+    token: { type: 'string' },
+    type: { enum: true, items: () => InviteType },
+    createdBy: { kind: 'm:1', entity: () => User },
+    emailInvitedUser: { type: 'string', nullable: true },
+    usedCount: { type: 'integer', default: 0 },
+    maxUses: { type: 'integer', nullable: true },
+    expiresAt: { type: 'datetime' },
+    isActive: { type: 'boolean', default: true },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    lastUsedAt: { type: 'datetime', nullable: true },
+  },
+});

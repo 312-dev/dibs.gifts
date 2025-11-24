@@ -1,29 +1,14 @@
-import { Entity, PrimaryKey, Property, ManyToOne } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
-@Entity({ tableName: 'email_change_request' })
 export class EmailChangeRequest {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  // @ts-expect-error - MikroORM onDelete option
-  @ManyToOne(() => User, { onDelete: 'cascade' })
   user!: User;
-
-  @Property({ type: 'string' })
   newEmail!: string;
-
-  @Property({ type: 'string' })
   token!: string;
-
-  @Property({ type: 'datetime' })
   expiresAt!: Date;
-
-  @Property({ type: 'boolean', default: false })
   isUsed: boolean = false;
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(user: User, newEmail: string, token: string, expiresAt: Date) {
@@ -33,3 +18,18 @@ export class EmailChangeRequest {
     this.expiresAt = expiresAt;
   }
 }
+
+export const EmailChangeRequestSchema = new EntitySchema<EmailChangeRequest>({
+  class: EmailChangeRequest,
+  name: 'EmailChangeRequest',
+  tableName: 'email_change_request',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    newEmail: { type: 'string' },
+    token: { type: 'string' },
+    expiresAt: { type: 'datetime' },
+    isUsed: { type: 'boolean', default: false },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+  },
+});

@@ -1,9 +1,9 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum, Index } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
-import { GiftIdea } from '../gift-idea/GiftIdea.entity';
+import type { GiftIdea } from '../gift-idea/GiftIdea.entity';
 
 export enum DibType {
   INDIVIDUAL = 'INDIVIDUAL',
@@ -11,67 +11,26 @@ export enum DibType {
   GROUP_PARTICIPANT = 'GROUP_PARTICIPANT',
 }
 
-@Entity({ tableName: 'dib' })
-@Index({ properties: ['item', 'user'] }) // Composite index for checking if user dibbed an item
 export class Dib {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @ManyToOne(() => Item, { nullable: true, index: true }) // Index for filtering by item
   item?: Item;
-
-  @ManyToOne(() => GiftIdea, { nullable: true })
   giftIdea?: GiftIdea;
-
-  @ManyToOne(() => User, { index: true }) // Index for filtering by user
   user!: User;
-
-  @ManyToOne(() => Group, { nullable: true })
   group?: Group;
-
-  @Enum(() => DibType)
   type: DibType = DibType.INDIVIDUAL;
-
-  @Property({ type: 'string', nullable: true })
   groupDibId?: string;
-
-  @Property({ type: 'integer', nullable: true })
   targetParticipants?: number;
-
-  @Property({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   contributionAmount?: number;
-
-  @Property({ type: 'boolean', default: false })
   participantPurchased: boolean = false;
-
-  @Property({ nullable: true, type: 'timestamp' })
   participantPurchasedAt?: Date;
-
-  @Property({ type: 'boolean', default: false })
   participantSettled: boolean = false;
-
-  @Property({ nullable: true, type: 'timestamp' })
   participantSettledAt?: Date;
-
-  @Property({ type: 'boolean', default: false })
   allowFlexibleContributions: boolean = false;
-
-  @Property({ nullable: true, type: 'timestamp' })
   deadline?: Date;
-
-  @Property({ type: 'boolean', default: true })
   isAnonymousToOutsiders: boolean = true;
-
-  @Property({ type: 'integer', default: 1 })
   quantity: number = 1;
-
-  @Property({ type: 'datetime', onCreate: () => new Date(), index: true }) // Index for sorting by creation date
   createdAt: Date = new Date();
-
-  @Property({ type: 'boolean', default: false })
   purchased: boolean = false;
-
-  @Property({ type: 'datetime', nullable: true })
   purchasedAt?: Date;
 
   constructor(
@@ -88,3 +47,32 @@ export class Dib {
     this.giftIdea = giftIdea;
   }
 }
+
+export const DibSchema = new EntitySchema<Dib>({
+  class: Dib,
+  name: 'Dib',
+  tableName: 'dib',
+  indexes: [{ properties: ['item', 'user'] }],
+  properties: {
+    id: { type: 'uuid', primary: true },
+    item: { kind: 'm:1', entity: () => Item, nullable: true, index: true },
+    giftIdea: { kind: 'm:1', entity: 'GiftIdea', nullable: true },
+    user: { kind: 'm:1', entity: () => User, index: true },
+    group: { kind: 'm:1', entity: () => Group, nullable: true },
+    type: { enum: true, items: () => DibType, default: DibType.INDIVIDUAL },
+    groupDibId: { type: 'string', nullable: true },
+    targetParticipants: { type: 'integer', nullable: true },
+    contributionAmount: { type: 'decimal', precision: 10, scale: 2, nullable: true },
+    participantPurchased: { type: 'boolean', default: false },
+    participantPurchasedAt: { type: 'timestamp', nullable: true },
+    participantSettled: { type: 'boolean', default: false },
+    participantSettledAt: { type: 'timestamp', nullable: true },
+    allowFlexibleContributions: { type: 'boolean', default: false },
+    deadline: { type: 'timestamp', nullable: true },
+    isAnonymousToOutsiders: { type: 'boolean', default: true },
+    quantity: { type: 'integer', default: 1 },
+    createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
+    purchased: { type: 'boolean', default: false },
+    purchasedAt: { type: 'datetime', nullable: true },
+  },
+});

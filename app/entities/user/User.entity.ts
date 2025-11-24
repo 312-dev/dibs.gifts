@@ -1,139 +1,80 @@
-import {
-  Entity,
-  PrimaryKey,
-  Property,
-  Unique,
-} from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 
-@Entity({ tableName: 'user' })
+// Type definitions for JSON fields
+export interface ShippingAddress {
+  encrypted: string;
+}
+
+export interface NotificationPreferences {
+  email: string[];
+  push: string[];
+}
+
+export interface SpendLimits {
+  [userId: string]: {
+    limit: number;
+    enabled: boolean;
+    createdAt: string;
+  };
+}
+
+export interface HomePagePreference {
+  type: 'dashboard' | 'wishlists' | 'groups' | 'group';
+  groupId?: string;
+}
+
+export interface PaymentMethods {
+  venmo?: string;
+  paypal?: string;
+  zelle?: string;
+  cashapp?: string;
+}
+
+export interface EmailPreferences {
+  groupDibJoined?: boolean;
+  groupDibLeft?: boolean;
+  groupDibPurchased?: boolean;
+  groupDibDeadline?: boolean;
+  contributionChanged?: boolean;
+  priceChanged?: boolean;
+}
+
+export type AvatarStyle = 'thumbs' | 'avataaars' | 'bottts' | 'lorelei';
+export type ThemePreference = 'light' | 'dark' | 'system';
+
 export class User {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @Property({ type: 'string' })
-  @Unique()
   email!: string;
-
-  @Property({ type: 'string' })
   displayName!: string;
-
-  @Property({ type: 'date' })
   birthDate!: Date;
-
-  @Property({ type: 'jsonb' })
-  shippingAddress!: {
-    encrypted: string; // Encrypted JSON string
-  };
-
-  @Property({ type: 'string', nullable: true })
+  shippingAddress!: ShippingAddress;
   customAvatarUrl?: string;
-
-  @Property({ type: 'string', nullable: true })
-  originalAvatarUrl?: string; // Uncropped original for re-cropping
-
-  @Property({ type: 'string', nullable: true })
+  originalAvatarUrl?: string;
   generatedAvatarUrl?: string;
-
-  @Property({ type: 'string', default: 'thumbs' })
-  avatarStyle: 'thumbs' | 'avataaars' | 'bottts' | 'lorelei' = 'thumbs';
-
-  @Property({ type: 'string', nullable: true })
-  avatarSeed?: string; // Random seed for avatar generation
-
-  @Property({ type: 'string', default: 'system' })
-  themePreference: 'light' | 'dark' | 'system' = 'system';
-
-  @Property({ type: 'text', nullable: true })
+  avatarStyle: AvatarStyle = 'thumbs';
+  avatarSeed?: string;
+  themePreference: ThemePreference = 'system';
   giftPreferences?: string;
-
-  @Property({ type: 'boolean', default: true })
   allowOfflistIdeas: boolean = true;
-
-  @Property({ type: 'boolean', default: false })
   hasCompletedOnboarding: boolean = false;
-
-  @Property({ type: 'boolean', default: false })
   showAge: boolean = false;
-
-  @Property({ type: 'jsonb', nullable: true })
-  notificationPreferences?: {
-    email: string[];
-    push: string[];
-  };
-
-  @Property({ type: 'jsonb', nullable: true })
-  spendLimits?: {
-    [userId: string]: {
-      limit: number;
-      enabled: boolean;
-      createdAt: string;
-    };
-  };
-
-  @Property({ type: 'jsonb', nullable: true })
-  homePagePreference?: {
-    type: 'dashboard' | 'wishlists' | 'groups' | 'group';
-    groupId?: string; // Only used when type is 'group'
-  };
-
-  @Property({ type: 'jsonb', nullable: true })
-  paymentMethods?: {
-    venmo?: string;
-    paypal?: string;
-    zelle?: string;
-    cashapp?: string;
-  };
-
-  @Property({ type: 'jsonb', nullable: true })
-  emailPreferences?: {
-    groupDibJoined?: boolean;
-    groupDibLeft?: boolean;
-    groupDibPurchased?: boolean;
-    groupDibDeadline?: boolean;
-    contributionChanged?: boolean;
-    priceChanged?: boolean;
-  };
-
-  @Property({ type: 'datetime', onCreate: () => new Date() })
+  notificationPreferences?: NotificationPreferences;
+  spendLimits?: SpendLimits;
+  homePagePreference?: HomePagePreference;
+  paymentMethods?: PaymentMethods;
+  emailPreferences?: EmailPreferences;
   createdAt: Date = new Date();
-
-  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
-
-  @Property({ nullable: true, type: 'timestamp' })
   emailVerified?: Date;
-
-  // Optional password authentication - users can set a password or use magic link
-  @Property({ nullable: true, type: 'text' })
   passwordHash?: string;
-
-  // Session version - incremented on password change to invalidate old sessions
-  // When JWT's sessionVersion doesn't match, the session is rejected
-  @Property({ type: 'integer', default: 0 })
   sessionVersion: number = 0;
-
-  // Bookmarklet token for unauthenticated item addition
-  @Property({ type: 'string', nullable: true })
   bookmarkletToken?: string;
-
-  // Timestamp when bookmarklet token was created/regenerated (expires after 90 days)
-  @Property({ nullable: true, type: 'timestamp' })
   bookmarkletTokenCreatedAt?: Date;
-
-  // GDPR Consent timestamps
-  @Property({ nullable: true, type: 'timestamp' })
   privacyConsentTimestamp?: Date;
-
-  @Property({ nullable: true, type: 'timestamp' })
   emailConsentTimestamp?: Date;
-
-  // GDPR Account deletion - soft delete with recovery period
-  @Property({ nullable: true, type: 'timestamp' })
   deletedAt?: Date;
-
-  @Property({ nullable: true, type: 'timestamp' })
-  deletionScheduledFor?: Date; // When permanent deletion will occur (7 days after deletedAt)
+  deletionScheduledFor?: Date;
 
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
@@ -141,3 +82,42 @@ export class User {
     this.birthDate = birthDate;
   }
 }
+
+export const UserSchema = new EntitySchema<User>({
+  class: User,
+  name: 'User',
+  tableName: 'user',
+  properties: {
+    id: { type: 'uuid', primary: true },
+    email: { type: 'string', unique: true },
+    displayName: { type: 'string' },
+    birthDate: { type: 'date' },
+    shippingAddress: { type: 'jsonb' },
+    customAvatarUrl: { type: 'string', nullable: true },
+    originalAvatarUrl: { type: 'string', nullable: true },
+    generatedAvatarUrl: { type: 'string', nullable: true },
+    avatarStyle: { type: 'string', default: 'thumbs' },
+    avatarSeed: { type: 'string', nullable: true },
+    themePreference: { type: 'string', default: 'system' },
+    giftPreferences: { type: 'text', nullable: true },
+    allowOfflistIdeas: { type: 'boolean', default: true },
+    hasCompletedOnboarding: { type: 'boolean', default: false },
+    showAge: { type: 'boolean', default: false },
+    notificationPreferences: { type: 'jsonb', nullable: true },
+    spendLimits: { type: 'jsonb', nullable: true },
+    homePagePreference: { type: 'jsonb', nullable: true },
+    paymentMethods: { type: 'jsonb', nullable: true },
+    emailPreferences: { type: 'jsonb', nullable: true },
+    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    updatedAt: { type: 'datetime', onUpdate: () => new Date() },
+    emailVerified: { type: 'timestamp', nullable: true },
+    passwordHash: { type: 'text', nullable: true },
+    sessionVersion: { type: 'integer', default: 0 },
+    bookmarkletToken: { type: 'string', nullable: true },
+    bookmarkletTokenCreatedAt: { type: 'timestamp', nullable: true },
+    privacyConsentTimestamp: { type: 'timestamp', nullable: true },
+    emailConsentTimestamp: { type: 'timestamp', nullable: true },
+    deletedAt: { type: 'timestamp', nullable: true },
+    deletionScheduledFor: { type: 'timestamp', nullable: true },
+  },
+});

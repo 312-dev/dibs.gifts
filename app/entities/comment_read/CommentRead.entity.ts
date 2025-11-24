@@ -1,29 +1,14 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Unique } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
 
-/**
- * Tracks when a user last read comments on an item within a group.
- * Used to determine unread badge counts.
- */
-@Entity({ tableName: 'comment_read' })
-@Unique({ properties: ['item', 'user', 'group'] })
 export class CommentRead {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @ManyToOne(() => Item)
   item!: Item;
-
-  @ManyToOne(() => User)
   user!: User;
-
-  @ManyToOne(() => Group)
   group!: Group;
-
-  @Property({ type: 'datetime' })
   lastReadAt: Date = new Date();
 
   constructor(item: Item, user: User, group: Group) {
@@ -33,3 +18,17 @@ export class CommentRead {
     this.lastReadAt = new Date();
   }
 }
+
+export const CommentReadSchema = new EntitySchema<CommentRead>({
+  class: CommentRead,
+  name: 'CommentRead',
+  tableName: 'comment_read',
+  uniques: [{ properties: ['item', 'user', 'group'] }],
+  properties: {
+    id: { type: 'uuid', primary: true },
+    item: { kind: 'm:1', entity: () => Item },
+    user: { kind: 'm:1', entity: () => User },
+    group: { kind: 'm:1', entity: () => Group },
+    lastReadAt: { type: 'datetime' },
+  },
+});

@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum, Index } from '@mikro-orm/core';
+import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
@@ -29,44 +29,18 @@ export enum NotificationPriority {
   HIGH = 'HIGH',
 }
 
-@Entity({ tableName: 'notification' })
-@Index({ properties: ['user', 'isRead', 'createdAt'] }) // Composite index for unread notifications query
-@Index({ properties: ['user', 'type'] }) // Index for filtering by type
 export class Notification {
-  @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
-
-  @ManyToOne(() => User, { index: true }) // Index for filtering by user
   user!: User;
-
-  @Enum(() => NotificationType)
   type!: NotificationType;
-
-  @Enum(() => NotificationPriority)
   priority: NotificationPriority = NotificationPriority.MEDIUM;
-
-  @Property({ type: 'string' })
   title!: string;
-
-  @Property({ type: 'text' })
   message!: string;
-
-  @Property({ type: 'jsonb', nullable: true })
   metadata?: Record<string, unknown>;
-
-  @Property({ type: 'boolean', default: false, index: true }) // Index for filtering read/unread
   isRead: boolean = false;
-
-  @Property({ type: 'boolean', default: false })
   emailSent: boolean = false;
-
-  @Property({ type: 'boolean', default: false })
   pushSent: boolean = false;
-
-  @Property({ type: 'datetime', onCreate: () => new Date(), index: true }) // Index for sorting by date
   createdAt: Date = new Date();
-
-  @Property({ nullable: true, type: 'timestamp' })
   readAt?: Date;
 
   constructor(
@@ -83,3 +57,31 @@ export class Notification {
     this.priority = priority;
   }
 }
+
+export const NotificationSchema = new EntitySchema<Notification>({
+  class: Notification,
+  name: 'Notification',
+  tableName: 'notification',
+  indexes: [
+    { properties: ['user', 'isRead', 'createdAt'] },
+    { properties: ['user', 'type'] },
+  ],
+  properties: {
+    id: { type: 'uuid', primary: true },
+    user: { kind: 'm:1', entity: () => User, index: true },
+    type: { enum: true, items: () => NotificationType },
+    priority: {
+      enum: true,
+      items: () => NotificationPriority,
+      default: NotificationPriority.MEDIUM,
+    },
+    title: { type: 'string' },
+    message: { type: 'text' },
+    metadata: { type: 'jsonb', nullable: true },
+    isRead: { type: 'boolean', default: false, index: true },
+    emailSent: { type: 'boolean', default: false },
+    pushSent: { type: 'boolean', default: false },
+    createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
+    readAt: { type: 'timestamp', nullable: true },
+  },
+});
