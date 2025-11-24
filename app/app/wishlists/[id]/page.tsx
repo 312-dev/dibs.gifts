@@ -2132,8 +2132,8 @@ export default function WishlistDetailPage() {
               </div>
             )}
 
-            {/* Shipping Address - Takes 1/3 width */}
-            {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.settings?.showShippingAddress)) && (
+            {/* Shipping Address - Takes 1/3 width - shown when there are "ship to me" items */}
+            {(isOwnWishlist || (wishlist.ownerShippingAddress && wishlist.hasDirectShipItems)) && (
               <div className="flex-1 sm:min-w-[33%] rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
@@ -2141,41 +2141,9 @@ export default function WishlistDetailPage() {
                     <span className="text-xs font-semibold text-base-content/80 uppercase tracking-wide">Shipping</span>
                   </div>
                   {isOwnWishlist ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateWishlistSettings.mutate({
-                              wishlistId,
-                              settings: { showShippingAddress: !wishlist.settings?.showShippingAddress },
-                            }, {
-                              onSuccess: () => {
-                                utils.wishlist.getById.invalidate({ id: wishlistId });
-                                notifications.success(
-                                  wishlist.settings?.showShippingAddress
-                                    ? 'Shipping address hidden from viewers'
-                                    : 'Shipping address visible to viewers'
-                                );
-                              },
-                              onError: (error) => {
-                                notifications.error('Failed to update visibility', error);
-                              },
-                            });
-                          }}
-                          className={`btn btn-ghost btn-xs btn-circle ${wishlist.settings?.showShippingAddress ? 'text-success' : 'text-base-content/40'}`}
-                        >
-                          {wishlist.settings?.showShippingAddress ? (
-                            <Eye className="h-3.5 w-3.5" />
-                          ) : (
-                            <EyeOff className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </Tooltip>
-                      <Link href="/account#shipping-address" className="text-xs text-primary hover:underline">
-                        Edit
-                      </Link>
-                    </div>
+                    <Link href="/account#shipping-address" className="text-xs text-primary hover:underline shrink-0">
+                      Edit
+                    </Link>
                   ) : wishlist.ownerShippingAddress?.street && (
                     <Tooltip label="Copy full address">
                       <button
@@ -2430,7 +2398,7 @@ export default function WishlistDetailPage() {
                                     })()}
                                     {item.shipDirectlyToOwner && (
                                       <ShippingAddressTooltip
-                                        address={wishlist.settings?.showShippingAddress ? wishlist.ownerShippingAddress : null}
+                                        address={wishlist.ownerShippingAddress}
                                       >
                                         <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30 cursor-pointer">
                                           <Package className="h-3 w-3" />
@@ -3524,46 +3492,18 @@ export default function WishlistDetailPage() {
                       <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
                     </div>
                   </label>
-                  {newItem.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
+                  {newItem.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
                     <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
                       <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="flex-1 text-xs">
                         <p className="text-amber-700 dark:text-amber-500 font-medium">
-                          {wishlist?.ownerShippingAddress?.street ? 'Your shipping address is hidden' : 'No shipping address set'}
+                          No shipping address set
                         </p>
                         <p className="text-base-content/60 mt-0.5">
-                          {wishlist?.ownerShippingAddress?.street ? (
-                            <>
-                              Gift givers won&apos;t see your address until you make it visible.{' '}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  updateWishlistSettings.mutate({
-                                    wishlistId,
-                                    settings: { showShippingAddress: true },
-                                  }, {
-                                    onSuccess: () => {
-                                      utils.wishlist.getById.invalidate({ id: wishlistId });
-                                      notifications.success('Shipping address is now visible to gift givers');
-                                    },
-                                    onError: (error) => {
-                                      notifications.error('Failed to update visibility', error);
-                                    },
-                                  });
-                                }}
-                                className="link link-primary font-medium"
-                              >
-                                Enable visibility
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <Link href="/account#shipping-address" className="link link-primary font-medium">
-                                Add a shipping address
-                              </Link>
-                              {' '}so gift givers know where to ship items.
-                            </>
-                          )}
+                          <Link href="/account#shipping-address" className="link link-primary font-medium">
+                            Add a shipping address
+                          </Link>
+                          {' '}so gift givers know where to ship items.
                         </p>
                       </div>
                     </div>
@@ -4324,46 +4264,18 @@ export default function WishlistDetailPage() {
                       <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
                     </div>
                   </label>
-                  {editItemData.shipDirectlyToOwner && !wishlist?.settings?.showShippingAddress && (
+                  {editItemData.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
                     <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
                       <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                       <div className="flex-1 text-xs">
                         <p className="text-amber-700 dark:text-amber-500 font-medium">
-                          {wishlist?.ownerShippingAddress?.street ? 'Your shipping address is hidden' : 'No shipping address set'}
+                          No shipping address set
                         </p>
                         <p className="text-base-content/60 mt-0.5">
-                          {wishlist?.ownerShippingAddress?.street ? (
-                            <>
-                              Gift givers won&apos;t see your address until you make it visible.{' '}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  updateWishlistSettings.mutate({
-                                    wishlistId,
-                                    settings: { showShippingAddress: true },
-                                  }, {
-                                    onSuccess: () => {
-                                      utils.wishlist.getById.invalidate({ id: wishlistId });
-                                      notifications.success('Shipping address is now visible to gift givers');
-                                    },
-                                    onError: (error) => {
-                                      notifications.error('Failed to update visibility', error);
-                                    },
-                                  });
-                                }}
-                                className="link link-primary font-medium"
-                              >
-                                Enable visibility
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <Link href="/account#shipping-address" className="link link-primary font-medium">
-                                Add a shipping address
-                              </Link>
-                              {' '}so gift givers know where to ship items.
-                            </>
-                          )}
+                          <Link href="/account#shipping-address" className="link link-primary font-medium">
+                            Add a shipping address
+                          </Link>
+                          {' '}so gift givers know where to ship items.
                         </p>
                       </div>
                     </div>
