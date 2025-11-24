@@ -6,7 +6,7 @@ import config from '../../mikro-orm.config';
 
 // Configure pg to parse NUMERIC/DECIMAL as JavaScript numbers instead of strings
 // OID 1700 = NUMERIC type in PostgreSQL
-pg.types.setTypeParser(1700, (val) => parseFloat(val));
+pg.types.setTypeParser(1700, (val: string) => parseFloat(val));
 
 let orm: MikroORM<PostgreSqlDriver> | undefined;
 
