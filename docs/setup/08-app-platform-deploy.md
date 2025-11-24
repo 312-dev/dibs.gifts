@@ -47,15 +47,16 @@ We'll configure **Option A** for the initial setup, then GitHub Actions will han
 
 ### 3. Configure Resources
 
-App Platform will detect your Dockerfile:
+Configure your web service:
 
 | Setting | Value |
 |---------|-------|
 | **Resource type** | Web Service |
-| **Name** | `web` |
-| **Source** | /app (or root if Dockerfile is in root) |
-| **Build Command** | (leave empty, Dockerfile handles this) |
-| **Run Command** | (leave empty, Dockerfile handles this) |
+| **Name** | `dibs-gifts` |
+| **Source Directory** | `/app` |
+| **Build Command** | `npm install && npm run build` |
+| **Run Command** | `npm run start -- -p 8080` |
+| **HTTP Port** | `8080` |
 
 Click **Edit Plan**:
 
@@ -129,11 +130,12 @@ Edit the web service and configure health checks:
 | Setting | Value |
 |---------|-------|
 | **HTTP Path** | `/api/health` |
+| **Port** | `8080` |
 | **Initial Delay** | 30 seconds |
 | **Period** | 10 seconds |
 | **Timeout** | 5 seconds |
 | **Success Threshold** | 1 |
-| **Failure Threshold** | 3 |
+| **Failure Threshold** | 5 |
 
 ### 6. Configure App Info
 
@@ -375,25 +377,35 @@ doctl apps update YOUR_APP_ID --spec app-spec.yaml
 ```yaml
 name: dibgifts
 region: nyc
+features:
+  - buildpack-stack=ubuntu-22
 services:
-  - name: web
+  - name: dibs-gifts
+    environment_slug: node-js
     github:
       repo: yourusername/dibgifts
       branch: main
-      deploy_on_push: false
+      deploy_on_push: true
     source_dir: /app
-    dockerfile_path: Dockerfile
+    build_command: npm install && npm run build
+    run_command: npm run start -- -p 8080
     instance_count: 1
-    instance_size_slug: basic-xxs
-    http_port: 3000
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    http_port: 8080
     health_check:
       http_path: /api/health
+      port: 8080
       initial_delay_seconds: 30
       period_seconds: 10
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 5
     envs:
       - key: NODE_ENV
+        scope: RUN_AND_BUILD_TIME
         value: production
       - key: DATABASE_URL
+        scope: RUN_AND_BUILD_TIME
         type: SECRET
         value: "postgresql://..."
       # ... more environment variables
@@ -403,11 +415,19 @@ services:
 
 ## Troubleshooting
 
+### "failed to launch: determine start command"
+
+This error means App Platform doesn't know how to start your app:
+
+- Ensure `run_command` is set in your app spec (e.g., `npm run start -- -p 8080`)
+- Ensure `build_command` is set (e.g., `npm install && npm run build`)
+- Verify your `package.json` has a `start` script
+
 ### "Build failed"
 
 - Check build logs: `doctl apps logs YOUR_APP_ID --type build`
-- Verify Dockerfile is correct
 - Ensure all dependencies are in package.json
+- Verify `source_dir` points to the correct directory containing `package.json`
 
 ### "Container keeps restarting"
 
