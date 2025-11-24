@@ -59,8 +59,6 @@ export default function WishlistsPage() {
   const [newWishlistType, setNewWishlistType] = useState<'BIRTHDAY' | 'CUSTOM' | 'EVENT'>('CUSTOM');
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
 
-  if (!session?.user) return null;
-
   const handleCreateWishlist = async () => {
     try {
       await createWishlist.mutateAsync({
@@ -161,6 +159,9 @@ export default function WishlistsPage() {
   const shouldShowPastByDefault = upcomingWishlists.length === 0 && pastWishlists.length > 0;
   const currentTab = shouldShowPastByDefault ? 'past' : activeTab;
   const displayedWishlists = currentTab === 'upcoming' ? upcomingWishlists : pastWishlists;
+
+  // Early return must be after all hooks
+  if (!session?.user) return null;
 
   return (
     <AppLayout user={session.user}>
