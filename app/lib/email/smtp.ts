@@ -28,6 +28,13 @@ export interface EmailOptions {
 export async function sendEmail(options: EmailOptions) {
   const client = getResendClient();
 
+  console.log('[EMAIL] Attempting to send email to:', options.to, 'subject:', options.subject);
+
+  if (!process.env.RESEND_API_KEY) {
+    console.error('[EMAIL] RESEND_API_KEY is not configured');
+    return { success: false, error: new Error('RESEND_API_KEY is not configured') };
+  }
+
   try {
     const { data, error } = await client.emails.send({
       from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
@@ -38,13 +45,22 @@ export async function sendEmail(options: EmailOptions) {
     });
 
     if (error) {
-      console.error('[EMAIL] Failed to send email:', error.message);
+      console.error('[EMAIL] Failed to send email:', {
+        message: error.message,
+        name: error.name,
+        to: options.to,
+      });
       return { success: false, error };
     }
 
+    console.log('[EMAIL] Email sent successfully, messageId:', data?.id);
     return { success: true, messageId: data?.id };
   } catch (error) {
-    console.error('[EMAIL] Failed to send email');
+    console.error('[EMAIL] Exception while sending email:', {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      to: options.to,
+    });
     return { success: false, error };
   }
 }
