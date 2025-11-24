@@ -12,12 +12,16 @@ interface SpendOMeterProps {
 }
 
 export const SpendOMeter = React.memo(function SpendOMeter({
-  totalSpent,
-  spendLimit,
+  totalSpent: totalSpentProp,
+  spendLimit: spendLimitProp,
   recipientName,
   itemsClaimed,
   compact = false,
 }: SpendOMeterProps) {
+  // Ensure numeric values
+  const totalSpent = Number(totalSpentProp) || 0;
+  const spendLimit = Number(spendLimitProp) || 0;
+
   const percentage = useMemo(() => {
     if (spendLimit <= 0) return 0;
     return Math.min((totalSpent / spendLimit) * 100, 100);

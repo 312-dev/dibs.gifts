@@ -121,7 +121,7 @@ export function StartGroupDibDialog({
   const { contentRef, thumbRef, trackRef, hasOverflow } = useModalScrollbar(isOpen);
   const startGroupDib = trpc.dib.startGroupDib.useMutation();
 
-  const price = itemPrice ?? 0;
+  const price = Number(itemPrice) || 0;
   const baseShare = price > 0 ? price / targetParticipants : 0;
   const initiatorShare = preset === 'cover_more' ? baseShare * 1.5 : baseShare;
   const showMemberWarning = targetParticipants > groupMemberCount;
