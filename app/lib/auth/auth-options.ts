@@ -21,7 +21,18 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
     Resend({
       from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
       async sendVerificationRequest({ identifier: email, url }) {
-        await sendMagicLinkEmail(email, url);
+        console.log('[AUTH] Sending verification request to:', email);
+        try {
+          const result = await sendMagicLinkEmail(email, url);
+          if (!result.success) {
+            console.error('[AUTH] Failed to send magic link email:', result.error);
+            throw new Error('Failed to send verification email');
+          }
+          console.log('[AUTH] Magic link sent successfully to:', email);
+        } catch (error) {
+          console.error('[AUTH] Exception in sendVerificationRequest:', error);
+          throw error;
+        }
       },
     }),
     CredentialsProvider({
