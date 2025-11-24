@@ -18,8 +18,8 @@ interface ProfileSetupStepProps {
 
 export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSetupStepProps) {
   const [displayName, setDisplayName] = useState(initialData.displayName);
-  const [birthDate, setBirthDate] = useState<Date | undefined>(
-    initialData.birthDate ? new Date(initialData.birthDate) : undefined
+  const [birthDateInput, setBirthDateInput] = useState(
+    initialData.birthDate ? dateToInputValue(initialData.birthDate) : ''
   );
   const [giftPreferences, setGiftPreferences] = useState(initialData.giftPreferences || '');
   const [errors, setErrors] = useState<{ displayName?: string; birthDate?: string }>({});
@@ -33,7 +33,9 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
       newErrors.displayName = 'Display name is required';
     }
 
-    if (!birthDate) {
+    const parsedBirthDate = inputValueToDate(birthDateInput);
+
+    if (!parsedBirthDate) {
       newErrors.birthDate = 'Birth date is required';
     }
 
@@ -44,7 +46,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
     onComplete({
       displayName,
-      birthDate: dateToInputValue(birthDate),
+      birthDate: birthDateInput,
       giftPreferences,
       allowOfflistIdeas: initialData.allowOfflistIdeas,
     });
@@ -79,9 +81,9 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
           <input
             type="date"
             id="birthDate"
-            value={dateToInputValue(birthDate)}
+            value={birthDateInput}
             onChange={(e) => {
-              setBirthDate(inputValueToDate(e.target.value));
+              setBirthDateInput(e.target.value);
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });
             }}
             className={`input w-full ${errors.birthDate ? 'border-error' : ''}`}

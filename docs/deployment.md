@@ -11,7 +11,7 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 | `DATABASE_URL` | PostgreSQL connection string | `postgresql://user:pass@host:5432/db` |
 | `NEXTAUTH_URL` | Full URL of your deployment | `https://dib.gifts` |
 | `NEXTAUTH_SECRET` | 32+ character random string for session encryption | Use `openssl rand -base64 32` |
-| `ENCRYPTION_KEY` | 32-byte hex key for encrypting sensitive data (shipping addresses) | Use `openssl rand -hex 32` |
+| `ENCRYPTION_KEY` | 32-character key for encrypting sensitive data (shipping addresses) | Use `openssl rand -base64 24 \| head -c 32` |
 | `RESEND_API_KEY` | Resend API key for email | `re_xxxxxxxxx` |
 | `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@dib.gifts>` |
 | `CRON_SECRET` | Secret token for authenticating cron job requests | Use `openssl rand -base64 32` |
@@ -168,7 +168,7 @@ Before deploying to production:
 
 - [ ] All environment variables are set with production values
 - [ ] `NEXTAUTH_SECRET` is a unique, random 32+ character string
-- [ ] `ENCRYPTION_KEY` is a unique, random 64-character hex string
+- [ ] `ENCRYPTION_KEY` is a unique, random 32-character string
 - [ ] `CRON_SECRET` is a unique, random string
 - [ ] HTTPS is enforced (redirect HTTP to HTTPS)
 - [ ] Database connection uses SSL (`?sslmode=require` in connection string)

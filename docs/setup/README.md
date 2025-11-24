@@ -53,7 +53,7 @@ DATABASE_URL=postgresql://user:pass@host:port/db?sslmode=require
 
 # Authentication & Security
 NEXTAUTH_SECRET=<openssl rand -base64 32>
-ENCRYPTION_KEY=<openssl rand -hex 32>
+ENCRYPTION_KEY=<openssl rand -base64 24 | head -c 32>
 CRON_SECRET=<openssl rand -base64 32>
 
 # Email (Resend)
