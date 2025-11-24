@@ -1,17 +1,17 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: wishlist-db
+    container_name: dibgifts-db
     environment:
-      POSTGRES_USER: wishlist
+      POSTGRES_USER: dibgifts
       POSTGRES_PASSWORD: password
-      POSTGRES_DB: wishlist_db
+      POSTGRES_DB: dibgifts_db
     ports:
       - '${LOCAL_DB_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U wishlist']
+      test: ['CMD-SHELL', 'pg_isready -U dibgifts']
       interval: 10s
       timeout: 5s
       retries: 5

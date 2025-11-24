@@ -1,4 +1,4 @@
-# Production Dockerfile for Adams Family Wishlist
+# Production Dockerfile for DibGifts
 # Multi-stage build for optimized image size
 
 # =============================================================================
@@ -67,6 +67,13 @@ RUN chown -R nextjs:nodejs ./public/uploads
 # Next.js standalone output includes all necessary files
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# Copy migration files for running migrations in container (optional)
+# Migrations can be run via: npm run migration:up
+COPY --from=builder --chown=nextjs:nodejs /app/migrations ./migrations
+COPY --from=builder --chown=nextjs:nodejs /app/mikro-orm.config.ts ./mikro-orm.config.ts
+COPY --from=builder --chown=nextjs:nodejs /app/entities ./entities
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 
 # Switch to non-root user
 USER nextjs
