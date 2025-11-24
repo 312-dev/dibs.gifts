@@ -1,5 +1,5 @@
 import NextAuth from 'next-auth';
-import EmailProvider from 'next-auth/providers/email';
+import Resend from 'next-auth/providers/resend';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcrypt';
 import { sendMagicLinkEmail } from '../email/smtp';
@@ -18,16 +18,8 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   trustHost: true,
   adapter: MikroOrmAdapter(getEM),
   providers: [
-    EmailProvider({
-      server: {
-        host: process.env.SMTP_HOST,
-        port: parseInt(process.env.SMTP_PORT || '587'),
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      },
-      from: process.env.SMTP_FROM,
+    Resend({
+      from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
       async sendVerificationRequest({ identifier: email, url }) {
         await sendMagicLinkEmail(email, url);
       },
