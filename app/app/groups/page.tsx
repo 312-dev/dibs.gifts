@@ -378,7 +378,7 @@ export default function GroupsPage() {
                 <Card
                   key={group.id}
                   hover={true}
-                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 ${config.border} overflow-hidden`}
+                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 ${config.border}`}
                   onClick={() => router.push(`/groups/${group.id}`)}
                   role="button"
                   tabIndex={0}
@@ -393,7 +393,7 @@ export default function GroupsPage() {
                   {/* Banner section */}
                   {group.bannerUrl && (
                     <div
-                      className="relative w-full h-20 bg-cover bg-center"
+                      className="relative w-full h-20 bg-cover bg-center rounded-t-box overflow-hidden"
                       style={{
                         backgroundImage: `url(${group.bannerUrl})`,
                         backgroundPosition: group.bannerPosition

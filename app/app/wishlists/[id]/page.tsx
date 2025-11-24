@@ -159,12 +159,12 @@ function CopyableAddressLine({ text, className }: { text: string; className?: st
 
   return (
     <Tooltip label={copied ? 'Copied!' : 'Click to copy'}>
-      <span
+      <div
         className={`cursor-pointer hover:text-primary transition-colors ${copied ? 'text-success' : ''} ${className || ''}`}
         onClick={handleCopy}
       >
         {copied ? '✓ Copied!' : text}
-      </span>
+      </div>
     </Tooltip>
   );
 }
@@ -451,6 +451,18 @@ export default function WishlistDetailPage() {
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<WishlistItem | null>(null);
+
+  // Delete dialog dib acknowledgment state (similar to edit dialog pattern)
+  const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
+  const [deleteDibbersRevealed, setDeleteDibbersRevealed] = useState(false);
+  const [showDeleteRevealConfirmModal, setShowDeleteRevealConfirmModal] = useState(false);
+  const [revealedDeleteDibbers, setRevealedDeleteDibbers] = useState<Array<{
+    id: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    quantity: number;
+    type: string;
+  }>>([]);
 
   const [showCommentDialog, setShowCommentDialog] = useState(false);
   const [selectedItemForComment, setSelectedItemForComment] = useState<string | null>(null);
@@ -1026,16 +1038,63 @@ export default function WishlistDetailPage() {
 
   const handleOpenDeleteDialog = (item: WishlistItem) => {
     setItemToDelete(item);
+    // Reset delete acknowledgment state
+    setDeleteAcknowledged(false);
+    setDeleteDibbersRevealed(false);
+    setRevealedDeleteDibbers([]);
     setShowDeleteDialog(true);
   };
+
+  const handleRevealDeleteDibbers = async () => {
+    if (!itemToDelete) return;
+
+    try {
+      const result = await revealDibbers.mutateAsync({ itemId: itemToDelete.id });
+      setRevealedDeleteDibbers(result.dibbers);
+      setDeleteDibbersRevealed(true);
+      setShowDeleteRevealConfirmModal(false);
+    } catch (error) {
+      notifications.error('Failed to reveal dibbers', error);
+    }
+  };
+
+  // Check if item to delete has any purchased dibs
+  const itemToDeleteHasPurchasedDib = useMemo(() => {
+    if (!itemToDelete) return false;
+    const dibsArray = Array.isArray(itemToDelete.dibs) ? itemToDelete.dibs : [];
+    return dibsArray.some((dib: { purchased?: boolean; participantPurchased?: boolean }) =>
+      dib.purchased || dib.participantPurchased
+    );
+  }, [itemToDelete]);
 
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
 
+    // Check if item has dibs that are not purchased - require acknowledgment
+    const dibsArray = Array.isArray(itemToDelete.dibs) ? itemToDelete.dibs : [];
+    const hasDibs = dibsArray.length > 0;
+    const hasPurchasedDib = dibsArray.some((dib: { purchased?: boolean; participantPurchased?: boolean }) =>
+      dib.purchased || dib.participantPurchased
+    );
+
+    // If purchased, don't allow deletion at all (handled by UI)
+    if (hasPurchasedDib) {
+      notifications.error('Cannot delete item', 'This item has been marked as purchased.');
+      return;
+    }
+
     try {
-      await deleteItem.mutateAsync({ id: itemToDelete.id });
+      // Pass confirmedContact if item has dibs and user acknowledged
+      await deleteItem.mutateAsync({
+        id: itemToDelete.id,
+        confirmedContact: hasDibs ? deleteAcknowledged : undefined
+      });
       setShowDeleteDialog(false);
       setItemToDelete(null);
+      // Reset acknowledgment state
+      setDeleteAcknowledged(false);
+      setDeleteDibbersRevealed(false);
+      setRevealedDeleteDibbers([]);
       refetchItems();
       notifications.success('Item deleted!');
     } catch (error) {
@@ -4484,6 +4543,39 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
+        {/* Delete Reveal Dibbers Confirmation Modal - higher z-index to appear above Delete Dialog */}
+        <Modal
+          opened={showDeleteRevealConfirmModal}
+          onClose={() => setShowDeleteRevealConfirmModal(false)}
+          title="Reveal who dibbed this item?"
+          size="sm"
+          zIndex={1000}
+        >
+          <Stack gap="md">
+            <div className="flex items-start gap-3 p-3 bg-warning/10 border border-warning/30 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-warning">They will be notified</p>
+                <p className="text-sm text-base-content/70 mt-1">
+                  The person(s) who dibbed this item will receive a notification that you viewed their identity.
+                </p>
+              </div>
+            </div>
+            <Group justify="end" className="mt-2">
+              <Button variant="outline" onClick={() => setShowDeleteRevealConfirmModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleRevealDeleteDibbers}
+                disabled={revealDibbers.isPending}
+                className="btn-warning"
+              >
+                {revealDibbers.isPending ? 'Revealing...' : 'Yes, reveal'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
         {/* Delete Confirmation Dialog */}
         <Modal
           opened={showDeleteDialog}
@@ -4500,10 +4592,88 @@ export default function WishlistDetailPage() {
                 You are about to delete <strong>{itemToDelete?.name}</strong>. This action cannot be
                 undone.
               </p>
-              {Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && (
-                <p className="text-error mt-2 text-sm">
-                  ⚠️ This item has been dibbed by someone. Deleting it will remove their dib.
-                </p>
+
+              {/* Show purchased error - blocks deletion entirely */}
+              {Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && itemToDeleteHasPurchasedDib && (
+                <div className="mt-4 rounded-lg border border-error/30 bg-error/10 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="h-5 w-5 text-error flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-error">Cannot delete this item</p>
+                      <p className="text-sm text-base-content/70 mt-1">
+                        This item has been claimed by someone. Please confirm you have contacted them before deleting.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Show acknowledgment flow for dibbed but not purchased items */}
+              {Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && !itemToDeleteHasPurchasedDib && !deleteAcknowledged && (
+                <div className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                    <div className="flex-1 space-y-3">
+                      <div>
+                        <p className="font-medium text-warning">This item has active dibs</p>
+                        <p className="text-sm text-base-content/70 mt-1">
+                          Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before deleting.
+                        </p>
+                      </div>
+
+                      {/* Blurred/Revealed dibber list */}
+                      <div className="bg-base-200/50 rounded-lg p-3">
+                        <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
+                        {!deleteDibbersRevealed ? (
+                          <>
+                            <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
+                              <div className="h-8 w-8 rounded-full bg-base-300" />
+                              <span className="text-sm">Hidden Member Name</span>
+                            </div>
+                            <button
+                              onClick={() => setShowDeleteRevealConfirmModal(true)}
+                              className="btn btn-sm btn-outline btn-warning mt-3 gap-2"
+                            >
+                              <Eye className="h-4 w-4" />
+                              Reveal who dibbed
+                            </button>
+                          </>
+                        ) : (
+                          <div className="space-y-2">
+                            {revealedDeleteDibbers.map((dibber) => (
+                              <div key={dibber.id} className="flex items-center gap-2">
+                                <Avatar
+                                  src={dibber.avatarUrl}
+                                  fallback={dibber.displayName.charAt(0).toUpperCase()}
+                                  size="sm"
+                                />
+                                <span className="text-sm font-medium">{dibber.displayName}</span>
+                                {dibber.quantity > 1 && (
+                                  <Badge size="sm" className="badge-ghost">×{dibber.quantity}</Badge>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Acknowledgment checkbox - only show after reveal */}
+                      {deleteDibbersRevealed && (
+                        <label className="flex items-start gap-3 cursor-pointer mt-2">
+                          <input
+                            type="checkbox"
+                            checked={deleteAcknowledged}
+                            onChange={(e) => setDeleteAcknowledged(e.target.checked)}
+                            className="checkbox checkbox-sm checkbox-warning mt-0.5"
+                          />
+                          <span className="text-sm">
+                            I have contacted the dibber(s) and confirmed it&apos;s okay to delete this item
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
 
@@ -4514,7 +4684,11 @@ export default function WishlistDetailPage() {
               <Button
                 variant="destructive"
                 onClick={handleDeleteItem}
-                disabled={deleteItem.isPending}
+                disabled={
+                  deleteItem.isPending ||
+                  itemToDeleteHasPurchasedDib ||
+                  (Array.isArray(itemToDelete?.dibs) && itemToDelete.dibs.length > 0 && !itemToDeleteHasPurchasedDib && !deleteAcknowledged)
+                }
               >
                 Delete Item
               </Button>

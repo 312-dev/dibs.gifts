@@ -217,6 +217,11 @@ export default function GroupDetailPage() {
   const allowMemberInvites = group?.settings?.allowMemberInvites === true;
   const canInvite = isAdmin || allowMemberInvites;
 
+  // Check if user can create events
+  // Admins can always create events; members can only create if allowMemberEventCreation is explicitly set to true (default is false)
+  const allowMemberEventCreation = group?.settings?.allowMemberEventCreation === true;
+  const canCreateEvents = isAdmin || allowMemberEventCreation;
+
   // Memoized computed values
   const nextEvent = useMemo(() => getNextEvent(events), [events]);
   const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
@@ -685,12 +690,16 @@ export default function GroupDetailPage() {
                       </div>
                       <h3 className="text-xl font-bold text-base-content/70 mb-2">No upcoming events</h3>
                       <p className="text-sm text-base-content/50 mb-6 max-w-md mx-auto">
-                        Create your first event to start organizing group wishlists.
+                        {canCreateEvents
+                          ? 'Create your first event to start organizing group wishlists.'
+                          : 'No events have been created for this group yet.'}
                       </p>
-                      <Button onClick={() => setShowCreateEventDialog(true)} size="lg" className="gap-2">
-                        <Plus className="h-5 w-5" />
-                        Create Event
-                      </Button>
+                      {canCreateEvents && (
+                        <Button onClick={() => setShowCreateEventDialog(true)} size="lg" className="gap-2">
+                          <Plus className="h-5 w-5" />
+                          Create Event
+                        </Button>
+                      )}
                     </CardContent>
                   </Card>
                 )}
@@ -831,35 +840,53 @@ export default function GroupDetailPage() {
                     <CardContent>
                       {upcomingBirthdays.length > 0 ? (
                         <div className="space-y-2">
-                          {upcomingBirthdays.map(({ member, daysUntil, turningAge, birthdayDisplay }) => (
-                            <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-base-300 bg-base-100">
-                              <Avatar
-                                src={member.user.avatarUrl || undefined}
-                                alt={member.user.displayName}
-                                fallback={member.user.displayName?.charAt(0) || '?'}
-                                size="sm"
-                                className="h-9 w-9 ring-2 ring-info/20"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-sm text-base-content truncate">
-                                  {member.user.displayName}
-                                  {member.user.showAge && (
-                                    <span className="font-normal text-base-content/50 ml-1">
-                                      turns {turningAge}
+                          {upcomingBirthdays.map(({ member, daysUntil, turningAge, birthdayDisplay }) => {
+                            const birthdayHref = member.user.birthdayWishlistId
+                              ? `/wishlists/${member.user.birthdayWishlistId}`
+                              : null;
+                            const content = (
+                              <>
+                                <Avatar
+                                  src={member.user.avatarUrl || undefined}
+                                  alt={member.user.displayName}
+                                  fallback={member.user.displayName?.charAt(0) || '?'}
+                                  size="sm"
+                                  className="h-9 w-9 ring-2 ring-info/20"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold text-sm text-base-content truncate">
+                                    {member.user.displayName}
+                                    {member.user.showAge && (
+                                      <span className="font-normal text-base-content/50 ml-1">
+                                        turns {turningAge}
+                                      </span>
+                                    )}
+                                  </p>
+                                  <p className="text-xs text-base-content/60 mt-0.5">
+                                    {daysUntil === 0 && <PartyPopper className="inline h-3 w-3 mr-1 text-info" />}
+                                    {birthdayDisplay}
+                                    <span className="mx-1.5 text-base-content/30">•</span>
+                                    <span className="font-medium text-info">
+                                      {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
                                     </span>
-                                  )}
-                                </p>
-                                <p className="text-xs text-base-content/60 mt-0.5">
-                                  {daysUntil === 0 && <PartyPopper className="inline h-3 w-3 mr-1 text-info" />}
-                                  {birthdayDisplay}
-                                  <span className="mx-1.5 text-base-content/30">•</span>
-                                  <span className="font-medium text-info">
-                                    {daysUntil === 0 ? 'Today!' : daysUntil === 1 ? 'Tomorrow' : `${daysUntil} days`}
-                                  </span>
-                                </p>
+                                  </p>
+                                </div>
+                              </>
+                            );
+                            return birthdayHref ? (
+                              <Link
+                                key={member.id}
+                                href={birthdayHref}
+                                className="flex items-center gap-3 p-2.5 rounded-lg border border-base-300 bg-base-100 hover:border-info/40 hover:bg-info/5 transition-colors"
+                              >
+                                {content}
+                              </Link>
+                            ) : (
+                              <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-lg border border-base-300 bg-base-100">
+                                {content}
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <div className="text-center py-8">
@@ -889,10 +916,12 @@ export default function GroupDetailPage() {
                   <h2 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">Events</h2>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2 flex-1 sm:flex-none">
-                    <Gamepad2 className="h-4 w-4" />
-                    <span>Create Event</span>
-                  </Button>
+                  {canCreateEvents && (
+                    <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2 flex-1 sm:flex-none">
+                      <Gamepad2 className="h-4 w-4" />
+                      <span>Create Event</span>
+                    </Button>
+                  )}
                   {((activeEventTab === 'upcoming' && upcomingCalendarItems.length > 6) ||
                     (activeEventTab === 'past' && pastEvents.length > 6)) && (
                     <Button
@@ -1120,11 +1149,13 @@ export default function GroupDetailPage() {
                   <Empty
                     icon={Calendar}
                     title="No upcoming events"
-                    description="Create your first event to start organizing group wishlists."
-                    action={{
+                    description={canCreateEvents
+                      ? 'Create your first event to start organizing group wishlists.'
+                      : 'No events have been created for this group yet.'}
+                    action={canCreateEvents ? {
                       label: 'Create Event',
                       onClick: () => setShowCreateEventDialog(true),
-                    }}
+                    } : undefined}
                   />
                 )
               ) : (
@@ -1330,12 +1361,14 @@ export default function GroupDetailPage() {
               <Plus className="w-6 h-6" />
             </label>
             <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow-xl p-2 w-52 mb-2">
-              <li>
-                <button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
-                  <Calendar className="h-4 w-4" />
-                  Create Event
-                </button>
-              </li>
+              {canCreateEvents && (
+                <li>
+                  <button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
+                    <Calendar className="h-4 w-4" />
+                    Create Event
+                  </button>
+                </li>
+              )}
               <li>
                 {canInvite ? (
                   <button
