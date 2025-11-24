@@ -31,25 +31,58 @@ const requireSSL =
   process.env.NODE_ENV === 'production' ||
   process.env.DATABASE_URL?.includes('sslmode=require');
 
-// Load metadata cache only in production and only if the file exists
+// Load metadata cache configuration at runtime (not bundle time)
+// This function is called when defineConfig() executes, ensuring proper runtime evaluation
 // The cache is generated at build time via: npx mikro-orm cache:generate --combined
-// Note: Use process.cwd() instead of __dirname because Turbopack bundles change __dirname
-const metadataCachePath = join(process.cwd(), 'temp', 'metadata.json');
-const useMetadataCache =
-  process.env.NODE_ENV === 'production' && existsSync(metadataCachePath);
+function getMetadataCacheConfig(): {
+  enabled: boolean;
+  adapter?: typeof GeneratedCacheAdapter;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  options?: { data: any };
+} {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const cachePath = join(process.cwd(), 'temp', 'metadata.json');
 
-// Only load the metadata if the cache file exists (avoids error during cache generation)
-// We use readFileSync + JSON.parse instead of require() because Turbopack
-// statically analyzes require() calls and fails if the file doesn't exist at build time
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function loadMetadataCache(): any {
-  if (useMetadataCache) {
-    const content = readFileSync(metadataCachePath, 'utf-8');
-    return JSON.parse(content);
+  // Debug logging for troubleshooting
+  console.log('[MikroORM] Metadata cache config:', {
+    NODE_ENV: process.env.NODE_ENV,
+    isProduction,
+    cachePath,
+    cwd: process.cwd(),
+  });
+
+  if (!isProduction) {
+    console.log('[MikroORM] Skipping cache - not in production');
+    return { enabled: false };
   }
-  return null;
+
+  if (!existsSync(cachePath)) {
+    console.warn('[MikroORM] Cache file not found at:', cachePath);
+    return { enabled: false };
+  }
+
+  try {
+    const content = readFileSync(cachePath, 'utf-8');
+    const data = JSON.parse(content);
+
+    if (!data || typeof data !== 'object') {
+      console.error('[MikroORM] Cache file is empty or invalid');
+      return { enabled: false };
+    }
+
+    const entityCount = Object.keys(data).length;
+    console.log('[MikroORM] Loaded metadata cache with', entityCount, 'entities:', Object.keys(data).join(', '));
+
+    return {
+      enabled: true,
+      adapter: GeneratedCacheAdapter,
+      options: { data },
+    };
+  } catch (err) {
+    console.error('[MikroORM] Failed to load metadata cache:', err);
+    return { enabled: false };
+  }
 }
-const metadataCache = loadMetadataCache();
 
 export default defineConfig({
   driver: PostgreSqlDriver,
@@ -102,11 +135,6 @@ export default defineConfig({
   ensureDatabase: process.env.NODE_ENV === 'development',
   // Use pre-generated metadata cache in production to avoid class name minification issues
   // The cache is generated at build time via: npx mikro-orm cache:generate --combined
-  metadataCache: useMetadataCache
-    ? {
-        enabled: true,
-        adapter: GeneratedCacheAdapter,
-        options: { data: metadataCache },
-      }
-    : { enabled: false },
+  // Note: getMetadataCacheConfig() is called at runtime, not bundle time
+  metadataCache: getMetadataCacheConfig(),
 });
