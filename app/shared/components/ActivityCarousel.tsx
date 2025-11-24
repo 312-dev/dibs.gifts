@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { Activity, Hand, MessageSquare, Gift, ChevronLeft, ChevronRight } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow } from 'date-fns';
@@ -221,6 +222,17 @@ export function ActivityCarousel() {
                     ? currentActivity.target.replace(' to their wishlist', '')
                     : currentActivity.target}
                 </span>
+                {currentActivity.type === 'comment' && currentActivity.wishlistOwnerName && currentActivity.wishlistId && (
+                  <>
+                    <span className="text-base-content/70 text-base">on</span>
+                    <Link
+                      href={`/wishlists/${currentActivity.wishlistId}`}
+                      className="text-primary hover:underline text-base"
+                    >
+                      {currentActivity.wishlistOwnerName}&apos;s wishlist
+                    </Link>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-2 mt-1 text-sm text-base-content/60">
                 <ActivityIcon className={cn('h-4 w-4', iconColor)} />

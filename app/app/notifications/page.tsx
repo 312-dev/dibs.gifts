@@ -1,20 +1,17 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 import { Card, CardContent, Button, Badge, Skeleton } from '@/shared/ui';
-import { NotificationActivityFeed } from '@/shared/components/NotificationActivityFeed';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing } from 'lucide-react';
+import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing, ChevronDown, Send } from 'lucide-react';
 import { NotificationType } from '@/shared/types/notification';
-import { formatDistanceToNow } from 'date-fns';
-import type { ActivityItemData } from '@/shared/components/ActivityFeed';
 
 const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   [NotificationType.GROUP_INVITE]: 'Group Invites',
@@ -28,73 +25,31 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   [NotificationType.SUPER_ADMIN_ASSIGNED]: 'Admin Role',
 };
 
-// Transform notification to activity item format
-const notificationToActivity = (notification: {
-  id: string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  createdAt: Date;
-  isRead?: boolean;
-  priority?: string;
-  metadata?: Record<string, unknown>;
-}): ActivityItemData => {
-  const metadata = notification.metadata || {};
-  const actorName = (metadata.actorName as string) || 'Someone';
+const MY_ACTIVITY_PAGE_SIZE = 10;
 
-  const typeMap: Record<NotificationType, ActivityItemData['type']> = {
-    [NotificationType.GROUP_INVITE]: 'group_invite',
-    [NotificationType.NEW_MEMBER_JOINED]: 'member_joined',
-    [NotificationType.OFFLIST_IDEA_ADDED]: 'item_added',
-    [NotificationType.ITEM_CLAIMED]: 'dib',
-    [NotificationType.ITEM_COMMENT]: 'comment',
-    [NotificationType.GROUP_DISBANDED]: 'action',
-    [NotificationType.GROUP_DIB_FILLED]: 'dib',
-    [NotificationType.GROUP_DIB_JOINED]: 'dib',
-    [NotificationType.GROUP_DIB_LEFT]: 'dib',
-    [NotificationType.GROUP_DIB_PROMOTED]: 'dib',
-    [NotificationType.GROUP_DIB_PURCHASED]: 'dib',
-    [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: 'dib',
-    [NotificationType.GROUP_DIB_DEADLINE]: 'dib',
-    [NotificationType.ITEM_PRICE_CHANGED]: 'action',
-    [NotificationType.EVENT_STARTING]: 'action',
-    [NotificationType.MAGIC_LINK]: 'action',
-    [NotificationType.SUPER_ADMIN_ASSIGNED]: 'action',
-    [NotificationType.DIB_REVEALED]: 'dib',
-  };
-
+// Get human-readable action text for a notification type
+const getActionText = (type: NotificationType): string => {
   const actionMap: Record<NotificationType, string> = {
     [NotificationType.GROUP_INVITE]: 'invited someone to join',
     [NotificationType.NEW_MEMBER_JOINED]: 'joined',
-    [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested',
+    [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested a gift idea for',
     [NotificationType.ITEM_CLAIMED]: 'called dibs on',
     [NotificationType.ITEM_COMMENT]: 'commented on',
     [NotificationType.GROUP_DISBANDED]: 'disbanded',
     [NotificationType.GROUP_DIB_FILLED]: 'completed group gift for',
-    [NotificationType.GROUP_DIB_JOINED]: 'joined your group dib on',
-    [NotificationType.GROUP_DIB_LEFT]: 'left your group dib on',
-    [NotificationType.GROUP_DIB_PROMOTED]: 'promoted you to manage group dib on',
+    [NotificationType.GROUP_DIB_JOINED]: 'joined a group dib on',
+    [NotificationType.GROUP_DIB_LEFT]: 'left a group dib on',
+    [NotificationType.GROUP_DIB_PROMOTED]: 'was promoted to manage',
     [NotificationType.GROUP_DIB_PURCHASED]: 'purchased group dib item',
     [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: 'changed contribution on',
-    [NotificationType.GROUP_DIB_DEADLINE]: 'group dib deadline reached for',
-    [NotificationType.ITEM_PRICE_CHANGED]: 'price changed for',
-    [NotificationType.EVENT_STARTING]: 'Event starting:',
+    [NotificationType.GROUP_DIB_DEADLINE]: 'group dib deadline for',
+    [NotificationType.ITEM_PRICE_CHANGED]: 'item price changed for',
+    [NotificationType.EVENT_STARTING]: 'event starting',
     [NotificationType.MAGIC_LINK]: 'signed in',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'assigned admin role in',
     [NotificationType.DIB_REVEALED]: 'viewed dib on',
   };
-
-  return {
-    id: notification.id,
-    type: typeMap[notification.type] || 'action',
-    actor: { name: actorName },
-    action: actionMap[notification.type] || notification.title,
-    subject: (metadata.groupName as string) || (metadata.itemName as string) || notification.title,
-    context: notification.message,
-    timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
-    priority: notification.priority as ActivityItemData['priority'],
-    isRead: notification.isRead,
-  };
+  return actionMap[type] || 'performed action';
 };
 
 type TabType = 'notifications' | 'my-activity';
@@ -110,6 +65,17 @@ export default function NotificationsPage() {
   const [activeTab, setActiveTab] = useState<TabType>('notifications');
   const [filterType, setFilterType] = useState<NotificationType | 'all'>('all');
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+  const [myActivityOffset, setMyActivityOffset] = useState(0);
+  const [allMyActivityItems, setAllMyActivityItems] = useState<Array<{
+    id: string;
+    type: NotificationType;
+    title: string;
+    message: string;
+    priority: string;
+    recipientCount: number;
+    metadata?: Record<string, unknown>;
+    createdAt: Date;
+  }>>([]);
 
   const { data: notificationsList, isLoading, refetch } = trpc.notification.list.useQuery({
     type: filterType === 'all' ? undefined : filterType,
@@ -117,20 +83,44 @@ export default function NotificationsPage() {
     limit: 50,
   });
 
-  // Query for user's own activity
-  const { data: myActivityData, isLoading: isLoadingMyActivity } = trpc.notification.getMyActivity.useQuery(
-    { limit: 50 },
-    { enabled: activeTab === 'my-activity' }
+  // Query for user's own activity with pagination
+  const { data: myActivityData, isLoading: isLoadingMyActivity, isFetching: isFetchingMyActivity } = trpc.notification.getMyActivity.useQuery(
+    { limit: MY_ACTIVITY_PAGE_SIZE, offset: myActivityOffset },
+    {
+      enabled: activeTab === 'my-activity',
+    }
   );
 
-  // Transform my activity to ActivityItemData format for the feed
-  const myActivities = useMemo(() => {
-    if (!myActivityData?.items) return [];
-    return myActivityData.items.map((n) => ({
-      ...notificationToActivity(n as any),
-      actor: { name: 'You' }, // Override actor name to "You" for own activity
-    }));
-  }, [myActivityData]);
+  // Accumulate my activity items when new data arrives
+  useMemo(() => {
+    if (myActivityData?.items) {
+      if (myActivityOffset === 0) {
+        // Reset when offset is 0 (initial load or tab switch)
+        setAllMyActivityItems(myActivityData.items as any);
+      } else {
+        // Append new items when loading more
+        setAllMyActivityItems(prev => {
+          const existingIds = new Set(prev.map(item => item.id));
+          const newItems = (myActivityData.items as any[]).filter(item => !existingIds.has(item.id));
+          return [...prev, ...newItems];
+        });
+      }
+    }
+  }, [myActivityData, myActivityOffset]);
+
+  // Reset offset when switching to my-activity tab
+  const handleTabChange = useCallback((tab: TabType) => {
+    setActiveTab(tab);
+    if (tab === 'my-activity') {
+      setMyActivityOffset(0);
+      setAllMyActivityItems([]);
+    }
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    setMyActivityOffset(prev => prev + MY_ACTIVITY_PAGE_SIZE);
+  }, []);
+
   const markAsRead = trpc.notification.markAsRead.useMutation();
   const markAllAsRead = trpc.notification.markAllAsRead.useMutation();
   const deleteNotification = trpc.notification.delete.useMutation();
@@ -268,7 +258,7 @@ export default function NotificationsPage() {
           <button
             role="tab"
             className={`tab gap-2 ${activeTab === 'notifications' ? 'tab-active' : ''}`}
-            onClick={() => setActiveTab('notifications')}
+            onClick={() => handleTabChange('notifications')}
           >
             <Bell className="h-4 w-4" />
             Notifications
@@ -276,7 +266,7 @@ export default function NotificationsPage() {
           <button
             role="tab"
             className={`tab gap-2 ${activeTab === 'my-activity' ? 'tab-active' : ''}`}
-            onClick={() => setActiveTab('my-activity')}
+            onClick={() => handleTabChange('my-activity')}
           >
             <Activity className="h-4 w-4" />
             My Activity
@@ -427,34 +417,98 @@ export default function NotificationsPage() {
           <>
             <div className="mb-4">
               <p className="text-sm text-base-content/60">
-                See what actions you&apos;ve taken that others were notified about.
+                Your activity log - actions you&apos;ve taken that others were notified about.
               </p>
             </div>
 
-            {isLoadingMyActivity ? (
+            {isLoadingMyActivity && allMyActivityItems.length === 0 ? (
               <div className="space-y-3">
                 {[...Array(5)].map((_, i) => (
                   <Card key={i}>
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start gap-3">
+                        <Skeleton className="h-10 w-10 rounded-full" />
                         <div className="flex-1">
-                          <div className="mb-1 flex items-center gap-2">
-                            <Skeleton className="h-5 w-12" />
-                            <Skeleton className="h-4 w-20" />
-                          </div>
-                          <Skeleton className="h-4 w-full" />
+                          <Skeleton className="h-4 w-3/4 mb-2" />
+                          <Skeleton className="h-3 w-1/2" />
                         </div>
                       </div>
                     </CardContent>
                   </Card>
                 ))}
               </div>
-            ) : myActivities.length > 0 ? (
-              <Card>
-                <CardContent className="p-0">
-                  <NotificationActivityFeed activities={myActivities} />
-                </CardContent>
-              </Card>
+            ) : allMyActivityItems.length > 0 ? (
+              <div className="space-y-3">
+                {allMyActivityItems.map((item) => {
+                  const metadata = item.metadata || {};
+                  const subject = (metadata.groupName as string) || (metadata.itemName as string) || '';
+
+                  return (
+                    <Card key={item.id} className="overflow-hidden">
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="shrink-0">
+                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <Send className="h-5 w-5 text-primary" />
+                            </div>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-medium text-sm">You</span>
+                              <span className="text-base-content/60 text-sm">{getActionText(item.type)}</span>
+                              {subject && (
+                                <span className="font-medium text-sm truncate">{subject}</span>
+                              )}
+                            </div>
+                            <p className="text-base-content/60 text-sm line-clamp-2">{item.message}</p>
+                            <div className="flex items-center gap-3 mt-2 text-xs text-base-content/50">
+                              <span>{formatDate(item.createdAt)}</span>
+                              {item.recipientCount > 0 && (
+                                <span className="flex items-center gap-1">
+                                  <Users className="h-3 w-3" />
+                                  Sent to {item.recipientCount} {item.recipientCount === 1 ? 'person' : 'people'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+
+                {/* Load More Button */}
+                {myActivityData?.hasMore && (
+                  <div className="flex justify-center pt-2">
+                    <Button
+                      onClick={handleLoadMore}
+                      variant="outline"
+                      size="sm"
+                      disabled={isFetchingMyActivity}
+                      className="gap-2"
+                    >
+                      {isFetchingMyActivity ? (
+                        <>
+                          <span className="loading loading-spinner loading-xs" />
+                          Loading...
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="h-4 w-4" />
+                          Load more...
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Total count */}
+                {myActivityData?.total && myActivityData.total > 0 && (
+                  <p className="text-center text-xs text-base-content/40 pt-2">
+                    Showing {allMyActivityItems.length} of {myActivityData.total} activities
+                  </p>
+                )}
+              </div>
             ) : (
               <Card>
                 <CardContent className="flex flex-col items-center justify-center py-12">

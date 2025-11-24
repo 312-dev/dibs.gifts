@@ -23,8 +23,7 @@
     "migration:down": "mikro-orm migration:down",
     "migration:list": "mikro-orm migration:list",
     "schema:update": "mikro-orm schema:update --run",
-    "schema:drop": "mikro-orm schema:drop --run",
-    "validate:tailwind": "../scripts/validate-tailwind.sh"
+    "schema:drop": "mikro-orm schema:drop --run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.937.0",
