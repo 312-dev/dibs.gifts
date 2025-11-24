@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { raw } from '@mikro-orm/core';
 import { router, protectedProcedure } from '../init';
 import { Notification, NotificationType } from '../../../entities/notification/Notification.entity';
 import { SentNotification } from '../../../entities/notification/SentNotification.entity';
@@ -148,8 +147,9 @@ export const notificationRouter = router({
   }),
 
   /**
-   * Get user's own activity - notifications where they are the actor
+   * Get user's own activity - sent notifications (audit log)
    * This shows what actions the current user has performed that others were notified about
+   * One entry per action (regardless of how many recipients received it)
    */
   getMyActivity: protectedProcedure
     .input(
@@ -162,30 +162,36 @@ export const notificationRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      // Query notifications where this user is the actor (stored in metadata.actorId)
-      // We need to use raw SQL since MikroORM doesn't support JSONB field queries directly
-      const qb = ctx.em.createQueryBuilder(Notification);
-      const notifications = await qb
-        .select('*')
-        .where({ [raw(`metadata->>'actorId'`)]: user.id })
-        .orderBy({ createdAt: 'DESC' })
-        .limit(input?.limit ?? 50)
-        .offset(input?.offset ?? 0)
-        .getResult();
+      const limit = input?.limit ?? 10;
+      const offset = input?.offset ?? 0;
 
-      // Also get total count for pagination
-      const countQb = ctx.em.createQueryBuilder(Notification);
-      const countResult = await countQb
-        .count()
-        .where({ [raw(`metadata->>'actorId'`)]: user.id })
-        .execute('get');
+      // Query from SentNotification table (audit log)
+      const sentNotifications = await ctx.em.find(
+        SentNotification,
+        { actor: user },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit,
+          offset,
+        }
+      );
 
-      const total = Number(countResult?.count ?? 0);
+      // Get total count for pagination
+      const total = await ctx.em.count(SentNotification, { actor: user });
 
       return {
-        items: notifications,
+        items: sentNotifications.map((n) => ({
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          message: n.message,
+          priority: n.priority,
+          recipientCount: n.recipientCount,
+          metadata: n.metadata,
+          createdAt: n.createdAt,
+        })),
         total,
-        hasMore: (input?.offset ?? 0) + notifications.length < total,
+        hasMore: offset + sentNotifications.length < total,
       };
     }),
 
@@ -251,6 +257,8 @@ export const notificationRouter = router({
         };
         groupName: string;
         groupId: string;
+        wishlistId?: string;
+        wishlistOwnerName?: string;
       };
 
       const rawActivities: RawActivity[] = [];
@@ -363,6 +371,8 @@ export const notificationRouter = router({
           },
           groupName: comment.group.name,
           groupId: comment.group.id,
+          wishlistId: comment.item.wishlist.id,
+          wishlistOwnerName: comment.item.wishlist.owner.displayName || 'Someone',
         });
       }
 
@@ -405,6 +415,8 @@ export const notificationRouter = router({
           actor: a.actor,
           groupName: a.groupName,
           groupId: a.groupId,
+          wishlistId: a.wishlistId,
+          wishlistOwnerName: a.wishlistOwnerName,
         })),
       };
     }),
