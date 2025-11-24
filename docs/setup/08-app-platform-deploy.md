@@ -94,15 +94,12 @@ Click **Edit** next to your web service and add all required environment variabl
 | `ENCRYPTION_KEY` | Generated in Step 1 | Yes |
 | `CRON_SECRET` | Generated in Step 1 | Yes |
 
-#### Email (Amazon SES)
+#### Email (Resend)
 
 | Variable | Value | Secret |
 |----------|-------|--------|
-| `SMTP_HOST` | `email-smtp.us-east-1.amazonaws.com` | No |
-| `SMTP_PORT` | `587` | No |
-| `SMTP_USER` | Your SMTP username | Yes |
-| `SMTP_PASS` | Your SMTP password | Yes |
-| `SMTP_FROM` | `DibGifts <noreply@yourdomain.com>` | No |
+| `RESEND_API_KEY` | Your Resend API key | Yes |
+| `EMAIL_FROM` | `dib.gifts <noreply@yourdomain.com>` | No |
 
 #### File Storage (Spaces)
 

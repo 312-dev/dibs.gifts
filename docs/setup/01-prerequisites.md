@@ -148,7 +148,7 @@ Before proceeding to the next step, confirm:
 | DigitalOcean App Platform | $5-12 | Basic instance |
 | DigitalOcean Managed PostgreSQL | $15 | 1GB RAM, 10GB storage |
 | DigitalOcean Spaces | $5 | 250GB storage, CDN included |
-| Amazon SES | $1-5 | $0.10 per 1,000 emails |
+| Resend | $0-20 | 3,000 free emails/month |
 | Cloudflare | $0 | Free tier |
 | GitHub Actions | $0 | Free for public/private repos |
 | **Total** | **$26-42** | |

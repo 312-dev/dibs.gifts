@@ -17,10 +17,8 @@ These environment variables **MUST** be set with secure values. The application 
 | `CRON_SECRET` | 32+ character random string | `openssl rand -base64 32` |
 | `DATABASE_URL` | Production database with strong password | Use managed database credentials |
 | `NEXTAUTH_URL` | Full HTTPS URL | `https://yourdomain.com` |
-| `SMTP_HOST` | SMTP server hostname | Your email provider |
-| `SMTP_PORT` | TLS port (465 or 587) | 465 for implicit TLS |
-| `SMTP_USER` | SMTP username | Your email credentials |
-| `SMTP_PASS` | SMTP password/app password | Use app-specific password |
+| `RESEND_API_KEY` | Resend API key | Get from resend.com dashboard |
+| `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@yourdomain.com>` |
 
 **Verification:**
 ```bash

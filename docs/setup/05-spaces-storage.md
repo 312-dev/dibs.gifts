@@ -377,4 +377,4 @@ Apply a bucket policy to make all files in certain directories public:
 
 ## Next Step
 
-[Step 6: Email Setup (Amazon SES)](06-amazon-ses.md)
+[Step 6: Email Setup (Resend)](06-email-resend.md)

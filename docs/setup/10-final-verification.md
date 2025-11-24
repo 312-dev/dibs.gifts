@@ -393,7 +393,7 @@ You've successfully set up and deployed the DibGifts application!
 - Production-ready Next.js application
 - Managed PostgreSQL database with automatic backups
 - S3-compatible file storage with CDN
-- Transactional email via Amazon SES
+- Transactional email via Resend
 - Global CDN and DDoS protection via Cloudflare
 - Automated CI/CD with GitHub Actions
 - Scheduled maintenance jobs
@@ -405,7 +405,7 @@ You've successfully set up and deployed the DibGifts application!
 | App Platform | $5-12 |
 | Managed PostgreSQL | $15 |
 | Spaces + CDN | $5 |
-| Amazon SES | ~$1-5 |
+| Resend | Free-$20 |
 | Cloudflare | Free |
 | GitHub Actions | Free |
 | **Total** | **$26-42/mo** |
