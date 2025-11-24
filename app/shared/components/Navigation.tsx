@@ -458,6 +458,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     alt={user.name || 'Profile'}
                     fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
                     size="sm"
+                    className="ring-2 ring-base-content/20 dark:ring-white/50"
                   />
                 </div>
               </Tooltip>
