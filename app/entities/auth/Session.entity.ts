@@ -3,10 +3,10 @@ import { User } from '../user/User.entity';
 
 @Entity()
 export class Session {
-  @PrimaryKey()
+  @PrimaryKey({ type: 'integer' })
   id!: number;
 
-  @Property({ unique: true })
+  @Property({ type: 'string', unique: true })
   sessionToken!: string;
 
   // @ts-expect-error - MikroORM onDelete option

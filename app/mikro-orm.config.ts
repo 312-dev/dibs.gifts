@@ -66,6 +66,11 @@ export default defineConfig({
   migrations: {
     path: './migrations',
     glob: '!(*.d).{js,ts}',
+    disableForeignKeys: false, // Required for connection poolers
+  },
+  schemaGenerator: {
+    disableForeignKeys: false, // Required for connection poolers
+    createForeignKeyConstraints: true,
   },
   extensions: [Migrator],
   debug: process.env.NODE_ENV === 'development',

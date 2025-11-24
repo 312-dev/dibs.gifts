@@ -25,13 +25,13 @@ export class GroupMembership {
   @Enum(() => GroupRole)
   role: GroupRole = GroupRole.MEMBER;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   perGroupDisplayName?: string;
 
-  @Property({ nullable: true })
+  @Property({ type: 'string', nullable: true })
   perGroupAvatarUrl?: string;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   joinedAt: Date = new Date();
 
   constructor(user: User, group: Group, role: GroupRole = GroupRole.MEMBER) {

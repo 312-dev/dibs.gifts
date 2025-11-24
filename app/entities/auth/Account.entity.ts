@@ -4,20 +4,20 @@ import { User } from '../user/User.entity';
 @Entity()
 @Unique({ properties: ['provider', 'providerAccountId'] })
 export class Account {
-  @PrimaryKey()
+  @PrimaryKey({ type: 'integer' })
   id!: number;
 
   // @ts-expect-error - MikroORM onDelete option
   @ManyToOne(() => User, { onDelete: 'cascade' })
   user!: User;
 
-  @Property()
+  @Property({ type: 'string' })
   type!: string;
 
-  @Property()
+  @Property({ type: 'string' })
   provider!: string;
 
-  @Property()
+  @Property({ type: 'string' })
   providerAccountId!: string;
 
   @Property({ type: 'text', nullable: true })

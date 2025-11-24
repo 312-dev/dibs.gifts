@@ -24,7 +24,7 @@ export class Comment {
   // Whether this comment is visible to the wishlist owner
   // Comments from the owner are always visible to everyone
   // Replies to owner comments are automatically visible to owner
-  @Property({ default: false })
+  @Property({ type: 'boolean', default: false })
   visibleToOwner: boolean = false;
 
   // Parent comment for replies (null = top-level comment)
@@ -41,10 +41,10 @@ export class Comment {
   @OneToMany(() => Comment, (comment) => comment.parentComment)
   replies = new Collection<Comment>(this);
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ type: 'datetime', onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
   constructor(item: Item, user: User, group: Group, content: string, visibleToOwner: boolean = false, parentComment?: Comment, replyToUser?: User) {

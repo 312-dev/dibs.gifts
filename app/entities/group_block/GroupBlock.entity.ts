@@ -19,7 +19,7 @@ export class GroupBlock {
   @ManyToOne(() => User)
   blockedBy!: User;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ type: 'datetime', onCreate: () => new Date() })
   createdAt: Date = new Date();
 
   constructor(group: Group, blockedUser: User, blockedBy: User) {
