@@ -46,12 +46,31 @@ export default function AccountPage() {
 
   const utils = trpc.useUtils();
   const { data: user, isLoading } = trpc.user.me.useQuery();
-  const updateProfile = trpc.user.updateProfile.useMutation();
-  const updateAddress = trpc.user.updateShippingAddress.useMutation();
+
+  // Mutations with automatic query invalidation
+  const invalidateUserQueries = useCallback(() => {
+    utils.user.me.invalidate();
+  }, [utils]);
+
+  const updateProfile = trpc.user.updateProfile.useMutation({
+    onSuccess: invalidateUserQueries,
+  });
+  const updateAddress = trpc.user.updateShippingAddress.useMutation({
+    onSuccess: () => {
+      invalidateUserQueries();
+      utils.user.getShippingAddress.invalidate();
+    },
+  });
   const { data: shippingAddress } = trpc.user.getShippingAddress.useQuery();
-  const uploadAvatar = trpc.user.uploadAvatar.useMutation();
-  const removeCustomAvatar = trpc.user.removeCustomAvatar.useMutation();
-  const regenerateAvatar = trpc.user.regenerateAvatar.useMutation();
+  const uploadAvatar = trpc.user.uploadAvatar.useMutation({
+    onSuccess: invalidateUserQueries,
+  });
+  const removeCustomAvatar = trpc.user.removeCustomAvatar.useMutation({
+    onSuccess: invalidateUserQueries,
+  });
+  const regenerateAvatar = trpc.user.regenerateAvatar.useMutation({
+    onSuccess: invalidateUserQueries,
+  });
   const { data: groups } = trpc.group.list.useQuery();
   const { data: homePagePreference } = trpc.user.getHomePagePreference.useQuery();
   const updateHomePagePreference = trpc.user.updateHomePagePreference.useMutation({

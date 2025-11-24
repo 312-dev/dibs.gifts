@@ -20,7 +20,6 @@ export function useAutoSave<T>({
   const [error, setError] = useState<string | null>(null);
   const debouncedData = useDebounce(data, delay);
   const updateCount = useRef(0);
-  const lastSavedData = useRef<T | null>(null);
   const onSaveRef = useRef(onSave);
   const dataRef = useRef(data);
 
@@ -33,10 +32,14 @@ export function useAutoSave<T>({
     dataRef.current = data;
   }, [data]);
 
+  // Track serialized data to avoid double JSON.stringify on comparison
+  const lastSavedDataJson = useRef<string | null>(null);
+
   // Internal save function
   const performSave = useCallback(async (dataToSave: T) => {
-    // Skip if data hasn't changed from last save
-    if (JSON.stringify(dataToSave) === JSON.stringify(lastSavedData.current)) {
+    // Skip if data hasn't changed from last save (single stringify, compare to cached)
+    const dataJson = JSON.stringify(dataToSave);
+    if (dataJson === lastSavedDataJson.current) {
       return;
     }
 
@@ -45,7 +48,7 @@ export function useAutoSave<T>({
 
     try {
       await onSaveRef.current(dataToSave);
-      lastSavedData.current = dataToSave;
+      lastSavedDataJson.current = dataJson;
       setStatus('saved');
 
       // Reset to idle after 2 seconds
@@ -72,7 +75,7 @@ export function useAutoSave<T>({
 
     // Skip first 2 updates (mount + initial data load)
     if (updateCount.current < 2) {
-      lastSavedData.current = debouncedData;
+      lastSavedDataJson.current = JSON.stringify(debouncedData);
       updateCount.current++;
       return;
     }

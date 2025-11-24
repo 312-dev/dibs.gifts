@@ -103,114 +103,137 @@ export async function POST(request: NextRequest) {
 /**
  * Permanently delete a user and all associated data.
  * This is the complete GDPR-compliant deletion cascade.
+ *
+ * Optimized with batch queries to avoid N+1 patterns.
  */
 async function permanentlyDeleteUser(em: Awaited<ReturnType<typeof getORM>>['em'], user: User) {
-  // 1. Delete user's reactions
-  const reactions = await em.find(Reaction, { user });
-  await em.remove(reactions).flush();
+  // 1. Batch delete user's reactions, comment reads, dibs, notifications
+  // These are independent and can be done in parallel
+  const [reactions, commentReads, dibs, notifications] = await Promise.all([
+    em.find(Reaction, { user }),
+    em.find(CommentRead, { user }),
+    em.find(Dib, { user }),
+    em.find(Notification, { user }),
+  ]);
 
-  // 2. Delete user's comment read tracking
-  const commentReads = await em.find(CommentRead, { user });
-  await em.remove(commentReads).flush();
+  // Remove all at once, then flush once
+  reactions.forEach(r => em.remove(r));
+  commentReads.forEach(cr => em.remove(cr));
+  dibs.forEach(d => em.remove(d));
+  notifications.forEach(n => em.remove(n));
+  await em.flush();
 
-  // 3. Delete user's comments (including nested replies)
-  // First delete replies (comments with parentComment), then top-level comments
+  // 2. Delete user's comments (including nested replies) - batch approach
   const userComments = await em.find(Comment, { user });
-  // Delete in order to avoid FK constraint issues
-  for (const comment of userComments) {
-    // First delete any replies to this comment
-    const replies = await em.find(Comment, { parentComment: comment });
-    await em.remove(replies).flush();
+  if (userComments.length > 0) {
+    const commentIds = userComments.map(c => c.id);
+    // Batch-find all replies to user's comments in one query
+    const allReplies = await em.find(Comment, {
+      parentComment: { id: { $in: commentIds } }
+    });
+    allReplies.forEach(r => em.remove(r));
+    await em.flush();
   }
-  await em.remove(userComments).flush();
+  userComments.forEach(c => em.remove(c));
+  await em.flush();
 
-  // 4. Release all user's dibs
-  const dibs = await em.find(Dib, { user });
-  await em.remove(dibs).flush();
-
-  // 5. Delete user's notifications
-  const notifications = await em.find(Notification, { user });
-  await em.remove(notifications).flush();
-
-  // 6. Delete user's gift ideas (off-list ideas they added for others)
+  // 3. Delete user's gift ideas (off-list ideas they added for others)
   const giftIdeas = await em.find(GiftIdea, { addedByUser: user });
-  // Also need to delete dibs on these gift ideas first
-  for (const giftIdea of giftIdeas) {
-    const ideaDibs = await em.find(Dib, { giftIdea });
-    await em.remove(ideaDibs).flush();
+  if (giftIdeas.length > 0) {
+    const giftIdeaIds = giftIdeas.map(gi => gi.id);
+    // Batch-find all dibs on gift ideas in one query
+    const ideaDibs = await em.find(Dib, {
+      giftIdea: { id: { $in: giftIdeaIds } }
+    });
+    ideaDibs.forEach(d => em.remove(d));
+    await em.flush();
   }
-  await em.remove(giftIdeas).flush();
-
-  // 7. Handle group invites created by user - set createdBy to null or delete
-  const groupInvites = await em.find(GroupInvite, { createdBy: user });
-  await em.remove(groupInvites).flush();
-
-  // 8. Handle group blocks where user was the blocker
-  const groupBlocks = await em.find(GroupBlock, { blockedBy: user });
-  await em.remove(groupBlocks).flush();
-
-  // 9. Clear user references from items (SET NULL for addedByUser and assignedTo)
-  // Items added by this user to other people's wishlists
-  const itemsAddedByUser = await em.find(Item, { addedByUser: user });
-  for (const item of itemsAddedByUser) {
-    item.addedByUser = undefined;
-  }
+  giftIdeas.forEach(gi => em.remove(gi));
   await em.flush();
 
-  // Items assigned to this user
-  const itemsAssignedToUser = await em.find(Item, { assignedTo: user });
-  for (const item of itemsAssignedToUser) {
-    item.assignedTo = undefined;
-  }
+  // 4. Handle group invites and blocks - can be done in parallel
+  const [groupInvites, groupBlocks] = await Promise.all([
+    em.find(GroupInvite, { createdBy: user }),
+    em.find(GroupBlock, { blockedBy: user }),
+  ]);
+  groupInvites.forEach(gi => em.remove(gi));
+  groupBlocks.forEach(gb => em.remove(gb));
   await em.flush();
 
-  // 10. Delete user's wishlists and their items
+  // 5. Clear user references from items (SET NULL for addedByUser and assignedTo)
+  // Use native query for batch update instead of loading all items
+  await em.nativeUpdate(Item, { addedByUser: user }, { addedByUser: null });
+  await em.nativeUpdate(Item, { assignedTo: user }, { assignedTo: null });
+
+  // 6. Delete user's wishlists and their items - optimized batch approach
   const wishlists = await em.find(Wishlist, { owner: user });
-  for (const wishlist of wishlists) {
-    // Get all items in the wishlist
-    const items = await em.find(Item, { wishlist });
+  if (wishlists.length > 0) {
+    const wishlistIds = wishlists.map(w => w.id);
 
-    // Delete dibs on these items first
-    for (const item of items) {
-      const itemDibs = await em.find(Dib, { item });
-      await em.remove(itemDibs).flush();
+    // Batch-find all items in user's wishlists
+    const items = await em.find(Item, {
+      wishlist: { id: { $in: wishlistIds } }
+    });
 
-      // Delete comments on these items
-      const itemComments = await em.find(Comment, { item });
-      // Delete replies first
-      for (const comment of itemComments) {
-        const replies = await em.find(Comment, { parentComment: comment });
-        await em.remove(replies).flush();
+    if (items.length > 0) {
+      const itemIds = items.map(i => i.id);
+
+      // Batch-find all related data for items in one query each
+      const [itemDibs, itemComments, itemReactions, itemCommentReads] = await Promise.all([
+        em.find(Dib, { item: { id: { $in: itemIds } } }),
+        em.find(Comment, { item: { id: { $in: itemIds } } }),
+        em.find(Reaction, { item: { id: { $in: itemIds } } }),
+        em.find(CommentRead, { item: { id: { $in: itemIds } } }),
+      ]);
+
+      // Batch-find all replies to item comments
+      if (itemComments.length > 0) {
+        const itemCommentIds = itemComments.map(c => c.id);
+        const commentReplies = await em.find(Comment, {
+          parentComment: { id: { $in: itemCommentIds } }
+        });
+        commentReplies.forEach(r => em.remove(r));
       }
-      await em.remove(itemComments).flush();
 
-      // Delete reactions on these items
-      const itemReactions = await em.find(Reaction, { item });
-      await em.remove(itemReactions).flush();
+      // Remove all item-related data
+      itemDibs.forEach(d => em.remove(d));
+      itemComments.forEach(c => em.remove(c));
+      itemReactions.forEach(r => em.remove(r));
+      itemCommentReads.forEach(cr => em.remove(cr));
+      await em.flush();
 
-      // Delete comment read records for these items
-      const itemCommentReads = await em.find(CommentRead, { item });
-      await em.remove(itemCommentReads).flush();
+      // Remove items
+      items.forEach(i => em.remove(i));
+      await em.flush();
     }
 
-    // Delete gift ideas for this wishlist
-    const wishlistGiftIdeas = await em.find(GiftIdea, { wishlist });
-    for (const giftIdea of wishlistGiftIdeas) {
-      const ideaDibs = await em.find(Dib, { giftIdea });
-      await em.remove(ideaDibs).flush();
-    }
-    await em.remove(wishlistGiftIdeas).flush();
+    // Batch-find all gift ideas for user's wishlists
+    const wishlistGiftIdeas = await em.find(GiftIdea, {
+      wishlist: { id: { $in: wishlistIds } }
+    });
+    if (wishlistGiftIdeas.length > 0) {
+      const giftIdeaIds = wishlistGiftIdeas.map(gi => gi.id);
+      const ideaDibs = await em.find(Dib, {
+        giftIdea: { id: { $in: giftIdeaIds } }
+      });
+      ideaDibs.forEach(d => em.remove(d));
+      await em.flush();
 
-    // Now delete the items
-    await em.remove(items).flush();
+      wishlistGiftIdeas.forEach(gi => em.remove(gi));
+      await em.flush();
+    }
+
+    // Remove wishlists
+    wishlists.forEach(w => em.remove(w));
+    await em.flush();
   }
-  await em.remove(wishlists).flush();
 
-  // 11. Remove from all group memberships
+  // 7. Remove from all group memberships
   const memberships = await em.find(GroupMembership, { user });
-  await em.remove(memberships).flush();
+  memberships.forEach(m => em.remove(m));
+  await em.flush();
 
-  // 12. Finally, delete the user
+  // 8. Finally, delete the user
   // Note: Account, Session, EmailChangeRequest, PasswordResetRequest, and GroupBlock (blockedUser)
   // are handled by database CASCADE on delete
   await em.removeAndFlush(user);

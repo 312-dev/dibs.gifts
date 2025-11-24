@@ -23,6 +23,8 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
+import { parseBase64Image } from '../../utils/image';
+import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -31,35 +33,78 @@ export const groupRouter = router({
 
     const memberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group', 'group.superAdmin'] });
 
-    const results = await Promise.all(
-      memberships.map(async (m) => {
-        // Get member count
-        const memberCount = await ctx.em.count(GroupMembership, { group: m.group });
+    if (memberships.length === 0) {
+      return [];
+    }
 
-        // Get active events (isActive = true)
-        const activeEvents = await ctx.em.find(Event, { group: m.group, isActive: true });
-        const activeEventCount = activeEvents.length;
+    // Extract all group IDs for batch queries
+    const groupIds = memberships.map((m) => m.group.id);
 
-        // Get wishlists within active events
-        const activeEventIds = activeEvents.map(e => e.id);
-        const listCount = await ctx.em.count(Wishlist, {
-          event: { $in: activeEventIds },
-          type: WishlistType.EVENT
-        });
+    // Batch query 1: Get member counts for all groups at once
+    const allMemberships = await ctx.em.find(GroupMembership, {
+      group: { id: { $in: groupIds } },
+    });
+    const memberCountByGroup = new Map<string, number>();
+    for (const m of allMemberships) {
+      const count = memberCountByGroup.get(m.group.id) || 0;
+      memberCountByGroup.set(m.group.id, count + 1);
+    }
 
-        return {
-          group: m.group,
-          role: m.role,
-          membership: m,
-          isSuperAdmin: m.group.superAdmin.id === user.id,
-          stats: {
-            memberCount,
-            activeEventCount,
-            listCount,
-          },
-        };
-      })
-    );
+    // Batch query 2: Get all active events for all groups at once
+    const allActiveEvents = await ctx.em.find(Event, {
+      group: { id: { $in: groupIds } },
+      isActive: true,
+    });
+    const activeEventsByGroup = new Map<string, Event[]>();
+    const activeEventCountByGroup = new Map<string, number>();
+    for (const event of allActiveEvents) {
+      const groupId = event.group.id;
+      const events = activeEventsByGroup.get(groupId) || [];
+      events.push(event);
+      activeEventsByGroup.set(groupId, events);
+      activeEventCountByGroup.set(groupId, events.length);
+    }
+
+    // Batch query 3: Get wishlist counts for all active events at once
+    const allActiveEventIds = allActiveEvents.map((e) => e.id);
+    const listCountByGroup = new Map<string, number>();
+    if (allActiveEventIds.length > 0) {
+      const allWishlists = await ctx.em.find(Wishlist, {
+        event: { id: { $in: allActiveEventIds } },
+        type: WishlistType.EVENT,
+      });
+      // Map wishlists back to their groups via events
+      const eventToGroupMap = new Map<string, string>();
+      for (const event of allActiveEvents) {
+        eventToGroupMap.set(event.id, event.group.id);
+      }
+      for (const wishlist of allWishlists) {
+        const eventId = wishlist.event?.id;
+        if (eventId) {
+          const groupId = eventToGroupMap.get(eventId);
+          if (groupId) {
+            const count = listCountByGroup.get(groupId) || 0;
+            listCountByGroup.set(groupId, count + 1);
+          }
+        }
+      }
+    }
+
+    // Build results using pre-computed maps (O(1) lookups instead of O(n) queries)
+    const results = memberships.map((m) => {
+      const groupId = m.group.id;
+      return {
+        group: m.group,
+        role: m.role,
+        membership: m,
+        isSuperAdmin: m.group.superAdmin.id === user.id,
+        stats: {
+          memberCount: memberCountByGroup.get(groupId) || 0,
+          activeEventCount: activeEventCountByGroup.get(groupId) || 0,
+          listCount: listCountByGroup.get(groupId) || 0,
+        },
+      };
+    });
 
     return results;
   }),
@@ -431,7 +476,7 @@ export const groupRouter = router({
       if (!membership) throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can update group avatar' });
 
       // Convert base64 to buffer
-      const base64Data = input.imageData.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = parseBase64Image(input.imageData);
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload cropped version for group avatar
@@ -474,7 +519,7 @@ export const groupRouter = router({
       }
 
       // Convert base64 to buffer
-      const base64Data = input.imageData.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = parseBase64Image(input.imageData);
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload cropped version for per-group avatar
@@ -514,7 +559,7 @@ export const groupRouter = router({
 
       // Create GroupInvite (type: CODE, expires in 30 days, unlimited uses)
       // For CODE type, store plaintext directly in token field
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const expiresAt = getExpiryDate(EXPIRY_DURATIONS.INVITE);
       const invite = new GroupInvite(group, plainCode, InviteType.CODE, user, expiresAt);
 
       await ctx.em.persistAndFlush(invite);
@@ -550,7 +595,7 @@ export const groupRouter = router({
 
       // Create GroupInvite (type: LINK, expires in 30 days, unlimited uses)
       // For LINK type, store plaintext token directly (same as CODE)
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const expiresAt = getExpiryDate(EXPIRY_DURATIONS.INVITE);
       const invite = new GroupInvite(group, plainToken, InviteType.LINK, user, expiresAt);
 
       await ctx.em.persistAndFlush(invite);
@@ -681,7 +726,7 @@ export const groupRouter = router({
 
       // Generate new code and store plaintext
       const plainCode = generateJoinCode();
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const expiresAt = getExpiryDate(EXPIRY_DURATIONS.INVITE);
       const newInvite = new GroupInvite(group, plainCode, InviteType.CODE, user, expiresAt);
 
       await ctx.em.persistAndFlush([...existingCodes, newInvite]);
@@ -750,7 +795,7 @@ export const groupRouter = router({
 
       // Generate invite token
       const plainToken = generateInviteToken();
-      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
+      const expiresAt = getExpiryDate(EXPIRY_DURATIONS.INVITE); // 30 days
 
       // Create EMAIL type invite
       const invite = new GroupInvite(group, plainToken, InviteType.EMAIL, user, expiresAt);
@@ -1596,7 +1641,7 @@ export const groupRouter = router({
       if (!membership) throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can update group banner' });
 
       // Convert base64 to buffer
-      const base64Data = input.imageData.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = parseBase64Image(input.imageData);
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload original (full size) for repositioning later
@@ -2031,58 +2076,64 @@ export const groupRouter = router({
       };
 
       const consolidated: ConsolidatedActivity[] = [];
-      const processedKeys = new Set<string>();
 
+      // Pre-group activities by key to avoid O(n²) filtering
+      // Group key: actor + type + wishlist
+      const activityGroups = new Map<string, RawActivity[]>();
       for (const activity of rawActivities) {
         if (!activity.actor) {
+          // Activities without actors go directly to consolidated
           consolidated.push({ ...activity });
           continue;
         }
-
-        // Create a key for grouping: actor + type + wishlist (for item adds)
         const groupKey = `${activity.actor.id}-${activity.type}-${activity.wishlistId || 'none'}`;
+        const group = activityGroups.get(groupKey) || [];
+        group.push(activity);
+        activityGroups.set(groupKey, group);
+      }
 
-        if (processedKeys.has(groupKey)) continue;
+      // Process each group of similar activities
+      for (const [groupKey, activities] of activityGroups) {
+        // Sort activities in this group by date (most recent first)
+        activities.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-        // Find all similar activities within time window
-        const similarActivities = rawActivities.filter((a) => {
-          if (!a.actor) return false;
-          const sameKey = `${a.actor.id}-${a.type}-${a.wishlistId || 'none'}` === groupKey;
-          const withinWindow = Math.abs(a.createdAt.getTime() - activity.createdAt.getTime()) <= CONSOLIDATION_WINDOW_MS;
-          return sameKey && withinWindow;
-        });
+        // Find activities within consolidation window of the most recent one
+        const mostRecent = activities[0];
+        const withinWindow = activities.filter(
+          (a) => Math.abs(a.createdAt.getTime() - mostRecent.createdAt.getTime()) <= CONSOLIDATION_WINDOW_MS
+        );
 
-        processedKeys.add(groupKey);
+        const activity = mostRecent;
 
-        if (similarActivities.length > 1 && (activity.type === 'item_added_own' || activity.type === 'dib')) {
+        if (withinWindow.length > 1 && (activity.type === 'item_added_own' || activity.type === 'dib')) {
           // Consolidate multiple items added or multiple dibs
           const wishlist = activity.wishlistId ? wishlistMap.get(activity.wishlistId) : null;
           const ownerName = wishlist?.owner.displayName || 'their';
 
           if (activity.type === 'item_added_own') {
             consolidated.push({
-              id: `consolidated-items-${activity.actor.id}-${activity.createdAt.getTime()}`,
+              id: `consolidated-items-${activity.actor!.id}-${activity.createdAt.getTime()}`,
               type: 'item_added_own',
-              action: `added ${similarActivities.length} new items to`,
+              action: `added ${withinWindow.length} new items to`,
               target: `${ownerName}'s list`,
               createdAt: activity.createdAt,
-              actor: activity.actor,
+              actor: activity.actor!,
               wishlistId: activity.wishlistId,
               wishlistUrl: activity.wishlistUrl,
-              count: similarActivities.length,
+              count: withinWindow.length,
               isConsolidated: true,
             });
           } else if (activity.type === 'dib') {
             consolidated.push({
-              id: `consolidated-dibs-${activity.actor.id}-${activity.createdAt.getTime()}`,
+              id: `consolidated-dibs-${activity.actor!.id}-${activity.createdAt.getTime()}`,
               type: 'dib',
-              action: `called dibs on ${similarActivities.length} items from`,
+              action: `called dibs on ${withinWindow.length} items from`,
               target: `${ownerName}'s list`,
               createdAt: activity.createdAt,
-              actor: activity.actor,
+              actor: activity.actor!,
               wishlistId: activity.wishlistId,
               wishlistUrl: activity.wishlistUrl,
-              count: similarActivities.length,
+              count: withinWindow.length,
               isConsolidated: true,
             });
           }

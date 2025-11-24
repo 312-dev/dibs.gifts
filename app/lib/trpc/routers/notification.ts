@@ -57,31 +57,48 @@ export const notificationRouter = router({
       { orderBy: { createdAt: 'DESC' } }
     );
 
-    // Group by type and count
-    const groupInvites = notifications.filter((n) => n.type === NotificationType.GROUP_INVITE);
-    const wishlistItems = notifications.filter(
-      (n) => n.type === NotificationType.OFFLIST_IDEA_ADDED
-    );
-    const dibsClaimed = notifications.filter((n) => n.type === NotificationType.ITEM_CLAIMED);
-    const newMembers = notifications.filter((n) => n.type === NotificationType.NEW_MEMBER_JOINED);
+    // Group by type in single pass instead of 4 separate filter calls
+    const grouped = {
+      groupInvites: [] as Notification[],
+      wishlistItems: [] as Notification[],
+      dibsClaimed: [] as Notification[],
+      newMembers: [] as Notification[],
+    };
+
+    for (const n of notifications) {
+      switch (n.type) {
+        case NotificationType.GROUP_INVITE:
+          grouped.groupInvites.push(n);
+          break;
+        case NotificationType.OFFLIST_IDEA_ADDED:
+          grouped.wishlistItems.push(n);
+          break;
+        case NotificationType.ITEM_CLAIMED:
+          grouped.dibsClaimed.push(n);
+          break;
+        case NotificationType.NEW_MEMBER_JOINED:
+          grouped.newMembers.push(n);
+          break;
+      }
+    }
 
     return {
       totalUnread: notifications.length,
       groupInvites: {
-        count: groupInvites.length,
-        items: groupInvites.slice(0, 5),
+        count: grouped.groupInvites.length,
+        items: grouped.groupInvites.slice(0, 5),
       },
       wishlistItems: {
-        count: wishlistItems.length,
-        items: wishlistItems.slice(0, 5),
+        count: grouped.wishlistItems.length,
+        items: grouped.wishlistItems.slice(0, 5),
       },
       dibsClaimed: {
-        count: dibsClaimed.length,
-        items: dibsClaimed.slice(0, 5),
+        count: grouped.dibsClaimed.length,
+        items: grouped.dibsClaimed.slice(0, 5),
       },
       newMembers: {
-        count: newMembers.length,
-        items: newMembers.slice(0, 5),
+        count: grouped.newMembers.length,
+        items: grouped.newMembers.slice(0, 5),
       },
       recentActivity: notifications.slice(0, 10),
     };

@@ -5,7 +5,7 @@ import { EventNameInput } from '@/shared/components/EventNameInput';
 import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { WishlistRow } from '@/shared/components/WishlistRow';
-import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
+import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
 import {
   Card,
   CardHeader,
@@ -587,7 +587,7 @@ export default function EventDetailPage() {
               </p>
               {/* Preview Confetti Effect */}
               {showPreviewConfetti && previewVariant && (
-                <CanvasConfettiEffect
+                <DynamicCanvasConfettiEffect
                   key={previewConfettiKey}
                   variant={previewVariant}
                   buttonRect={previewButtonRect || undefined}

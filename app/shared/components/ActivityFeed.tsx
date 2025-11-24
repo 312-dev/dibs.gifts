@@ -6,6 +6,13 @@ import { ActivityItem } from './ActivityItem';
 import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityItem';
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 
+// Style mappings by feed type - moved outside component to avoid recreation on each render
+const TYPE_STYLES = {
+  group: { header: 'bg-secondary/10 border-secondary/20', title: 'text-secondary', arrowBg: 'bg-secondary/20', arrowBorder: 'border-secondary/40' },
+  wishlist: { header: 'bg-primary/10 border-primary/20', title: 'text-primary', arrowBg: 'bg-primary/20', arrowBorder: 'border-primary/40' },
+  general: { header: 'bg-base-200 border-base-300', title: 'text-base-content', arrowBg: 'bg-base-200', arrowBorder: 'border-base-300' },
+} as const;
+
 export interface ActivityItemData {
   id: string;
   type: 'member_joined' | 'item_added' | 'group_invite' | 'dib' | 'comment' | 'action';
@@ -62,19 +69,7 @@ export function ActivityFeed({
     [groupedActivities, currentPage, pageSize]
   );
 
-  const getTypeStyles = (feedType: ActivityFeedProps['type']) => {
-    switch (feedType) {
-      case 'group':
-        return { header: 'bg-secondary/10 border-secondary/20', title: 'text-secondary', arrowBg: 'bg-secondary/20', arrowBorder: 'border-secondary/40' };
-      case 'wishlist':
-        return { header: 'bg-primary/10 border-primary/20', title: 'text-primary', arrowBg: 'bg-primary/20', arrowBorder: 'border-primary/40' };
-      case 'general':
-      default:
-        return { header: 'bg-base-200 border-base-300', title: 'text-base-content', arrowBg: 'bg-base-200', arrowBorder: 'border-base-300' };
-    }
-  };
-
-  const styles = getTypeStyles(type);
+  const styles = TYPE_STYLES[type] ?? TYPE_STYLES.general;
 
   const handlePrevPage = () => {
     setCurrentPage((prev) => Math.max(0, prev - 1));

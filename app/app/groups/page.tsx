@@ -25,7 +25,7 @@ import {
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
@@ -58,9 +58,22 @@ export default function GroupsPage() {
   const utils = trpc.useUtils();
   const { data: groups, isLoading, isError, refetch } = trpc.group.list.useQuery();
   const { data: pendingInvites = [], refetch: refetchInvites } = trpc.group.listPendingInvitesForUser.useQuery();
-  const createGroup = trpc.group.create.useMutation();
-  const leaveGroup = trpc.group.leaveGroup.useMutation();
-  const deleteGroup = trpc.group.delete.useMutation();
+
+  // Mutations with automatic query invalidation
+  const invalidateGroupQueries = useCallback(() => {
+    utils.group.list.invalidate();
+    utils.notification.getUnreadCount.invalidate();
+  }, [utils]);
+
+  const createGroup = trpc.group.create.useMutation({
+    onSuccess: invalidateGroupQueries,
+  });
+  const leaveGroup = trpc.group.leaveGroup.useMutation({
+    onSuccess: invalidateGroupQueries,
+  });
+  const deleteGroup = trpc.group.delete.useMutation({
+    onSuccess: invalidateGroupQueries,
+  });
   const acceptInvite = trpc.group.acceptEmailInvite.useMutation();
   const declineInvite = trpc.group.declineEmailInvite.useMutation();
 

@@ -1,37 +1,41 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface TickerNumberProps {
   value: number;
 }
 
+// Convert number to array of digit strings (memoized per value)
+function toDigitArray(num: number): string[] {
+  return String(num).split('');
+}
+
 export function TickerNumber({ value }: TickerNumberProps) {
   const prevValueRef = useRef(value);
   const [animatingIndices, setAnimatingIndices] = useState<Set<number>>(new Set());
-  const formatDigits = useCallback(
-    (input: number) => input.toString(),
-    []
-  );
-  const [previousDigits, setPreviousDigits] = useState(() => formatDigits(value).split(''));
+  const [previousDigits, setPreviousDigits] = useState(() => toDigitArray(value));
+
+  // Memoize current digits to avoid recalculating on every render
+  const currentDigits = useMemo(() => toDigitArray(value), [value]);
 
   useEffect(() => {
     const prevValue = prevValueRef.current;
     if (value !== prevValue) {
-      const prevDigits = formatDigits(prevValue);
-      const currentDigits = formatDigits(value);
+      const prevDigitArray = toDigitArray(prevValue);
+      const currDigitArray = currentDigits;
 
       const indices = new Set<number>();
       // Compare digits from the end to handle different lengths
-      const maxLen = Math.max(prevDigits.length, currentDigits.length);
+      const maxLen = Math.max(prevDigitArray.length, currDigitArray.length);
       for (let i = 0; i < maxLen; i++) {
-        if (prevDigits[i] !== currentDigits[i]) {
+        if (prevDigitArray[i] !== currDigitArray[i]) {
           indices.add(i);
         }
       }
 
       setAnimatingIndices(indices);
-      setPreviousDigits(prevDigits.split(''));
+      setPreviousDigits(prevDigitArray);
       prevValueRef.current = value;
 
       const timer = setTimeout(() => {
@@ -40,13 +44,7 @@ export function TickerNumber({ value }: TickerNumberProps) {
 
       return () => clearTimeout(timer);
     }
-  }, [value, formatDigits]);
-
-  useEffect(() => {
-    setPreviousDigits(formatDigits(prevValueRef.current).split(''));
-  }, [formatDigits]);
-
-  const currentDigits = formatDigits(value).split('');
+  }, [value, currentDigits]);
 
   return (
     <>

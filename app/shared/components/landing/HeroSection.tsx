@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronDown, Gift } from 'lucide-react';
-import { CanvasConfettiEffect } from '../CanvasConfettiEffect';
+import { DynamicCanvasConfettiEffect } from '../DynamicConfetti';
 import { Card, CardContent } from '@/shared/ui';
 
 const GiftBow = ({ className = '' }: { className?: string }) => (
@@ -287,7 +287,7 @@ export const HeroSection = () => {
         </div>
       </div>
 
-      {showConfetti && buttonRect && <CanvasConfettiEffect variant="confetti-multi" duration={1200} buttonRect={buttonRect} />}
+      {showConfetti && buttonRect && <DynamicCanvasConfettiEffect variant="confetti-multi" duration={1200} buttonRect={buttonRect} />}
     </section>
   );
 };

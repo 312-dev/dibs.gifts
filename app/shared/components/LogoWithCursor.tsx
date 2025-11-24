@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import { CanvasConfettiEffect } from './CanvasConfettiEffect';
+import { DynamicCanvasConfettiEffect } from './DynamicConfetti';
 import { useHomePageUrl } from '@/shared/hooks/useHomePageUrl';
 
 const EightBitCursor = () => (
@@ -93,7 +93,7 @@ export const LogoWithCursor = () => {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      {showConfetti && <CanvasConfettiEffect variant="confetti-multi" duration={3000} buttonRect={buttonRect || undefined} />}
+      {showConfetti && <DynamicCanvasConfettiEffect variant="confetti-multi" duration={3000} buttonRect={buttonRect || undefined} />}
 
       <div className="inline-flex items-center gap-0.5 group">
         {/* Dib button */}

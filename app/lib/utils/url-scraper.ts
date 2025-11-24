@@ -7,6 +7,19 @@ export interface UrlMetadata {
   siteName?: string;
 }
 
+// Pre-compiled regex patterns for better performance
+// These are compiled once at module load time instead of on every function call
+const REGEX_IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const REGEX_SMALL_DIMENSIONS = /\b(16|24|32|48|64)x\1\b/;
+const REGEX_OG_IMAGE = /<meta\s+(?:property=["']og:image["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:image["'])/i;
+const REGEX_OG_IMAGE_SECURE = /<meta\s+(?:property=["']og:image:secure_url["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:image:secure_url["'])/i;
+const REGEX_TWITTER_IMAGE = /<meta\s+(?:name=["']twitter:image["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+name=["']twitter:image["'])/i;
+const REGEX_OG_TITLE = /<meta\s+(?:property=["']og:title["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:title["'])/i;
+const REGEX_OG_DESCRIPTION = /<meta\s+(?:property=["']og:description["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:description["'])/i;
+const REGEX_OG_SITE_NAME = /<meta\s+(?:property=["']og:site_name["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:site_name["'])/i;
+const REGEX_META_DESCRIPTION = /<meta\s+(?:name=["']description["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+name=["']description["'])/i;
+const REGEX_TITLE_TAG = /<title>([^<]+)<\/title>/i;
+
 /**
  * SSRF Protection: Validate that a URL is safe to fetch.
  * Blocks private/internal IP ranges and non-HTTP protocols.
@@ -35,7 +48,7 @@ function isUrlSafeToFetch(urlString: string): { safe: boolean; reason?: string }
 
     // Block private IP ranges (IPv4)
     // 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16
-    const ipv4Match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    const ipv4Match = hostname.match(REGEX_IPV4);
     if (ipv4Match) {
       const octets = ipv4Match.slice(1).map(Number);
       const [a, b] = octets;
@@ -137,7 +150,7 @@ function extractImage(html: string, pageUrl: string): string | undefined {
       return false;
     }
     // Exclude very small dimension images commonly used for icons
-    if (/\b(16|24|32|48|64)x\1\b/.test(lowered)) {
+    if (REGEX_SMALL_DIMENSIONS.test(lowered)) {
       return false;
     }
     return true;
@@ -145,12 +158,8 @@ function extractImage(html: string, pageUrl: string): string | undefined {
 
   // Strategy 1: Open Graph image (og:image) - the standard for link sharing
   // This is official metadata sites provide for social sharing, not scraping
-  const ogImagePatterns = [
-    /<meta\s+(?:property=["']og:image["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:image["'])/i,
-    /<meta\s+(?:property=["']og:image:secure_url["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:image:secure_url["'])/i,
-  ];
-
-  for (const pattern of ogImagePatterns) {
+  // Use pre-compiled regex patterns for performance
+  for (const pattern of [REGEX_OG_IMAGE, REGEX_OG_IMAGE_SECURE]) {
     const match = html.match(pattern);
     const imgUrl = match?.[1] || match?.[2];
     const resolved = resolveUrl(imgUrl);
@@ -160,9 +169,7 @@ function extractImage(html: string, pageUrl: string): string | undefined {
   }
 
   // Strategy 2: Twitter card image - another official sharing metadata
-  const twitterImage = html.match(
-    /<meta\s+(?:name=["']twitter:image["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+name=["']twitter:image["'])/i
-  );
+  const twitterImage = html.match(REGEX_TWITTER_IMAGE);
   const twitterImgUrl = twitterImage?.[1] || twitterImage?.[2];
   const resolvedTwitter = resolveUrl(twitterImgUrl);
   if (resolvedTwitter && isProductImage(resolvedTwitter)) {
@@ -231,21 +238,14 @@ export async function scrapeUrlMetadata(url: string): Promise<UrlMetadata> {
 
     // Extract Open Graph tags (support both attribute orders)
     // These are official metadata tags that sites provide for social sharing
-    const ogTitle = html.match(
-      /<meta\s+(?:property=["']og:title["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:title["'])/i
-    );
-    const ogDescription = html.match(
-      /<meta\s+(?:property=["']og:description["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:description["'])/i
-    );
-    const ogSiteName = html.match(
-      /<meta\s+(?:property=["']og:site_name["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+property=["']og:site_name["'])/i
-    );
+    // Use pre-compiled regex patterns for performance
+    const ogTitle = html.match(REGEX_OG_TITLE);
+    const ogDescription = html.match(REGEX_OG_DESCRIPTION);
+    const ogSiteName = html.match(REGEX_OG_SITE_NAME);
 
     // Extract standard meta tags
-    const metaDescription = html.match(
-      /<meta\s+(?:name=["']description["']\s+content=["']([^"']+)["']|content=["']([^"']+)["']\s+name=["']description["'])/i
-    );
-    const titleTag = html.match(/<title>([^<]+)<\/title>/i);
+    const metaDescription = html.match(REGEX_META_DESCRIPTION);
+    const titleTag = html.match(REGEX_TITLE_TAG);
 
     // Extract image from official meta tags only (no scraping)
     metadata.image = extractImage(html, finalUrl);

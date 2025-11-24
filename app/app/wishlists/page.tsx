@@ -26,7 +26,7 @@ import {
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText, Heart, AlertCircle } from 'lucide-react';
@@ -90,63 +90,72 @@ export default function WishlistsPage() {
     }
   };
 
-  // Filter wishlists into upcoming and past
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Memoize filtered and sorted wishlists to avoid recalculating on every render
+  const { upcomingWishlists, pastWishlists } = useMemo(() => {
+    if (!wishlists) return { upcomingWishlists: [], pastWishlists: [] };
 
-  const upcomingWishlists = (wishlists?.filter((wishlist) => {
-    const event = wishlist.event as { startDate: Date } | undefined;
-    if (!event?.startDate) return true; // Non-event wishlists always show in upcoming
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayTime = today.getTime();
 
-    const eventDate = new Date(event.startDate);
-    eventDate.setHours(0, 0, 0, 0);
+    const upcoming = wishlists.filter((wishlist) => {
+      const event = wishlist.event as { startDate: Date } | undefined;
+      if (!event?.startDate) return true; // Non-event wishlists always show in upcoming
 
-    // For birthday wishlists, check if it's been more than 7 days since the birthday
-    if (wishlist.type === 'BIRTHDAY') {
-      const daysSinceBirthday = Math.floor((today.getTime() - eventDate.getTime()) / (1000 * 60 * 60 * 24));
-      // If more than 7 days have passed, it moves back to upcoming (for next year)
-      if (daysSinceBirthday > 7) return true;
-      // Otherwise, show in the appropriate tab based on the date
-      return eventDate >= today;
-    }
+      const eventDate = new Date(event.startDate);
+      eventDate.setHours(0, 0, 0, 0);
+      const eventTime = eventDate.getTime();
 
-    // For non-birthday events, just check if the date is in the future
-    return eventDate >= today;
-  }) || []).sort((a, b) => {
-    const eventA = a.event as { startDate: Date } | undefined;
-    const eventB = b.event as { startDate: Date } | undefined;
-    // Wishlists without dates go to the end
-    if (!eventA?.startDate && !eventB?.startDate) return 0;
-    if (!eventA?.startDate) return 1;
-    if (!eventB?.startDate) return -1;
-    // Sort by soonest first
-    return new Date(eventA.startDate).getTime() - new Date(eventB.startDate).getTime();
-  });
+      // For birthday wishlists, check if it's been more than 7 days since the birthday
+      if (wishlist.type === 'BIRTHDAY') {
+        const daysSinceBirthday = Math.floor((todayTime - eventTime) / (1000 * 60 * 60 * 24));
+        // If more than 7 days have passed, it moves back to upcoming (for next year)
+        if (daysSinceBirthday > 7) return true;
+        // Otherwise, show in the appropriate tab based on the date
+        return eventTime >= todayTime;
+      }
 
-  const pastWishlists = (wishlists?.filter((wishlist) => {
-    const event = wishlist.event as { startDate: Date } | undefined;
-    if (!event?.startDate) return false; // Non-event wishlists don't show in past
+      // For non-birthday events, just check if the date is in the future
+      return eventTime >= todayTime;
+    }).sort((a, b) => {
+      const eventA = a.event as { startDate: Date } | undefined;
+      const eventB = b.event as { startDate: Date } | undefined;
+      // Wishlists without dates go to the end
+      if (!eventA?.startDate && !eventB?.startDate) return 0;
+      if (!eventA?.startDate) return 1;
+      if (!eventB?.startDate) return -1;
+      // Sort by soonest first
+      return new Date(eventA.startDate).getTime() - new Date(eventB.startDate).getTime();
+    });
 
-    const eventDate = new Date(event.startDate);
-    eventDate.setHours(0, 0, 0, 0);
+    const past = wishlists.filter((wishlist) => {
+      const event = wishlist.event as { startDate: Date } | undefined;
+      if (!event?.startDate) return false; // Non-event wishlists don't show in past
 
-    // Birthday wishlists only show in past for 7 days after the birthday
-    if (wishlist.type === 'BIRTHDAY') {
-      const daysSinceBirthday = Math.floor((today.getTime() - eventDate.getTime()) / (1000 * 60 * 60 * 24));
-      return daysSinceBirthday >= 0 && daysSinceBirthday <= 7;
-    }
+      const eventDate = new Date(event.startDate);
+      eventDate.setHours(0, 0, 0, 0);
+      const eventTime = eventDate.getTime();
 
-    // For non-birthday events, show in past if the date has passed
-    return eventDate < today;
-  }) || []).sort((a, b) => {
-    const eventA = a.event as { startDate: Date } | undefined;
-    const eventB = b.event as { startDate: Date } | undefined;
-    if (!eventA?.startDate && !eventB?.startDate) return 0;
-    if (!eventA?.startDate) return 1;
-    if (!eventB?.startDate) return -1;
-    // Sort by most recent first
-    return new Date(eventB.startDate).getTime() - new Date(eventA.startDate).getTime();
-  });
+      // Birthday wishlists only show in past for 7 days after the birthday
+      if (wishlist.type === 'BIRTHDAY') {
+        const daysSinceBirthday = Math.floor((todayTime - eventTime) / (1000 * 60 * 60 * 24));
+        return daysSinceBirthday >= 0 && daysSinceBirthday <= 7;
+      }
+
+      // For non-birthday events, show in past if the date has passed
+      return eventTime < todayTime;
+    }).sort((a, b) => {
+      const eventA = a.event as { startDate: Date } | undefined;
+      const eventB = b.event as { startDate: Date } | undefined;
+      if (!eventA?.startDate && !eventB?.startDate) return 0;
+      if (!eventA?.startDate) return 1;
+      if (!eventB?.startDate) return -1;
+      // Sort by most recent first
+      return new Date(eventB.startDate).getTime() - new Date(eventA.startDate).getTime();
+    });
+
+    return { upcomingWishlists: upcoming, pastWishlists: past };
+  }, [wishlists]);
 
   // Determine which tab to show by default
   const shouldShowPastByDefault = upcomingWishlists.length === 0 && pastWishlists.length > 0;

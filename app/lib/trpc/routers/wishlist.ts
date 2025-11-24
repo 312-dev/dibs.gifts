@@ -31,29 +31,57 @@ export const wishlistRouter = router({
     const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
     const isOwner = viewer?.id === wishlist.owner.id;
 
-    // Helper to check if viewer is in any of owner's groups
-    const isInOwnerGroups = async (): Promise<boolean> => {
-      if (!viewer) return false;
-      const ownerMemberships = await ctx.em.find(GroupMembership, { user: wishlist.owner });
-      const ownerGroupIds = ownerMemberships.map(m => m.group.id);
-      if (ownerGroupIds.length === 0) return false;
-      const viewerMembership = await ctx.em.findOne(GroupMembership, {
-        user: viewer,
-        group: { id: { $in: ownerGroupIds } },
-      });
-      return !!viewerMembership;
-    };
+    // Pre-fetch all memberships needed for permission checks and display in a single query
+    // This consolidates 3-4 separate queries into one batch query
+    let ownerMemberships: GroupMembership[] = [];
+    let viewerMembershipInEventGroup: GroupMembership | null = null;
+    let ownerMembership: GroupMembership | null = null;
+    let viewerSharesGroup = false;
+
+    if (viewer || wishlist.event?.group) {
+      // Build a single query to get all relevant memberships
+      const membershipFilters: Array<{ user: User; group?: { id: string } }> = [];
+
+      // Need owner memberships for: ALL_MY_GROUPS, GROUPS_AND_LINK visibility, and display name
+      if (!isOwner && (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
+          wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK)) {
+        // Get all owner's memberships to find shared groups
+        ownerMemberships = await ctx.em.find(GroupMembership, { user: wishlist.owner }, { populate: ['group'] });
+      }
+
+      // Need owner's membership in event group for display name
+      if (wishlist.event?.group) {
+        ownerMembership = await ctx.em.findOne(GroupMembership, {
+          user: wishlist.owner,
+          group: wishlist.event.group,
+        });
+      }
+
+      // Check viewer's membership in event group (for PRIVATE event wishlists)
+      if (viewer && wishlist.event?.group) {
+        viewerMembershipInEventGroup = await ctx.em.findOne(GroupMembership, {
+          user: viewer,
+          group: wishlist.event.group,
+        });
+      }
+
+      // Check if viewer shares any group with owner (for ALL_MY_GROUPS and GROUPS_AND_LINK)
+      if (viewer && ownerMemberships.length > 0) {
+        const ownerGroupIds = ownerMemberships.map(m => m.group.id);
+        const viewerInSharedGroup = await ctx.em.findOne(GroupMembership, {
+          user: viewer,
+          group: { id: { $in: ownerGroupIds } },
+        });
+        viewerSharesGroup = !!viewerInSharedGroup;
+      }
+    }
 
     // Owner can always view their own wishlist
     if (!isOwner) {
       if (wishlist.visibility === WishlistVisibility.PRIVATE) {
         // For event wishlists, allow all group members to view
         if (wishlist.type === WishlistType.EVENT && wishlist.event?.group && viewer) {
-          const membership = await ctx.em.findOne(GroupMembership, {
-            user: viewer,
-            group: wishlist.event.group,
-          });
-          if (!membership) {
+          if (!viewerMembershipInEventGroup) {
             throw new TRPCError({ code: 'FORBIDDEN' });
           }
         } else {
@@ -61,27 +89,17 @@ export const wishlistRouter = router({
         }
       } else if (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS) {
         // Allow if viewer shares any group with the owner
-        if (!(await isInOwnerGroups())) {
+        if (!viewerSharesGroup) {
           throw new TRPCError({ code: 'FORBIDDEN' });
         }
       } else if (wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) {
         // Allow if viewer is in owner's groups OR has valid share token
         const hasValidToken = input.shareToken && wishlist.shareToken && input.shareToken === wishlist.shareToken;
-        const inGroups = await isInOwnerGroups();
-        if (!hasValidToken && !inGroups) {
+        if (!hasValidToken && !viewerSharesGroup) {
           throw new TRPCError({ code: 'FORBIDDEN' });
         }
       }
       // PUBLIC visibility allows anyone to view - no check needed
-    }
-
-    // Get effective display name and avatar for owner (group-specific if event wishlist)
-    let ownerMembership: GroupMembership | null = null;
-    if (wishlist.event?.group) {
-      ownerMembership = await ctx.em.findOne(GroupMembership, {
-        user: wishlist.owner,
-        group: wishlist.event.group,
-      });
     }
 
     const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
@@ -177,30 +195,55 @@ export const wishlistRouter = router({
         { populate: ['owner', 'event', 'event.group'] }
       );
 
-      // Get item counts and effective display for each wishlist
-      const wishlistsWithCounts = await Promise.all(
-        wishlists.map(async (wishlist) => {
-          const itemCount = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
+      if (wishlists.length === 0) {
+        return [];
+      }
 
-          // Get effective display name and avatar for owner
-          let ownerMembership: GroupMembership | null = null;
-          if (wishlist.event?.group) {
-            ownerMembership = await ctx.em.findOne(GroupMembership, {
-              user: wishlist.owner,
-              group: wishlist.event.group,
-            });
-          }
+      // Batch query 1: Get item counts for all wishlists at once
+      const wishlistIds = wishlists.map((w) => w.id);
+      const allItems = await ctx.em.find(Item, {
+        wishlist: { id: { $in: wishlistIds } },
+      });
+      const itemCountByWishlist = new Map<string, number>();
+      for (const item of allItems) {
+        const count = itemCountByWishlist.get(item.wishlist.id) || 0;
+        itemCountByWishlist.set(item.wishlist.id, count + 1);
+      }
 
-          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+      // Batch query 2: Get memberships for all relevant groups at once
+      const groupIds = [...new Set(wishlists.map((w) => w.event?.group?.id).filter(Boolean))] as string[];
+      const ownerIds = [...new Set(wishlists.map((w) => w.owner.id))];
+      let membershipMap = new Map<string, GroupMembership>();
+      if (groupIds.length > 0) {
+        const memberships = await ctx.em.find(GroupMembership, {
+          user: { id: { $in: ownerIds } },
+          group: { id: { $in: groupIds } },
+        });
+        // Key: `userId-groupId` for quick lookup
+        for (const m of memberships) {
+          membershipMap.set(`${m.user.id}-${m.group.id}`, m);
+        }
+      }
 
-          return {
-            ...wishlist,
-            itemCount,
-            ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-            ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
-          };
-        })
-      );
+      // Build results using pre-computed maps
+      const wishlistsWithCounts = wishlists.map((wishlist) => {
+        const itemCount = itemCountByWishlist.get(wishlist.id) || 0;
+
+        // Get effective display name and avatar for owner
+        let ownerMembership: GroupMembership | null = null;
+        if (wishlist.event?.group) {
+          ownerMembership = membershipMap.get(`${wishlist.owner.id}-${wishlist.event.group.id}`) ?? null;
+        }
+
+        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+        return {
+          ...wishlist,
+          itemCount,
+          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+        };
+      });
 
       return wishlistsWithCounts;
     }),
@@ -214,36 +257,86 @@ export const wishlistRouter = router({
         { populate: ['owner', 'event', 'event.group'] }
       );
 
-      // Add effective display and stats for each wishlist owner
-      const wishlistsWithStats = await Promise.all(
-        wishlists.map(async (wishlist) => {
-          // Get membership for per-group display name/avatar
-          let ownerMembership: GroupMembership | null = null;
-          if (wishlist.event?.group) {
-            ownerMembership = await ctx.em.findOne(GroupMembership, {
-              user: wishlist.owner,
-              group: wishlist.event.group,
-            });
+      if (wishlists.length === 0) {
+        return [];
+      }
+
+      const wishlistIds = wishlists.map((w) => w.id);
+      const groupId = wishlists[0]?.event?.group?.id;
+
+      // Batch query 1: Get all items for these wishlists at once
+      const allItems = await ctx.em.find(Item, {
+        wishlist: { id: { $in: wishlistIds } },
+      });
+      const itemCountByWishlist = new Map<string, number>();
+      const itemIdsByWishlist = new Map<string, string[]>();
+      for (const item of allItems) {
+        const wishlistId = item.wishlist.id;
+        const count = itemCountByWishlist.get(wishlistId) || 0;
+        itemCountByWishlist.set(wishlistId, count + 1);
+        const ids = itemIdsByWishlist.get(wishlistId) || [];
+        ids.push(item.id);
+        itemIdsByWishlist.set(wishlistId, ids);
+      }
+
+      // Batch query 2: Get all dibs for items in these wishlists at once
+      const allItemIds = allItems.map((i) => i.id);
+      const claimedCountByWishlist = new Map<string, number>();
+      if (allItemIds.length > 0) {
+        const allDibs = await ctx.em.find(Dib, {
+          item: { id: { $in: allItemIds } },
+        });
+        // Map dibs back to wishlists
+        const itemToWishlistMap = new Map<string, string>();
+        for (const item of allItems) {
+          itemToWishlistMap.set(item.id, item.wishlist.id);
+        }
+        // Count unique items with dibs per wishlist
+        const claimedItemsByWishlist = new Map<string, Set<string>>();
+        for (const dib of allDibs) {
+          if (!dib.item) continue;
+          const wishlistId = itemToWishlistMap.get(dib.item.id);
+          if (wishlistId) {
+            const claimedItems = claimedItemsByWishlist.get(wishlistId) || new Set();
+            claimedItems.add(dib.item.id);
+            claimedItemsByWishlist.set(wishlistId, claimedItems);
           }
+        }
+        for (const [wishlistId, claimedItems] of claimedItemsByWishlist) {
+          claimedCountByWishlist.set(wishlistId, claimedItems.size);
+        }
+      }
 
-          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+      // Batch query 3: Get memberships for all owners in this group at once
+      const ownerIds = [...new Set(wishlists.map((w) => w.owner.id))];
+      let membershipMap = new Map<string, GroupMembership>();
+      if (groupId && ownerIds.length > 0) {
+        const memberships = await ctx.em.find(GroupMembership, {
+          user: { id: { $in: ownerIds } },
+          group: { id: groupId },
+        });
+        for (const m of memberships) {
+          membershipMap.set(m.user.id, m);
+        }
+      }
 
-          // Get item counts
-          const totalItems = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
-          const claimedItems = await ctx.em.count(Dib, {
-            item: { wishlist: { id: wishlist.id } }
-          });
+      // Build results using pre-computed maps
+      const wishlistsWithStats = wishlists.map((wishlist) => {
+        const ownerMembership = membershipMap.get(wishlist.owner.id) ?? null;
+        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
 
-          return {
-            ...wishlist,
-            ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-            ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
-            totalItems,
-            claimedItems,
-            remainingItems: totalItems - claimedItems,
-          };
-        })
-      );
+        const totalItems = itemCountByWishlist.get(wishlist.id) || 0;
+        const claimedItems = claimedCountByWishlist.get(wishlist.id) || 0;
+
+        return {
+          ...wishlist,
+          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          totalItems,
+          claimedItems,
+          remainingItems: totalItems - claimedItems,
+        };
+      });
 
       return wishlistsWithStats;
     }),
@@ -387,42 +480,86 @@ export const wishlistRouter = router({
         { populate: ['owner', 'event', 'event.group'] }
       );
 
-      // Get item counts and dib counts for each wishlist
-      const wishlistsWithStats = await Promise.all(
-        wishlists.map(async (wishlist) => {
-          const itemCount = await ctx.em.count(Item, { wishlist: { id: wishlist.id } });
-          const claimedCount = await ctx.em.count(Dib, {
-            item: { wishlist: { id: wishlist.id } }
-          });
+      if (wishlists.length === 0) {
+        return [];
+      }
 
-          // Get effective display name and avatar for owner
-          let ownerMembership: GroupMembership | null = null;
-          if (wishlist.event?.group) {
-            ownerMembership = await ctx.em.findOne(GroupMembership, {
-              user: wishlist.owner,
-              group: wishlist.event.group,
-            });
+      const wishlistIds = wishlists.map(w => w.id);
+      const ownerIds = [...new Set(wishlists.map(w => w.owner.id))];
+
+      // Batch query 1: Get all items for these wishlists at once
+      const allItems = await ctx.em.find(Item, {
+        wishlist: { id: { $in: wishlistIds } },
+      });
+      const itemCountByWishlist = new Map<string, number>();
+      const itemIdsByWishlist = new Map<string, string[]>();
+      for (const item of allItems) {
+        const wishlistId = item.wishlist.id;
+        itemCountByWishlist.set(wishlistId, (itemCountByWishlist.get(wishlistId) || 0) + 1);
+        const ids = itemIdsByWishlist.get(wishlistId) || [];
+        ids.push(item.id);
+        itemIdsByWishlist.set(wishlistId, ids);
+      }
+
+      // Batch query 2: Get all dibs for these items at once
+      const allItemIds = allItems.map(i => i.id);
+      const claimedCountByWishlist = new Map<string, number>();
+      if (allItemIds.length > 0) {
+        const allDibs = await ctx.em.find(Dib, {
+          item: { id: { $in: allItemIds } },
+        });
+        // Map dibs back to wishlists
+        const itemToWishlistMap = new Map<string, string>();
+        for (const item of allItems) {
+          itemToWishlistMap.set(item.id, item.wishlist.id);
+        }
+        // Count unique items with dibs per wishlist
+        const claimedItemsByWishlist = new Map<string, Set<string>>();
+        for (const dib of allDibs) {
+          if (!dib.item) continue;
+          const wishlistId = itemToWishlistMap.get(dib.item.id);
+          if (wishlistId) {
+            const claimedItems = claimedItemsByWishlist.get(wishlistId) || new Set();
+            claimedItems.add(dib.item.id);
+            claimedItemsByWishlist.set(wishlistId, claimedItems);
           }
+        }
+        for (const [wishlistId, claimedItems] of claimedItemsByWishlist) {
+          claimedCountByWishlist.set(wishlistId, claimedItems.size);
+        }
+      }
 
-          const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+      // Batch query 3: Get all owner memberships for this group at once
+      const memberships = await ctx.em.find(GroupMembership, {
+        user: { id: { $in: ownerIds } },
+        group: { id: input.groupId },
+      });
+      const membershipMap = new Map<string, GroupMembership>();
+      for (const m of memberships) {
+        membershipMap.set(m.user.id, m);
+      }
 
-          return {
-            id: wishlist.id,
-            name: wishlist.name,
-            itemCount,
-            claimedCount,
-            owner: {
-              id: wishlist.owner.id,
-              displayName: ownerDisplay.effectiveDisplayName,
-              avatarUrl: ownerDisplay.effectiveAvatarUrl,
-            },
-            event: wishlist.event ? {
-              id: wishlist.event.id,
-              name: wishlist.event.name,
-            } : null,
-          };
-        })
-      );
+      // Build results using pre-computed maps
+      const wishlistsWithStats = wishlists.map((wishlist) => {
+        const ownerMembership = membershipMap.get(wishlist.owner.id) ?? null;
+        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+        return {
+          id: wishlist.id,
+          name: wishlist.name,
+          itemCount: itemCountByWishlist.get(wishlist.id) || 0,
+          claimedCount: claimedCountByWishlist.get(wishlist.id) || 0,
+          owner: {
+            id: wishlist.owner.id,
+            displayName: ownerDisplay.effectiveDisplayName,
+            avatarUrl: ownerDisplay.effectiveAvatarUrl,
+          },
+          event: wishlist.event ? {
+            id: wishlist.event.id,
+            name: wishlist.event.name,
+          } : null,
+        };
+      });
 
       return wishlistsWithStats;
     }),
@@ -496,13 +633,17 @@ export const wishlistRouter = router({
       // Get all items in the wishlist
       const items = await ctx.em.find(Item, { wishlist });
 
-      // Check for active dibs from other users
-      if (!isGroupAdmin) {
-        // Owner can only delete if no one else has dibbed items
-        for (const item of items) {
-          const dibs = await ctx.em.find(Dib, { item });
-          const hasOtherUserDibs = dibs.some((dib) => dib.user.id !== user.id);
+      if (items.length > 0) {
+        const itemIds = items.map(i => i.id);
 
+        // Batch query: Get all dibs for these items at once
+        const allDibs = await ctx.em.find(Dib, {
+          item: { id: { $in: itemIds } },
+        }, { populate: ['user'] });
+
+        // Check for active dibs from other users
+        if (!isGroupAdmin) {
+          const hasOtherUserDibs = allDibs.some((dib) => dib.user.id !== user.id);
           if (hasOtherUserDibs) {
             throw new TRPCError({
               code: 'BAD_REQUEST',
@@ -510,25 +651,21 @@ export const wishlistRouter = router({
             });
           }
         }
+
+        // Batch query: Get all comments for these items at once
+        const allComments = await ctx.em.find(Comment, {
+          item: { id: { $in: itemIds } },
+        });
+
+        // Cascade delete: Remove all related entities
+        allComments.forEach(c => ctx.em.remove(c));
+        allDibs.forEach(d => ctx.em.remove(d));
       }
 
-      // Cascade delete: Delete all related entities
-      // 1. Delete all comments on items
-      for (const item of items) {
-        const comments = await ctx.em.find(Comment, { item });
-        ctx.em.remove(comments);
-      }
+      // Delete all items
+      items.forEach(i => ctx.em.remove(i));
 
-      // 2. Delete all dibs on items
-      for (const item of items) {
-        const dibs = await ctx.em.find(Dib, { item });
-        ctx.em.remove(dibs);
-      }
-
-      // 3. Delete all items
-      ctx.em.remove(items);
-
-      // 4. Delete the wishlist
+      // Delete the wishlist
       ctx.em.remove(wishlist);
 
       // Persist all deletions

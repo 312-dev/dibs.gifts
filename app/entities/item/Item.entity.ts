@@ -6,6 +6,7 @@ import {
   OneToMany,
   Collection,
   Enum,
+  Index,
 } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Wishlist } from '../wishlist/Wishlist.entity';
@@ -19,14 +20,15 @@ export enum ItemPriority {
 }
 
 @Entity()
+@Index({ properties: ['wishlist', 'priority', 'sortOrder'] }) // Composite index for common query pattern
 export class Item {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @ManyToOne(() => Wishlist)
+  @ManyToOne(() => Wishlist, { index: true }) // Index for filtering by wishlist
   wishlist!: Wishlist;
 
-  @ManyToOne(() => User, { nullable: true })
+  @ManyToOne(() => User, { nullable: true, index: true }) // Index for filtering by user
   addedByUser?: User;
 
   @ManyToOne(() => User, { nullable: true })
@@ -74,10 +76,10 @@ export class Item {
   @Property({ default: 0 })
   viewCount: number = 0;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by creation date
   createdAt: Date = new Date();
 
-  @Property({ onUpdate: () => new Date() })
+  @Property({ onUpdate: () => new Date(), index: true }) // Index for sorting by update date
   updatedAt: Date = new Date();
 
   @OneToMany('Dib', 'item')
