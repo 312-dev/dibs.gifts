@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { defineConfig, GeneratedCacheAdapter } from '@mikro-orm/core';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
@@ -39,13 +39,13 @@ const useMetadataCache =
   process.env.NODE_ENV === 'production' && existsSync(metadataCachePath);
 
 // Only load the metadata if the cache file exists (avoids error during cache generation)
-// We use a function to defer the require() call until it's actually needed
+// We use readFileSync + JSON.parse instead of require() because Turbopack
+// statically analyzes require() calls and fails if the file doesn't exist at build time
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function loadMetadataCache(): any {
   if (useMetadataCache) {
-    // Use absolute path since relative paths don't work from bundled chunk directories
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require(metadataCachePath);
+    const content = readFileSync(metadataCachePath, 'utf-8');
+    return JSON.parse(content);
   }
   return null;
 }
