@@ -23,7 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const [session, orm] = await Promise.all([auth(), getORM()]);
     const em = orm.em.fork();
-    const wishlist = await em.findOne(Wishlist, { id });
+    const wishlist = await em.findOne(
+      Wishlist,
+      { id },
+      { populate: ['owner', 'event', 'event.group'] }
+    );
 
     if (!wishlist) {
       return {
@@ -31,16 +35,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: 'Wishlist',
         description: 'View and manage this wishlist on dib.gifts.',
       };
-    }
-
-    // Populate relations separately to avoid errors on null references
-    // Only populate relations that exist to avoid errors when foreign keys are null
-    const populateFields: string[] = [];
-    if (wishlist.owner) populateFields.push('owner');
-    if (wishlist.event) populateFields.push('event', 'event.group');
-
-    if (populateFields.length > 0) {
-      await em.populate(wishlist, populateFields as any);
     }
 
     // Build title and description based on wishlist type

@@ -15,6 +15,7 @@ async function getEM() {
 }
 
 const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
+  trustHost: true,
   adapter: MikroOrmAdapter(getEM),
   providers: [
     EmailProvider({
