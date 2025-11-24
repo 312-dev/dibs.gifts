@@ -58,21 +58,14 @@ export const metadata: Metadata = {
     title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
     description:
       'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends to avoid duplicate gifts.',
-    images: [
-      {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
-        alt: 'dib.gifts - Collaborative Wishlist App',
-      },
-    ],
+    // Images are generated dynamically via opengraph-image.tsx
   },
   twitter: {
     card: 'summary_large_image',
     title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
     description:
       'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving to avoid duplicate gifts.',
-    images: ['/og-image.png'],
+    // Images are generated dynamically via twitter-image.tsx
   },
   robots: {
     index: true,
