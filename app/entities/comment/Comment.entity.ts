@@ -28,8 +28,14 @@ export class Comment {
   visibleToOwner: boolean = false;
 
   // Parent comment for replies (null = top-level comment)
+  // Note: Replies are always flattened to one level deep - this always points to a top-level comment
   @ManyToOne(() => Comment, { nullable: true })
   parentComment?: Comment;
+
+  // The user this reply is directed at (for @mentions in nested replies)
+  // When replying to a reply, we flatten the structure but track who the user was replying to
+  @ManyToOne(() => User, { nullable: true })
+  replyToUser?: User;
 
   // Replies to this comment
   @OneToMany(() => Comment, (comment) => comment.parentComment)
@@ -41,12 +47,13 @@ export class Comment {
   @Property({ onUpdate: () => new Date() })
   updatedAt: Date = new Date();
 
-  constructor(item: Item, user: User, group: Group, content: string, visibleToOwner: boolean = false, parentComment?: Comment) {
+  constructor(item: Item, user: User, group: Group, content: string, visibleToOwner: boolean = false, parentComment?: Comment, replyToUser?: User) {
     this.item = item;
     this.user = user;
     this.group = group;
     this.content = content;
     this.visibleToOwner = visibleToOwner;
     this.parentComment = parentComment;
+    this.replyToUser = replyToUser;
   }
 }

@@ -23,13 +23,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const [session, orm] = await Promise.all([auth(), getORM()]);
     const em = orm.em.fork();
-    const wishlist = await em.findOne(
-      Wishlist,
-      { id },
-      { populate: ['owner', 'event', 'event.group'] }
-    );
+    const wishlist = await em.findOne(Wishlist, { id });
 
-    if (wishlist && wishlist.owner) {
+    if (!wishlist) {
+      return {
+        ...baseMetadata,
+        title: 'Wishlist',
+        description: 'View and manage this wishlist on dib.gifts.',
+      };
+    }
+
+    // Populate relations separately to avoid errors on null references
+    // Only populate relations that exist to avoid errors when foreign keys are null
+    const populateFields: string[] = [];
+    if (wishlist.owner) populateFields.push('owner');
+    if (wishlist.event) populateFields.push('event', 'event.group');
+
+    if (populateFields.length > 0) {
+      await em.populate(wishlist, populateFields as any);
+    }
+
+    // Build title and description based on wishlist type
+    let title: string;
+    let description: string;
+
+    if (wishlist.owner) {
       const isOwnWishlist = wishlist.owner?.email === session?.user?.email;
 
       // Get effective display name (respects per-group display name)
@@ -41,10 +59,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         });
       }
       const ownerName = getEffectiveDisplayName(wishlist.owner, ownerMembership);
-
-      // Build title and description based on wishlist type
-      let title: string;
-      let description: string;
 
       if (wishlist.event) {
         const emoji = wishlist.event.icon || '🎁';
@@ -59,18 +73,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title = wishlist.name;
         description = `View ${ownerName}'s wishlist "${wishlist.name}". Browse gift ideas and coordinate with others.`;
       }
-
-      return {
-        ...baseMetadata,
-        title,
-        description,
-        openGraph: {
-          title: `${title} | dib.gifts`,
-          description,
-          type: 'website',
-        },
-      };
+    } else {
+      // No owner - use wishlist name directly
+      title = wishlist.name;
+      description = `View wishlist "${wishlist.name}". Browse gift ideas and coordinate with others.`;
     }
+
+    return {
+      ...baseMetadata,
+      title,
+      description,
+      openGraph: {
+        title: `${title} | dib.gifts`,
+        description,
+        type: 'website',
+      },
+    };
   } catch (error) {
     console.error('generateMetadata error:', error);
     // Fall through to default

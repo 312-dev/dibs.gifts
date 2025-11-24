@@ -987,7 +987,9 @@ export default function GroupDetailPage() {
                         const eventDate = new Date(event.startDate);
                         const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
                         const day = eventDate.getUTCDate();
-                        const year = eventDate.getUTCFullYear().toString().slice(-2);
+                        const fullYear = eventDate.getUTCFullYear();
+                        const year = fullYear.toString().slice(-2);
+                        const isCurrentYear = fullYear === new Date().getFullYear();
 
                         return (
                           <Link key={`event-${event.id}`} href={`/events/${event.id}`}>
@@ -1012,7 +1014,7 @@ export default function GroupDetailPage() {
                                   <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
                                     <div className="text-3xl font-black leading-none text-accent">{day}</div>
                                     <div className="text-xs font-semibold text-base-content/60 leading-tight">
-                                      {month} '{year}
+                                      {month}{!isCurrentYear && ` '${year}`}
                                     </div>
                                   </div>
                                 </div>
@@ -1044,7 +1046,9 @@ export default function GroupDetailPage() {
                         // Use UTC to match how birthDate is stored
                         const month = birthdayDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
                         const day = birthdayDate.getUTCDate();
-                        const year = birthdayDate.getUTCFullYear().toString().slice(-2);
+                        const fullYear = birthdayDate.getUTCFullYear();
+                        const year = fullYear.toString().slice(-2);
+                        const isCurrentYear = fullYear === new Date().getFullYear();
 
                         // Link to birthday wishlist if available, otherwise just show the card without a link
                         const birthdayHref = birthday.member.user.birthdayWishlistId
@@ -1069,7 +1073,7 @@ export default function GroupDetailPage() {
                                   <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
                                     <div className="text-3xl font-black leading-none text-info">{day}</div>
                                     <div className="text-xs font-semibold text-base-content/60 leading-tight">
-                                      {month} '{year}
+                                      {month}{!isCurrentYear && ` '${year}`}
                                     </div>
                                   </div>
                                 </div>
@@ -1127,7 +1131,9 @@ export default function GroupDetailPage() {
                       const eventDate = new Date(event.startDate);
                       const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
                       const day = eventDate.getUTCDate();
-                      const year = eventDate.getUTCFullYear().toString().slice(-2);
+                      const fullYear = eventDate.getUTCFullYear();
+                      const year = fullYear.toString().slice(-2);
+                      const isCurrentYear = fullYear === new Date().getFullYear();
 
                       return (
                         <Link key={event.id} href={`/events/${event.id}`}>
@@ -1152,7 +1158,7 @@ export default function GroupDetailPage() {
                                 <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
                                   <div className="text-3xl font-black leading-none text-base-content/60 opacity-60">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60/60 leading-tight">
-                                    {month} '{year}
+                                    {month}{!isCurrentYear && ` '${year}`}
                                   </div>
                                 </div>
                               </div>

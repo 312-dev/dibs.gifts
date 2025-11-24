@@ -177,7 +177,6 @@ function AddItemContent() {
         }
         setHasEnrichedMetadata(true);
       } catch {
-        console.log('Could not enrich metadata from server');
         setHasEnrichedMetadata(true);
       } finally {
         setIsFetchingMetadata(false);

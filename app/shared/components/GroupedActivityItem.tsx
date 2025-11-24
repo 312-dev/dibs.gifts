@@ -112,6 +112,34 @@ export function GroupedActivityItem({
 }
 
 /**
+ * Deduplicates consecutive activities that have the same type, actor, and subject.
+ * Only keeps the most recent (first) occurrence of each duplicate sequence.
+ */
+export function deduplicateConsecutiveActivities(
+  activities: ActivityItemData[]
+): ActivityItemData[] {
+  if (activities.length === 0) return [];
+
+  const result: ActivityItemData[] = [];
+
+  for (const activity of activities) {
+    const prev = result[result.length - 1];
+    // Check if this activity is a duplicate of the previous one
+    const isDuplicate =
+      prev &&
+      prev.type === activity.type &&
+      prev.actor.name === activity.actor.name &&
+      prev.subject === activity.subject;
+
+    if (!isDuplicate) {
+      result.push(activity);
+    }
+  }
+
+  return result;
+}
+
+/**
  * Groups activities by actor name within a time window
  * Returns an array of grouped activities where consecutive activities
  * from the same user are nested together
@@ -120,12 +148,15 @@ export function groupActivitiesByUser(
   activities: ActivityItemData[],
   maxNestedPerGroup = 5
 ): { main: ActivityItemData; nested: ActivityItemData[] }[] {
-  if (activities.length === 0) return [];
+  // First deduplicate consecutive identical activities
+  const dedupedActivities = deduplicateConsecutiveActivities(activities);
+
+  if (dedupedActivities.length === 0) return [];
 
   const groups: { main: ActivityItemData; nested: ActivityItemData[] }[] = [];
   let currentGroup: { main: ActivityItemData; nested: ActivityItemData[] } | null = null;
 
-  for (const activity of activities) {
+  for (const activity of dedupedActivities) {
     if (!currentGroup) {
       // Start a new group
       currentGroup = { main: activity, nested: [] };

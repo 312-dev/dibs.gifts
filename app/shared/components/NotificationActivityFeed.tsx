@@ -100,6 +100,7 @@ export function NotificationActivityFeed({
             action={activity.action}
             subject={activity.subject}
             context={activity.context}
+            contextLink={activity.contextLink}
             timestamp={activity.timestamp}
             variant="full"
             priority={activity.priority}

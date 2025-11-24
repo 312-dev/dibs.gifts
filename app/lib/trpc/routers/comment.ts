@@ -7,8 +7,10 @@ import { User } from '../../../entities/user/User.entity';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
+import { NotificationService } from '../../services/notification.service';
 
 export const commentRouter = router({
   // Get comment previews for multiple items (most recent comment + count)
@@ -112,7 +114,7 @@ export const commentRouter = router({
           group: { id: input.groupId },
           parentComment: null, // Only top-level comments
         },
-        { populate: ['user', 'item', 'group', 'parentComment', 'parentComment.user', 'replies', 'replies.user'], orderBy: { createdAt: 'ASC' } }
+        { populate: ['user', 'item', 'group', 'parentComment', 'parentComment.user', 'replies', 'replies.user', 'replies.replyToUser'], orderBy: { createdAt: 'ASC' } }
       );
 
       // Filter comments based on visibility rules:
@@ -153,6 +155,18 @@ export const commentRouter = router({
                   group: comment.group,
                 });
                 const replyUserDisplay = getEffectiveUserDisplay(reply.user, replyMembership);
+
+                // Get the display name for who this reply is directed at (if any)
+                let replyToDisplayName: string | null = null;
+                if (reply.replyToUser) {
+                  const replyToMembership = await ctx.em.findOne(GroupMembership, {
+                    user: reply.replyToUser,
+                    group: comment.group,
+                  });
+                  const replyToDisplay = getEffectiveUserDisplay(reply.replyToUser, replyToMembership);
+                  replyToDisplayName = replyToDisplay.effectiveDisplayName;
+                }
+
                 return {
                   id: reply.id,
                   content: reply.content,
@@ -163,6 +177,7 @@ export const commentRouter = router({
                   userEffectiveAvatarUrl: replyUserDisplay.effectiveAvatarUrl,
                   isOwnComment: reply.user.email === ctx.user.email,
                   isEdited: reply.updatedAt.getTime() > reply.createdAt.getTime() + 1000,
+                  replyToDisplayName,
                 };
               })
           );
@@ -208,12 +223,27 @@ export const commentRouter = router({
 
       // Check if this is a reply
       let parentComment: Comment | undefined;
+      let replyToUser: User | undefined;
       let shouldBeVisibleToOwner = input.visibleToOwner;
 
       if (input.parentCommentId) {
-        const parent = await ctx.em.findOne(Comment, { id: input.parentCommentId }, { populate: ['user'] });
+        const parent = await ctx.em.findOne(Comment, { id: input.parentCommentId }, { populate: ['user', 'parentComment', 'parentComment.user'] });
         if (!parent) throw new TRPCError({ code: 'NOT_FOUND', message: 'Parent comment not found' });
-        parentComment = parent;
+
+        // Flatten nested replies: if replying to a reply, use its parent as the parent
+        // but track who we're replying to for the @mention display
+        if (parent.parentComment) {
+          // This is a reply to a reply - flatten it
+          parentComment = parent.parentComment;
+          replyToUser = parent.user; // Track who we're replying to
+        } else {
+          // This is a reply to a top-level comment
+          parentComment = parent;
+          // Only set replyToUser if replying to someone else's comment (not your own)
+          if (parent.user.email !== ctx.user.email) {
+            replyToUser = parent.user;
+          }
+        }
 
         // If replying to the owner's comment, automatically make it visible to owner
         if (parent.user.email === item.wishlist.owner?.email) {
@@ -230,8 +260,72 @@ export const commentRouter = router({
         shouldBeVisibleToOwner = true;
       }
 
-      const comment = new Comment(item, user, group, input.content, shouldBeVisibleToOwner, parentComment);
+      const comment = new Comment(item, user, group, input.content, shouldBeVisibleToOwner, parentComment, replyToUser);
       await ctx.em.persistAndFlush(comment);
+
+      // Send notifications to relevant users
+      // Collect user IDs to notify (excluding the commenter)
+      const userIdsToNotify = new Set<string>();
+
+      // 1. If this is a reply, notify the user being replied to
+      if (replyToUser && replyToUser.id !== user.id) {
+        userIdsToNotify.add(replyToUser.id);
+      }
+
+      // 2. If replying to a top-level comment, notify the parent comment author
+      if (parentComment && parentComment.user.id !== user.id && parentComment.user.id !== replyToUser?.id) {
+        userIdsToNotify.add(parentComment.user.id);
+      }
+
+      // 3. Notify users who have dibbed the item (they're coordinating on this gift)
+      const dibs = await ctx.em.find(Dib, { item: { id: input.itemId } }, { populate: ['user'] });
+      for (const dib of dibs) {
+        if (dib.user.id !== user.id) {
+          userIdsToNotify.add(dib.user.id);
+        }
+      }
+
+      // 4. Notify other users who have commented on this item (they're part of the conversation)
+      const otherComments = await ctx.em.find(
+        Comment,
+        { item: { id: input.itemId }, group: { id: input.groupId }, user: { $ne: user } },
+        { populate: ['user'] }
+      );
+      for (const otherComment of otherComments) {
+        if (otherComment.user.id !== user.id) {
+          userIdsToNotify.add(otherComment.user.id);
+        }
+      }
+
+      // Get the commenter's display name for the notification
+      const membership = await ctx.em.findOne(GroupMembership, { user, group });
+      const userDisplay = getEffectiveUserDisplay(user, membership);
+
+      // Send notifications (fire and forget - don't block the response)
+      if (userIdsToNotify.size > 0) {
+        // Get wishlist owner's display name for context
+        const wishlistOwner = item.wishlist.owner;
+        const ownerMembership = wishlistOwner
+          ? await ctx.em.findOne(GroupMembership, { user: wishlistOwner, group })
+          : null;
+        const ownerDisplay = wishlistOwner
+          ? getEffectiveUserDisplay(wishlistOwner, ownerMembership)
+          : null;
+
+        NotificationService.notifyItemComment(
+          ctx.em,
+          Array.from(userIdsToNotify),
+          userDisplay.effectiveDisplayName,
+          item.name,
+          input.content,
+          item.id,
+          group.id,
+          user.id,
+          item.wishlist.id,
+          ownerDisplay?.effectiveDisplayName
+        ).catch((err) => console.error('Failed to send comment notifications:', err));
+      }
+
       return comment;
     }),
 

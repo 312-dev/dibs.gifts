@@ -373,9 +373,11 @@ export default function NotificationsPage() {
                                 New
                               </Badge>
                             )}
-                            <Badge className={`text-xs border ${getNotificationBadgeColor(priority)}`}>
-                              {priority.charAt(0) + priority.slice(1).toLowerCase()}
-                            </Badge>
+                            {priority !== 'LOW' && (
+                              <Badge className={`text-xs border ${getNotificationBadgeColor(priority)}`}>
+                                {priority.charAt(0) + priority.slice(1).toLowerCase()}
+                              </Badge>
+                            )}
                             <span className="text-base-content/60 text-xs font-medium">
                               {formatDate(notification.createdAt)}
                             </span>
