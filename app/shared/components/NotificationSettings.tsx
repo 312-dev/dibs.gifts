@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { Switch, Button } from '@/shared/ui';
-import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle } from 'lucide-react';
+import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle, UserPlus, UserMinus, ShoppingCart, Clock, RefreshCw, TrendingDown } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
 // Notification type display info
@@ -67,8 +67,50 @@ const NOTIFICATION_TYPE_INFO: Record<
   },
 };
 
+// Group Dibs email notification types
+const GROUP_DIB_EMAIL_TYPES = [
+  {
+    key: 'groupDibJoined',
+    label: 'Participant Joined',
+    description: 'When someone joins a group dib you organize',
+    icon: UserPlus,
+  },
+  {
+    key: 'groupDibLeft',
+    label: 'Participant Left',
+    description: 'When someone leaves a group dib you organize',
+    icon: UserMinus,
+  },
+  {
+    key: 'groupDibPurchased',
+    label: 'Gift Purchased',
+    description: 'When a group dib you participate in is marked as purchased',
+    icon: ShoppingCart,
+  },
+  {
+    key: 'groupDibDeadline',
+    label: 'Deadline Reminders',
+    description: 'Reminders before group dib contribution deadlines',
+    icon: Clock,
+  },
+  {
+    key: 'contributionChanged',
+    label: 'Contribution Changed',
+    description: 'When a participant changes their contribution amount',
+    icon: RefreshCw,
+  },
+  {
+    key: 'priceChanged',
+    label: 'Price Impact',
+    description: 'When item price changes affect your contribution',
+    icon: TrendingDown,
+  },
+] as const;
+
+type GroupDibEmailKey = typeof GROUP_DIB_EMAIL_TYPES[number]['key'];
+
 // Group notification types by category
-const CATEGORIES = ['Groups', 'Wishlists', 'Events'];
+const CATEGORIES = ['Groups', 'Wishlists', 'Events', 'Group Dibs'];
 
 export function NotificationSettings() {
   const utils = trpc.useUtils();
@@ -108,9 +150,71 @@ export function NotificationSettings() {
     },
   });
 
-  const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
+  // Group Dibs email preferences
+  const { data: groupDibPrefs, isLoading: isLoadingGroupDibs } = trpc.user.getGroupDibPreferences.useQuery();
+  const updateGroupDibPrefs = trpc.user.updateGroupDibPreferences.useMutation({
+    onSuccess: () => {
+      utils.user.getGroupDibPreferences.invalidate();
+    },
+  });
 
-  if (isLoading || isLoadingConsent) {
+  const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
+  const [groupDibEmailPrefs, setGroupDibEmailPrefs] = useState<Record<GroupDibEmailKey, boolean>>({
+    groupDibJoined: true,
+    groupDibLeft: true,
+    groupDibPurchased: true,
+    groupDibDeadline: true,
+    contributionChanged: true,
+    priceChanged: true,
+  });
+
+  // Load group dib preferences
+  useEffect(() => {
+    if (groupDibPrefs) {
+      setGroupDibEmailPrefs({
+        groupDibJoined: groupDibPrefs.emailPreferences?.groupDibJoined ?? true,
+        groupDibLeft: groupDibPrefs.emailPreferences?.groupDibLeft ?? true,
+        groupDibPurchased: groupDibPrefs.emailPreferences?.groupDibPurchased ?? true,
+        groupDibDeadline: groupDibPrefs.emailPreferences?.groupDibDeadline ?? true,
+        contributionChanged: groupDibPrefs.emailPreferences?.contributionChanged ?? true,
+        priceChanged: groupDibPrefs.emailPreferences?.priceChanged ?? true,
+      });
+    }
+  }, [groupDibPrefs]);
+
+  // Handle group dib email toggle
+  const handleGroupDibToggle = useCallback(async (key: GroupDibEmailKey, checked: boolean) => {
+    setPendingToggles((prev) => ({ ...prev, [key]: checked }));
+    const newEmailPrefs = { ...groupDibEmailPrefs, [key]: checked };
+    setGroupDibEmailPrefs(newEmailPrefs);
+
+    try {
+      await updateGroupDibPrefs.mutateAsync({
+        paymentMethods: {
+          venmo: groupDibPrefs?.paymentMethods?.venmo || undefined,
+          paypal: groupDibPrefs?.paymentMethods?.paypal || undefined,
+          zelle: groupDibPrefs?.paymentMethods?.zelle || undefined,
+          cashapp: groupDibPrefs?.paymentMethods?.cashapp || undefined,
+        },
+        emailPreferences: newEmailPrefs,
+      });
+    } finally {
+      setPendingToggles((prev) => {
+        const { [key]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  }, [groupDibEmailPrefs, groupDibPrefs, updateGroupDibPrefs]);
+
+  // Get effective group dib email pref value (optimistic)
+  const getGroupDibPrefValue = (key: GroupDibEmailKey) => {
+    if (pendingToggles[key] !== undefined) {
+      return pendingToggles[key];
+    }
+    return groupDibEmailPrefs[key];
+  };
+
+  if (isLoading || isLoadingConsent || isLoadingGroupDibs) {
     return (
       <div className="space-y-4">
         <div className="skeleton h-8 w-48" />
@@ -214,6 +318,55 @@ export function NotificationSettings() {
 
       {/* Categories - only show when consent is enabled */}
       {hasEmailConsent && CATEGORIES.map((category) => {
+        // Special handling for Group Dibs category
+        if (category === 'Group Dibs') {
+          return (
+            <div key={category} className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+              </div>
+              <div className="space-y-2">
+                {GROUP_DIB_EMAIL_TYPES.map((emailType) => {
+                  const Icon = emailType.icon;
+                  const enabled = getGroupDibPrefValue(emailType.key);
+                  const isPending = pendingToggles[emailType.key] !== undefined;
+
+                  return (
+                    <div
+                      key={emailType.key}
+                      className="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg bg-base-200 p-2 text-base-content/70">
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{emailType.label}</span>
+                          </div>
+                          <p className="text-sm text-base-content/60">{emailType.description}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 text-sm text-base-content/60">
+                          <Mail className="h-4 w-4" />
+                          <span>Email</span>
+                        </div>
+                        <Switch
+                          checked={enabled}
+                          onCheckedChange={(checked) => handleGroupDibToggle(emailType.key, checked)}
+                          disabled={isPending}
+                          className={enabled ? 'toggle-primary' : ''}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
         const typesInCategory = availableTypes.filter(
           (type) => NOTIFICATION_TYPE_INFO[type]?.category === category
         );
