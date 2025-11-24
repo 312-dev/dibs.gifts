@@ -16,6 +16,7 @@ export interface ActivityItemData {
   action: string;
   subject?: string;
   context?: string;
+  contextLink?: string;
   timestamp: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
   isRead?: boolean;
@@ -92,6 +93,7 @@ export function ActivityFeed({
       action={activity.action}
       subject={activity.subject}
       context={activity.context}
+      contextLink={activity.contextLink}
       timestamp={activity.timestamp}
       variant="full"
       isNested={isNested}

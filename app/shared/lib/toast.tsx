@@ -236,8 +236,8 @@ export const notifications = {
         duration: autoClose,
         icon: <Check size={20} />,
         style: {
-          background: 'var(--color-success)',
-          color: 'var(--color-success-content)',
+          background: 'oklch(85% 0.12 145)',
+          color: 'oklch(30% 0.12 145)',
           border: 'none',
         },
       }

@@ -52,7 +52,7 @@ const notificationTypeToActivityType = (type: NotificationType): ActivityItemDat
 // Parse notification message to extract actor, action, subject, context
 const parseNotificationMessage = (
   notification: { type: NotificationType; title: string; message: string; metadata?: Record<string, unknown> }
-): { actor: { name: string; avatar?: string }; action: string; subject?: string; context?: string } => {
+): { actor: { name: string; avatar?: string }; action: string; subject?: string; context?: string; contextLink?: string } => {
   const metadata = notification.metadata || {};
   const actorName = (metadata.actorName as string) || 'Someone';
 
@@ -83,12 +83,17 @@ const parseNotificationMessage = (
         subject: (metadata.itemName as string) || 'an item',
         context: metadata.ownerName ? `from ${metadata.ownerName}'s wishlist` : undefined,
       };
-    case NotificationType.ITEM_COMMENT:
+    case NotificationType.ITEM_COMMENT: {
+      const wishlistOwnerName = metadata.wishlistOwnerName as string | undefined;
+      const wishlistId = metadata.wishlistId as string | undefined;
       return {
         actor: { name: actorName },
         action: 'commented on',
         subject: (metadata.itemName as string) || 'an item',
+        context: wishlistOwnerName ? `on ${wishlistOwnerName}'s wishlist` : undefined,
+        contextLink: wishlistId ? `/wishlists/${wishlistId}` : undefined,
       };
+    }
     case NotificationType.GROUP_DISBANDED:
       return {
         actor: { name: 'System' },
@@ -166,6 +171,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
         action: parsed.action,
         subject: parsed.subject,
         context: parsed.context,
+        contextLink: parsed.contextLink,
         timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
         priority: notification.priority as 'LOW' | 'MEDIUM' | 'HIGH',
         isRead: notification.isRead,

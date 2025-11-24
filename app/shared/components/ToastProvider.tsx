@@ -36,13 +36,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           success: {
             duration: 5000,
             style: {
-              background: 'var(--color-success)',
-              color: 'var(--color-success-content)',
+              background: 'oklch(85% 0.12 145)',
+              color: 'oklch(30% 0.12 145)',
               border: 'none',
             },
             iconTheme: {
-              primary: 'var(--color-success-content)',
-              secondary: 'var(--color-success)',
+              primary: 'oklch(30% 0.12 145)',
+              secondary: 'oklch(85% 0.12 145)',
             },
           },
           error: {

@@ -1,5 +1,6 @@
 import { EntityManager } from '@mikro-orm/core';
 import { Notification, NotificationType, NotificationPriority } from '../../entities/notification/Notification.entity';
+import { SentNotification } from '../../entities/notification/SentNotification.entity';
 import { User } from '../../entities/user/User.entity';
 import { sendNotificationEmail } from '../email/templates/notification-email';
 
@@ -158,6 +159,54 @@ export class NotificationService {
     return notifications;
   }
 
+  /**
+   * Create an audit log entry for a notification action.
+   * This creates ONE record per action (regardless of recipient count).
+   * The audit log is immutable - users cannot delete these entries.
+   */
+  static async createAuditLog(
+    em: EntityManager,
+    actorId: string,
+    type: NotificationType,
+    title: string,
+    message: string,
+    recipientCount: number,
+    priority: NotificationPriority = NotificationPriority.MEDIUM,
+    metadata?: NotificationMetadata
+  ): Promise<SentNotification | null> {
+    // Skip audit log for magic link notifications (login events)
+    if (type === NotificationType.MAGIC_LINK) {
+      return null;
+    }
+
+    try {
+      const actor = await em.findOne(User, { id: actorId });
+      if (!actor) {
+        console.error(`Actor not found for audit log: ${actorId}`);
+        return null;
+      }
+
+      const sentNotification = new SentNotification(
+        actor,
+        type,
+        title,
+        message,
+        recipientCount,
+        priority
+      );
+
+      if (metadata) {
+        sentNotification.metadata = metadata;
+      }
+
+      await em.persistAndFlush(sentNotification);
+      return sentNotification;
+    } catch (error) {
+      console.error('Failed to create audit log entry:', error);
+      return null;
+    }
+  }
+
   // ============================================
   // Convenience methods for specific notification types
   // ============================================
@@ -173,22 +222,41 @@ export class NotificationService {
     groupId: string,
     inviterId?: string
   ): Promise<Notification> {
-    return this.create({
+    const title = 'Group Invitation';
+    const message = `${inviterName} invited you to join "${groupName}"`;
+    const metadata = {
+      groupId,
+      groupName,
+      actorId: inviterId,
+      actorName: inviterName,
+      actionUrl: `/groups`,
+    };
+
+    const notification = await this.create({
       em,
       userId: invitedUserId,
       type: NotificationType.GROUP_INVITE,
-      title: 'Group Invitation',
-      message: `${inviterName} invited you to join "${groupName}"`,
+      title,
+      message,
       priority: NotificationPriority.HIGH,
-      metadata: {
-        groupId,
-        groupName,
-        actorId: inviterId,
-        actorName: inviterName,
-        // Link to groups page where user can accept/decline the invite
-        actionUrl: `/groups`,
-      },
+      metadata,
     });
+
+    // Create audit log entry
+    if (inviterId) {
+      await this.createAuditLog(
+        em,
+        inviterId,
+        NotificationType.GROUP_INVITE,
+        title,
+        message,
+        1,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notification;
   }
 
   /**
@@ -202,21 +270,41 @@ export class NotificationService {
     groupId: string,
     newMemberId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'New Member Joined';
+    const message = `${newMemberName} joined "${groupName}"`;
+    const metadata = {
+      groupId,
+      groupName,
+      actorId: newMemberId,
+      actorName: newMemberName,
+      actionUrl: `/groups/${groupId}`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       adminUserIds,
       NotificationType.NEW_MEMBER_JOINED,
-      'New Member Joined',
-      `${newMemberName} joined "${groupName}"`,
+      title,
+      message,
       NotificationPriority.LOW,
-      {
-        groupId,
-        groupName,
-        actorId: newMemberId,
-        actorName: newMemberName,
-        actionUrl: `/groups/${groupId}`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (newMemberId) {
+      await this.createAuditLog(
+        em,
+        newMemberId,
+        NotificationType.NEW_MEMBER_JOINED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.LOW,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -232,21 +320,41 @@ export class NotificationService {
     itemId: string,
     claimerId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Item Claimed';
+    const message = `${claimerName} dibs on "${itemName}" from ${wishlistOwnerName}'s wishlist`;
+    const metadata = {
+      groupId,
+      itemId,
+      itemName,
+      actorId: claimerId,
+      actorName: claimerName,
+    };
+
+    const notifications = await this.createBulk(
       em,
       recipientUserIds,
       NotificationType.ITEM_CLAIMED,
-      'Item Claimed',
-      `${claimerName} dibs on "${itemName}" from ${wishlistOwnerName}'s wishlist`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
-      {
-        groupId,
-        itemId,
-        itemName,
-        actorId: claimerId,
-        actorName: claimerName,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (claimerId) {
+      await this.createAuditLog(
+        em,
+        claimerId,
+        NotificationType.ITEM_CLAIMED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -262,23 +370,43 @@ export class NotificationService {
     groupId?: string,
     adderId?: string
   ): Promise<Notification> {
-    return this.create({
+    const title = 'New Gift Idea';
+    const message = `${adderName} suggested "${itemName}" for your ${wishlistName}`;
+    const metadata = {
+      groupId,
+      wishlistId,
+      wishlistName,
+      itemName,
+      actorId: adderId,
+      actorName: adderName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notification = await this.create({
       em,
       userId: wishlistOwnerId,
       type: NotificationType.OFFLIST_IDEA_ADDED,
-      title: 'New Gift Idea',
-      message: `${adderName} suggested "${itemName}" for your ${wishlistName}`,
+      title,
+      message,
       priority: NotificationPriority.MEDIUM,
-      metadata: {
-        groupId,
-        wishlistId,
-        wishlistName,
-        itemName,
-        actorId: adderId,
-        actorName: adderName,
-        actionUrl: `/wishlists/${wishlistId}`,
-      },
+      metadata,
     });
+
+    // Create audit log entry
+    if (adderId) {
+      await this.createAuditLog(
+        em,
+        adderId,
+        NotificationType.OFFLIST_IDEA_ADDED,
+        title,
+        message,
+        1,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notification;
   }
 
   /**
@@ -292,24 +420,48 @@ export class NotificationService {
     comment: string,
     itemId: string,
     groupId?: string,
-    commenterId?: string
+    commenterId?: string,
+    wishlistId?: string,
+    wishlistOwnerName?: string
   ): Promise<Notification[]> {
     const truncatedComment = comment.length > 50 ? comment.slice(0, 50) + '...' : comment;
-    return this.createBulk(
+    const title = 'New Comment';
+    const message = `${commenterName} commented on "${itemName}": "${truncatedComment}"`;
+    const metadata = {
+      groupId,
+      itemId,
+      itemName,
+      actorId: commenterId,
+      actorName: commenterName,
+      wishlistId,
+      wishlistOwnerName,
+    };
+
+    const notifications = await this.createBulk(
       em,
       recipientUserIds,
       NotificationType.ITEM_COMMENT,
-      'New Comment',
-      `${commenterName} commented on "${itemName}": "${truncatedComment}"`,
+      title,
+      message,
       NotificationPriority.LOW,
-      {
-        groupId,
-        itemId,
-        itemName,
-        actorId: commenterId,
-        actorName: commenterName,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (commenterId) {
+      await this.createAuditLog(
+        em,
+        commenterId,
+        NotificationType.ITEM_COMMENT,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.LOW,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -322,23 +474,44 @@ export class NotificationService {
     adminName: string,
     adminId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Group Disbanded';
+    const message = `"${groupName}" has been disbanded by ${adminName}`;
+    const metadata = {
+      groupName,
+      actorId: adminId,
+      actorName: adminName,
+    };
+
+    const notifications = await this.createBulk(
       em,
       memberUserIds,
       NotificationType.GROUP_DISBANDED,
-      'Group Disbanded',
-      `"${groupName}" has been disbanded by ${adminName}`,
+      title,
+      message,
       NotificationPriority.HIGH,
-      {
-        groupName,
-        actorId: adminId,
-        actorName: adminName,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (adminId) {
+      await this.createAuditLog(
+        em,
+        adminId,
+        NotificationType.GROUP_DISBANDED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
    * Notify when a group dib reaches its participant goal
+   * Note: This is a system-triggered event, no actor to log
    */
   static async notifyGroupDibFilled(
     em: EntityManager,
@@ -363,6 +536,7 @@ export class NotificationService {
 
   /**
    * Notify users about an upcoming event
+   * Note: This is a system-triggered event (cron job), no actor to log
    */
   static async notifyEventStarting(
     em: EntityManager,
@@ -399,21 +573,41 @@ export class NotificationService {
     assignerName: string,
     assignerId?: string
   ): Promise<Notification> {
-    return this.create({
+    const title = 'Admin Role Assigned';
+    const message = `${assignerName} made you an admin of "${groupName}"`;
+    const metadata = {
+      groupId,
+      groupName,
+      actorId: assignerId,
+      actorName: assignerName,
+      actionUrl: `/groups/${groupId}/settings`,
+    };
+
+    const notification = await this.create({
       em,
       userId,
       type: NotificationType.SUPER_ADMIN_ASSIGNED,
-      title: 'Admin Role Assigned',
-      message: `${assignerName} made you an admin of "${groupName}"`,
+      title,
+      message,
       priority: NotificationPriority.HIGH,
-      metadata: {
-        groupId,
-        groupName,
-        actorId: assignerId,
-        actorName: assignerName,
-        actionUrl: `/groups/${groupId}/settings`,
-      },
+      metadata,
     });
+
+    // Create audit log entry
+    if (assignerId) {
+      await this.createAuditLog(
+        em,
+        assignerId,
+        NotificationType.SUPER_ADMIN_ASSIGNED,
+        title,
+        message,
+        1,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notification;
   }
 
   /**
@@ -427,21 +621,41 @@ export class NotificationService {
     wishlistId: string,
     ownerId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Dib Identity Viewed';
+    const message = `${ownerName} saw that you dibbed "${itemName}"`;
+    const metadata = {
+      wishlistId,
+      itemName,
+      actorId: ownerId,
+      actorName: ownerName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       dibberUserIds,
       NotificationType.DIB_REVEALED,
-      'Dib Identity Viewed',
-      `${ownerName} saw that you dibbed "${itemName}"`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
-      {
-        wishlistId,
-        itemName,
-        actorId: ownerId,
-        actorName: ownerName,
-        actionUrl: `/wishlists/${wishlistId}`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (ownerId) {
+      await this.createAuditLog(
+        em,
+        ownerId,
+        NotificationType.DIB_REVEALED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -455,21 +669,41 @@ export class NotificationService {
     wishlistId: string,
     joinerId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Someone Joined Your Group Dib';
+    const message = `${joinerName} joined your group dib on "${itemName}"`;
+    const metadata = {
+      wishlistId,
+      itemName,
+      actorId: joinerId,
+      actorName: joinerName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       initiatorUserIds,
       NotificationType.GROUP_DIB_JOINED,
-      'Someone Joined Your Group Dib',
-      `${joinerName} joined your group dib on "${itemName}"`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
-      {
-        wishlistId,
-        itemName,
-        actorId: joinerId,
-        actorName: joinerName,
-        actionUrl: `/wishlists/${wishlistId}`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (joinerId) {
+      await this.createAuditLog(
+        em,
+        joinerId,
+        NotificationType.GROUP_DIB_JOINED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -483,25 +717,46 @@ export class NotificationService {
     wishlistId: string,
     leaverId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Someone Left Your Group Dib';
+    const message = `${leaverName} left your group dib on "${itemName}"`;
+    const metadata = {
+      wishlistId,
+      itemName,
+      actorId: leaverId,
+      actorName: leaverName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       initiatorUserIds,
       NotificationType.GROUP_DIB_LEFT,
-      'Someone Left Your Group Dib',
-      `${leaverName} left your group dib on "${itemName}"`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
-      {
-        wishlistId,
-        itemName,
-        actorId: leaverId,
-        actorName: leaverName,
-        actionUrl: `/wishlists/${wishlistId}`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (leaverId) {
+      await this.createAuditLog(
+        em,
+        leaverId,
+        NotificationType.GROUP_DIB_LEFT,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
    * Notify a participant when they are promoted to group dib initiator
+   * Note: This is a system-triggered promotion (no specific actor)
    */
   static async notifyGroupDibPromoted(
     em: EntityManager,
@@ -535,21 +790,41 @@ export class NotificationService {
     wishlistId: string,
     initiatorId?: string
   ): Promise<Notification[]> {
-    return this.createBulk(
+    const title = 'Group Dib Item Purchased';
+    const message = `${initiatorName} purchased "${itemName}" - check your dibs list to settle up`;
+    const metadata = {
+      wishlistId,
+      itemName,
+      actorId: initiatorId,
+      actorName: initiatorName,
+      actionUrl: `/wishlists`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       participantUserIds,
       NotificationType.GROUP_DIB_PURCHASED,
-      'Group Dib Item Purchased',
-      `${initiatorName} purchased "${itemName}" - check your dibs list to settle up`,
+      title,
+      message,
       NotificationPriority.HIGH,
-      {
-        wishlistId,
-        itemName,
-        actorId: initiatorId,
-        actorName: initiatorName,
-        actionUrl: `/wishlists`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (initiatorId) {
+      await this.createAuditLog(
+        em,
+        initiatorId,
+        NotificationType.GROUP_DIB_PURCHASED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**
@@ -566,23 +841,43 @@ export class NotificationService {
     changerId?: string
   ): Promise<Notification[]> {
     const direction = newAmount > previousAmount ? 'increased' : 'decreased';
-    return this.createBulk(
+    const title = 'Contribution Amount Changed';
+    const message = `${changerName} ${direction} their contribution on "${itemName}" from $${previousAmount.toFixed(2)} to $${newAmount.toFixed(2)}`;
+    const metadata = {
+      wishlistId,
+      itemName,
+      actorId: changerId,
+      actorName: changerName,
+      previousAmount,
+      newAmount,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notifications = await this.createBulk(
       em,
       initiatorUserIds,
       NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED,
-      'Contribution Amount Changed',
-      `${changerName} ${direction} their contribution on "${itemName}" from $${previousAmount.toFixed(2)} to $${newAmount.toFixed(2)}`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
-      {
-        wishlistId,
-        itemName,
-        actorId: changerId,
-        actorName: changerName,
-        previousAmount,
-        newAmount,
-        actionUrl: `/wishlists/${wishlistId}`,
-      }
+      metadata
     );
+
+    // Create audit log entry
+    if (changerId) {
+      await this.createAuditLog(
+        em,
+        changerId,
+        NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   /**

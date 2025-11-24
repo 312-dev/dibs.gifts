@@ -158,13 +158,14 @@ function CopyableAddressLine({ text, className }: { text: string; className?: st
   };
 
   return (
-    <span
-      className={`cursor-pointer hover:text-primary transition-colors ${copied ? 'text-success' : ''} ${className || ''}`}
-      onClick={handleCopy}
-      title="Click to copy"
-    >
-      {copied ? '✓ Copied!' : text}
-    </span>
+    <Tooltip label={copied ? 'Copied!' : 'Click to copy'}>
+      <span
+        className={`cursor-pointer hover:text-primary transition-colors ${copied ? 'text-success' : ''} ${className || ''}`}
+        onClick={handleCopy}
+      >
+        {copied ? '✓ Copied!' : text}
+      </span>
+    </Tooltip>
   );
 }
 
@@ -511,6 +512,7 @@ export default function WishlistDetailPage() {
     },
     {
       enabled: !!selectedItemForViewComments && !!groupId,
+      refetchInterval: 10000, // Poll every 10 seconds for real-time updates
     }
   );
   // Extract comments and isWishlistOwner from the response
@@ -550,6 +552,7 @@ export default function WishlistDetailPage() {
     },
     {
       enabled: !!currentExpandedItemId && !!groupId,
+      refetchInterval: 10000, // Poll every 10 seconds for real-time updates
     }
   );
 
@@ -564,6 +567,7 @@ export default function WishlistDetailPage() {
   }, [currentExpandedItemId, inlineCommentsData?.comments]);
 
   // Query comment previews for all items (in group context)
+  // Must wait for wishlistOwnerId to prevent showing invisible comments to the owner
   const isOwnWishlistCheck = wishlist?.owner?.email === session?.user?.email;
   const wishlistOwnerId = wishlist?.owner?.id;
   const { data: commentPreviews, refetch: refetchCommentPreviews } = trpc.comment.getPreviewsForItems.useQuery(
@@ -573,7 +577,8 @@ export default function WishlistDetailPage() {
       wishlistOwnerId: wishlistOwnerId,
     },
     {
-      enabled: itemIds.length > 0 && !!groupId,
+      enabled: itemIds.length > 0 && !!groupId && wishlistOwnerId !== undefined,
+      refetchInterval: 15000, // Poll every 15 seconds for real-time updates
     }
   );
 
@@ -589,6 +594,7 @@ export default function WishlistDetailPage() {
   );
 
   // Query unread comment counts for all items (in group context)
+  // Must wait for wishlistOwnerId to prevent counting invisible comments for the owner
   const { data: unreadCounts, refetch: refetchUnreadCounts } = trpc.comment.getUnreadCounts.useQuery(
     {
       itemIds,
@@ -596,7 +602,8 @@ export default function WishlistDetailPage() {
       wishlistOwnerId: wishlistOwnerId,
     },
     {
-      enabled: itemIds.length > 0 && !!groupId,
+      enabled: itemIds.length > 0 && !!groupId && wishlistOwnerId !== undefined,
+      refetchInterval: 15000, // Poll every 15 seconds for real-time updates
     }
   );
 
@@ -1571,10 +1578,10 @@ export default function WishlistDetailPage() {
           {/* Back Navigation - Simple back link */}
           <Link
             href={eventInfo ? `/events/${eventInfo.id}` : '/wishlists'}
-            className="flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+            className="flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back
+            {eventInfo ? `Back to ${eventInfo.icon ? `${eventInfo.icon} ` : ''}${eventInfo.name}` : 'Back'}
           </Link>
 
           {/* Action Buttons */}
@@ -1811,10 +1818,10 @@ export default function WishlistDetailPage() {
         </div>
 
         {/* Wishlist Header */}
-        <div className="relative mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5 overflow-hidden">
+        <div className="relative mb-6 rounded-xl border border-base-300 bg-base-200/30 p-5">
           {/* Banner backdrop with vignetting */}
           {groupInfo?.bannerUrl && (
-            <>
+            <div className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
               <div
                 className="absolute inset-0 bg-cover bg-center opacity-[0.07]"
                 style={{ backgroundImage: `url(${groupInfo.bannerUrl})` }}
@@ -1822,7 +1829,7 @@ export default function WishlistDetailPage() {
               {/* Subtle vignette */}
               <div className="absolute inset-0 bg-gradient-to-r from-base-100/20 via-transparent to-base-100/20" />
               <div className="absolute inset-0 bg-gradient-to-b from-base-100/10 via-transparent to-base-100/30" />
-            </>
+            </div>
           )}
 
           {/* Countdown Bar */}
@@ -1881,10 +1888,10 @@ export default function WishlistDetailPage() {
                   </Link>
                   {groupInfo && (
                     <>
-                      <span className="text-base-content/30">·</span>
+                      <span className="text-base-content/50">·</span>
                       <Link
                         href={`/groups/${groupInfo.id}`}
-                        className="text-base-content/60 hover:text-primary transition-colors"
+                        className="text-base-content/80 hover:text-primary transition-colors"
                       >
                         {groupInfo.name}
                       </Link>
@@ -1911,7 +1918,7 @@ export default function WishlistDetailPage() {
                 )}
               </div>
               {wishlist.lastItemActivity && (
-                <p className="mt-1 text-sm text-base-content/50">
+                <p className="mt-1 text-sm text-base-content/70">
                   Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
                 </p>
               )}
@@ -1951,7 +1958,9 @@ export default function WishlistDetailPage() {
 
               const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
               const day = targetDate.getUTCDate();
-              const year = targetDate.getUTCFullYear().toString().slice(-2);
+              const fullYear = targetDate.getUTCFullYear();
+              const year = fullYear.toString().slice(-2);
+              const isCurrentYear = fullYear === new Date().getFullYear();
 
               // Calculate turning age for birthday wishlists
               let turningAge: number | null = null;
@@ -1966,7 +1975,7 @@ export default function WishlistDetailPage() {
                     {day}
                   </div>
                   <div className="text-xs font-semibold text-primary/60 leading-tight mt-0.5">
-                    {month} &apos;{year}
+                    {month}{!isCurrentYear && ` '${year}`}
                   </div>
                   {turningAge !== null && (
                     <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/15">
@@ -2004,11 +2013,11 @@ export default function WishlistDetailPage() {
                 </div>
                 <div className="pl-6">
                   {wishlist.ownerGiftPreferences ? (
-                    <p className="text-sm text-base-content/80 leading-relaxed line-clamp-3">
+                    <p className="text-sm text-base-content leading-relaxed line-clamp-3">
                       {wishlist.ownerGiftPreferences}
                     </p>
                   ) : (
-                    <p className="text-sm text-base-content/50 italic">
+                    <p className="text-sm text-base-content/60 italic">
                       No gift preferences set
                     </p>
                   )}
@@ -2021,10 +2030,10 @@ export default function WishlistDetailPage() {
               <div className="flex-1 sm:min-w-[33%] rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-base-content/60 shrink-0" />
-                    <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Shipping</span>
+                    <MapPin className="h-4 w-4 text-base-content/80 shrink-0" />
+                    <span className="text-xs font-semibold text-base-content/80 uppercase tracking-wide">Shipping</span>
                   </div>
-                  {isOwnWishlist && (
+                  {isOwnWishlist ? (
                     <div className="flex items-center gap-2 shrink-0">
                       <Tooltip label={wishlist.settings?.showShippingAddress ? 'Visible to viewers' : 'Hidden from viewers'}>
                         <button
@@ -2060,6 +2069,26 @@ export default function WishlistDetailPage() {
                         Edit
                       </Link>
                     </div>
+                  ) : wishlist.ownerShippingAddress?.street && (
+                    <Tooltip label="Copy full address">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const addr = wishlist.ownerShippingAddress;
+                          if (!addr) return;
+                          const lines = [
+                            addr.street,
+                            [addr.city, addr.state, addr.zipCode].filter(Boolean).join(', '),
+                            addr.country,
+                          ].filter(Boolean);
+                          await navigator.clipboard.writeText(lines.join('\n'));
+                          notifications.success('Address copied to clipboard');
+                        }}
+                        className="btn btn-ghost btn-xs gap-1"
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
                 <div className="pl-6">
@@ -2067,7 +2096,7 @@ export default function WishlistDetailPage() {
                     <div className="space-y-0.5">
                       <CopyableAddressLine
                         text={wishlist.ownerShippingAddress.street}
-                        className="block text-sm text-base-content/80"
+                        className="block text-sm text-base-content"
                       />
                       {(wishlist.ownerShippingAddress.city || wishlist.ownerShippingAddress.state || wishlist.ownerShippingAddress.zipCode) && (
                         <CopyableAddressLine
@@ -2076,23 +2105,23 @@ export default function WishlistDetailPage() {
                             wishlist.ownerShippingAddress.state,
                             wishlist.ownerShippingAddress.zipCode
                           ].filter(Boolean).join(', ')}
-                          className="block text-sm text-base-content/80"
+                          className="block text-sm text-base-content"
                         />
                       )}
                       {wishlist.ownerShippingAddress.country && (
                         <CopyableAddressLine
                           text={wishlist.ownerShippingAddress.country}
-                          className="block text-sm text-base-content/80"
+                          className="block text-sm text-base-content"
                         />
                       )}
                       {wishlist.ownerShippingAddress.specialInstructions && (
-                        <p className="text-xs text-base-content/60 italic mt-1">
+                        <p className="text-xs text-base-content/70 italic mt-1">
                           {wishlist.ownerShippingAddress.specialInstructions}
                         </p>
                       )}
                     </div>
                   ) : isOwnWishlist ? (
-                    <p className="text-sm text-base-content/50 italic">
+                    <p className="text-sm text-base-content/60 italic">
                       No shipping address set
                     </p>
                   ) : null}
@@ -2772,7 +2801,7 @@ export default function WishlistDetailPage() {
                                                   {/* Nested replies */}
                                                   {comment.replies && comment.replies.length > 0 && (
                                                     <div className="mt-2 ml-4 pl-2 border-l-2 border-base-300 space-y-2">
-                                                      {comment.replies.map((reply: typeof comment) => (
+                                                      {comment.replies.map((reply: typeof comment & { replyToDisplayName?: string | null }) => (
                                                         <div key={reply.id} className="flex gap-2 group/reply">
                                                           <Avatar
                                                             src={reply.userEffectiveAvatarUrl}
@@ -2789,6 +2818,9 @@ export default function WishlistDetailPage() {
                                                                   <UserCheck className="inline h-2.5 w-2.5 ml-0.5 text-success" />
                                                                 </span>
                                                               )}
+                                                              {reply.replyToDisplayName && (
+                                                                <span className="text-primary/70 ml-1 text-xs">@{reply.replyToDisplayName}</span>
+                                                              )}
                                                               <span className="text-base-content/80 ml-1 text-xs">{reply.content}</span>
                                                             </p>
                                                             <div className="flex items-center gap-1">
@@ -2796,39 +2828,70 @@ export default function WishlistDetailPage() {
                                                               {reply.isEdited && (
                                                                 <span className="text-[10px] text-base-content/40">· edited</span>
                                                               )}
-                                                              {/* Edit/Delete for own replies */}
-                                                              {reply.isOwnComment && (
-                                                                <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1">
-                                                                  <button
-                                                                    onClick={(e) => {
-                                                                      e.stopPropagation();
-                                                                      setEditingCommentId(reply.id);
-                                                                      setEditCommentText(reply.content);
-                                                                    }}
-                                                                    className="text-[10px] text-primary hover:underline"
-                                                                  >
-                                                                    Edit
-                                                                  </button>
-                                                                  <span className="text-base-content/30">·</span>
-                                                                  <button
-                                                                    onClick={async (e) => {
-                                                                      e.stopPropagation();
-                                                                      if (confirm('Delete this reply?')) {
-                                                                        try {
-                                                                          await deleteComment.mutateAsync({ id: reply.id });
-                                                                          refetchInlineComments();
-                                                                          notifications.success('Reply deleted');
-                                                                        } catch (error) {
-                                                                          notifications.error('Failed to delete reply', error);
+                                                              {/* Reply/Edit/Delete actions for replies */}
+                                                              <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1">
+                                                                {/* Reply button - not shown to owner viewing their own wishlist */}
+                                                                {!isOwnWishlistCheck && (
+                                                                  <>
+                                                                    <button
+                                                                      onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        // Set reply state - replying to this reply (will be flattened by backend)
+                                                                        const isVisibleComment = reply.visibleToOwner;
+                                                                        setInlineReplyingTo((prev) => ({
+                                                                          ...prev,
+                                                                          [item.id]: {
+                                                                            commentId: reply.id,
+                                                                            userName: reply.userEffectiveDisplayName,
+                                                                            isVisible: isVisibleComment,
+                                                                          },
+                                                                        }));
+                                                                        // Auto-force public if replying to visible comment
+                                                                        if (isVisibleComment) {
+                                                                          setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }));
                                                                         }
-                                                                      }
-                                                                    }}
-                                                                    className="text-[10px] text-error hover:underline"
-                                                                  >
-                                                                    Delete
-                                                                  </button>
-                                                                </div>
-                                                              )}
+                                                                      }}
+                                                                      className="text-[10px] text-primary hover:underline"
+                                                                    >
+                                                                      Reply
+                                                                    </button>
+                                                                    {reply.isOwnComment && <span className="text-base-content/30">·</span>}
+                                                                  </>
+                                                                )}
+                                                                {/* Edit/Delete for own replies */}
+                                                                {reply.isOwnComment && (
+                                                                  <>
+                                                                    <button
+                                                                      onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setEditingCommentId(reply.id);
+                                                                        setEditCommentText(reply.content);
+                                                                      }}
+                                                                      className="text-[10px] text-primary hover:underline"
+                                                                    >
+                                                                      Edit
+                                                                    </button>
+                                                                    <span className="text-base-content/30">·</span>
+                                                                    <button
+                                                                      onClick={async (e) => {
+                                                                        e.stopPropagation();
+                                                                        if (confirm('Delete this reply?')) {
+                                                                          try {
+                                                                            await deleteComment.mutateAsync({ id: reply.id });
+                                                                            refetchInlineComments();
+                                                                            notifications.success('Reply deleted');
+                                                                          } catch (error) {
+                                                                            notifications.error('Failed to delete reply', error);
+                                                                          }
+                                                                        }
+                                                                      }}
+                                                                      className="text-[10px] text-error hover:underline"
+                                                                    >
+                                                                      Delete
+                                                                    </button>
+                                                                  </>
+                                                                )}
+                                                              </div>
                                                             </div>
                                                           </div>
                                                         </div>
@@ -3626,31 +3689,47 @@ export default function WishlistDetailPage() {
                                 {reply.isEdited && (
                                   <span className="text-base-content/40 text-xs ml-1">· edited</span>
                                 )}
-                                {/* Edit/Delete for own replies */}
-                                {reply.isOwnComment && (
-                                  <div className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                {/* Reply/Edit/Delete actions */}
+                                <div className="ml-auto flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                                  {/* Reply button - not shown to owner viewing their own wishlist */}
+                                  {!isViewingOwnWishlistComments && (
                                     <button
-                                      onClick={() => handleStartEditComment(reply.id, reply.content)}
+                                      onClick={() => handleStartReply(reply.id, reply.userEffectiveDisplayName, false)}
                                       className="rounded p-0.5 text-base-content/50 hover:bg-base-300 hover:text-base-content"
-                                      title="Edit"
+                                      title="Reply"
                                     >
-                                      <Pencil className="h-2.5 w-2.5" />
+                                      <Reply className="h-2.5 w-2.5" />
                                     </button>
-                                    <button
-                                      onClick={() => {
-                                        if (confirm('Delete this reply?')) {
-                                          handleDeleteComment(reply.id);
-                                        }
-                                      }}
-                                      className="rounded p-0.5 text-base-content/50 hover:bg-error/20 hover:text-error"
-                                      title="Delete"
-                                    >
-                                      <Trash2 className="h-2.5 w-2.5" />
-                                    </button>
-                                  </div>
-                                )}
+                                  )}
+                                  {/* Edit/Delete for own replies */}
+                                  {reply.isOwnComment && (
+                                    <>
+                                      <button
+                                        onClick={() => handleStartEditComment(reply.id, reply.content)}
+                                        className="rounded p-0.5 text-base-content/50 hover:bg-base-300 hover:text-base-content"
+                                        title="Edit"
+                                      >
+                                        <Pencil className="h-2.5 w-2.5" />
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          if (confirm('Delete this reply?')) {
+                                            handleDeleteComment(reply.id);
+                                          }
+                                        }}
+                                        className="rounded p-0.5 text-base-content/50 hover:bg-error/20 hover:text-error"
+                                        title="Delete"
+                                      >
+                                        <Trash2 className="h-2.5 w-2.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                               <p className="mt-0.5 whitespace-pre-wrap text-xs text-base-content/80">
+                                {reply.replyToDisplayName && (
+                                  <span className="text-primary/70 mr-1">@{reply.replyToDisplayName}</span>
+                                )}
                                 {reply.content}
                               </p>
                             </div>

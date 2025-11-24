@@ -345,7 +345,9 @@ const LandingEventCard = ({ event, variant }: { event: LandingEvent; variant: 'u
   const eventDate = event.startDate;
   const month = eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
   const day = eventDate.getUTCDate();
-  const year = eventDate.getUTCFullYear().toString().slice(-2);
+  const fullYear = eventDate.getUTCFullYear();
+  const year = fullYear.toString().slice(-2);
+  const isCurrentYear = fullYear === new Date().getFullYear();
   const dibbedPercent = event.wishCount ? Math.round((event.dibbedCount / event.wishCount) * 100) : 0;
   const isUpcoming = variant === 'upcoming';
 
@@ -383,7 +385,7 @@ const LandingEventCard = ({ event, variant }: { event: LandingEvent; variant: 'u
           <div className="rounded-lg bg-base-100/70 px-3 py-2 text-center border border-base-300">
             <div className={`text-3xl font-black leading-none ${isUpcoming ? 'text-accent' : 'text-base-content/70'}`}>{day}</div>
             <div className="text-xs font-semibold text-base-content/60 leading-tight">
-              {month} '{year}
+              {month}{!isCurrentYear && ` '${year}`}
             </div>
           </div>
         </div>

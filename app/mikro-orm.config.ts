@@ -16,6 +16,7 @@ import { Comment } from './entities/comment/Comment.entity';
 import { CommentRead } from './entities/comment_read/CommentRead.entity';
 import { Reaction } from './entities/reaction/Reaction.entity';
 import { Notification } from './entities/notification/Notification.entity';
+import { SentNotification } from './entities/notification/SentNotification.entity';
 import { EmailChangeRequest } from './entities/email-change-request/EmailChangeRequest.entity';
 import { PasswordResetRequest } from './entities/password-reset-request/PasswordResetRequest.entity';
 import { Account } from './entities/auth/Account.entity';
@@ -40,6 +41,7 @@ export default defineConfig({
     CommentRead,
     Reaction,
     Notification,
+    SentNotification,
     EmailChangeRequest,
     PasswordResetRequest,
     Account,

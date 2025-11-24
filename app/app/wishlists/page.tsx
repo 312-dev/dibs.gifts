@@ -279,8 +279,10 @@ export default function WishlistsPage() {
                 const daysUntil = getDaysUntil(eventDateToUse);
                 const month = eventDateToUse.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
                 const day = eventDateToUse.getUTCDate();
-                const year = eventDateToUse.getUTCFullYear().toString().slice(-2);
-                calendarData = { month, day, year, daysUntil };
+                const fullYear = eventDateToUse.getUTCFullYear();
+                const year = fullYear.toString().slice(-2);
+                const isCurrentYear = fullYear === new Date().getFullYear();
+                calendarData = { month, day, year, daysUntil, isCurrentYear };
               }
 
               const typeConfig = {
@@ -303,7 +305,7 @@ export default function WishlistsPage() {
                               {calendarData.day}
                             </div>
                             <div className="text-xs font-semibold text-base-content/60 leading-tight">
-                              {calendarData.month} '{calendarData.year}
+                              {calendarData.month}{!calendarData.isCurrentYear && ` '${calendarData.year}`}
                             </div>
                           </div>
                         )}

@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
-import { User, Plus, Mail, Check, MessageCircle, Bot } from 'lucide-react';
+import { UserPlus, Gift, Mail, Check, MessageSquare, Bot } from 'lucide-react';
 
 interface ActivityItemProps {
   id: string;
@@ -14,6 +15,7 @@ interface ActivityItemProps {
   action: string;
   subject?: string;
   context?: string;
+  contextLink?: string;
   timestamp: string;
   variant?: 'compact' | 'full'; // compact: used in dropdowns, full: used in dedicated activity feeds
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -43,15 +45,15 @@ const getActivityColor = (type: ActivityItemProps['type']) => {
 const getActivityIcon = (type: ActivityItemProps['type']) => {
   switch (type) {
     case 'member_joined':
-      return User;
+      return UserPlus;
     case 'item_added':
-      return Plus;
+      return Gift;
     case 'group_invite':
       return Mail;
     case 'dib':
       return Check;
     case 'comment':
-      return MessageCircle;
+      return MessageSquare;
     case 'action':
     default:
       return null;
@@ -63,13 +65,13 @@ const getAvatarBgColor = (type: ActivityItemProps['type']) => {
     case 'member_joined':
       return 'bg-primary/15 text-primary';
     case 'item_added':
-      return 'bg-success/15 text-success';
+      return 'bg-accent/15 text-accent';
     case 'group_invite':
       return 'bg-accent/15 text-accent';
     case 'dib':
-      return 'bg-info/15 text-info';
+      return 'bg-success/15 text-success';
     case 'comment':
-      return 'bg-warning/15 text-warning';
+      return 'bg-secondary/15 text-secondary';
     case 'action':
     default:
       return 'bg-base-200 text-base-content/70';
@@ -77,15 +79,15 @@ const getAvatarBgColor = (type: ActivityItemProps['type']) => {
 };
 
 const getPriorityStyles = (priority?: ActivityItemProps['priority'], isRead?: boolean) => {
-  if (isRead) return { bg: '', border: '', indicator: false };
+  if (isRead) return { avatarBg: '', iconColor: '' };
 
   switch (priority) {
     case 'HIGH':
-      return { bg: 'bg-error/5', border: 'border-l-4 border-l-error', indicator: true };
+      return { avatarBg: 'bg-error/15', iconColor: 'text-error' };
     case 'MEDIUM':
-      return { bg: 'bg-warning/5', border: 'border-l-4 border-l-warning', indicator: true };
+      return { avatarBg: 'bg-warning/15', iconColor: 'text-warning' };
     default:
-      return { bg: '', border: '', indicator: false };
+      return { avatarBg: '', iconColor: '' };
   }
 };
 
@@ -95,6 +97,7 @@ export function ActivityItem({
   action,
   subject,
   context,
+  contextLink,
   timestamp,
   variant = 'full',
   priority,
@@ -134,10 +137,7 @@ export function ActivityItem({
   // Nested items have smaller styling without avatar
   if (isNested) {
     return (
-      <div className={cn(
-        "px-3 py-2 hover:bg-base-200/30 transition-colors cursor-default",
-        priorityStyles.bg
-      )}>
+      <div className="px-3 py-2 hover:bg-base-200/30 transition-colors cursor-default">
         <p className="text-xs text-base-content/80 leading-snug break-words">
           <span className="text-base-content/60">{action}</span>
           {subject && (
@@ -161,11 +161,7 @@ export function ActivityItem({
   }
 
   return (
-    <div className={cn(
-      "px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default",
-      priorityStyles.bg,
-      priorityStyles.border
-    )}>
+    <div className="px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default">
       <div className="flex items-start gap-3">
         {/* Actor Avatar */}
         {actor.name === 'System' ? (
@@ -176,7 +172,7 @@ export function ActivityItem({
           <div
             className={cn(
               'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-semibold',
-              getAvatarBgColor(type)
+              priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
             )}
           >
             {actor.avatar}
@@ -185,7 +181,7 @@ export function ActivityItem({
           <div
             className={cn(
               'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
-              getAvatarBgColor(type)
+              priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
             )}
           >
             {(() => {
@@ -197,27 +193,31 @@ export function ActivityItem({
 
         {/* Activity Content */}
         <div className="flex-1 min-w-0 pt-0.5">
-          {/* Actor name */}
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-sm text-base-content">{actor.name}</span>
-          </div>
-          {/* Action/Title on its own line */}
-          <p className="text-xs text-base-content/50 mt-0.5">
-            {action}
+          {/* Main message line: Actor action subject context */}
+          <p className="text-sm text-base-content leading-snug">
+            <span className="font-semibold">{actor.name}</span>
+            {' '}
+            <span className="text-base-content/70">{action}</span>
+            {subject && (
+              <>
+                {' '}
+                <span className="font-medium">{subject}</span>
+              </>
+            )}
+            {context && (
+              <>
+                {' '}
+                {contextLink ? (
+                  <Link href={contextLink} className="text-primary hover:underline">
+                    {context}
+                  </Link>
+                ) : (
+                  <span className="text-base-content/60">{context}</span>
+                )}
+              </>
+            )}
           </p>
-          {/* Subject (item name, etc.) */}
-          {subject && (
-            <p className="text-sm font-medium text-base-content/90 mt-1 break-words">
-              {subject}
-            </p>
-          )}
-          {/* Context (additional message) */}
-          {context && (
-            <p className="text-sm text-base-content/60 mt-0.5 break-words">
-              {context}
-            </p>
-          )}
-          <span className="inline-block text-xs text-base-content/50 mt-1.5">
+          <span className="inline-block text-xs text-base-content/50 mt-1">
             {timestamp}
           </span>
         </div>

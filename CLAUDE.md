@@ -1,25 +1,21 @@
-Please also reference the following documents as needed:
-
-@.claude/memories/01-frontend.md description: "This document outlines the best practices and conventions for frontend development in this project." globs: ""
-@.claude/memories/02-backend.md description: "This document outlines the best practices for backend development, focusing on the API layer (tRPC) and the database layer (MikroORM)." globs: ""
-@.claude/memories/03-styling.md description: "This document provides guidelines for styling components and pages in the Adams Family Wishlist project." globs: ""
-@.claude/memories/04-tool-instructions.md description: "**IMPERATIVE:** You must confirm that you have access to and have loaded the required \"MCPs\" (Model Context Protocols, or tool instructions) before beginning any task." globs: ""
-@.claude/memories/05-process.md description: "This document outlines the required process for making changes to the project. Adhering to this process is mandatory for all contributions." globs: ""
-@.claude/memories/06-documentation.md description: "This document provides the standards for creating and maintaining documentation within the project." globs: ""
-@.claude/memories/07-gdpr-compliance.md description: "**REQUIRED for data features:** GDPR compliance requirements for handling personal data, consent, encryption, and user rights." globs: ""
-@.claude/memories/README.md description: "" globs: ""
-@.claude/memories/daisyui.instructions.md description: "daisyUI 5" globs: ""
-# 00: Project Overview
+# Project Overview
 
 This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack.
 
-
-## Before Performing Any Task, Review Guidelines By The Following Means...
+## Before Performing Any Task, Review Guidelines
 
 Utilize the RuleSync MCP server to list and find relevant rules for reference for next steps.
 
-If the RuleSync MCP server is unavailable, reference all files listed in the `README.md` file found in your models' rules folder.
+If the RuleSync MCP server is unavailable, reference the files in `.rulesync/rules/`:
 
+- [README.md](.rulesync/rules/README.md) - Entry point and table of contents
+- [01-frontend.md](.rulesync/rules/01-frontend.md) - Frontend development best practices
+- [02-backend.md](.rulesync/rules/02-backend.md) - Backend/API/database guidelines
+- [03-styling.md](.rulesync/rules/03-styling.md) - Styling and UI guidelines
+- [04-tool-instructions.md](.rulesync/rules/04-tool-instructions.md) - Required MCP tools
+- [05-process.md](.rulesync/rules/05-process.md) - Development process
+- [06-documentation.md](.rulesync/rules/06-documentation.md) - Documentation standards
+- [daisyui.instructions.md](.rulesync/rules/daisyui.instructions.md) - DaisyUI 5 reference
 
 ## 1. Project Goal
 
@@ -29,15 +25,15 @@ The Adams Family Wishlist is a web application designed to help families and gro
 
 The project is a modern full-stack TypeScript application.
 
-*   **Framework:** [Next.js](https://nextjs.org/) (using the App Router)
-*   **Language:** [TypeScript](https://www.typescriptlang.org/)
-*   **API:** [tRPC](https://trpc.io/) for end-to-end typesafe APIs
-*   **Database:** [PostgreSQL](https://www.postgresql.org/)
-*   **ORM:** [MikroORM](https://mikro-orm.io/) for database access and migrations
-*   **Authentication:** [NextAuth.js](https://next-auth.js.org/)
-*   **UI Components:** [DaisyUI](https://daisyui.com/) on top of [Tailwind CSS](https://tailwindcss.com/)
-*   **UI Library:** Primarily custom components built with Tailwind CSS and DaisyUI, with occasional ShadCN UI primitives.
-*   **State Management:** React Hooks (`useState`, `useEffect`, `useCallback`) and tRPC's query and mutation hooks.
+- **Framework:** [Next.js](https://nextjs.org/) (using the App Router)
+- **Language:** [TypeScript](https://www.typescriptlang.org/)
+- **API:** [tRPC](https://trpc.io/) for end-to-end typesafe APIs
+- **Database:** [PostgreSQL](https://www.postgresql.org/)
+- **ORM:** [MikroORM](https://mikro-orm.io/) for database access and migrations
+- **Authentication:** [NextAuth.js](https://next-auth.js.org/)
+- **UI Components:** [DaisyUI](https://daisyui.com/) on top of [Tailwind CSS](https://tailwindcss.com/)
+- **UI Library:** Primarily custom components built with Tailwind CSS and DaisyUI, with occasional ShadCN UI primitives.
+- **State Management:** React Hooks (`useState`, `useEffect`, `useCallback`) and tRPC's query and mutation hooks.
 
 ## 3. Architecture
 
@@ -45,15 +41,14 @@ The application is structured as a monorepo with the main application located in
 
 ### Key Directories:
 
-*   `app/app/`: The Next.js application itself.
-    *   `app/app/api/`: API routes, including tRPC and NextAuth handlers.
-    *   `app/app/page.tsx`: The main entry point for pages. The directory structure maps to URL routes.
-    *   `app/entities/`: MikroORM entity definitions, representing the database schema.
-    *   `app/lib/`: Core application logic, including database client, tRPC setup, and utility functions.
-    *   `app/shared/`: Reusable components, hooks, and UI elements shared across the application.
-        *   `app/shared/components/`: Application-specific, complex components.
-        *   `app/shared/ui/`: Generic, reusable UI elements (Button, Card, etc.).
-*   `app/migrations/`: Database migration files generated by MikroORM.
-*   `docs/`: Project documentation.
-*   `ideas/`: Files for planning and feature specifications.
-*   `.github/instructions/`: Guidelines for LLM collaboration (this directory).
+- `app/app/`: The Next.js application itself.
+  - `app/app/api/`: API routes, including tRPC and NextAuth handlers.
+  - `app/app/page.tsx`: The main entry point for pages. The directory structure maps to URL routes.
+  - `app/entities/`: MikroORM entity definitions, representing the database schema.
+  - `app/lib/`: Core application logic, including database client, tRPC setup, and utility functions.
+  - `app/shared/`: Reusable components, hooks, and UI elements shared across the application.
+    - `app/shared/components/`: Application-specific, complex components.
+    - `app/shared/ui/`: Generic, reusable UI elements (Button, Card, etc.).
+- `app/migrations/`: Database migration files generated by MikroORM.
+- `docs/`: Project documentation.
+- `.rulesync/rules/`: LLM collaboration guidelines.
