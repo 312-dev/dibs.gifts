@@ -73,13 +73,7 @@
     "unsplash-js": "^7.0.20",
     "zod": "^4.1.12",
     "@tailwindcss/postcss": "^4",
-    "tailwindcss": "^4"
-  },
-  "devDependencies": {
-    "@mikro-orm/cli": "^6.6.0",
-    "@playwright/test": "^1.56.1",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.0",
+    "tailwindcss": "^4",
     "@types/bcrypt": "^6.0.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/crypto-js": "^4.2.2",
@@ -87,6 +81,13 @@
     "@types/pg": "^8.15.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "typescript": "^5"
+  },
+  "devDependencies": {
+    "@mikro-orm/cli": "^6.6.0",
+    "@playwright/test": "^1.56.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
     "@vitejs/plugin-react": "^5.1.0",
     "dotenv": "^17.2.3",
     "eslint": "^9",
@@ -96,7 +97,6 @@
     "prettier-plugin-tailwindcss": "^0.7.1",
     "ts-node": "^10.9.2",
     "tsx": "^4.20.6",
-    "typescript": "^5",
     "vitest": "^4.0.8"
   }
 }
