@@ -253,7 +253,7 @@ export const wishlistRouter = router({
     .query(async ({ ctx, input }) => {
       const wishlists = await ctx.em.find(
         Wishlist,
-        { event: { id: input.eventId } },
+        { event: { id: input.eventId }, status: WishlistStatus.ACTIVE },
         { populate: ['owner', 'event', 'event.group'] }
       );
 
