@@ -17,6 +17,7 @@ import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import { encryptAddress, decryptAddress } from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage';
+import { parseBase64Image } from '../../utils/image';
 import {
   sendEmailChangeVerificationEmail,
   sendEmailChangeNotificationEmail,
@@ -134,6 +135,59 @@ export const userRouter = router({
     }
 
     return user;
+  }),
+
+  /**
+   * Batch endpoint for account page - fetches all data needed in parallel
+   * Reduces 5+ separate queries to 1 request with parallel DB queries
+   */
+  getAccountPageData: protectedProcedure.query(async ({ ctx }) => {
+    const email = ctx.user.email;
+    if (!email) {
+      throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Email not found' });
+    }
+
+    const user = await ctx.em.findOne(User, { email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    // Parallel fetch all account-related data
+    const [pendingEmailChange, deletionStatus] = await Promise.all([
+      ctx.em.findOne(EmailChangeRequest, {
+        user,
+        isUsed: false,
+        expiresAt: { $gt: new Date() },
+      }),
+      // Deletion status is computed from user fields, no extra query needed
+      Promise.resolve(
+        user.deletedAt && user.deletionScheduledFor
+          ? {
+              isScheduledForDeletion: true,
+              deletedAt: user.deletedAt,
+              deletionScheduledFor: user.deletionScheduledFor,
+              daysRemaining: Math.ceil(
+                (user.deletionScheduledFor.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+              ),
+            }
+          : { isScheduledForDeletion: false }
+      ),
+    ]);
+
+    return {
+      user,
+      shippingAddress: decryptAddress(user.shippingAddress),
+      homePagePreference: user.homePagePreference ?? { type: 'dashboard' as const },
+      hasPassword: !!user.passwordHash,
+      pendingEmailChange: pendingEmailChange
+        ? {
+            newEmail: pendingEmailChange.newEmail,
+            expiresAt: pendingEmailChange.expiresAt,
+            createdAt: pendingEmailChange.createdAt,
+          }
+        : null,
+      deletionStatus,
+    };
   }),
 
   getById: protectedProcedure
@@ -713,7 +767,7 @@ export const userRouter = router({
       }
 
       // Convert base64 to buffer
-      const base64Data = input.imageData.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = parseBase64Image(input.imageData);
       const buffer = Buffer.from(base64Data, 'base64');
 
       // Upload original (uncropped) version for re-cropping later

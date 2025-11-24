@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { Entity, PrimaryKey, Property, ManyToOne, Enum, Index } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
@@ -12,17 +12,18 @@ export enum DibType {
 }
 
 @Entity()
+@Index({ properties: ['item', 'user'] }) // Composite index for checking if user dibbed an item
 export class Dib {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @ManyToOne(() => Item, { nullable: true })
+  @ManyToOne(() => Item, { nullable: true, index: true }) // Index for filtering by item
   item?: Item;
 
   @ManyToOne(() => GiftIdea, { nullable: true })
   giftIdea?: GiftIdea;
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { index: true }) // Index for filtering by user
   user!: User;
 
   @ManyToOne(() => Group, { nullable: true })
@@ -64,7 +65,7 @@ export class Dib {
   @Property({ default: 1 })
   quantity: number = 1;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by creation date
   createdAt: Date = new Date();
 
   @Property({ default: false })

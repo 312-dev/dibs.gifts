@@ -26,34 +26,19 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Fetch all user's wishlists with items
-    const wishlists = await em.find(
-      Wishlist,
-      { owner: user },
-      { populate: ['event'] }
-    );
+    // Parallelize independent queries for better performance
+    // These queries don't depend on each other, so they can run concurrently
+    const [wishlists, dibs, comments, memberships] = await Promise.all([
+      em.find(Wishlist, { owner: user }, { populate: ['event'] }),
+      em.find(Dib, { user }, { populate: ['item', 'giftIdea', 'group'] }),
+      em.find(Comment, { user }),
+      em.find(GroupMembership, { user }, { populate: ['group'] }),
+    ]);
 
-    // Fetch all items from user's wishlists
+    // Items query depends on wishlists, so it runs after the parallel queries
     const items = await em.find(Item, {
       wishlist: { $in: wishlists.map((w) => w.id) },
     });
-
-    // Fetch all dibs made by the user
-    const dibs = await em.find(
-      Dib,
-      { user },
-      { populate: ['item', 'giftIdea', 'group'] }
-    );
-
-    // Fetch all comments made by the user
-    const comments = await em.find(Comment, { user });
-
-    // Fetch all group memberships
-    const memberships = await em.find(
-      GroupMembership,
-      { user },
-      { populate: ['group'] }
-    );
 
     // Decrypt shipping address if present
     let shippingAddress = null;

@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { Entity, PrimaryKey, Property, ManyToOne, Enum, Index } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 
@@ -30,11 +30,13 @@ export enum NotificationPriority {
 }
 
 @Entity()
+@Index({ properties: ['user', 'isRead', 'createdAt'] }) // Composite index for unread notifications query
+@Index({ properties: ['user', 'type'] }) // Index for filtering by type
 export class Notification {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { index: true }) // Index for filtering by user
   user!: User;
 
   @Enum(() => NotificationType)
@@ -52,7 +54,7 @@ export class Notification {
   @Property({ type: 'jsonb', nullable: true })
   metadata?: Record<string, unknown>;
 
-  @Property({ default: false })
+  @Property({ default: false, index: true }) // Index for filtering read/unread
   isRead: boolean = false;
 
   @Property({ default: false })
@@ -61,7 +63,7 @@ export class Notification {
   @Property({ default: false })
   pushSent: boolean = false;
 
-  @Property({ onCreate: () => new Date() })
+  @Property({ onCreate: () => new Date(), index: true }) // Index for sorting by date
   createdAt: Date = new Date();
 
   @Property({ nullable: true, type: 'timestamp' })

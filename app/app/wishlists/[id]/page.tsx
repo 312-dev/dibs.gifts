@@ -5,7 +5,7 @@ import { SpendOMeter } from '@/shared/components/SpendOMeter';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
 import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
-import { CanvasConfettiEffect } from '@/shared/components/CanvasConfettiEffect';
+import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
 import {
@@ -307,22 +307,69 @@ export default function WishlistDetailPage() {
   );
   const groupMemberCount = groupMembers?.length ?? 0;
 
-  const createItem = trpc.item.create.useMutation();
-  const updateItem = trpc.item.update.useMutation();
-  const deleteItem = trpc.item.delete.useMutation();
-  const callDibs = trpc.dib.callDibs.useMutation();
-  const undoDibs = trpc.dib.undoDibs.useMutation();
+  // Mutations with automatic query invalidation for cache consistency
+  const invalidateWishlistQueries = useCallback(() => {
+    utils.item.listByWishlist.invalidate({ wishlistId });
+    utils.wishlist.getById.invalidate({ id: wishlistId });
+  }, [utils, wishlistId]);
+
+  const invalidateCommentQueries = useCallback(() => {
+    utils.comment.getPreviewsForItems.invalidate();
+    utils.comment.getUnreadCounts.invalidate();
+  }, [utils]);
+
+  const createItem = trpc.item.create.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const updateItem = trpc.item.update.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const deleteItem = trpc.item.delete.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const callDibs = trpc.dib.callDibs.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const undoDibs = trpc.dib.undoDibs.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
   const startGroupDib = trpc.dib.startGroupDib.useMutation();
-  const revealDibbers = trpc.dib.revealDibbers.useMutation();
-  const createComment = trpc.comment.create.useMutation();
-  const updateComment = trpc.comment.update.useMutation();
-  const deleteComment = trpc.comment.delete.useMutation();
-  const markCommentsAsRead = trpc.comment.markAsRead.useMutation();
-  const toggleReaction = trpc.reaction.toggle.useMutation();
-  const removeReaction = trpc.reaction.remove.useMutation();
-  const updateWishlistSettings = trpc.wishlist.updateSettings.useMutation();
-  const updateVisibility = trpc.wishlist.updateVisibility.useMutation();
-  const regenerateShareLink = trpc.wishlist.regenerateShareLink.useMutation();
+  const revealDibbers = trpc.dib.revealDibbers.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const createComment = trpc.comment.create.useMutation({
+    onSuccess: () => {
+      invalidateWishlistQueries();
+      invalidateCommentQueries();
+    },
+  });
+  const updateComment = trpc.comment.update.useMutation({
+    onSuccess: invalidateCommentQueries,
+  });
+  const deleteComment = trpc.comment.delete.useMutation({
+    onSuccess: () => {
+      invalidateWishlistQueries();
+      invalidateCommentQueries();
+    },
+  });
+  const markCommentsAsRead = trpc.comment.markAsRead.useMutation({
+    onSuccess: invalidateCommentQueries,
+  });
+  const toggleReaction = trpc.reaction.toggle.useMutation({
+    onSuccess: () => utils.reaction.getSummariesForItems.invalidate(),
+  });
+  const removeReaction = trpc.reaction.remove.useMutation({
+    onSuccess: () => utils.reaction.getSummariesForItems.invalidate(),
+  });
+  const updateWishlistSettings = trpc.wishlist.updateSettings.useMutation({
+    onSuccess: () => utils.wishlist.getById.invalidate({ id: wishlistId }),
+  });
+  const updateVisibility = trpc.wishlist.updateVisibility.useMutation({
+    onSuccess: () => utils.wishlist.getById.invalidate({ id: wishlistId }),
+  });
+  const regenerateShareLink = trpc.wishlist.regenerateShareLink.useMutation({
+    onSuccess: () => utils.wishlist.getById.invalidate({ id: wishlistId }),
+  });
 
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
@@ -4590,7 +4637,7 @@ export default function WishlistDetailPage() {
         // Only pass buttonRect for explosive confetti types, not for falling effects
         const isExplosiveStyle = style === 'confetti-pink' || style === 'confetti-blue' || style === 'confetti-multi';
         return (
-          <CanvasConfettiEffect
+          <DynamicCanvasConfettiEffect
             key={confettiKey}
             variant={style}
             duration={3000}

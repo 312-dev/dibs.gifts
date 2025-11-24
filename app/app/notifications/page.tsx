@@ -121,10 +121,26 @@ export default function NotificationsPage() {
     setMyActivityOffset(prev => prev + MY_ACTIVITY_PAGE_SIZE);
   }, []);
 
-  const markAsRead = trpc.notification.markAsRead.useMutation();
-  const markAllAsRead = trpc.notification.markAllAsRead.useMutation();
-  const deleteNotification = trpc.notification.delete.useMutation();
-  const clearAll = trpc.notification.clearAll.useMutation();
+  const utils = trpc.useUtils();
+
+  // Mutations with automatic query invalidation
+  const invalidateNotificationQueries = useCallback(() => {
+    utils.notification.list.invalidate();
+    utils.notification.getUnreadCount.invalidate();
+  }, [utils]);
+
+  const markAsRead = trpc.notification.markAsRead.useMutation({
+    onSuccess: invalidateNotificationQueries,
+  });
+  const markAllAsRead = trpc.notification.markAllAsRead.useMutation({
+    onSuccess: invalidateNotificationQueries,
+  });
+  const deleteNotification = trpc.notification.delete.useMutation({
+    onSuccess: invalidateNotificationQueries,
+  });
+  const clearAll = trpc.notification.clearAll.useMutation({
+    onSuccess: invalidateNotificationQueries,
+  });
 
   if (!session?.user) return null;
 

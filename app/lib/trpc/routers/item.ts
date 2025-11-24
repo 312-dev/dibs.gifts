@@ -42,54 +42,70 @@ export const itemRouter = router({
         }
       );
 
-      // Add effective display names for item creators and dibbers (per-group identity protection)
-      const itemsWithDisplay = await Promise.all(
-        items.map(async (item) => {
-          // Get the group context if this is an event wishlist
-          const groupId = item.wishlist.event?.group?.id;
+      // Get the group context if this is an event wishlist
+      const groupId = items[0]?.wishlist.event?.group?.id;
 
-          // Get effective display for addedByUser if present
-          let addedByUserDisplay;
-          if (item.addedByUser && groupId) {
-            const membership = await ctx.em.findOne(GroupMembership, {
-              user: item.addedByUser,
-              group: { id: groupId },
-            });
-            addedByUserDisplay = getEffectiveUserDisplay(item.addedByUser, membership);
+      // Batch-load all GroupMemberships for this group in a single query
+      // This prevents N+1 queries when looking up display names
+      let membershipMap: Map<string, GroupMembership> | null = null;
+      if (groupId) {
+        // Collect all unique user IDs from items and dibs
+        const userIds = new Set<string>();
+        for (const item of items) {
+          if (item.addedByUser) {
+            userIds.add(item.addedByUser.id);
+          }
+          for (const dib of item.dibs.getItems()) {
+            userIds.add(dib.user.id);
+          }
+        }
+
+        // Single query to fetch all memberships for this group
+        if (userIds.size > 0) {
+          const memberships = await ctx.em.find(GroupMembership, {
+            user: { id: { $in: Array.from(userIds) } },
+            group: { id: groupId },
+          });
+          // Create lookup map: userId -> membership
+          membershipMap = new Map(memberships.map((m) => [m.user.id, m]));
+        }
+      }
+
+      // Add effective display names using the pre-loaded membership map (O(1) lookups)
+      const itemsWithDisplay = items.map((item) => {
+        // Get effective display for addedByUser if present
+        let addedByUserDisplay;
+        if (item.addedByUser && membershipMap) {
+          const membership = membershipMap.get(item.addedByUser.id) ?? null;
+          addedByUserDisplay = getEffectiveUserDisplay(item.addedByUser, membership);
+        }
+
+        // Get effective display for each dibber
+        const dibsWithDisplay = item.dibs.getItems().map((dib) => {
+          let dibberDisplay;
+          if (membershipMap) {
+            const membership = membershipMap.get(dib.user.id) ?? null;
+            dibberDisplay = getEffectiveUserDisplay(dib.user, membership);
           }
 
-          // Get effective display for each dibber
-          const dibsWithDisplay = await Promise.all(
-            item.dibs.getItems().map(async (dib) => {
-              let dibberDisplay;
-              if (groupId) {
-                const membership = await ctx.em.findOne(GroupMembership, {
-                  user: dib.user,
-                  group: { id: groupId },
-                });
-                dibberDisplay = getEffectiveUserDisplay(dib.user, membership);
-              }
-
-              return {
-                ...dib,
-                ...(dibberDisplay && {
-                  userEffectiveDisplayName: dibberDisplay.effectiveDisplayName,
-                  userEffectiveAvatarUrl: dibberDisplay.effectiveAvatarUrl,
-                }),
-              };
-            })
-          );
-
           return {
-            ...item,
-            ...(addedByUserDisplay && {
-              addedByUserEffectiveDisplayName: addedByUserDisplay.effectiveDisplayName,
-              addedByUserEffectiveAvatarUrl: addedByUserDisplay.effectiveAvatarUrl,
+            ...dib,
+            ...(dibberDisplay && {
+              userEffectiveDisplayName: dibberDisplay.effectiveDisplayName,
+              userEffectiveAvatarUrl: dibberDisplay.effectiveAvatarUrl,
             }),
-            dibs: dibsWithDisplay,
           };
-        })
-      );
+        });
+
+        return {
+          ...item,
+          ...(addedByUserDisplay && {
+            addedByUserEffectiveDisplayName: addedByUserDisplay.effectiveDisplayName,
+            addedByUserEffectiveAvatarUrl: addedByUserDisplay.effectiveAvatarUrl,
+          }),
+          dibs: dibsWithDisplay,
+        };
+      });
 
       return itemsWithDisplay;
     }),

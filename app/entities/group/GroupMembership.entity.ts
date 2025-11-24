@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property, ManyToOne, Enum } from '@mikro-orm/core';
+import { Entity, PrimaryKey, Property, ManyToOne, Enum, Index, Unique } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { Group } from './Group.entity';
@@ -9,14 +9,17 @@ export enum GroupRole {
 }
 
 @Entity()
+@Index({ properties: ['user', 'group'] }) // Composite index for common lookup pattern
+@Index({ properties: ['group', 'role'] }) // Index for finding admins of a group
+@Unique({ properties: ['user', 'group'] }) // Ensure user can only be in a group once
 export class GroupMembership {
   @PrimaryKey({ type: 'uuid' })
   id: string = randomUUID();
 
-  @ManyToOne(() => User)
+  @ManyToOne(() => User, { index: true }) // Index for finding user's memberships
   user!: User;
 
-  @ManyToOne(() => Group)
+  @ManyToOne(() => Group, { index: true }) // Index for finding group's members
   group!: Group;
 
   @Enum(() => GroupRole)

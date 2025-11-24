@@ -10,7 +10,10 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 5 * 1000,
+            // Increase staleTime to reduce unnecessary refetches
+            // Individual queries can override this with their own staleTime
+            staleTime: 60 * 1000, // 1 minute default
+            gcTime: 5 * 60 * 1000, // 5 minutes garbage collection
             refetchOnWindowFocus: false,
           },
         },
