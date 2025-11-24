@@ -23,9 +23,24 @@ import { Account } from './entities/auth/Account.entity';
 import { Session } from './entities/auth/Session.entity';
 import { VerificationToken } from './entities/auth/VerificationToken.entity';
 
+// Enable SSL for production (D.O. managed databases require it)
+// Check both NODE_ENV and if DATABASE_URL contains sslmode
+const requireSSL =
+  process.env.NODE_ENV === 'production' ||
+  process.env.DATABASE_URL?.includes('sslmode=require');
+
 export default defineConfig({
   driver: PostgreSqlDriver,
   clientUrl: process.env.DATABASE_URL,
+  driverOptions: requireSSL
+    ? {
+        connection: {
+          ssl: {
+            rejectUnauthorized: false,
+          },
+        },
+      }
+    : undefined,
   entities: [
     User,
     Group,
