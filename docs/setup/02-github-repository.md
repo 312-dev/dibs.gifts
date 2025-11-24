@@ -1,6 +1,6 @@
 # Step 2: GitHub Repository Setup
 
-This guide walks you through setting up the GitHub repository for your wishlist application.
+This guide walks you through setting up the GitHub repository for your DibGifts application.
 
 ---
 
@@ -19,11 +19,11 @@ If the original repository is public, fork it to maintain a connection for futur
 
 ```bash
 # Clone your forked repository
-git clone https://github.com/YOUR_USERNAME/wishlist.git
-cd wishlist
+git clone https://github.com/YOUR_USERNAME/dibgifts.git
+cd dibgifts
 
 # Add the original repo as upstream (for future updates)
-git remote add upstream https://github.com/ORIGINAL_OWNER/wishlist.git
+git remote add upstream https://github.com/ORIGINAL_OWNER/dibgifts.git
 ```
 
 ### 3. Verify Remote Configuration
@@ -31,10 +31,10 @@ git remote add upstream https://github.com/ORIGINAL_OWNER/wishlist.git
 ```bash
 git remote -v
 # Should show:
-# origin    https://github.com/YOUR_USERNAME/wishlist.git (fetch)
-# origin    https://github.com/YOUR_USERNAME/wishlist.git (push)
-# upstream  https://github.com/ORIGINAL_OWNER/wishlist.git (fetch)
-# upstream  https://github.com/ORIGINAL_OWNER/wishlist.git (push)
+# origin    https://github.com/YOUR_USERNAME/dibgifts.git (fetch)
+# origin    https://github.com/YOUR_USERNAME/dibgifts.git (push)
+# upstream  https://github.com/ORIGINAL_OWNER/dibgifts.git (fetch)
+# upstream  https://github.com/ORIGINAL_OWNER/dibgifts.git (push)
 ```
 
 ---
@@ -47,8 +47,8 @@ If you have the source code locally or want to start fresh:
 
 1. Go to [github.com/new](https://github.com/new)
 2. Enter repository details:
-   - **Repository name:** `wishlist`
-   - **Description:** Family wishlist application
+   - **Repository name:** `dibgifts`
+   - **Description:** Family gift wishlist and coordination application
    - **Visibility:** Private (recommended for production apps)
 3. Click **Create repository**
 
@@ -56,13 +56,13 @@ If you have the source code locally or want to start fresh:
 
 ```bash
 # Navigate to your local project
-cd wishlist
+cd dibgifts
 
 # Initialize git if not already done
 git init
 
 # Add the remote
-git remote add origin https://github.com/YOUR_USERNAME/wishlist.git
+git remote add origin https://github.com/YOUR_USERNAME/dibgifts.git
 
 # Add all files and commit
 git add .
@@ -105,7 +105,7 @@ Click **Create** to save the protection rule.
 Verify your repository has this structure:
 
 ```
-wishlist/
+dibgifts/
 ├── .github/
 │   └── workflows/
 │       ├── deploy.yml      # CI/CD pipeline
@@ -251,7 +251,7 @@ git push origin main
 ssh -T git@github.com
 
 # Or switch to HTTPS
-git remote set-url origin https://github.com/YOUR_USERNAME/wishlist.git
+git remote set-url origin https://github.com/YOUR_USERNAME/dibgifts.git
 ```
 
 ### Large Files Warning

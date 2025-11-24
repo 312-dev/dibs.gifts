@@ -91,7 +91,7 @@ You need a domain name for your production deployment. This guide assumes you al
 - [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/) (good if using Cloudflare DNS)
 - [Porkbun](https://porkbun.com)
 
-**Example domain:** `dib.gifts` or `wishlist.yourdomain.com`
+**Example domain:** `dib.gifts` or `dibgifts.yourdomain.com`
 
 ---
 

@@ -1,12 +1,12 @@
 ---
 root: true
 targets: ["*"]
-description: "This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack."
+description: "This document provides a high-level overview of dib.gifts Wishlist project, its architecture, and the technology stack."
 globs: ["**/*"]
 ---
 # 00: Project Overview
 
-This document provides a high-level overview of the Adams Family Wishlist project, its architecture, and the technology stack.
+This document provides a high-level overview of dib.gifts Wishlist project, its architecture, and the technology stack.
 
 
 ## Before Performing Any Task, Review Guidelines By The Following Means...
@@ -18,7 +18,7 @@ If the RuleSync MCP server is unavailable, reference all files listed in the `RE
 
 ## 1. Project Goal
 
-The Adams Family Wishlist is a web application designed to help families and groups manage wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" (claim) items on others' wishlists.
+dib.gifts is a web application designed to help families and groups manage wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" (claim) items on others' wishlists.
 
 ## 2. Technology Stack
 

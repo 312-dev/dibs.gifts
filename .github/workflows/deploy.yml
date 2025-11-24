@@ -14,7 +14,7 @@ on:
 
 env:
   REGISTRY: registry.digitalocean.com
-  IMAGE_NAME: ${{ secrets.REGISTRY_NAME }}/wishlist
+  IMAGE_NAME: ${{ secrets.REGISTRY_NAME }}/dibgifts
 
 jobs:
   validate:

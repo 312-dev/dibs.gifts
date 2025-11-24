@@ -22,7 +22,7 @@ LOCAL_DB_PORT=5432 docker compose up -d postgres
 
 1. Copy the template: `cp app/.env.local.example app/.env.local`.
 2. Update secrets:
-   - `DATABASE_URL` should target the mapped host port, e.g. `postgresql://wishlist:password@localhost:5432/wishlist_db`.
+   - `DATABASE_URL` should target the mapped host port, e.g. `postgresql://dibgifts:password@localhost:5432/dibgifts_db`.
    - `NEXTAUTH_SECRET` must be a 32+ character random string.
    - Replace the SMTP block with valid credentials (or point it to a dev SMTP relay like Mailtrap).
    - Provide a real `NEXT_PUBLIC_UNSPLASH_ACCESS_KEY` if you need banner search.

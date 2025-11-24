@@ -37,7 +37,7 @@ The API token is used by GitHub Actions to deploy your application.
 
 1. Click **Generate New Token**
 2. Configure the token:
-   - **Token name:** `wishlist-github-actions`
+   - **Token name:** `dibgifts-github-actions`
    - **Expiration:** No expiry (or set a reminder to rotate)
    - **Scopes:** Select **Full Access** (Read and Write)
 3. Click **Generate Token**
@@ -67,19 +67,19 @@ DigitalOcean Container Registry stores your Docker images.
 
 1. Click **Create Registry**
 2. Configure:
-   - **Name:** `wishlist` (or your preferred name)
+   - **Name:** `dibgifts` (or your preferred name)
    - **Subscription plan:** Starter (Free - 500MB storage)
    - **Datacenter region:** Choose closest to your users (e.g., `NYC3`)
 3. Click **Create Registry**
 
 ### 3. Note the Registry Name
 
-Your registry URL will be: `registry.digitalocean.com/wishlist`
+Your registry URL will be: `registry.digitalocean.com/dibgifts`
 
 Save this for GitHub secrets:
 ```
 Secret name: REGISTRY_NAME
-Value: wishlist
+Value: dibgifts
 ```
 
 ---
@@ -117,8 +117,8 @@ doctl registry login
 doctl registry get
 
 # Output:
-# Name        Endpoint                              Region    Subscription Tier
-# wishlist    registry.digitalocean.com/wishlist    nyc3      starter
+# Name        Endpoint                                Region    Subscription Tier
+# dibgifts    registry.digitalocean.com/dibgifts     nyc3      starter
 ```
 
 ---
@@ -140,7 +140,7 @@ Add these two secrets:
 | Name | Value |
 |------|-------|
 | `DIGITALOCEAN_ACCESS_TOKEN` | Your API token (starts with `dop_v1_`) |
-| `REGISTRY_NAME` | Your registry name (e.g., `wishlist`) |
+| `REGISTRY_NAME` | Your registry name (e.g., `dibgifts`) |
 
 ---
 
@@ -213,7 +213,7 @@ doctl auth init --access-token YOUR_TOKEN
 doctl registry get
 
 # If not, create it
-doctl registry create wishlist --subscription-tier starter
+doctl registry create dibgifts --subscription-tier starter
 ```
 
 ### "Permission denied"
