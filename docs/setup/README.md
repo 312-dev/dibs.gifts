@@ -11,7 +11,7 @@ By the end of this guide, you will have:
 - DigitalOcean App Platform hosting
 - Managed PostgreSQL database
 - S3-compatible file storage (DigitalOcean Spaces)
-- Transactional email via Amazon SES
+- Transactional email via Resend
 - CDN and DDoS protection via Cloudflare
 
 **Estimated setup time:** 2-4 hours
@@ -28,7 +28,7 @@ By the end of this guide, you will have:
 | 3 | [DigitalOcean Account](03-digitalocean-account.md) | Create account and generate API tokens |
 | 4 | [Database Setup](04-database-setup.md) | Create managed PostgreSQL cluster |
 | 5 | [File Storage (Spaces)](05-spaces-storage.md) | Set up S3-compatible object storage |
-| 6 | [Email (Amazon SES)](06-amazon-ses.md) | Configure transactional email |
+| 6 | [Email (Resend)](06-email-resend.md) | Configure transactional email |
 | 7 | [DNS (Cloudflare)](07-cloudflare-dns.md) | Set up DNS, SSL, and CDN |
 | 8 | [App Platform Deploy](08-app-platform-deploy.md) | Deploy the application |
 | 9 | [GitHub Actions](09-github-actions.md) | Configure CI/CD and scheduled jobs |
@@ -56,12 +56,9 @@ NEXTAUTH_SECRET=<openssl rand -base64 32>
 ENCRYPTION_KEY=<openssl rand -hex 32>
 CRON_SECRET=<openssl rand -base64 32>
 
-# Email (Amazon SES)
-SMTP_HOST=email-smtp.us-east-1.amazonaws.com
-SMTP_PORT=587
-SMTP_USER=AKIA...
-SMTP_PASS=...
-SMTP_FROM="DibGifts <noreply@yourdomain.com>"
+# Email (Resend)
+RESEND_API_KEY=re_xxxxxxxxx
+EMAIL_FROM="dib.gifts <noreply@yourdomain.com>"
 
 # File Storage (DigitalOcean Spaces)
 STORAGE_PROVIDER=s3
@@ -111,9 +108,9 @@ Required secrets for GitHub Actions:
                     |                        |                        |
                     v                        v                        v
          +------------------+     +------------------+     +------------------+
-         |  DigitalOcean    |     |  DigitalOcean    |     |   Amazon SES     |
+         |  DigitalOcean    |     |  DigitalOcean    |     |     Resend       |
          |  Managed PG      |     |  Spaces (S3)     |     |   (Email)        |
-         |  $15/mo          |     |  $5/mo + CDN     |     |   ~$1-5/mo       |
+         |  $15/mo          |     |  $5/mo + CDN     |     |   Free-$20/mo    |
          +------------------+     +------------------+     +------------------+
 ```
 

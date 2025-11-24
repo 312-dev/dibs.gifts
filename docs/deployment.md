@@ -12,11 +12,8 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 | `NEXTAUTH_URL` | Full URL of your deployment | `https://dib.gifts` |
 | `NEXTAUTH_SECRET` | 32+ character random string for session encryption | Use `openssl rand -base64 32` |
 | `ENCRYPTION_KEY` | 32-byte hex key for encrypting sensitive data (shipping addresses) | Use `openssl rand -hex 32` |
-| `SMTP_HOST` | SMTP server hostname | `smtp.sendgrid.net` |
-| `SMTP_PORT` | SMTP server port | `587` |
-| `SMTP_USER` | SMTP username | `apikey` |
-| `SMTP_PASS` | SMTP password/API key | Your SMTP password |
-| `SMTP_FROM` | Sender email address | `noreply@dib.gifts` |
+| `RESEND_API_KEY` | Resend API key for email | `re_xxxxxxxxx` |
+| `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@dib.gifts>` |
 | `CRON_SECRET` | Secret token for authenticating cron job requests | Use `openssl rand -base64 32` |
 
 ### Optional Variables
