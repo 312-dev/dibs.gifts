@@ -70,20 +70,40 @@ export const dibRouter = router({
       : [];
     const eventMap = new Map(events.map((e) => [e.id, e]));
 
-    // Filter out dibs with missing data or archived wishlists, then map to response format
+    // Get all group IDs to check membership
+    const groupIds = events
+      .map((e) => (e.group as { id: string } | undefined)?.id)
+      .filter((id): id is string => !!id);
+
+    // Fetch user's group memberships to filter out dibs from groups they no longer belong to
+    const userMemberships = groupIds.length > 0
+      ? await ctx.em.find(GroupMembership, { user, group: { id: { $in: groupIds } } })
+      : [];
+    const memberGroupIds = new Set(userMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Filter out dibs with missing data, archived wishlists, or wishlists the user no longer has access to
     return dibs
       .filter((dib) => {
         // Must have either item or giftIdea with valid wishlist data
-        // Also exclude dibs from archived wishlists
-        if (dib.item) {
-          const wishlist = dib.item.wishlist as { id?: string; owner?: { id?: string }; status?: string } | undefined;
-          return wishlist?.id && wishlist?.owner?.id && wishlist?.status !== WishlistStatus.ARCHIVED;
+        // Also exclude dibs from archived wishlists and wishlists user no longer has access to
+        const wishlist = dib.item
+          ? (dib.item.wishlist as { id?: string; owner?: { id?: string }; status?: string; event?: { id: string } } | undefined)
+          : (dib.giftIdea?.wishlist as { id?: string; owner?: { id?: string }; status?: string; event?: { id: string } } | undefined);
+
+        if (!wishlist?.id || !wishlist?.owner?.id) return false;
+        if (wishlist.status === WishlistStatus.ARCHIVED) return false;
+
+        // Check if the wishlist is event-based with a group
+        if (wishlist.event?.id) {
+          const event = eventMap.get(wishlist.event.id);
+          const groupId = (event?.group as { id: string } | undefined)?.id;
+          // If wishlist belongs to a group, user must still be a member
+          if (groupId && !memberGroupIds.has(groupId)) {
+            return false;
+          }
         }
-        if (dib.giftIdea) {
-          const wishlist = dib.giftIdea.wishlist as { id?: string; owner?: { id?: string }; status?: string } | undefined;
-          return wishlist?.id && wishlist?.owner?.id && wishlist?.status !== WishlistStatus.ARCHIVED;
-        }
-        return false;
+
+        return true;
       })
       .map((dib) => {
         // Handle item-based dibs
