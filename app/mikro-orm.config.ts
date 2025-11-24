@@ -67,6 +67,7 @@ export default defineConfig({
     path: './migrations',
     glob: '!(*.d).{js,ts}',
     disableForeignKeys: false, // Required for connection poolers
+    snapshot: false, // Disable snapshot for pooler compatibility
   },
   schemaGenerator: {
     disableForeignKeys: false, // Required for connection poolers
@@ -75,4 +76,6 @@ export default defineConfig({
   extensions: [Migrator],
   debug: process.env.NODE_ENV === 'development',
   allowGlobalContext: true,
+  // Only enable ensureDatabase in development (not compatible with D.O. connection pooler)
+  ensureDatabase: process.env.NODE_ENV === 'development',
 });
