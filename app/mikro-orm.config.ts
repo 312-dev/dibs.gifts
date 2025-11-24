@@ -33,7 +33,8 @@ const requireSSL =
 
 // Load metadata cache only in production and only if the file exists
 // The cache is generated at build time via: npx mikro-orm cache:generate --combined
-const metadataCachePath = join(__dirname, 'temp', 'metadata.json');
+// Note: Use process.cwd() instead of __dirname because Turbopack bundles change __dirname
+const metadataCachePath = join(process.cwd(), 'temp', 'metadata.json');
 const useMetadataCache =
   process.env.NODE_ENV === 'production' && existsSync(metadataCachePath);
 
@@ -42,8 +43,9 @@ const useMetadataCache =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function loadMetadataCache(): any {
   if (useMetadataCache) {
+    // Use absolute path since relative paths don't work from bundled chunk directories
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('./temp/metadata.json');
+    return require(metadataCachePath);
   }
   return null;
 }
