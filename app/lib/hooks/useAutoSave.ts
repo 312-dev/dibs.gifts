@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useDebounce } from './useDebounce';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -18,31 +17,37 @@ export function useAutoSave<T>({
 }: UseAutoSaveOptions<T>) {
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState<string | null>(null);
-  const debouncedData = useDebounce(data, delay);
-  const updateCount = useRef(0);
+
+  // Refs for stable references
   const onSaveRef = useRef(onSave);
   const dataRef = useRef(data);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isInitializedRef = useRef(false);
+  const isSavingRef = useRef(false);
+  const statusTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Keep refs up to date
-  useEffect(() => {
-    onSaveRef.current = onSave;
-  }, [onSave]);
-
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
-
-  // Track serialized data to avoid double JSON.stringify on comparison
+  // Track serialized data for change detection
   const lastSavedDataJson = useRef<string | null>(null);
+  const currentDataJson = useRef<string>(JSON.stringify(data));
+
+  // Keep refs up to date synchronously (no useEffect needed)
+  onSaveRef.current = onSave;
+  dataRef.current = data;
+  currentDataJson.current = JSON.stringify(data);
 
   // Internal save function
-  const performSave = useCallback(async (dataToSave: T) => {
-    // Skip if data hasn't changed from last save (single stringify, compare to cached)
-    const dataJson = JSON.stringify(dataToSave);
+  const performSave = useCallback(async (dataToSave: T, dataJson: string) => {
+    // Skip if data hasn't changed from last save
     if (dataJson === lastSavedDataJson.current) {
       return;
     }
 
+    // Prevent concurrent saves
+    if (isSavingRef.current) {
+      return;
+    }
+
+    isSavingRef.current = true;
     setStatus('saving');
     setError(null);
 
@@ -51,39 +56,85 @@ export function useAutoSave<T>({
       lastSavedDataJson.current = dataJson;
       setStatus('saved');
 
+      // Clear any pending status reset
+      if (statusTimeoutRef.current) {
+        clearTimeout(statusTimeoutRef.current);
+      }
+
       // Reset to idle after 2 seconds
-      setTimeout(() => {
+      statusTimeoutRef.current = setTimeout(() => {
         setStatus('idle');
       }, 2000);
     } catch (err) {
       setStatus('error');
       setError(err instanceof Error ? err.message : 'Failed to save');
+    } finally {
+      isSavingRef.current = false;
     }
   }, []);
 
   // Manual save function - triggers immediate save with current data
   const saveNow = useCallback(() => {
-    if (!enabled || status === 'saving') return;
-    performSave(dataRef.current);
-  }, [enabled, status, performSave]);
+    if (!enabled || isSavingRef.current) return;
 
+    // Clear any pending debounced save
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+
+    performSave(dataRef.current, currentDataJson.current);
+  }, [enabled, performSave]);
+
+  // Debounced auto-save effect
   useEffect(() => {
     // Skip if not enabled
     if (!enabled) {
       return;
     }
 
-    // Skip first 2 updates (mount + initial data load)
-    if (updateCount.current < 2) {
-      lastSavedDataJson.current = JSON.stringify(debouncedData);
-      updateCount.current++;
+    const dataJson = JSON.stringify(data);
+
+    // On first render, just store the initial data without saving
+    if (!isInitializedRef.current) {
+      lastSavedDataJson.current = dataJson;
+      isInitializedRef.current = true;
       return;
     }
 
-    performSave(debouncedData);
-    // We intentionally use debouncedData instead of data to avoid triggering on every change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedData, enabled]);
+    // Skip if data hasn't changed
+    if (dataJson === lastSavedDataJson.current) {
+      return;
+    }
+
+    // Clear any pending timeout
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
+
+    // Schedule the save
+    timeoutRef.current = setTimeout(() => {
+      performSave(data, dataJson);
+    }, delay);
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [data, delay, enabled, performSave]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      if (statusTimeoutRef.current) {
+        clearTimeout(statusTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return { status, error, saveNow };
 }

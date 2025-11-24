@@ -143,12 +143,19 @@ export const eventRouter = router({
       const group = await ctx.em.findOne(Group, { id: input.groupId });
       if (!group) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      // Verify user is group admin
+      // Verify user is a group member
       const membership = await ctx.em.findOne(GroupMembership, {
         group: { id: input.groupId },
         user: { id: ctx.user.id },
       });
-      if (!membership || membership.role !== GroupRole.ADMIN) {
+      if (!membership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You must be a group member to create events' });
+      }
+
+      // Check if user can create events (admin or allowMemberEventCreation is enabled)
+      const isAdmin = membership.role === GroupRole.ADMIN;
+      const canCreateEvents = isAdmin || group.settings?.allowMemberEventCreation === true;
+      if (!canCreateEvents) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can create events' });
       }
 
@@ -203,8 +210,20 @@ export const eventRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const event = await ctx.em.findOne(Event, { id: input.id });
+      const event = await ctx.em.findOne(Event, { id: input.id }, { populate: ['group'] });
       if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify user can modify events (only admins can modify events)
+      const membership = await ctx.em.findOne(GroupMembership, {
+        group: { id: event.group.id },
+        user: { id: ctx.user.id },
+      });
+      if (!membership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You must be a group member' });
+      }
+      if (membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can modify events' });
+      }
 
       if (input.name) event.name = input.name;
       if (input.description !== undefined) event.description = input.description;
@@ -221,8 +240,20 @@ export const eventRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const event = await ctx.em.findOne(Event, { id: input.id });
+      const event = await ctx.em.findOne(Event, { id: input.id }, { populate: ['group'] });
       if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Verify user can delete events (only admins can delete events)
+      const membership = await ctx.em.findOne(GroupMembership, {
+        group: { id: event.group.id },
+        user: { id: ctx.user.id },
+      });
+      if (!membership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You must be a group member' });
+      }
+      if (membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can delete events' });
+      }
 
       event.deletedAt = new Date();
       event.isActive = false;

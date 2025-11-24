@@ -262,11 +262,25 @@ export const itemRouter = router({
       const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
 
       if (dibs.length > 0) {
-        // Get the first dibber's name for the warning message
+        // Check if any dib has been marked as purchased - this blocks deletion entirely
+        const hasPurchasedDib = dibs.some((d) => d.purchased || d.participantPurchased);
         const dibberNames = dibs.map((d) => d.user.displayName);
+
+        if (hasPurchasedDib) {
+          return {
+            canDelete: false,
+            requiresConfirmation: false,
+            isPurchased: true,
+            dibberNames,
+            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+          };
+        }
+
+        // Not purchased yet - allow deletion with confirmation
         return {
           canDelete: false,
           requiresConfirmation: true,
+          isPurchased: false,
           dibberNames,
           message: `This item has been claimed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
         };
@@ -275,6 +289,7 @@ export const itemRouter = router({
       return {
         canDelete: true,
         requiresConfirmation: false,
+        isPurchased: false,
         dibberNames: [],
         message: null,
       };
@@ -294,15 +309,28 @@ export const itemRouter = router({
         });
       }
 
-      // Check if item has any dibs - require confirmation if so
+      // Check if item has any dibs
       const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
 
-      if (dibs.length > 0 && !input.confirmedContact) {
+      if (dibs.length > 0) {
+        // Check if any dib has been marked as purchased - block deletion entirely
+        const hasPurchasedDib = dibs.some((d) => d.purchased || d.participantPurchased);
         const dibberNames = dibs.map((d) => d.user.displayName);
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
-        });
+
+        if (hasPurchasedDib) {
+          throw new TRPCError({
+            code: 'PRECONDITION_FAILED',
+            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+          });
+        }
+
+        // Not purchased - require confirmation before deletion
+        if (!input.confirmedContact) {
+          throw new TRPCError({
+            code: 'PRECONDITION_FAILED',
+            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+          });
+        }
       }
 
       // Delete item (cascade will handle dibs and comments via onDelete: 'cascade' in entity)

@@ -32,6 +32,7 @@ export interface GroupSettings {
   maxMembers?: number;
   inviteCodesEnabled?: boolean;
   allowMemberInvites?: boolean;
+  allowMemberEventCreation?: boolean;
   enableSpendingRatioBar?: boolean;
 }
 

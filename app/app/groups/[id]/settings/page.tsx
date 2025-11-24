@@ -116,6 +116,7 @@ export default function GroupSettingsPage() {
   const [bannerUrl, setBannerUrl] = useState('');
   const [enableBirthdays, setEnableBirthdays] = useState(false);
   const [allowMemberInvites, setAllowMemberInvites] = useState(false);
+  const [allowMemberEventCreation, setAllowMemberEventCreation] = useState(false);
 
   // Per-group identity state
   const [perGroupDisplayName, setPerGroupDisplayName] = useState('');
@@ -145,6 +146,7 @@ export default function GroupSettingsPage() {
       setBannerUrl(group.bannerUrl || '');
       setEnableBirthdays(group.settings?.enableBirthdays || false);
       setAllowMemberInvites(group.settings?.allowMemberInvites === true);
+      setAllowMemberEventCreation(group.settings?.allowMemberEventCreation === true);
     }
   }, [group]);
 
@@ -169,8 +171,9 @@ export default function GroupSettingsPage() {
       bannerUrl,
       enableBirthdays,
       allowMemberInvites,
+      allowMemberEventCreation,
     }),
-    [name, description, avatarUrl, bannerUrl, enableBirthdays, allowMemberInvites]
+    [name, description, avatarUrl, bannerUrl, enableBirthdays, allowMemberInvites, allowMemberEventCreation]
   );
 
   // Auto-save callback for group settings
@@ -186,6 +189,7 @@ export default function GroupSettingsPage() {
         settings: {
           enableBirthdays: data.enableBirthdays,
           allowMemberInvites: data.allowMemberInvites,
+          allowMemberEventCreation: data.allowMemberEventCreation,
         },
       });
       await refetch();
@@ -696,6 +700,19 @@ export default function GroupSettingsPage() {
                     id="allowMemberInvites"
                     checked={allowMemberInvites}
                     onCheckedChange={(checked) => setAllowMemberInvites(checked === true)}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="allowMemberEventCreation">Allow Member Event Creation</Label>
+                    <p className="text-base-content/60 text-sm">
+                      Allow all members to create events. When disabled, only admins can create and modify events.
+                    </p>
+                  </div>
+                  <Checkbox
+                    id="allowMemberEventCreation"
+                    checked={allowMemberEventCreation}
+                    onCheckedChange={(checked) => setAllowMemberEventCreation(checked === true)}
                   />
                 </div>
               </CardContent>

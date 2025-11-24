@@ -163,6 +163,7 @@ export const groupRouter = router({
             groupDibsEnabled: z.boolean().optional(),
             groupDibsMinPrice: z.number().min(0).max(10000).optional(),
             allowMemberInvites: z.boolean().optional(),
+            allowMemberEventCreation: z.boolean().optional(),
             enableSpendingRatioBar: z.boolean().optional(),
           })
           .optional(),

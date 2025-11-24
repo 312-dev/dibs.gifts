@@ -14,6 +14,7 @@ interface JoinGroupDialogProps {
 
 export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogProps) {
   const [joinCode, setJoinCode] = useState('');
+  const utils = trpc.useUtils();
   const joinGroup = trpc.group.joinGroup.useMutation();
 
   const handleJoin = async () => {
@@ -26,6 +27,10 @@ export function JoinGroupDialog({ opened, onClose, onSuccess }: JoinGroupDialogP
       const result = await joinGroup.mutateAsync({
         code: joinCode.toUpperCase().trim(),
       });
+
+      // Invalidate pending invites immediately so any outstanding invite for this group disappears
+      utils.group.listPendingInvitesForUser.invalidate();
+      utils.notification.getUnreadCount.invalidate();
 
       notifications.success('Welcome!', `You've joined ${result.group.name}`);
       setJoinCode('');
