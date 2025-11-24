@@ -75,6 +75,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/mikro-orm.config.ts ./mikro-orm.c
 COPY --from=builder --chown=nextjs:nodejs /app/entities ./entities
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 
+# Copy MikroORM metadata cache (generated at build time to avoid class name minification issues)
+COPY --from=builder --chown=nextjs:nodejs /app/temp ./temp
+
 # Switch to non-root user
 USER nextjs
 

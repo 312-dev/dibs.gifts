@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { defineConfig } from '@mikro-orm/core';
+import { defineConfig, GeneratedCacheAdapter } from '@mikro-orm/core';
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { Migrator } from '@mikro-orm/migrations';
 import { User } from './entities/user/User.entity';
@@ -78,4 +78,15 @@ export default defineConfig({
   allowGlobalContext: true,
   // Only enable ensureDatabase in development (not compatible with D.O. connection pooler)
   ensureDatabase: process.env.NODE_ENV === 'development',
+  // Use pre-generated metadata cache in production to avoid class name minification issues
+  // The cache is generated at build time via: npx mikro-orm cache:generate --combined
+  metadataCache:
+    process.env.NODE_ENV === 'production'
+      ? {
+          enabled: true,
+          adapter: GeneratedCacheAdapter,
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          options: { data: require('./temp/metadata.json') },
+        }
+      : { enabled: false },
 });
