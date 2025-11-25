@@ -10,6 +10,7 @@ import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import { LinkedListSection } from '@/shared/components/wishlist/LinkedListSection';
+import { type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
 import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
 import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
 import {
@@ -315,6 +316,7 @@ export default function WishlistDetailPage() {
   const invalidateWishlistQueries = useCallback(() => {
     utils.item.listByWishlist.invalidate({ wishlistId });
     utils.wishlist.getById.invalidate({ id: wishlistId });
+    utils.wishlistLink.getLinkedList.invalidate({ wishlistId });
   }, [utils, wishlistId]);
 
   const invalidateCommentQueries = useCallback(() => {
@@ -537,11 +539,13 @@ export default function WishlistDetailPage() {
   // Linked list state
   const [showLinkWishlistModal, setShowLinkWishlistModal] = useState(false);
 
-  // Linked list queries (enabled for owners only, queries must be called before early returns)
+  // Linked list queries
+  // getLinkedList is enabled for all viewers - anyone who can see the wishlist can see its linked items
+  // getAvailableToLink is only for owners since only they can link wishlists
   const isOwnerForLinkedLists = wishlist?.owner?.email === session?.user?.email;
   const { data: linkedListData } = trpc.wishlistLink.getLinkedList.useQuery(
     { wishlistId },
-    { enabled: !!wishlistId && isOwnerForLinkedLists }
+    { enabled: !!wishlistId, refetchOnWindowFocus: true, staleTime: 0 }
   );
 
   const { data: availableToLink } = trpc.wishlistLink.getAvailableToLink.useQuery(
@@ -1227,6 +1231,31 @@ export default function WishlistDetailPage() {
     setPendingUndoDibItem(null);
   };
 
+  // Handlers for linked list items - use same mutations as main items
+  const handleLinkedItemDib = async (item: WishlistItemData) => {
+    try {
+      await callDibs.mutateAsync({ itemId: item.id, quantity: 1 });
+      notifications.successWithUndo('Dibbed!', async () => {
+        try {
+          await undoDibs.mutateAsync({ itemId: item.id });
+        } catch {
+          notifications.error('Failed to undo dibs');
+        }
+      });
+    } catch (error) {
+      notifications.error('Failed to call dibs', error);
+    }
+  };
+
+  const handleLinkedItemUndoDib = async (item: WishlistItemData) => {
+    try {
+      await undoDibs.mutateAsync({ itemId: item.id });
+      notifications.success('Dibs removed!');
+    } catch (error) {
+      notifications.error('Failed to undo dibs', error);
+    }
+  };
+
   // Open start group dib dialog
   const handleStartGroupDib = (item: WishlistItem) => {
     setSelectedGroupDibItem(item);
@@ -1266,7 +1295,7 @@ export default function WishlistDetailPage() {
 
   // Success callback for group dib dialogs
   const handleGroupDibSuccess = () => {
-    refetchItems();
+    invalidateWishlistQueries();
     setSelectedGroupDibItem(null);
   };
 
@@ -3346,16 +3375,6 @@ export default function WishlistDetailPage() {
           </div>
         )}
 
-        {/* Linked List Section */}
-        {linkedListData && (
-          <LinkedListSection
-            parentWishlistId={wishlistId}
-            linkedListData={linkedListData}
-            sortBy={sortBy}
-            hideClaimedItems={hideClaimedItems}
-          />
-        )}
-
         {/* Link Another List Prompt - only for owner without existing link */}
         <LinkListPrompt
           hasAvailableLists={(availableToLink?.length ?? 0) > 0}
@@ -3364,7 +3383,7 @@ export default function WishlistDetailPage() {
           onLinkClick={() => setShowLinkWishlistModal(true)}
         />
 
-        {/* Bookmarklet link - only for wishlist owner */}
+        {/* Bookmarklet link - only for wishlist owner, shown above linked list */}
         {isOwnWishlist && (
           <div className="mt-8 text-center">
             <Link
@@ -3374,6 +3393,38 @@ export default function WishlistDetailPage() {
               <Bookmark className="h-4 w-4 inline-block align-middle mr-1 -mt-0.5" />Add items from any website with our bookmarklet
             </Link>
           </div>
+        )}
+
+        {/* Linked List Section */}
+        {linkedListData && (
+          <LinkedListSection
+            parentWishlistId={wishlistId}
+            linkedListData={linkedListData}
+            sortBy={sortBy}
+            hideClaimedItems={hideClaimedItems}
+            onUnlink={() => {
+              utils.wishlistLink.getAvailableToLink.invalidate({ wishlistId });
+            }}
+            onCallDibs={handleLinkedItemDib}
+            onUndoDibs={handleLinkedItemUndoDib}
+            onStartGroupDib={(item) => {
+              setSelectedGroupDibItem(item as WishlistItem);
+              setShowStartGroupDibDialog(true);
+            }}
+            onJoinGroupDib={(item) => {
+              setSelectedGroupDibItem(item as WishlistItem);
+              setShowJoinGroupDibDialog(true);
+            }}
+            onGroupDibSettings={(item) => {
+              setSelectedGroupDibItem(item as WishlistItem);
+              setShowGroupDibSettingsDialog(true);
+            }}
+            onLeaveGroupDib={(item) => {
+              setSelectedGroupDibItem(item as WishlistItem);
+              setShowLeaveGroupDibDialog(true);
+            }}
+            isDibPending={callDibs.isPending || undoDibs.isPending}
+          />
         )}
 
         {/* Add Item Dialog */}

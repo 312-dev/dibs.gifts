@@ -2,49 +2,22 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import {
   Link2,
   ChevronDown,
   ChevronUp,
   Unlink,
   ExternalLink,
-  Lock,
-  Users,
-  ShoppingCart,
-  Check,
-  Gift,
 } from 'lucide-react';
-import { Button, Badge, Card, CardContent, Tooltip, ConfirmModal } from '@/shared/ui';
-import { cn } from '@/lib/utils/cn';
+import { Badge, ConfirmModal, Tooltip } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@/shared/lib/toast';
 import { getWishlistDisplayName } from '@/lib/utils/wishlist-name';
+import { WishlistItemCard, type WishlistItemData } from './WishlistItemCard';
 
-interface LinkedItem {
-  id: string;
-  name: string;
-  notes: string | null;
-  url: string | null;
-  price: string | null;
-  quantity: number;
-  priority: 'HIGH' | 'MEDIUM' | 'LOW';
-  sortOrder: number;
-  thumbnailUrl: string | null;
-  size: string | null;
-  color: string | null;
-  colorHex: string | null;
-  createdAt: Date;
-  dibs: Array<{
-    id: string;
-    type: 'INDIVIDUAL' | 'GROUP_INITIATOR' | 'GROUP_PARTICIPANT';
-    quantity: number;
-    purchased: boolean;
-    userId: string;
-    groupId: string | null;
-  }>;
-  hasDibs: boolean;
+interface LinkedItem extends WishlistItemData {
   hasNonMutualGroupDib: boolean;
-  totalClaimed: number;
 }
 
 interface LinkedListData {
@@ -68,6 +41,20 @@ interface LinkedListSectionProps {
   sortBy: 'priority' | 'price-low' | 'price-high';
   hideClaimedItems: boolean;
   onUnlink?: () => void;
+  /** Called when user wants to dib a linked item */
+  onCallDibs?: (item: WishlistItemData) => void;
+  /** Called when user wants to undo their dib on a linked item */
+  onUndoDibs?: (item: WishlistItemData) => void;
+  /** Called when user wants to start a group dib on a linked item */
+  onStartGroupDib?: (item: WishlistItemData) => void;
+  /** Called when user wants to join an existing group dib on a linked item */
+  onJoinGroupDib?: (item: WishlistItemData) => void;
+  /** Called when user clicks group dib settings */
+  onGroupDibSettings?: (item: WishlistItemData) => void;
+  /** Called when user wants to leave a group dib */
+  onLeaveGroupDib?: (item: WishlistItemData) => void;
+  /** Whether a dib action is currently in progress */
+  isDibPending?: boolean;
 }
 
 export function LinkedListSection({
@@ -76,7 +63,15 @@ export function LinkedListSection({
   sortBy,
   hideClaimedItems,
   onUnlink,
+  onCallDibs,
+  onUndoDibs,
+  onStartGroupDib,
+  onJoinGroupDib,
+  onGroupDibSettings,
+  onLeaveGroupDib,
+  isDibPending = false,
 }: LinkedListSectionProps) {
+  const { data: session } = useSession();
   const [isExpanded, setIsExpanded] = useState(true);
   const [showUnlinkConfirm, setShowUnlinkConfirm] = useState(false);
   const utils = trpc.useUtils();
@@ -97,6 +92,9 @@ export function LinkedListSection({
   }
 
   const { linkedWishlist, items, isOwner } = linkedListData;
+
+  // Check if current user owns the linked wishlist (they can't dib their own items)
+  const isLinkedWishlistOwner = linkedWishlist.ownerEmail === session?.user?.email;
 
   // Get display name for the linked list
   // Owner sees "My Birthday" etc, viewers see the owner's name
@@ -135,82 +133,107 @@ export function LinkedListSection({
   const totalItemCount = items.length;
 
   return (
-    <div className="mt-8">
-      {/* Divider with link icon */}
-      <div className="flex items-center gap-4 mb-6">
-        <div className="flex-1 border-t border-dashed border-base-300" />
-        <div className="flex items-center gap-2 text-base-content/50">
-          <Link2 className="h-4 w-4" />
+    <div className="mt-6">
+      {/* Linked list divider header */}
+      <div className="flex items-center gap-3 mb-4">
+        <div className="flex-1 h-px bg-gradient-to-r from-transparent via-base-300 to-base-300" />
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-200">
+          {isOwner ? (
+            <Tooltip content="Unlink list">
+              <button
+                onClick={() => setShowUnlinkConfirm(true)}
+                className="group/link p-0.5 rounded hover:bg-error/20 text-base-content/60 hover:text-error transition-colors"
+              >
+                <Link2 className="h-3.5 w-3.5 group-hover/link:hidden" />
+                <Unlink className="h-3.5 w-3.5 hidden group-hover/link:block" />
+              </button>
+            </Tooltip>
+          ) : (
+            <Link2 className="h-3.5 w-3.5 text-base-content/60" />
+          )}
+          {!isOwner && <span className="text-sm text-base-content/60">Also in</span>}
+          <Link
+            href={`/wishlists/${linkedWishlist.id}`}
+            className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
+          >
+            <span>{linkedListDisplayName}</span>
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+          <Badge variant="secondary" className="text-xs">
+            {itemCount}
+          </Badge>
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="p-0.5 rounded hover:bg-base-300 text-base-content/40 transition-colors"
+          >
+            {isExpanded ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
-        <div className="flex-1 border-t border-dashed border-base-300" />
+        <div className="flex-1 h-px bg-gradient-to-l from-transparent via-base-300 to-base-300" />
       </div>
 
-      {/* Linked list container */}
-      <Card className="border-2 border-dashed border-base-300 bg-base-200/30">
-        {/* Header */}
-        <div
-          className="flex items-center justify-between gap-2 p-4 cursor-pointer hover:bg-base-200/50 transition-colors rounded-t-lg"
-          onClick={() => setIsExpanded(!isExpanded)}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Link2 className="h-4 w-4 text-base-content/60 shrink-0" />
+      {/* Items - displayed like normal items */}
+      {isExpanded && (
+        <>
+          {visibleItems.length === 0 ? (
+            <div className="text-center py-6 text-base-content/50 text-sm">
+              {hideClaimedItems && totalItemCount > 0
+                ? 'All items from this linked list are dibbed'
+                : 'No items in this linked list'}
+            </div>
+          ) : isLinkedWishlistOwner ? (
+            /* Owner view: show items with hover overlay to go to actual list */
             <Link
               href={`/wishlists/${linkedWishlist.id}`}
-              className="font-medium text-primary hover:underline flex items-center gap-1 truncate"
-              onClick={(e) => e.stopPropagation()}
+              className="block relative group rounded-lg"
             >
-              <span className="truncate">{linkedListDisplayName}</span>
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </Link>
-            <Badge variant="secondary" className="text-xs shrink-0">
-              {itemCount}
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            {isOwner && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowUnlinkConfirm(true);
-                }}
-                className="text-base-content/60 hover:text-error"
-              >
-                <Unlink className="h-4 w-4" />
-              </Button>
-            )}
-            <Button size="sm" variant="ghost">
-              {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-
-        {/* Items */}
-        {isExpanded && (
-          <CardContent className="pt-0 pb-4">
-            {visibleItems.length === 0 ? (
-              <div className="text-center py-8 text-base-content/50">
-                {hideClaimedItems && totalItemCount > 0
-                  ? 'All items from this linked list are dibbed'
-                  : 'No items in this linked list'}
-              </div>
-            ) : (
-              <div className="space-y-3">
+              <div className="space-y-4 group-hover:opacity-30">
                 {visibleItems.map((item) => (
-                  <LinkedItemCard
+                  <WishlistItemCard
                     key={item.id}
                     item={item}
-                    linkedWishlistId={linkedWishlist.id}
-                    linkedWishlistName={linkedListDisplayName}
+                    canDib={false}
                   />
                 ))}
               </div>
-            )}
-          </CardContent>
-        )}
-      </Card>
+              {/* Hover overlay with diagonal stripes */}
+              <div
+                className="absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-lg bg-base-300/60"
+                style={{
+                  backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(0,0,0,0.15) 10px, rgba(0,0,0,0.15) 20px)',
+                }}
+              >
+                <span className="btn btn-neutral shadow-lg gap-2">
+                  <ExternalLink className="h-4 w-4" />
+                  Go to {linkedListDisplayName} to make changes
+                </span>
+              </div>
+            </Link>
+          ) : (
+            /* Viewer view: show items with dib functionality */
+            <div className="space-y-4">
+              {visibleItems.map((item) => (
+                <WishlistItemCard
+                  key={item.id}
+                  item={item}
+                  canDib={true}
+                  onCallDibs={onCallDibs}
+                  onUndoDibs={onUndoDibs}
+                  onStartGroupDib={onStartGroupDib}
+                  onJoinGroupDib={onJoinGroupDib}
+                  onGroupDibSettings={onGroupDibSettings}
+                  onLeaveGroupDib={onLeaveGroupDib}
+                  isDibPending={isDibPending}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
       {/* Unlink confirmation modal */}
       <ConfirmModal
@@ -226,124 +249,6 @@ export function LinkedListSection({
         confirmVariant="destructive"
         loading={unlinkMutation.isPending}
       />
-    </div>
-  );
-}
-
-// Individual linked item card
-function LinkedItemCard({
-  item,
-  linkedWishlistId,
-  linkedWishlistName,
-}: {
-  item: LinkedItem;
-  linkedWishlistId: string;
-  linkedWishlistName: string;
-}) {
-  const hasGroupDib = item.dibs.some((d) => d.type === 'GROUP_INITIATOR' || d.type === 'GROUP_PARTICIPANT');
-  const isFullyClaimed = item.totalClaimed >= item.quantity;
-
-  return (
-    <div
-      id={`item-${item.id}`}
-      className={cn(
-        'flex gap-4 p-3 rounded-lg bg-base-100 border border-base-300 transition-all',
-        isFullyClaimed && 'opacity-60'
-      )}
-    >
-      {/* Thumbnail */}
-      <div className="flex-shrink-0 w-16 h-16 rounded-md bg-base-200 overflow-hidden">
-        {item.thumbnailUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.thumbnailUrl} alt={item.name} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <Gift className="h-6 w-6 text-base-content/30" />
-          </div>
-        )}
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            {item.url ? (
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-medium text-sm hover:text-primary hover:underline line-clamp-1"
-              >
-                {item.name}
-              </a>
-            ) : (
-              <span className="font-medium text-sm line-clamp-1">{item.name}</span>
-            )}
-
-            {/* Price and quantity */}
-            <div className="flex items-center gap-2 mt-1">
-              {item.price && (
-                <Badge variant="success" className="text-xs">
-                  ${parseFloat(item.price).toFixed(2)}
-                </Badge>
-              )}
-              {item.quantity > 1 && (
-                <span className="text-xs text-base-content/50">Qty: {item.quantity}</span>
-              )}
-              {(item.size || item.color) && (
-                <span className="text-xs text-base-content/50">
-                  {[item.size, item.color].filter(Boolean).join(' / ')}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Dib status indicators */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            {item.hasDibs && (
-              <>
-                {isFullyClaimed ? (
-                  <Tooltip label="Fully claimed">
-                    <div className="flex items-center gap-1 text-success">
-                      <Check className="h-4 w-4" />
-                    </div>
-                  </Tooltip>
-                ) : (
-                  <Tooltip label={`${item.totalClaimed} of ${item.quantity} claimed`}>
-                    <div className="flex items-center gap-1 text-warning">
-                      <ShoppingCart className="h-4 w-4" />
-                      <span className="text-xs">
-                        {item.totalClaimed}/{item.quantity}
-                      </span>
-                    </div>
-                  </Tooltip>
-                )}
-
-                {hasGroupDib && (
-                  <Tooltip label="Group dib in progress">
-                    <Users className="h-4 w-4 text-info" />
-                  </Tooltip>
-                )}
-
-                {item.hasNonMutualGroupDib && (
-                  <Tooltip label="Group dib managed by another group">
-                    <Lock className="h-3 w-3 text-base-content/40" />
-                  </Tooltip>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Notes preview */}
-        {item.notes && <p className="text-xs text-base-content/60 mt-1 line-clamp-1">{item.notes}</p>}
-
-        {/* Source indicator */}
-        <div className="flex items-center gap-1 mt-2 text-xs text-base-content/40">
-          <Link2 className="h-3 w-3" />
-          <span>From {linkedWishlistName}</span>
-        </div>
-      </div>
     </div>
   );
 }

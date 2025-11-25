@@ -71,17 +71,17 @@ export const wishlistLinkRouter = router({
           color: item.color,
           colorHex: item.colorHex,
           createdAt: item.createdAt,
-          // Only include detailed dibs for owner viewing their own list
-          dibs: isOwner
-            ? dibsArray.map((d: any) => ({
-                id: d.id,
-                type: d.type,
-                quantity: d.quantity,
-                purchased: d.purchased,
-                userId: d.user?.id,
-                groupId: d.group?.id,
-              }))
-            : [],
+          // Include dibs info - all viewers need to see dib details to interact
+          dibs: dibsArray.map((d: any) => ({
+            id: d.id,
+            type: d.type,
+            quantity: d.quantity,
+            purchased: d.purchased,
+            userId: d.user?.id,
+            groupId: d.group?.id,
+            targetParticipants: d.targetParticipants,
+            user: d.user ? { email: d.user.email, displayName: d.user.displayName } : undefined,
+          })),
           hasDibs: dibsArray.length > 0,
           hasNonMutualGroupDib: false, // Will be computed based on group membership
           totalClaimed,
