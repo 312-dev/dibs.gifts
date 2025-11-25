@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Account Scheduled for Deletion | dib.gifts',
+  title: 'Account Scheduled for Deletion',
 };
 
 export default function AccountScheduledDeletionLayout({

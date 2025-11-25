@@ -698,6 +698,14 @@ export const wishlistRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
       }
 
+      // Birthday lists cannot be archived
+      if (wishlist.type === WishlistType.BIRTHDAY) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Birthday wishlists cannot be archived',
+        });
+      }
+
       // Archive the wishlist
       wishlist.status = WishlistStatus.ARCHIVED;
       wishlist.archivedAt = new Date();

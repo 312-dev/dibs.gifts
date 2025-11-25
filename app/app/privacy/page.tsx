@@ -3,7 +3,7 @@ import { PageContainer } from '@/shared/components/PageContainer';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | dib.gifts',
+  title: 'Privacy Policy',
   description: 'Privacy Policy for dib.gifts - Learn how we collect, use, and protect your personal data.',
 };
 

@@ -3,83 +3,6 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils/cn';
 
-// CSS named colors mapped to hex values
-const CSS_COLOR_NAMES: Record<string, string> = {
-  // Basic colors
-  black: '#000000',
-  white: '#ffffff',
-  red: '#ff0000',
-  green: '#008000',
-  blue: '#0000ff',
-  yellow: '#ffff00',
-  orange: '#ffa500',
-  purple: '#800080',
-  pink: '#ffc0cb',
-  brown: '#a52a2a',
-  gray: '#808080',
-  grey: '#808080',
-  // Extended colors
-  aqua: '#00ffff',
-  beige: '#f5f5dc',
-  coral: '#ff7f50',
-  crimson: '#dc143c',
-  cyan: '#00ffff',
-  gold: '#ffd700',
-  indigo: '#4b0082',
-  ivory: '#fffff0',
-  khaki: '#f0e68c',
-  lavender: '#e6e6fa',
-  lime: '#00ff00',
-  magenta: '#ff00ff',
-  maroon: '#800000',
-  mint: '#98fb98',
-  navy: '#000080',
-  olive: '#808000',
-  peach: '#ffcba4',
-  plum: '#dda0dd',
-  salmon: '#fa8072',
-  silver: '#c0c0c0',
-  tan: '#d2b48c',
-  teal: '#008080',
-  turquoise: '#40e0d0',
-  violet: '#ee82ee',
-  // Common variations
-  lightblue: '#add8e6',
-  lightgreen: '#90ee90',
-  lightgray: '#d3d3d3',
-  lightgrey: '#d3d3d3',
-  lightpink: '#ffb6c1',
-  darkblue: '#00008b',
-  darkgreen: '#006400',
-  darkgray: '#a9a9a9',
-  darkgrey: '#a9a9a9',
-  darkred: '#8b0000',
-  skyblue: '#87ceeb',
-  royalblue: '#4169e1',
-  forestgreen: '#228b22',
-  hotpink: '#ff69b4',
-  deeppink: '#ff1493',
-};
-
-/**
- * Try to infer a hex color from a text input
- * Handles CSS color names (case-insensitive, with/without spaces)
- */
-function inferHexFromText(text: string): string | null {
-  if (!text) return null;
-
-  // Normalize: lowercase and remove spaces
-  const normalized = text.toLowerCase().replace(/\s+/g, '');
-
-  // Check if it's already a valid hex
-  if (/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(text)) {
-    return text;
-  }
-
-  // Look up in CSS color names
-  return CSS_COLOR_NAMES[normalized] || null;
-}
-
 export interface ColorPickerProps {
   /** Display text for the color (e.g., "Navy Blue", "Red") */
   value: string;
@@ -95,7 +18,8 @@ export interface ColorPickerProps {
 
 /**
  * ColorPicker - A color input with separate display text and hex value
- * The text input shows the display name, the dot shows the hex color
+ * The text input shows the display name, the color dot shows/sets the hex color
+ * Users must explicitly pick a color using the color picker - no automatic conversion from text
  */
 export const ColorPicker: React.FC<ColorPickerProps> = ({
   value,
@@ -108,50 +32,26 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   size = 'md',
 }) => {
   const colorInputRef = React.useRef<HTMLInputElement>(null);
-  const prevValueRef = React.useRef(value);
 
   // Check if hex value is valid
   const hexPattern = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
   const isValidHex = hexValue ? hexPattern.test(hexValue) : false;
-
-  // Infer hex from text
-  const inferredHex = React.useMemo(() => inferHexFromText(value), [value]);
-
-  // Determine display hex:
-  // - If text matches a known color, use that (text takes priority when it matches)
-  // - Otherwise use the explicit hex value from the color picker
-  const displayHex = inferredHex || (isValidHex ? hexValue : null);
-  const hasDisplayHex = displayHex && hexPattern.test(displayHex);
+  const hasDisplayHex = isValidHex;
 
   // Handle color picker change
   const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onHexChange?.(e.target.value);
   };
 
-  // Handle text input change - update hex if it matches a known color
+  // Handle text input change - just update the text, no auto hex conversion
   const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
-    onChange(newValue);
-
-    // If the new text matches a known color, update the hex
-    if (onHexChange) {
-      const inferred = inferHexFromText(newValue);
-      if (inferred) {
-        onHexChange(inferred);
-      }
-    }
+    onChange(e.target.value);
   };
 
-  // Update hex on blur if text matches a known color
+  // Clear hex if text is empty on blur
   const handleTextBlur = () => {
-    if (onHexChange) {
-      const inferred = inferHexFromText(value);
-      if (inferred && inferred !== hexValue) {
-        onHexChange(inferred);
-      } else if (!inferred && !value.trim()) {
-        // Clear hex if text is empty
-        onHexChange('');
-      }
+    if (onHexChange && !value.trim()) {
+      onHexChange('');
     }
   };
 
@@ -170,12 +70,12 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
             'w-5 h-5 rounded border border-base-content/20',
             !hasDisplayHex && 'bg-base-300'
           )}
-          style={hasDisplayHex ? { backgroundColor: displayHex } : undefined}
+          style={hasDisplayHex ? { backgroundColor: hexValue } : undefined}
         />
         <input
           ref={colorInputRef}
           type="color"
-          value={hasDisplayHex ? displayHex : '#000000'}
+          value={hasDisplayHex ? hexValue : '#000000'}
           onChange={handleColorPickerChange}
           className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
           tabIndex={-1}

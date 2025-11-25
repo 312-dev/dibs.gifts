@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (event) {
       const emoji = event.icon || '🎁';
       return {
-        title: `${emoji} ${event.name} | dib.gifts`,
+        title: `${emoji} ${event.name}`,
       };
     }
   } catch {
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   return {
-    title: 'Event | dib.gifts',
+    title: 'Event',
   };
 }
 

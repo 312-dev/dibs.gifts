@@ -1,0 +1,297 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import {
+  Input,
+  Label,
+  Textarea,
+  Button,
+  Select,
+  ColorPicker,
+} from '@/shared/ui';
+import {
+  RefreshCw,
+  X,
+  Image as ImageIcon,
+  AlertTriangle,
+} from 'lucide-react';
+
+export interface ItemFormData {
+  name: string;
+  url: string;
+  price: string;
+  quantity: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH';
+  notes: string;
+  thumbnailUrl: string;
+  size: string;
+  color: string;
+  colorHex: string;
+  shipDirectlyToOwner: boolean;
+}
+
+export const EMPTY_ITEM_FORM_DATA: ItemFormData = {
+  name: '',
+  url: '',
+  price: '',
+  quantity: '1',
+  priority: 'MEDIUM',
+  notes: '',
+  thumbnailUrl: '',
+  size: '',
+  color: '',
+  colorHex: '',
+  shipDirectlyToOwner: false,
+};
+
+interface ItemFormProps {
+  data: ItemFormData;
+  onChange: (data: ItemFormData) => void;
+  onSubmit: () => void;
+  onFetchMetadata: () => void;
+  onImageUpload: (file: File) => void;
+  isFetchingMetadata: boolean;
+  hasShippingAddress: boolean;
+  imageInputId: string;
+}
+
+export function ItemForm({
+  data,
+  onChange,
+  onSubmit,
+  onFetchMetadata,
+  onImageUpload,
+  isFetchingMetadata,
+  hasShippingAddress,
+  imageInputId,
+}: ItemFormProps) {
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) {
+      onImageUpload(file);
+    }
+  };
+
+  const handleImageClick = () => {
+    document.getElementById(imageInputId)?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onImageUpload(file);
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Thumbnail - horizontal rectangle */}
+      <div
+        className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+          isDragging
+            ? 'border-primary bg-primary/10'
+            : 'border-base-content/25 hover:border-primary/50'
+        }`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onClick={handleImageClick}
+      >
+        {data.thumbnailUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={data.thumbnailUrl}
+              alt="Thumbnail"
+              className="h-full w-full rounded-lg object-cover"
+            />
+            <button
+              className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange({ ...data, thumbnailUrl: '' });
+              }}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </>
+        ) : (
+          <div className="flex items-center gap-2 text-base-content/60">
+            <ImageIcon className="h-6 w-6" />
+            <p className="text-sm">Drop or click to add image</p>
+          </div>
+        )}
+      </div>
+      <input
+        id={imageInputId}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
+      {/* Form Fields */}
+      <div>
+        <Label htmlFor="itemName">Item Name *</Label>
+        <Input
+          id="itemName"
+          size="sm"
+          value={data.name}
+          onChange={(e) => onChange({ ...data, name: e.target.value })}
+          placeholder="e.g., Wireless Headphones"
+          onEnterSubmit={() => data.name.trim() && onSubmit()}
+        />
+      </div>
+      <div>
+        <Label htmlFor="itemUrl">URL</Label>
+        <div className="flex gap-2">
+          <Input
+            id="itemUrl"
+            size="sm"
+            value={data.url}
+            onChange={(e) => onChange({ ...data, url: e.target.value })}
+            placeholder="https://..."
+            className="flex-1"
+            onEnterSubmit={() => data.name.trim() && onSubmit()}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onFetchMetadata}
+            disabled={!data.url || isFetchingMetadata}
+            title="Fetch details from URL"
+          >
+            {isFetchingMetadata ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label htmlFor="itemPrice">Price</Label>
+          <Input
+            id="itemPrice"
+            size="sm"
+            type="number"
+            step="0.01"
+            value={data.price}
+            onChange={(e) => onChange({ ...data, price: e.target.value })}
+            placeholder="0.00"
+            onEnterSubmit={() => data.name.trim() && onSubmit()}
+          />
+        </div>
+        <div>
+          <Label htmlFor="itemQuantity">Quantity</Label>
+          <Input
+            id="itemQuantity"
+            size="sm"
+            type="number"
+            min="1"
+            value={data.quantity}
+            onChange={(e) => onChange({ ...data, quantity: e.target.value })}
+            placeholder="1"
+            onEnterSubmit={() => data.name.trim() && onSubmit()}
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <div>
+          <Label htmlFor="itemPriority">Priority</Label>
+          <Select
+            id="itemPriority"
+            size="sm"
+            value={data.priority}
+            onChange={(e) =>
+              onChange({ ...data, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
+            }
+            data={[
+              { value: 'LOW', label: 'Low' },
+              { value: 'MEDIUM', label: 'Medium' },
+              { value: 'HIGH', label: 'High' },
+            ]}
+          />
+        </div>
+        <div>
+          <Label htmlFor="itemSize">Size</Label>
+          <Input
+            id="itemSize"
+            size="sm"
+            value={data.size}
+            onChange={(e) => onChange({ ...data, size: e.target.value })}
+            placeholder="e.g., XL"
+            onEnterSubmit={() => data.name.trim() && onSubmit()}
+          />
+        </div>
+        <div>
+          <Label htmlFor="itemColor">Color</Label>
+          <ColorPicker
+            id="itemColor"
+            size="sm"
+            value={data.color}
+            onChange={(value) => onChange({ ...data, color: value })}
+            hexValue={data.colorHex}
+            onHexChange={(hex) => onChange({ ...data, colorHex: hex })}
+          />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor="itemNotes">Notes</Label>
+        <Textarea
+          id="itemNotes"
+          size="sm"
+          value={data.notes}
+          onChange={(e) => onChange({ ...data, notes: e.target.value })}
+          placeholder="Any additional details..."
+          rows={2}
+        />
+      </div>
+      {/* Ship Directly To Me */}
+      <div className="space-y-2">
+        <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+          <input
+            type="checkbox"
+            checked={data.shipDirectlyToOwner}
+            onChange={(e) => onChange({ ...data, shipDirectlyToOwner: e.target.checked })}
+            className="checkbox checkbox-sm checkbox-primary"
+          />
+          <div className="flex-1">
+            <span className="text-sm font-medium">Ship directly to me</span>
+            <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+          </div>
+        </label>
+        {data.shipDirectlyToOwner && !hasShippingAddress && (
+          <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="flex-1 text-xs">
+              <p className="text-amber-700 dark:text-amber-500 font-medium">
+                No shipping address set
+              </p>
+              <p className="text-base-content/60 mt-0.5">
+                <Link href="/account#shipping-address" className="link link-primary font-medium">
+                  Add a shipping address
+                </Link>
+                {' '}so gift givers know where to ship items.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

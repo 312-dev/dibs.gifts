@@ -907,6 +907,8 @@ export default function WishlistDetailPage() {
         if (!newItem.name && result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
         if (!newItem.price && result.data.price !== undefined) updates.price = String(result.data.price);
+        // If URL was expanded (e.g., a.co -> full amazon.com URL), update the URL field
+        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
 
         setNewItem({ ...newItem, ...updates });
         notifications.success('Fetched item details from URL!');
@@ -936,6 +938,8 @@ export default function WishlistDetailPage() {
         if (result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
         if (!editItemData.price && result.data.price !== undefined) updates.price = String(result.data.price);
+        // If URL was expanded (e.g., a.co -> full amazon.com URL), update the URL field
+        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
 
         setEditItemData({ ...editItemData, ...updates });
         notifications.success('Fetched item details from URL!');
@@ -2427,7 +2431,19 @@ export default function WishlistDetailPage() {
                                 <div className="min-w-0 flex-1">
                                   <h3 className="text-base md:text-lg font-medium break-words line-clamp-2">
                                     {item.quantity > 1 && <span className="text-sm text-base-content/40 font-normal mr-2">×{item.quantity}</span>}
-                                    {item.name}
+                                    {!isOwnWishlist && item.url ? (
+                                      <span
+                                        className="cursor-pointer"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          window.open(item.url, '_blank', 'noopener,noreferrer');
+                                        }}
+                                      >
+                                        {item.name}
+                                      </span>
+                                    ) : (
+                                      item.name
+                                    )}
                                   </h3>
                                   {/* Badges - render helper */}
                                   {(() => {
@@ -4204,225 +4220,224 @@ export default function WishlistDetailPage() {
               )}
 
               <div
-                className={`flex gap-4 ${editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
+                className={`space-y-3 ${editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
               >
-              {/* Thumbnail Sidebar */}
-              <div className="w-32 flex-shrink-0">
-                <div
-                  className={`relative flex h-32 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
-                    isDraggingEditItem
-                      ? 'border-primary bg-primary/10'
-                      : 'border-base-content/25 hover:border-primary/50'
-                  }`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDraggingEditItem(true);
-                  }}
-                  onDragLeave={() => setIsDraggingEditItem(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDraggingEditItem(false);
-                    const file = e.dataTransfer.files[0];
-                    if (file && file.type.startsWith('image/')) {
-                      handleImageUploadForEditItem(file);
-                    }
-                  }}
-                  onClick={() => document.getElementById('editItemImageUpload')?.click()}
-                >
-                  {editItemData.thumbnailUrl ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={editItemData.thumbnailUrl}
-                        alt="Thumbnail"
-                        className="h-full w-full rounded-lg object-cover"
-                        onError={(e) => {
-                          e.currentTarget.src = '';
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                      <button
-                        className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditItemData({ ...editItemData, thumbnailUrl: '' });
-                        }}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="text-center">
-                      <ImageIcon className="mx-auto mb-1 h-8 w-8 text-base-content opacity-60" />
-                      <p className="text-base-content/60 text-xs">Drop or click</p>
-                    </div>
-                  )}
-                </div>
-                <input
-                  id="editItemImageUpload"
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleImageUploadForEditItem(file);
-                  }}
-                />
+              {/* Thumbnail - horizontal rectangle */}
+              <div
+                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                  isDraggingEditItem
+                    ? 'border-primary bg-primary/10'
+                    : 'border-base-content/25 hover:border-primary/50'
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingEditItem(true);
+                }}
+                onDragLeave={() => setIsDraggingEditItem(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingEditItem(false);
+                  const file = e.dataTransfer.files[0];
+                  if (file && file.type.startsWith('image/')) {
+                    handleImageUploadForEditItem(file);
+                  }
+                }}
+                onClick={() => document.getElementById('editItemImageUpload')?.click()}
+              >
+                {editItemData.thumbnailUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={editItemData.thumbnailUrl}
+                      alt="Thumbnail"
+                      className="h-full w-full rounded-lg object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = '';
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                    <button
+                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditItemData({ ...editItemData, thumbnailUrl: '' });
+                      }}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2 text-base-content/60">
+                    <ImageIcon className="h-6 w-6" />
+                    <p className="text-sm">Drop or click to add image</p>
+                  </div>
+                )}
               </div>
+              <input
+                id="editItemImageUpload"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleImageUploadForEditItem(file);
+                }}
+              />
 
               {/* Form Fields */}
-              <div className="flex-1 space-y-3">
-                <div>
-                  <Label htmlFor="editItemName">Item Name *</Label>
+              <div>
+                <Label htmlFor="editItemName">Item Name *</Label>
+                <Input
+                  id="editItemName"
+                  size="sm"
+                  value={editItemData.name}
+                  onChange={(e) => setEditItemData({ ...editItemData, name: e.target.value })}
+                  placeholder="e.g., Wireless Headphones"
+                  onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
+                />
+              </div>
+              <div>
+                <Label htmlFor="editItemUrl">URL</Label>
+                <div className="flex gap-2">
                   <Input
-                    id="editItemName"
-                    value={editItemData.name}
-                    onChange={(e) => setEditItemData({ ...editItemData, name: e.target.value })}
-                    placeholder="e.g., Wireless Headphones"
+                    id="editItemUrl"
+                    size="sm"
+                    value={editItemData.url}
+                    onChange={(e) => setEditItemData({ ...editItemData, url: e.target.value })}
+                    placeholder="https://..."
+                    className="flex-1"
+                    onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleFetchMetadataForEditItem}
+                    disabled={!editItemData.url || isFetchingEditMetadata}
+                    title="Fetch details from URL"
+                  >
+                    {isFetchingEditMetadata ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="editItemPrice">Price</Label>
+                  <Input
+                    id="editItemPrice"
+                    size="sm"
+                    type="number"
+                    step="0.01"
+                    value={editItemData.price}
+                    onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
+                    placeholder="0.00"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="editItemUrl">URL</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="editItemUrl"
-                      value={editItemData.url}
-                      onChange={(e) => setEditItemData({ ...editItemData, url: e.target.value })}
-                      placeholder="https://..."
-                      className="flex-1"
-                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleFetchMetadataForEditItem}
-                      disabled={!editItemData.url || isFetchingEditMetadata}
-                      title="Fetch details from URL"
-                    >
-                      {isFetchingEditMetadata ? (
-                        <RefreshCw className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="editItemPrice">Price</Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base-content/50">$</span>
-                      <Input
-                        id="editItemPrice"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={editItemData.price}
-                        onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
-                        placeholder="0.00"
-                        className="pl-7"
-                        onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="editItemQuantity">Quantity</Label>
-                    <Input
-                      id="editItemQuantity"
-                      type="number"
-                      min="1"
-                      value={editItemData.quantity}
-                      onChange={(e) =>
-                        setEditItemData({ ...editItemData, quantity: e.target.value })
-                      }
-                      placeholder="1"
-                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <Label htmlFor="editItemPriority">Priority</Label>
-                    <Select
-                      id="editItemPriority"
-                      value={editItemData.priority}
-                      onChange={(e) =>
-                        setEditItemData({
-                          ...editItemData,
-                          priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH',
-                        })
-                      }
-                      data={[
-                        { value: 'LOW', label: 'Low' },
-                        { value: 'MEDIUM', label: 'Medium' },
-                        { value: 'HIGH', label: 'High' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="editItemSize">Size</Label>
-                    <Input
-                      id="editItemSize"
-                      value={editItemData.size}
-                      onChange={(e) => setEditItemData({ ...editItemData, size: e.target.value })}
-                      placeholder="e.g., XL"
-                      onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="editItemColor">Color</Label>
-                    <ColorPicker
-                      id="editItemColor"
-                      value={editItemData.color}
-                      onChange={(value) => setEditItemData({ ...editItemData, color: value })}
-                      hexValue={editItemData.colorHex}
-                      onHexChange={(hex) => setEditItemData({ ...editItemData, colorHex: hex })}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="editItemNotes">Notes</Label>
-                  <Textarea
-                    id="editItemNotes"
-                    value={editItemData.notes}
-                    onChange={(e) => setEditItemData({ ...editItemData, notes: e.target.value })}
-                    placeholder="Any additional details..."
-                    rows={2}
+                  <Label htmlFor="editItemQuantity">Quantity</Label>
+                  <Input
+                    id="editItemQuantity"
+                    size="sm"
+                    type="number"
+                    min="1"
+                    value={editItemData.quantity}
+                    onChange={(e) =>
+                      setEditItemData({ ...editItemData, quantity: e.target.value })
+                    }
+                    placeholder="1"
+                    onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
                 </div>
-                {/* Ship Directly To Me */}
-                <div className="space-y-2">
-                  <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={editItemData.shipDirectlyToOwner}
-                      onChange={(e) => setEditItemData({ ...editItemData, shipDirectlyToOwner: e.target.checked })}
-                      className="checkbox checkbox-sm checkbox-primary"
-                    />
-                    <div className="flex-1">
-                      <span className="text-sm font-medium">Ship directly to me</span>
-                      <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
-                    </div>
-                  </label>
-                  {editItemData.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
-                    <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div className="flex-1 text-xs">
-                        <p className="text-amber-700 dark:text-amber-500 font-medium">
-                          No shipping address set
-                        </p>
-                        <p className="text-base-content/60 mt-0.5">
-                          <Link href="/account#shipping-address" className="link link-primary font-medium">
-                            Add a shipping address
-                          </Link>
-                          {' '}so gift givers know where to ship items.
-                        </p>
-                      </div>
-                    </div>
-                  )}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label htmlFor="editItemPriority">Priority</Label>
+                  <Select
+                    id="editItemPriority"
+                    size="sm"
+                    value={editItemData.priority}
+                    onChange={(e) =>
+                      setEditItemData({
+                        ...editItemData,
+                        priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH',
+                      })
+                    }
+                    data={[
+                      { value: 'LOW', label: 'Low' },
+                      { value: 'MEDIUM', label: 'Medium' },
+                      { value: 'HIGH', label: 'High' },
+                    ]}
+                  />
                 </div>
+                <div>
+                  <Label htmlFor="editItemSize">Size</Label>
+                  <Input
+                    id="editItemSize"
+                    size="sm"
+                    value={editItemData.size}
+                    onChange={(e) => setEditItemData({ ...editItemData, size: e.target.value })}
+                    placeholder="e.g., XL"
+                    onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="editItemColor">Color</Label>
+                  <ColorPicker
+                    id="editItemColor"
+                    size="sm"
+                    value={editItemData.color}
+                    onChange={(value) => setEditItemData({ ...editItemData, color: value })}
+                    hexValue={editItemData.colorHex}
+                    onHexChange={(hex) => setEditItemData({ ...editItemData, colorHex: hex })}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="editItemNotes">Notes</Label>
+                <Textarea
+                  id="editItemNotes"
+                  size="sm"
+                  value={editItemData.notes}
+                  onChange={(e) => setEditItemData({ ...editItemData, notes: e.target.value })}
+                  placeholder="Any additional details..."
+                  rows={2}
+                />
+              </div>
+              {/* Ship Directly To Me */}
+              <div className="space-y-2">
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={editItemData.shipDirectlyToOwner}
+                    onChange={(e) => setEditItemData({ ...editItemData, shipDirectlyToOwner: e.target.checked })}
+                    className="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Ship directly to me</span>
+                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                  </div>
+                </label>
+                {editItemData.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
+                  <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1 text-xs">
+                      <p className="text-amber-700 dark:text-amber-500 font-medium">
+                        No shipping address set
+                      </p>
+                      <p className="text-base-content/60 mt-0.5">
+                        <Link href="/account#shipping-address" className="link link-primary font-medium">
+                          Add a shipping address
+                        </Link>
+                        {' '}so gift givers know where to ship items.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
             </div>
