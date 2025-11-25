@@ -264,7 +264,7 @@ export default function GroupsPage() {
                         <h3 className="text-lg font-black font-heading text-base-content mb-1">
                           {invite.groupName}
                         </h3>
-                        <p className="text-sm text-base-content/60">
+                        <p className="text-sm text-muted">
                           Invited by <span className="font-semibold text-base-content">{invite.invitedBy}</span>
                         </p>
                       </div>
@@ -272,7 +272,7 @@ export default function GroupsPage() {
 
                     {/* Middle section - Time (Desktop only) */}
                     <div className="hidden md:flex items-center px-6 py-5 border-l border-primary/10">
-                      <span className="text-sm text-base-content/60">
+                      <span className="text-sm text-muted">
                         {(() => {
                           const invitedAt = new Date(invite.invitedAt);
                           const diffMs = Date.now() - invitedAt.getTime();
@@ -432,7 +432,7 @@ export default function GroupsPage() {
                           )}
                         </div>
                         {group.description && (
-                          <p className="text-sm text-base-content/60 line-clamp-2 leading-snug">
+                          <p className="text-sm text-muted line-clamp-2 leading-snug">
                             {group.description}
                           </p>
                         )}
@@ -442,30 +442,30 @@ export default function GroupsPage() {
                     {/* Middle section - Stats (Desktop only) */}
                     <div className="hidden md:flex items-center gap-8 px-6 py-4 border-l border-base-300/50">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-base-200/50">
-                          <Users className="h-4 w-4 text-base-content/60" />
+                        <div className="icon-box-sm bg-base-200/50">
+                          <Users className="h-4 w-4 text-muted" />
                         </div>
                         <div className="flex flex-col justify-center">
                           <div className="font-black text-base-content text-sm leading-tight">{stats.memberCount}</div>
-                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.memberCount === 1 ? 'member' : 'members'}</span>
+                          <span className="text-xs font-medium text-hint leading-tight">{stats.memberCount === 1 ? 'member' : 'members'}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-base-200/50">
-                          <Calendar className="h-4 w-4 text-base-content/60" />
+                        <div className="icon-box-sm bg-base-200/50">
+                          <Calendar className="h-4 w-4 text-muted" />
                         </div>
                         <div className="flex flex-col justify-center">
                           <div className="font-black text-base-content text-sm leading-tight">{stats.activeEventCount}</div>
-                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
+                          <span className="text-xs font-medium text-hint leading-tight">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5">
-                        <div className={`flex items-center justify-center w-8 h-8 rounded-lg ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
+                        <div className={`icon-box-sm ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
                           <List className={`h-4 w-4 ${config.accent}`} />
                         </div>
                         <div className="flex flex-col justify-center">
                           <div className={`font-black text-sm leading-tight ${config.accent}`}>{stats.listCount}</div>
-                          <span className="text-xs font-medium text-base-content/50 leading-tight">{stats.listCount === 1 ? 'wishlist' : 'wishlists'}</span>
+                          <span className="text-xs font-medium text-hint leading-tight">{stats.listCount === 1 ? 'wishlist' : 'wishlists'}</span>
                         </div>
                       </div>
                     </div>
@@ -559,20 +559,20 @@ export default function GroupsPage() {
                   <div className="md:hidden flex items-center gap-4 px-6 py-4 border-t border-base-300/30 sm:flex-wrap sm:justify-around">
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
                       <div className="p-1.5 rounded-lg bg-base-200/50">
-                        <Users className="h-4 w-4 text-base-content/60" />
+                        <Users className="h-4 w-4 text-muted" />
                       </div>
                       <div>
                         <div className="font-black text-base-content text-sm">{stats.memberCount}</div>
-                        <span className="text-xs font-semibold text-base-content/60">members</span>
+                        <span className="text-xs font-semibold text-muted">members</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
                       <div className="p-1.5 rounded-lg bg-base-200/50">
-                        <Calendar className="h-4 w-4 text-base-content/60" />
+                        <Calendar className="h-4 w-4 text-muted" />
                       </div>
                       <div>
                         <div className="font-black text-base-content text-sm">{stats.activeEventCount}</div>
-                        <span className="text-xs font-semibold text-base-content/60">events</span>
+                        <span className="text-xs font-semibold text-muted">events</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-1 sm:flex-none">
@@ -581,7 +581,7 @@ export default function GroupsPage() {
                       </div>
                       <div>
                         <div className={`font-black text-sm ${config.accent}`}>{stats.listCount}</div>
-                        <span className="text-xs font-semibold text-base-content/60">lists</span>
+                        <span className="text-xs font-semibold text-muted">lists</span>
                       </div>
                     </div>
                   </div>
@@ -592,11 +592,11 @@ export default function GroupsPage() {
         ) : (
           <Card className="border-2 border-dashed border-base-300/50">
             <CardContent className="flex flex-col items-center justify-center py-16">
-              <div className="mb-4">
-                <Users className="h-12 w-12 text-base-content/40" />
+              <div className="icon-circle-md mb-4">
+                <Users className="h-8 w-8 text-disabled" />
               </div>
               <p className="text-lg font-semibold text-base-content mb-2">No groups yet</p>
-              <p className="text-base-content/60 mb-6">You&apos;re not part of any groups yet.</p>
+              <p className="text-muted mb-6">You&apos;re not part of any groups yet.</p>
               <Button onClick={() => setShowCreateDialog(true)}>Create Your First Group</Button>
             </CardContent>
           </Card>

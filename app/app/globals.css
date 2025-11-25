@@ -28,6 +28,58 @@
 @layer base, components, utilities;
 
 @layer components {
+  /* Icon box containers - for section headers, stats, etc. */
+  .icon-box {
+    @apply flex items-center justify-center rounded-lg bg-base-200;
+  }
+  .icon-box-sm {
+    @apply flex items-center justify-center rounded-lg bg-base-200 h-8 w-8;
+  }
+  .icon-box-md {
+    @apply flex items-center justify-center rounded-lg bg-base-200 h-10 w-10;
+  }
+  .icon-box-lg {
+    @apply flex items-center justify-center rounded-lg bg-base-200 h-12 w-12;
+  }
+
+  /* Icon circles - for empty states */
+  .icon-circle {
+    @apply inline-flex items-center justify-center rounded-full bg-base-200;
+  }
+  .icon-circle-sm {
+    @apply inline-flex items-center justify-center rounded-full bg-base-200 h-12 w-12;
+  }
+  .icon-circle-md {
+    @apply inline-flex items-center justify-center rounded-full bg-base-200 h-16 w-16;
+  }
+  .icon-circle-lg {
+    @apply inline-flex items-center justify-center rounded-full bg-base-200 h-20 w-20;
+  }
+
+  /* Card row layout - for list items with sections */
+  .card-row {
+    @apply p-0 overflow-hidden;
+  }
+  .card-row-layout {
+    @apply flex flex-col sm:flex-row items-stretch;
+  }
+  .card-row-section {
+    @apply flex-1 px-6 py-5 flex items-center gap-4;
+  }
+  .card-row-divider {
+    @apply border-l border-base-300/50;
+  }
+
+  /* Interactive list items */
+  .list-item-interactive {
+    @apply rounded-lg border border-base-300 p-3 hover:bg-base-200/50 transition-colors cursor-pointer;
+  }
+
+  /* Modal action buttons container */
+  .modal-actions {
+    @apply mt-6 flex justify-end gap-2;
+  }
+
   /* Emoji Picker Styling - Match daisyUI theme */
   .EmojiPickerReact {
     border: none;
@@ -192,6 +244,20 @@ p {
 }
 
 @layer utilities {
+  /* Text color opacity utilities */
+  .text-muted {
+    @apply text-base-content/60;
+  }
+  .text-hint {
+    @apply text-base-content/50;
+  }
+  .text-disabled {
+    @apply text-base-content/40;
+  }
+  .text-faint {
+    @apply text-base-content/30;
+  }
+
   .animate-cursor-click {
     animation: cursor-click 0.8s ease-in-out forwards;
   }

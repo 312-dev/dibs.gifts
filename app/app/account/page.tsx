@@ -3,11 +3,10 @@
 import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
+import { SectionHeader } from '@/shared/components/SectionHeader';
 import {
   Card,
   CardHeader,
-  CardTitle,
-  CardDescription,
   CardContent,
   Input,
   Textarea,
@@ -468,17 +467,11 @@ export default function AccountPage() {
           <div className="flex-1 min-w-0 space-y-6 max-w-3xl">
           {/* Identity Section */}
           <Card id="identity" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <User className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Identity</CardTitle>
-                  <CardDescription>Customize how you appear to others</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={User}
+              title="Identity"
+              description="Customize how you appear to others"
+            />
             <CardContent className="space-y-4">
               {/* Avatar Row */}
               <div className="flex items-center gap-4">
@@ -625,17 +618,11 @@ export default function AccountPage() {
 
           {/* Email & Security */}
           <Card id="email-security" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <Key className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Email & Security</CardTitle>
-                  <CardDescription>Manage your login email address</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Key}
+              title="Email & Security"
+              description="Manage your login email address"
+            />
             <CardContent className="space-y-4">
               <div>
                 <Label>Email Address</Label>
@@ -746,17 +733,13 @@ export default function AccountPage() {
             id="gift-preferences"
             className="scroll-mt-24 border border-primary/30 bg-linear-to-br from-primary/5 via-base-100 to-base-100 shadow-sm"
           >
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
-                  <Gift className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <CardTitle>Gift Preferences</CardTitle>
-                  <CardDescription>Help others choose gifts you'll love</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Gift}
+              title="Gift Preferences"
+              description="Help others choose gifts you'll love"
+              iconBoxClassName="bg-primary/10"
+              iconClassName="text-primary"
+            />
             <CardContent>
               <Textarea
                 id="giftPreferences"
@@ -775,17 +758,11 @@ export default function AccountPage() {
 
           {/* Shipping Address */}
           <Card id="shipping-address" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <MapPin className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Shipping Address</CardTitle>
-                  <CardDescription>Encrypted and only visible to group members</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={MapPin}
+              title="Shipping Address"
+              description="Encrypted and only visible to group members"
+            />
             <CardContent className="space-y-3">
               <div>
                 <Label htmlFor="street">Street</Label>
@@ -871,17 +848,11 @@ export default function AccountPage() {
 
           {/* Notifications */}
           <Card id="notifications" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <Bell className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Notifications</CardTitle>
-                  <CardDescription>Manage how you receive updates</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Bell}
+              title="Notifications"
+              description="Manage how you receive updates"
+            />
             <CardContent>
               <NotificationSettings />
             </CardContent>
@@ -892,17 +863,11 @@ export default function AccountPage() {
 
           {/* Appearance */}
           <Card id="appearance" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <Palette className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Appearance</CardTitle>
-                  <CardDescription>Customize how the app looks</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Palette}
+              title="Appearance"
+              description="Customize how the app looks"
+            />
             <CardContent className="space-y-6">
               <ThemeToggle value={themePreference} onChange={setThemePreference} />
 
@@ -955,17 +920,11 @@ export default function AccountPage() {
 
           {/* Landing Page */}
           <Card id="landing-page" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <Home className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Landing Page</CardTitle>
-                  <CardDescription>Choose where to land when you open the app</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Home}
+              title="Landing Page"
+              description="Choose where to land when you open the app"
+            />
             <CardContent>
               <div className="space-y-4">
                 <div className="grid gap-3">
@@ -1056,17 +1015,11 @@ export default function AccountPage() {
 
           {/* Privacy & Data */}
           <Card id="privacy-data" className="scroll-mt-24">
-            <CardHeader className="pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <Shield className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>Privacy & Data</CardTitle>
-                  <CardDescription>Manage your data and privacy settings</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Shield}
+              title="Privacy & Data"
+              description="Manage your data and privacy settings"
+            />
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-lg border border-base-300 p-3 shadow-sm transition-[colors,shadow] hover:border-base-200 hover:shadow-md">
                 <div className="flex items-center gap-3">
