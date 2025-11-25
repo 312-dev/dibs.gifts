@@ -47,6 +47,7 @@ import {
   CalendarX2,
 } from 'lucide-react';
 import { NotFound } from '@/shared/components/NotFound';
+import { getPossessive } from '@/lib/utils/wishlist-name';
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -191,7 +192,7 @@ export default function EventDetailPage() {
   const handleRemoveUserWishlist = async (userId: string, userName: string) => {
     openConfirmModal({
       title: 'Remove Wishlist',
-      message: `Remove ${userName}'s wishlist from this event?`,
+      message: `Remove ${getPossessive(userName)} wishlist from this event?`,
       confirmLabel: 'Remove',
       cancelLabel: 'Cancel',
       confirmVariant: 'destructive',
@@ -358,7 +359,7 @@ export default function EventDetailPage() {
 
               {/* Calendar Badge with Countdown */}
               <div className="shrink-0 hidden md:block">
-                <div className="rounded-xl bg-base-100 shadow-lg px-5 py-4 text-center border-2 border-accent/30">
+                <div className="rounded-xl bg-base-100 shadow-lg px-5 py-4 text-center border-2 border-accent/30 min-w-20">
                   <div className="text-xs font-bold text-accent/80 uppercase tracking-wide mb-1">
                     {eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
                   </div>
@@ -400,7 +401,7 @@ export default function EventDetailPage() {
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-success" />
                 <span className="font-semibold text-success">{stats.totalClaimed}</span>
-                <span className="text-base-content/60">claimed</span>
+                <span className="text-base-content/60">dibbed</span>
                 {stats.totalWishes > 0 && (
                   <span className="text-base-content/40">
                     ({Math.round((stats.totalClaimed / stats.totalWishes) * 100)}%)

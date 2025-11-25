@@ -234,7 +234,8 @@ export const itemRouter = router({
             item.name,
             previousPrice,
             newPrice,
-            item.wishlist.id
+            item.wishlist.id,
+            item.id
           );
         }
       }
@@ -273,7 +274,7 @@ export const itemRouter = router({
             requiresConfirmation: false,
             isPurchased: true,
             dibberNames,
-            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           };
         }
 
@@ -283,7 +284,7 @@ export const itemRouter = router({
           requiresConfirmation: true,
           isPurchased: false,
           dibberNames,
-          message: `This item has been claimed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
+          message: `This item has been dibbed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
         };
       }
 
@@ -321,7 +322,7 @@ export const itemRouter = router({
         if (hasPurchasedDib) {
           throw new TRPCError({
             code: 'PRECONDITION_FAILED',
-            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           });
         }
 
@@ -329,7 +330,7 @@ export const itemRouter = router({
         if (!input.confirmedContact) {
           throw new TRPCError({
             code: 'PRECONDITION_FAILED',
-            message: `This item has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           });
         }
       }

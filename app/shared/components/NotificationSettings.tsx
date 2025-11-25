@@ -42,7 +42,7 @@ const NOTIFICATION_TYPE_INFO: Record<
     category: 'Wishlists',
   },
   ITEM_CLAIMED: {
-    label: 'Dibs Claimed',
+    label: 'Items Dibbed',
     description: 'When someone dibs on an item',
     icon: <Gift className="h-4 w-4" />,
     category: 'Wishlists',
@@ -275,7 +275,7 @@ export function NotificationSettings() {
         </div>
         {!hasEmailConsent && (
           <div className="mt-3 alert alert-warning alert-soft text-sm">
-            <p>Email notifications are disabled. Enable them to receive emails about group activity, gift claims, and updates.</p>
+            <p>Email notifications are disabled. Enable them to receive emails about group activity, dibs, and updates.</p>
           </div>
         )}
       </div>

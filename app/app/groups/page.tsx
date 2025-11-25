@@ -4,7 +4,6 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { JoinGroupDialog } from '@/shared/components/JoinGroupDialog';
-import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import {
   Card,
   CardContent,
@@ -205,7 +204,7 @@ export default function GroupsPage() {
           title="My Groups"
           description="Manage your family and friend groups"
           icon={UsersRound}
-          extra={<HomePageToggle pageType="groups" />}
+          homePageToggle={{ pageType: 'groups' }}
           action={
             <div className="flex gap-3">
               <Button
@@ -391,7 +390,7 @@ export default function GroupsPage() {
                   {/* Banner section */}
                   {group.bannerUrl && (
                     <div
-                      className="relative w-full h-20 bg-cover bg-center rounded-t-box overflow-hidden"
+                      className="relative w-full aspect-4/1 bg-cover bg-center rounded-t-box overflow-hidden"
                       style={{
                         backgroundImage: `url(${group.bannerUrl})`,
                         backgroundPosition: group.bannerPosition

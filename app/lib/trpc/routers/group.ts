@@ -25,6 +25,7 @@ import { NotificationService } from '../../services/notification.service';
 import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
 import { parseBase64Image } from '../../utils/image';
 import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
+import { getPossessive } from '../../utils/wishlist-name';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -1889,7 +1890,7 @@ export const groupRouter = router({
           id: `dib-${dib.id}`,
           type: 'dib',
           action: 'called dibs on',
-          target: `${dib.item.name} from ${dib.item.wishlist.owner.displayName}'s list`,
+          target: `${dib.item.name} from ${getPossessive(dib.item.wishlist.owner.displayName || 'User')} list`,
           createdAt: dib.createdAt,
           actor: {
             id: dib.user.id,
@@ -2116,7 +2117,7 @@ export const groupRouter = router({
               id: `consolidated-items-${activity.actor!.id}-${activity.createdAt.getTime()}`,
               type: 'item_added_own',
               action: `added ${withinWindow.length} new items to`,
-              target: `${ownerName}'s list`,
+              target: ownerName === 'their' ? 'their list' : `${getPossessive(ownerName)} list`,
               createdAt: activity.createdAt,
               actor: activity.actor!,
               wishlistId: activity.wishlistId,
@@ -2129,7 +2130,7 @@ export const groupRouter = router({
               id: `consolidated-dibs-${activity.actor!.id}-${activity.createdAt.getTime()}`,
               type: 'dib',
               action: `called dibs on ${withinWindow.length} items from`,
-              target: `${ownerName}'s list`,
+              target: ownerName === 'their' ? 'their list' : `${getPossessive(ownerName)} list`,
               createdAt: activity.createdAt,
               actor: activity.actor!,
               wishlistId: activity.wishlistId,

@@ -4,7 +4,6 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import {
   Card,
   CardHeader,
@@ -28,7 +27,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Calendar as CalendarIcon, ArrowRight, Cake, PartyPopper, Bookmark, FileText, Heart, AlertCircle } from 'lucide-react';
+import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 
 function getDaysUntil(date: Date): number {
@@ -166,8 +165,8 @@ export default function WishlistsPage() {
         <PageHeader
           title="My Wishlists"
           description="Create and manage your wishlists"
-          icon={Heart}
-          extra={<HomePageToggle pageType="wishlists" />}
+          icon={ListChecks}
+          homePageToggle={{ pageType: 'wishlists' }}
           action={
             <Button onClick={() => setShowCreateDialog(true)}>+ Create</Button>
           }
@@ -178,11 +177,18 @@ export default function WishlistsPage() {
 
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
-          <div role="tablist" className="tabs tabs-border mb-6">
+          <div className="mb-6 flex gap-2 border-b border-base-300" role="tablist" aria-label="Wishlist filters">
             <button
-              role="tab"
               onClick={() => setActiveTab('upcoming')}
-              className={`tab ${currentTab === 'upcoming' ? 'tab-active' : ''}`}
+              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                currentTab === 'upcoming'
+                  ? 'text-primary'
+                  : upcomingWishlists.length === 0
+                  ? 'text-base-content/60/50 cursor-not-allowed'
+                  : 'text-base-content/60 hover:text-base-content'
+              }`}
+              role="tab"
+              aria-selected={currentTab === 'upcoming'}
               disabled={upcomingWishlists.length === 0}
             >
               Upcoming
@@ -191,18 +197,31 @@ export default function WishlistsPage() {
                   {upcomingWishlists.length}
                 </Badge>
               )}
+              {currentTab === 'upcoming' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" aria-hidden="true" />
+              )}
             </button>
             <button
-              role="tab"
               onClick={() => setActiveTab('past')}
-              className={`tab ${currentTab === 'past' ? 'tab-active' : ''}`}
+              className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
+                currentTab === 'past'
+                  ? 'text-primary'
+                  : pastWishlists.length === 0
+                  ? 'text-base-content/60/50 cursor-not-allowed'
+                  : 'text-base-content/60 hover:text-base-content'
+              }`}
+              role="tab"
+              aria-selected={currentTab === 'past'}
               disabled={pastWishlists.length === 0}
             >
               Past
               {pastWishlists.length > 0 && (
-                <Badge className="ml-2 bg-base-200 text-muted border-base-300">
+                <Badge className="ml-2 bg-base-200 text-base-content/60 border-base-300">
                   {pastWishlists.length}
                 </Badge>
+              )}
+              {currentTab === 'past' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" aria-hidden="true" />
               )}
             </button>
           </div>
@@ -307,7 +326,7 @@ export default function WishlistsPage() {
                       {/* Header section - Calendar and Title */}
                       <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 sm:w-[45%] sm:shrink-0`}>
                         {calendarData && (
-                          <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50">
+                          <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50 min-w-12 sm:min-w-14">
                             <div className={`text-2xl sm:text-3xl font-black leading-none ${config.text}`}>
                               {calendarData.day}
                             </div>
@@ -401,17 +420,13 @@ export default function WishlistsPage() {
                           )}
                         </div>
 
-                        {/* Items count (desktop) and CTA */}
-                        <div className="shrink-0 flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4">
+                        {/* Items count (desktop) */}
+                        <div className="shrink-0 flex items-center px-4 sm:px-6 py-3 sm:py-4">
                           <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20`}>
                             <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
                             <div className="text-xs font-semibold text-muted">
                               {itemCount === 1 ? 'item' : 'items'}
                             </div>
-                          </div>
-                          <div className="flex items-center gap-1 text-sm font-semibold text-primary">
-                            View
-                            <ArrowRight className="h-4 w-4" />
                           </div>
                         </div>
                       </div>

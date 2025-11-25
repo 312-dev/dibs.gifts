@@ -40,7 +40,7 @@ export default function TermsOfServicePage() {
           <ul className="list-disc list-inside text-base-content/80 space-y-2">
             <li>Create and manage personal wishlists</li>
             <li>Join groups to share wishlists with family and friends</li>
-            <li>Coordinate gift-giving by &quot;dibbing&quot; (claiming) items</li>
+            <li>Coordinate gift-giving by &quot;dibbing&quot; items</li>
             <li>Communicate with group members about gifts</li>
             <li>Add items from external websites using the bookmarklet feature</li>
           </ul>

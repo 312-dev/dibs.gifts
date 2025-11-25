@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Activity, Hand, MessageSquare, Gift, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Activity, Hand, MessageSquare, Gift, ChevronRight } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow } from 'date-fns';
 import { Avatar } from '@/shared/ui';
@@ -65,11 +65,6 @@ export function ActivityCarousel() {
   const goToNext = useCallback(() => {
     if (activities.length === 0) return;
     setCurrentIndex((prev) => (prev + 1) % activities.length);
-  }, [activities.length]);
-
-  const goToPrevious = useCallback(() => {
-    if (activities.length === 0) return;
-    setCurrentIndex((prev) => (prev - 1 + activities.length) % activities.length);
   }, [activities.length]);
 
   // Auto-rotate every 5 seconds
@@ -170,24 +165,15 @@ export function ActivityCarousel() {
 
         {/* Activity Content */}
         <div className="relative mt-4 overflow-hidden">
-          {/* Navigation arrows */}
+          {/* Navigation arrow - right only */}
           {activities.length > 1 && (
-            <>
-              <button
-                onClick={goToPrevious}
-                className="absolute -left-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-sm btn-circle opacity-0 group-hover:opacity-100 hover:opacity-100 focus:opacity-100 transition-opacity z-10"
-                aria-label="Previous activity"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={goToNext}
-                className="absolute -right-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-sm btn-circle opacity-0 group-hover:opacity-100 hover:opacity-100 focus:opacity-100 transition-opacity z-10"
-                aria-label="Next activity"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </>
+            <button
+              onClick={goToNext}
+              className="absolute right-0 top-1/2 -translate-y-1/2 btn btn-ghost btn-sm btn-circle z-10"
+              aria-label="Next activity"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
           )}
 
           {/* Sliding container for all activities */}
@@ -202,7 +188,7 @@ export function ActivityCarousel() {
               return (
                 <div
                   key={activity.id}
-                  className="flex items-center gap-4 w-full min-w-full shrink-0"
+                  className="flex items-center gap-4 w-full min-w-full shrink-0 pr-10"
                 >
                   {/* Avatar */}
                   <Avatar

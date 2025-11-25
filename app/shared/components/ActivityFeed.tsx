@@ -15,13 +15,14 @@ const TYPE_STYLES = {
 
 export interface ActivityItemData {
   id: string;
-  type: 'member_joined' | 'item_added' | 'group_invite' | 'dib' | 'comment' | 'action';
+  type: 'member_joined' | 'item_added' | 'group_invite' | 'dib' | 'dib_revealed' | 'comment' | 'action';
   actor: {
     name: string;
     avatar?: string;
   };
   action: string;
   subject?: string;
+  subjectLink?: string;
   context?: string;
   contextLink?: string;
   timestamp: string;
@@ -87,6 +88,7 @@ export function ActivityFeed({
       actor={activity.actor}
       action={activity.action}
       subject={activity.subject}
+      subjectLink={activity.subjectLink}
       context={activity.context}
       contextLink={activity.contextLink}
       timestamp={activity.timestamp}

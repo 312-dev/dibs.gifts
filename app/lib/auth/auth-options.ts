@@ -7,6 +7,7 @@ import { getORM } from '../db/orm';
 import { User } from '../../entities/user/User.entity';
 import { Wishlist, WishlistType } from '../../entities/wishlist/Wishlist.entity';
 import { MikroOrmAdapter } from './mikro-orm-adapter';
+import { getPossessive } from '../utils/wishlist-name';
 
 // Helper to get a forked EntityManager for the adapter
 async function getEM() {
@@ -146,7 +147,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             const birthdayWishlist = new Wishlist(
               mikroUser,
               WishlistType.BIRTHDAY,
-              `${mikroUser.displayName}'s Birthday Wishlist`
+              `${getPossessive(mikroUser.displayName || 'User')} Birthday Wishlist`
             );
             await em.persistAndFlush(birthdayWishlist);
           }

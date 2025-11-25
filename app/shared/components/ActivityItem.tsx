@@ -3,17 +3,18 @@
 import React from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
-import { UserPlus, Gift, Mail, Check, MessageSquare, Bot } from 'lucide-react';
+import { UserPlus, Gift, Mail, Check, MessageSquare, Bot, Eye } from 'lucide-react';
 
 interface ActivityItemProps {
   id: string;
-  type: 'member_joined' | 'item_added' | 'group_invite' | 'dib' | 'comment' | 'action';
+  type: 'member_joined' | 'item_added' | 'group_invite' | 'dib' | 'dib_revealed' | 'comment' | 'action';
   actor: {
     name: string;
     avatar?: string;
   };
   action: string;
   subject?: string;
+  subjectLink?: string;
   context?: string;
   contextLink?: string;
   timestamp: string;
@@ -22,6 +23,10 @@ interface ActivityItemProps {
   isRead?: boolean;
   /** Whether this is a nested item (smaller styling, no avatar) */
   isNested?: boolean;
+  /** Primary link for clicking the whole row (falls back to subjectLink or contextLink) */
+  primaryLink?: string;
+  /** Callback when navigating via primary link */
+  onNavigate?: () => void;
 }
 
 const getActivityColor = (type: ActivityItemProps['type']) => {
@@ -34,6 +39,8 @@ const getActivityColor = (type: ActivityItemProps['type']) => {
       return 'hover:text-accent';
     case 'dib':
       return 'hover:text-info';
+    case 'dib_revealed':
+      return 'hover:text-secondary';
     case 'comment':
       return 'hover:text-warning';
     case 'action':
@@ -52,6 +59,8 @@ const getActivityIcon = (type: ActivityItemProps['type']) => {
       return Mail;
     case 'dib':
       return Check;
+    case 'dib_revealed':
+      return Eye;
     case 'comment':
       return MessageSquare;
     case 'action':
@@ -70,6 +79,8 @@ const getAvatarBgColor = (type: ActivityItemProps['type']) => {
       return 'bg-accent/15 text-accent';
     case 'dib':
       return 'bg-success/15 text-success';
+    case 'dib_revealed':
+      return 'bg-secondary/15 text-secondary';
     case 'comment':
       return 'bg-secondary/15 text-secondary';
     case 'action':
@@ -96,6 +107,7 @@ export function ActivityItem({
   actor,
   action,
   subject,
+  subjectLink,
   context,
   contextLink,
   timestamp,
@@ -103,6 +115,8 @@ export function ActivityItem({
   priority,
   isRead,
   isNested = false,
+  primaryLink,
+  onNavigate,
 }: ActivityItemProps) {
   const colorClass = getActivityColor(type);
   const priorityStyles = getPriorityStyles(priority, isRead);
@@ -160,68 +174,111 @@ export function ActivityItem({
     );
   }
 
+  // Determine the effective primary link (explicit > subjectLink > contextLink)
+  const effectiveLink = primaryLink ?? subjectLink ?? contextLink;
+
+  // When wrapped in a link, we can't nest more links inside - use spans instead
+  const hasOuterLink = !!effectiveLink;
+
+  const content = (
+    <div className="flex items-start gap-3">
+      {/* Actor Avatar */}
+      {actor.name === 'System' ? (
+        <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-base-300 text-base-content/70">
+          <Bot className="h-4 w-4" />
+        </div>
+      ) : actor.avatar ? (
+        <div
+          className={cn(
+            'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-semibold',
+            priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
+          )}
+        >
+          {actor.avatar}
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
+            priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
+          )}
+        >
+          {(() => {
+            const Icon = getActivityIcon(type);
+            return Icon ? <Icon className="h-4 w-4" /> : <span className="text-base">•</span>;
+          })()}
+        </div>
+      )}
+
+      {/* Activity Content */}
+      <div className="flex-1 min-w-0 pt-0.5">
+        {/* Main message line: Actor action subject context */}
+        <p className="text-sm text-base-content leading-snug">
+          <span className="font-semibold">{actor.name}</span>
+          {' '}
+          <span className="text-base-content/70">{action}</span>
+          {subject && (
+            <>
+              {' '}
+              {subjectLink && !hasOuterLink ? (
+                <Link
+                  href={subjectLink}
+                  className="font-medium text-primary hover:underline"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate?.();
+                  }}
+                >
+                  {subject}
+                </Link>
+              ) : (
+                <span className={cn('font-medium', hasOuterLink && subjectLink && 'text-primary')}>{subject}</span>
+              )}
+            </>
+          )}
+          {context && (
+            <>
+              {' '}
+              {contextLink && !hasOuterLink ? (
+                <Link
+                  href={contextLink}
+                  className="text-primary hover:underline"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNavigate?.();
+                  }}
+                >
+                  {context}
+                </Link>
+              ) : (
+                <span className={cn(hasOuterLink && contextLink ? 'text-primary' : 'text-base-content/60')}>{context}</span>
+              )}
+            </>
+          )}
+        </p>
+        <span className="inline-block text-xs text-base-content/50 mt-1">
+          {timestamp}
+        </span>
+      </div>
+    </div>
+  );
+
+  // Wrap in Link if we have a primary link
+  if (effectiveLink) {
+    return (
+      <Link
+        href={effectiveLink}
+        className="block px-4 py-3 hover:bg-base-200/50 transition-colors cursor-pointer"
+        onClick={onNavigate}
+      >
+        {content}
+      </Link>
+    );
+  }
+
   return (
     <div className="px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default">
-      <div className="flex items-start gap-3">
-        {/* Actor Avatar */}
-        {actor.name === 'System' ? (
-          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-base-300 text-base-content/70">
-            <Bot className="h-4 w-4" />
-          </div>
-        ) : actor.avatar ? (
-          <div
-            className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-semibold',
-              priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
-            )}
-          >
-            {actor.avatar}
-          </div>
-        ) : (
-          <div
-            className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
-              priorityStyles.iconColor ? `${priorityStyles.avatarBg} ${priorityStyles.iconColor}` : getAvatarBgColor(type)
-            )}
-          >
-            {(() => {
-              const Icon = getActivityIcon(type);
-              return Icon ? <Icon className="h-4 w-4" /> : <span className="text-base">•</span>;
-            })()}
-          </div>
-        )}
-
-        {/* Activity Content */}
-        <div className="flex-1 min-w-0 pt-0.5">
-          {/* Main message line: Actor action subject context */}
-          <p className="text-sm text-base-content leading-snug">
-            <span className="font-semibold">{actor.name}</span>
-            {' '}
-            <span className="text-base-content/70">{action}</span>
-            {subject && (
-              <>
-                {' '}
-                <span className="font-medium">{subject}</span>
-              </>
-            )}
-            {context && (
-              <>
-                {' '}
-                {contextLink ? (
-                  <Link href={contextLink} className="text-primary hover:underline">
-                    {context}
-                  </Link>
-                ) : (
-                  <span className="text-base-content/60">{context}</span>
-                )}
-              </>
-            )}
-          </p>
-          <span className="inline-block text-xs text-base-content/50 mt-1">
-            {timestamp}
-          </span>
-        </div>
-      </div>
+      {content}
     </div>
   );
 }

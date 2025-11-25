@@ -11,12 +11,13 @@ import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications } from '@/shared/lib/toast';
 import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing, ChevronDown, Send } from 'lucide-react';
+import Link from 'next/link';
 import { NotificationType } from '@/shared/types/notification';
 
 const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   [NotificationType.GROUP_INVITE]: 'Group Invites',
   [NotificationType.NEW_MEMBER_JOINED]: 'New Members',
-  [NotificationType.ITEM_CLAIMED]: 'Dibs Claimed',
+  [NotificationType.ITEM_CLAIMED]: 'Items Dibbed',
   [NotificationType.OFFLIST_IDEA_ADDED]: 'Gift Suggestions',
   [NotificationType.ITEM_COMMENT]: 'Comments',
   [NotificationType.GROUP_DISBANDED]: 'Group Deleted',
@@ -33,7 +34,7 @@ const getActionText = (type: NotificationType): string => {
     [NotificationType.GROUP_INVITE]: 'invited someone to join',
     [NotificationType.NEW_MEMBER_JOINED]: 'joined',
     [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested a gift idea for',
-    [NotificationType.ITEM_CLAIMED]: 'called dibs on',
+    [NotificationType.ITEM_CLAIMED]: 'dibbed',
     [NotificationType.ITEM_COMMENT]: 'commented on',
     [NotificationType.GROUP_DISBANDED]: 'disbanded',
     [NotificationType.GROUP_DIB_FILLED]: 'completed group gift for',
@@ -50,6 +51,83 @@ const getActionText = (type: NotificationType): string => {
     [NotificationType.DIB_REVEALED]: 'viewed dib on',
   };
   return actionMap[type] || 'performed action';
+};
+
+// Get URLs for different entities mentioned in notifications
+const getGroupUrl = (metadata?: Record<string, unknown>): string | undefined => {
+  if (!metadata?.groupId) return undefined;
+  return `/groups/${metadata.groupId}`;
+};
+
+const getWishlistUrl = (metadata?: Record<string, unknown>): string | undefined => {
+  if (metadata?.actionUrl) return metadata.actionUrl as string;
+  if (!metadata?.wishlistId) return undefined;
+  return `/wishlists/${metadata.wishlistId}`;
+};
+
+const getEventUrl = (metadata?: Record<string, unknown>): string | undefined => {
+  if (metadata?.actionUrl) return metadata.actionUrl as string;
+  if (!metadata?.eventId) return undefined;
+  return `/events/${metadata.eventId}`;
+};
+
+// Render notification message with inline links
+const renderNotificationMessage = (
+  message: string,
+  type: NotificationType,
+  metadata?: Record<string, unknown>
+): React.ReactNode => {
+  if (!metadata) return message;
+
+  const groupUrl = getGroupUrl(metadata);
+  const wishlistUrl = getWishlistUrl(metadata);
+  const eventUrl = getEventUrl(metadata);
+  const groupName = metadata.groupName as string | undefined;
+  const itemName = metadata.itemName as string | undefined;
+  const eventName = metadata.eventName as string | undefined;
+  const wishlistName = metadata.wishlistName as string | undefined;
+
+  // For group-related notifications, link the group name
+  if (groupName && groupUrl && message.includes(`"${groupName}"`)) {
+    const parts = message.split(`"${groupName}"`);
+    return (
+      <>
+        {parts[0]}&quot;<Link href={groupUrl} className="text-primary hover:underline font-medium">{groupName}</Link>&quot;{parts.slice(1).join(`"${groupName}"`)}
+      </>
+    );
+  }
+
+  // For item-related notifications, link the item name to the wishlist
+  if (itemName && wishlistUrl && message.includes(`"${itemName}"`)) {
+    const parts = message.split(`"${itemName}"`);
+    return (
+      <>
+        {parts[0]}&quot;<Link href={wishlistUrl} className="text-primary hover:underline font-medium">{itemName}</Link>&quot;{parts.slice(1).join(`"${itemName}"`)}
+      </>
+    );
+  }
+
+  // For event notifications, link the event name
+  if (eventName && eventUrl && message.includes(`"${eventName}"`)) {
+    const parts = message.split(`"${eventName}"`);
+    return (
+      <>
+        {parts[0]}&quot;<Link href={eventUrl} className="text-primary hover:underline font-medium">{eventName}</Link>&quot;{parts.slice(1).join(`"${eventName}"`)}
+      </>
+    );
+  }
+
+  // For wishlist notifications without item name, link the wishlist name
+  if (wishlistName && wishlistUrl && message.includes(wishlistName)) {
+    const parts = message.split(wishlistName);
+    return (
+      <>
+        {parts[0]}<Link href={wishlistUrl} className="text-primary hover:underline font-medium">{wishlistName}</Link>{parts.slice(1).join(wishlistName)}
+      </>
+    );
+  }
+
+  return message;
 };
 
 type TabType = 'notifications' | 'my-activity';
@@ -357,6 +435,7 @@ export default function NotificationsPage() {
             {notificationsList.map((notification) => {
               const notificationType = (notification as any).type || 'DEFAULT';
               const priority = (notification as any).priority || 'MEDIUM';
+              const metadata = (notification as any).metadata as Record<string, unknown> | undefined;
               return (
                 <Card
                   key={notification.id}
@@ -390,7 +469,9 @@ export default function NotificationsPage() {
                           </div>
                         </div>
                         <h3 className="mb-1 font-semibold text-sm">{(notification as any).title}</h3>
-                        <p className="text-base-content/60 text-sm">{notification.message}</p>
+                        <p className="text-base-content/60 text-sm">
+                          {renderNotificationMessage(notification.message, notificationType, metadata)}
+                        </p>
                       </div>
                       <div className="flex shrink-0 gap-1">
                         {!notification.isRead && (
