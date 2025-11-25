@@ -19,7 +19,7 @@ If the RuleSync MCP server is unavailable, reference the files in `.rulesync/rul
 
 ## 1. Project Goal
 
-dib.gifts is a web application designed to help families and groups manage wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" (claim) items on others' wishlists.
+dib.gifts is a web application designed to help families and groups manage wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" items on others' wishlists.
 
 ## 2. Technology Stack
 

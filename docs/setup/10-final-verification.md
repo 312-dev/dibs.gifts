@@ -349,7 +349,7 @@ Final steps before announcing your site:
 
 - [ ] All verification tests pass
 - [ ] Test user registration flow
-- [ ] Test core features (create wishlist, add items, claim items)
+- [ ] Test core features (create wishlist, add items, dib items)
 - [ ] Email notifications working
 - [ ] File uploads working
 - [ ] Uptime monitoring configured

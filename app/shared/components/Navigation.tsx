@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
+import { getPossessive } from '@/lib/utils/wishlist-name';
 import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, User } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
@@ -40,8 +41,9 @@ const notificationTypeToActivityType = (type: NotificationType): ActivityItemDat
     case NotificationType.OFFLIST_IDEA_ADDED:
       return 'item_added';
     case NotificationType.ITEM_CLAIMED:
-    case NotificationType.DIB_REVEALED:
       return 'dib';
+    case NotificationType.DIB_REVEALED:
+      return 'dib_revealed';
     case NotificationType.ITEM_COMMENT:
       return 'comment';
     default:
@@ -52,9 +54,15 @@ const notificationTypeToActivityType = (type: NotificationType): ActivityItemDat
 // Parse notification message to extract actor, action, subject, context
 const parseNotificationMessage = (
   notification: { type: NotificationType; title: string; message: string; metadata?: Record<string, unknown> }
-): { actor: { name: string; avatar?: string }; action: string; subject?: string; context?: string; contextLink?: string } => {
+): { actor: { name: string; avatar?: string }; action: string; subject?: string; subjectLink?: string; context?: string; contextLink?: string } => {
   const metadata = notification.metadata || {};
   const actorName = (metadata.actorName as string) || 'Someone';
+
+  // Use actionUrl from metadata as the default link
+  const actionUrl = metadata.actionUrl as string | undefined;
+  const groupUrl = metadata.groupId ? `/groups/${metadata.groupId}` : undefined;
+  const wishlistUrl = actionUrl || (metadata.wishlistId ? `/wishlists/${metadata.wishlistId}` : undefined);
+  const eventUrl = actionUrl || (metadata.eventId ? `/events/${metadata.eventId}` : undefined);
 
   switch (notification.type) {
     case NotificationType.GROUP_INVITE:
@@ -62,18 +70,21 @@ const parseNotificationMessage = (
         actor: { name: actorName },
         action: 'invited you to join',
         subject: (metadata.groupName as string) || notification.title,
+        subjectLink: groupUrl || '/groups',
       };
     case NotificationType.NEW_MEMBER_JOINED:
       return {
         actor: { name: actorName },
         action: 'joined',
         subject: (metadata.groupName as string) || 'your group',
+        subjectLink: groupUrl,
       };
     case NotificationType.OFFLIST_IDEA_ADDED:
       return {
         actor: { name: actorName },
         action: 'suggested',
         subject: (metadata.itemName as string) || 'an item',
+        subjectLink: wishlistUrl,
         context: 'for your wishlist',
       };
     case NotificationType.ITEM_CLAIMED:
@@ -81,17 +92,17 @@ const parseNotificationMessage = (
         actor: { name: actorName },
         action: 'called dibs on',
         subject: (metadata.itemName as string) || 'an item',
-        context: metadata.ownerName ? `from ${metadata.ownerName}'s wishlist` : undefined,
+        subjectLink: wishlistUrl,
+        context: metadata.ownerName ? `from ${getPossessive(metadata.ownerName as string)} wishlist` : undefined,
       };
     case NotificationType.ITEM_COMMENT: {
       const wishlistOwnerName = metadata.wishlistOwnerName as string | undefined;
-      const wishlistId = metadata.wishlistId as string | undefined;
       return {
         actor: { name: actorName },
         action: 'commented on',
         subject: (metadata.itemName as string) || 'an item',
-        context: wishlistOwnerName ? `on ${wishlistOwnerName}'s wishlist` : undefined,
-        contextLink: wishlistId ? `/wishlists/${wishlistId}` : undefined,
+        subjectLink: wishlistUrl,
+        context: wishlistOwnerName ? `on ${getPossessive(wishlistOwnerName)} wishlist` : undefined,
       };
     }
     case NotificationType.GROUP_DISBANDED:
@@ -106,24 +117,35 @@ const parseNotificationMessage = (
         actor: { name: 'System' },
         action: 'You are now an admin of',
         subject: (metadata.groupName as string) || 'a group',
+        subjectLink: metadata.groupId ? `/groups/${metadata.groupId}/settings` : undefined,
       };
     case NotificationType.EVENT_STARTING:
       return {
         actor: { name: 'Reminder' },
         action: 'Event starting soon:',
         subject: (metadata.eventName as string) || 'an event',
+        subjectLink: eventUrl,
       };
     case NotificationType.DIB_REVEALED:
       return {
         actor: { name: actorName },
         action: 'saw that you dibbed',
         subject: (metadata.itemName as string) || 'an item',
+        subjectLink: wishlistUrl,
+      };
+    case NotificationType.ITEM_PRICE_CHANGED:
+      return {
+        actor: { name: 'System' },
+        action: 'Price changed for',
+        subject: (metadata.itemName as string) || 'an item',
+        subjectLink: wishlistUrl,
       };
     default:
       return {
         actor: { name: 'System' },
         action: notification.title,
         subject: notification.message,
+        subjectLink: actionUrl,
       };
   }
 };
@@ -170,6 +192,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
         actor: parsed.actor,
         action: parsed.action,
         subject: parsed.subject,
+        subjectLink: parsed.subjectLink,
         context: parsed.context,
         contextLink: parsed.contextLink,
         timestamp: formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }),
@@ -508,7 +531,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   </div>
                 )}
                 <div className="max-h-[min(50vh,320px)] overflow-y-auto">
-                  <NotificationActivityFeed activities={notifications} />
+                  <NotificationActivityFeed
+                    activities={notifications}
+                    onNavigate={() => setNotificationsOpen(false)}
+                  />
                 </div>
                 <div className="border-t border-base-200 p-2">
                   <Link

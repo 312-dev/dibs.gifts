@@ -2,6 +2,18 @@
  * Utility for generating consistent wishlist display names across the app
  */
 
+/**
+ * Get the possessive form of a name.
+ * Names ending in 's' get just an apostrophe (e.g., "James' Birthday")
+ * Other names get "'s" (e.g., "John's Birthday")
+ */
+export function getPossessive(name: string): string {
+  if (name.toLowerCase().endsWith('s')) {
+    return `${name}'`;
+  }
+  return `${name}'s`;
+}
+
 export interface WishlistNameInfo {
   name: string;
   type: 'BIRTHDAY' | 'CUSTOM' | 'EVENT';
@@ -35,7 +47,7 @@ export function getWishlistDisplayName(
     if (isOwnWishlist && !alwaysShowOwner) {
       return 'My List';
     }
-    return `${ownerName}'s List`;
+    return `${getPossessive(ownerName)} List`;
   }
 
   // BIRTHDAY wishlists
@@ -43,7 +55,7 @@ export function getWishlistDisplayName(
     if (isOwnWishlist && !alwaysShowOwner) {
       return 'My Birthday';
     }
-    return `${ownerName}'s Birthday`;
+    return `${getPossessive(ownerName)} Birthday`;
   }
 
   // CUSTOM wishlists use their custom name

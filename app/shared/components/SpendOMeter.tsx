@@ -75,7 +75,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
               />
             </div>
             <div className="text-base-content/60 flex items-center justify-between text-xs">
-              <span>{itemsClaimed} items claimed</span>
+              <span>{itemsClaimed} items dibbed</span>
               <span>{isOverBudget ? 'Over budget!' : `$${remaining.toFixed(2)} remaining`}</span>
             </div>
           </div>
@@ -167,7 +167,7 @@ export const SpendOMeter = React.memo(function SpendOMeter({
           {/* Bottom stats */}
           <div className="flex w-full items-center justify-between text-sm">
             <span className="text-base-content/60">
-              {itemsClaimed} {itemsClaimed === 1 ? 'item' : 'items'} claimed
+              {itemsClaimed} {itemsClaimed === 1 ? 'item' : 'items'} dibbed
             </span>
             <span
               className={isOverBudget ? 'text-error font-semibold' : 'text-base-content/60'}

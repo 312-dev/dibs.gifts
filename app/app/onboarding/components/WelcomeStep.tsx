@@ -100,7 +100,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
             onChange={(e) => setEmailConsent(e.target.checked)}
           />
           <span className="text-sm text-base-content/80">
-            I would like to receive email notifications about group activities, gift claims, and updates.
+            I would like to receive email notifications about group activities, dibs, and updates.
             <span className="block text-xs text-base-content/60 mt-1">
               (You can change this anytime in settings)
             </span>

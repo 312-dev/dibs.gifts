@@ -3,6 +3,7 @@ import { Notification, NotificationType, NotificationPriority } from '../../enti
 import { SentNotification } from '../../entities/notification/SentNotification.entity';
 import { User } from '../../entities/user/User.entity';
 import { sendNotificationEmail } from '../email/templates/notification-email';
+import { getPossessive } from '../utils/wishlist-name';
 
 // Default email preferences for each notification type
 const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
@@ -318,16 +319,19 @@ export class NotificationService {
     wishlistOwnerName: string,
     groupId: string,
     itemId: string,
-    claimerId?: string
+    claimerId?: string,
+    wishlistId?: string
   ): Promise<Notification[]> {
-    const title = 'Item Claimed';
-    const message = `${claimerName} dibs on "${itemName}" from ${wishlistOwnerName}'s wishlist`;
+    const title = 'Item Dibbed';
+    const message = `${claimerName} dibbed "${itemName}" from ${getPossessive(wishlistOwnerName)} wishlist`;
     const metadata = {
       groupId,
       itemId,
       itemName,
       actorId: claimerId,
       actorName: claimerName,
+      wishlistId,
+      actionUrl: wishlistId ? `/wishlists/${wishlistId}#item-${itemId}` : undefined,
     };
 
     const notifications = await this.createBulk(
@@ -619,16 +623,18 @@ export class NotificationService {
     ownerName: string,
     itemName: string,
     wishlistId: string,
+    itemId: string,
     ownerId?: string
   ): Promise<Notification[]> {
     const title = 'Dib Identity Viewed';
     const message = `${ownerName} saw that you dibbed "${itemName}"`;
     const metadata = {
       wishlistId,
+      itemId,
       itemName,
       actorId: ownerId,
       actorName: ownerName,
-      actionUrl: `/wishlists/${wishlistId}`,
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
     };
 
     const notifications = await this.createBulk(
@@ -667,16 +673,18 @@ export class NotificationService {
     joinerName: string,
     itemName: string,
     wishlistId: string,
+    itemId: string,
     joinerId?: string
   ): Promise<Notification[]> {
     const title = 'Someone Joined Your Group Dib';
     const message = `${joinerName} joined your group dib on "${itemName}"`;
     const metadata = {
       wishlistId,
+      itemId,
       itemName,
       actorId: joinerId,
       actorName: joinerName,
-      actionUrl: `/wishlists/${wishlistId}`,
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
     };
 
     const notifications = await this.createBulk(
@@ -715,16 +723,18 @@ export class NotificationService {
     leaverName: string,
     itemName: string,
     wishlistId: string,
+    itemId: string,
     leaverId?: string
   ): Promise<Notification[]> {
     const title = 'Someone Left Your Group Dib';
     const message = `${leaverName} left your group dib on "${itemName}"`;
     const metadata = {
       wishlistId,
+      itemId,
       itemName,
       actorId: leaverId,
       actorName: leaverName,
-      actionUrl: `/wishlists/${wishlistId}`,
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
     };
 
     const notifications = await this.createBulk(
@@ -762,7 +772,8 @@ export class NotificationService {
     em: EntityManager,
     promotedUserIds: string[],
     itemName: string,
-    wishlistId: string
+    wishlistId: string,
+    itemId: string
   ): Promise<Notification[]> {
     return this.createBulk(
       em,
@@ -773,8 +784,9 @@ export class NotificationService {
       NotificationPriority.HIGH,
       {
         wishlistId,
+        itemId,
         itemName,
-        actionUrl: `/wishlists/${wishlistId}`,
+        actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       }
     );
   }
@@ -838,6 +850,7 @@ export class NotificationService {
     previousAmount: number,
     newAmount: number,
     wishlistId: string,
+    itemId: string,
     changerId?: string
   ): Promise<Notification[]> {
     const direction = newAmount > previousAmount ? 'increased' : 'decreased';
@@ -845,12 +858,13 @@ export class NotificationService {
     const message = `${changerName} ${direction} their contribution on "${itemName}" from $${previousAmount.toFixed(2)} to $${newAmount.toFixed(2)}`;
     const metadata = {
       wishlistId,
+      itemId,
       itemName,
       actorId: changerId,
       actorName: changerName,
       previousAmount,
       newAmount,
-      actionUrl: `/wishlists/${wishlistId}`,
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
     };
 
     const notifications = await this.createBulk(
@@ -889,6 +903,7 @@ export class NotificationService {
     initiatorUserId: string,
     itemName: string,
     wishlistId: string,
+    itemId: string,
     currentParticipants: number,
     targetParticipants: number
   ): Promise<Notification> {
@@ -901,10 +916,11 @@ export class NotificationService {
       priority: NotificationPriority.HIGH,
       metadata: {
         wishlistId,
+        itemId,
         itemName,
         currentParticipants,
         targetParticipants,
-        actionUrl: `/wishlists/${wishlistId}`,
+        actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       },
     });
   }
@@ -919,7 +935,8 @@ export class NotificationService {
     itemName: string,
     previousPrice: number,
     newPrice: number,
-    wishlistId: string
+    wishlistId: string,
+    itemId: string
   ): Promise<Notification> {
     const direction = newPrice > previousPrice ? 'increased' : 'decreased';
     return this.create({
@@ -931,10 +948,11 @@ export class NotificationService {
       priority: NotificationPriority.HIGH,
       metadata: {
         wishlistId,
+        itemId,
         itemName,
         previousPrice,
         newPrice,
-        actionUrl: `/wishlists/${wishlistId}`,
+        actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       },
     });
   }

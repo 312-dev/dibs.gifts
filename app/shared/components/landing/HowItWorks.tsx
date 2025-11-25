@@ -26,7 +26,7 @@ const steps = [
   {
     icon: CheckCircle2,
     title: 'Call dibs, keep surprises safe',
-    description: 'Claim a gift so others know you are getting it, while the person you are buying for stays in the dark.',
+    description: 'Dib a gift so others know you are getting it, while the person you are buying for stays in the dark.',
     bullets: ['Helpers can see what is covered and what is open', 'Optional reminders so gifts are bought on time'],
     color: 'text-accent',
     gradient: 'from-accent/15 via-base-200/60 to-base-300/10',
@@ -43,7 +43,7 @@ export const HowItWorks = () => {
             How it works
           </h2>
           <p className="text-base text-base-content/60 max-w-2xl mx-auto">
-            Add gifts, share with your group, claim what you're buying.
+            Add gifts, share with your group, dib what you're buying.
           </p>
         </div>
 

@@ -173,7 +173,7 @@ export function WishlistRow({
               {showClaimProgress && !isCurrentUser && items > 0 && (
                 <>
                   <span>·</span>
-                  <span className="text-success whitespace-nowrap">{claimedItems} claimed</span>
+                  <span className="text-success whitespace-nowrap">{claimedItems} dibbed</span>
                 </>
               )}
             </div>
@@ -205,7 +205,7 @@ export function WishlistRow({
           {showEventInfo && (
             <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 py-4 flex items-center gap-3 sm:w-[45%] sm:shrink-0`}>
               {calendarData && (
-                <div className="shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
+                <div className="shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50 min-w-14">
                   <div className={`text-3xl font-black leading-none ${config.text}`}>
                     {calendarData.day}
                   </div>

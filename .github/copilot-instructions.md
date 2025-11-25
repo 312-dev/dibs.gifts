@@ -16,7 +16,7 @@ If the RuleSync MCP server is unavailable, reference all files listed in the `RE
 
 ## 1. Project Goal
 
-DibGifts is a web application designed to help families and groups manage gift wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" (claim) items on others' wishlists.
+DibGifts is a web application designed to help families and groups manage gift wishlists for events and holidays. It allows users to create groups, invite members, create wishlists, and "dib" items on others' wishlists.
 
 ## 2. Technology Stack
 

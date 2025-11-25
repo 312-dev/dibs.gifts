@@ -8,7 +8,8 @@ import { trpc } from '@/lib/trpc/client';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import { getGreeting } from '@/lib/utils/greetings';
-import { Gift, Check, Users, type LucideIcon } from 'lucide-react';
+import { Gift, Check, Users, Sparkles, type LucideIcon } from 'lucide-react';
+import { HomePageIconToggle, MobilePageIcon } from './HomePageToggle';
 
 // Default greeting for SSR to avoid hydration mismatch
 const DEFAULT_GREETING = 'Welcome back';
@@ -141,7 +142,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
     if (activityData.dibsClaimed.count > 0) {
       result.push({
         id: 'dib',
-        name: activityData.dibsClaimed.count === 1 ? 'dib claimed' : 'dibs claimed',
+        name: activityData.dibsClaimed.count === 1 ? 'item dibbed' : 'items dibbed',
         type: 'dib',
         icon: Check,
         count: activityData.dibsClaimed.count,
@@ -182,10 +183,14 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
   if (!activityData || activityData.totalUnread === 0 || events.length === 0) {
     return (
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-3xl font-bold tracking-tight md:text-5xl">
-          {greeting}, {firstName}!
-        </h1>
-        <div className="text-lg text-base-content/60">
+        <div className="flex items-center gap-3 sm:gap-4 mb-2">
+          <HomePageIconToggle pageType="dashboard" defaultIcon={Sparkles} />
+          <MobilePageIcon icon={Sparkles} />
+          <h1 className="font-heading text-3xl font-bold tracking-tight md:text-5xl">
+            {greeting}, {firstName}!
+          </h1>
+        </div>
+        <div className="text-lg text-base-content/60 ml-13 sm:ml-16">
           <span>You&apos;re all caught up! No new notifications.</span>
         </div>
       </div>
@@ -194,10 +199,14 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
 
   return (
     <div className="mb-8">
-      <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
-        {greeting}, {firstName}!
-      </h1>
-      <div className="text-lg text-base-content/60">
+      <div className="flex items-center gap-3 sm:gap-4 mb-2">
+        <HomePageIconToggle pageType="dashboard" defaultIcon={Sparkles} />
+        <MobilePageIcon icon={Sparkles} />
+        <h1 className="font-heading text-5xl font-bold tracking-tight">
+          {greeting}, {firstName}!
+        </h1>
+      </div>
+      <div className="text-lg text-base-content/60 ml-13 sm:ml-16">
         <span>You&apos;ve got{' '}</span>
         {events.map((event, idx) => (
           <React.Fragment key={event.id}>

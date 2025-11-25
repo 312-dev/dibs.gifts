@@ -50,6 +50,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { formatRelativeTime } from '@/shared/lib/date-utils';
+import { getPossessive } from '@/lib/utils/wishlist-name';
 import {
   MoreVertical,
   Pencil,
@@ -504,6 +505,35 @@ export default function WishlistDetailPage() {
 
   const [sortBy, setSortBy] = useState<'priority' | 'price-low' | 'price-high'>('priority');
   const [hideClaimedItems, setHideClaimedItems] = useState(false);
+
+  // Highlighted item state (for anchor link navigation from notifications)
+  const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
+
+  // Handle anchor link navigation to specific items (e.g., from notification links)
+  useEffect(() => {
+    if (typeof window === 'undefined' || itemsLoading || !items?.length) return;
+
+    const hash = window.location.hash;
+    if (!hash?.startsWith('#item-')) return;
+
+    const itemId = hash.replace('#item-', '');
+    const element = document.getElementById(`item-${itemId}`);
+
+    if (element) {
+      // Small delay to ensure DOM is ready
+      setTimeout(() => {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedItemId(itemId);
+
+        // Clear highlight after animation
+        setTimeout(() => {
+          setHighlightedItemId(null);
+          // Clear the hash from the URL without triggering a navigation
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }, 2000);
+      }, 100);
+    }
+  }, [itemsLoading, items?.length]);
 
   // Gift preferences ref and shake state
   const giftPreferencesRef = useRef<HTMLDivElement>(null);
@@ -2089,10 +2119,10 @@ export default function WishlistDetailPage() {
                 <h1 className="text-2xl font-bold">
                   {wishlist.event ? (
                     <>
-                      {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
+                      {getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User')} List
                     </>
                   ) : wishlist.type === 'BIRTHDAY' ? (
-                    isOwnWishlist ? 'My Birthday' : `${wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User'}'s Birthday`
+                    isOwnWishlist ? 'My Birthday' : `${getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User')} Birthday`
                   ) : (
                     wishlist.name
                   )}
@@ -2143,7 +2173,7 @@ export default function WishlistDetailPage() {
               }
 
               return (
-                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center">
+                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center min-w-16">
                   <div className="text-3xl font-black leading-none text-primary">
                     {day}
                   </div>
@@ -2394,6 +2424,7 @@ export default function WishlistDetailPage() {
                         hasDraftComment={hasDraftComment}
                         onDraftClick={handleDraftDragAttempt}
                         hasMixedPriorities={hasMixedPriorities}
+                        isHighlighted={highlightedItemId === item.id}
                         mobileImage={
                           item.thumbnailUrl ? (
                             <div className="relative w-full h-40 bg-base-200">
@@ -4159,13 +4190,13 @@ export default function WishlistDetailPage() {
                         <div>
                           <p className="font-medium text-warning">This item has active dibs</p>
                           <p className="text-sm text-base-content/70 mt-1">
-                            Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before making changes.
+                            Contact the person(s) who dibbed this item to confirm they haven&apos;t already made a purchase before making changes.
                           </p>
                         </div>
 
                         {/* Blurred/Revealed dibber list */}
                         <div className="bg-base-200/50 rounded-lg p-3">
-                          <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
+                          <p className="text-xs font-medium text-base-content/60 mb-2">Dibbed by:</p>
                           {!dibbersRevealed ? (
                             <>
                               <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
@@ -4671,7 +4702,7 @@ export default function WishlistDetailPage() {
                     <div>
                       <p className="font-medium text-error">Cannot delete this item</p>
                       <p className="text-sm text-base-content/70 mt-1">
-                        This item has been claimed by someone. Please confirm you have contacted them before deleting.
+                        This item has been dibbed by someone. Please confirm you have contacted them before deleting.
                       </p>
                     </div>
                   </div>
@@ -4687,13 +4718,13 @@ export default function WishlistDetailPage() {
                       <div>
                         <p className="font-medium text-warning">This item has active dibs</p>
                         <p className="text-sm text-base-content/70 mt-1">
-                          Contact the person(s) who claimed this item to confirm they haven&apos;t already made a purchase before deleting.
+                          Contact the person(s) who dibbed this item to confirm they haven&apos;t already made a purchase before deleting.
                         </p>
                       </div>
 
                       {/* Blurred/Revealed dibber list */}
                       <div className="bg-base-200/50 rounded-lg p-3">
-                        <p className="text-xs font-medium text-base-content/60 mb-2">Claimed by:</p>
+                        <p className="text-xs font-medium text-base-content/60 mb-2">Dibbed by:</p>
                         {!deleteDibbersRevealed ? (
                           <>
                             <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">

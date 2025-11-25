@@ -6,6 +6,7 @@ import { Event } from '@/entities/event/Event.entity';
 import { Group } from '@/entities/group/Group.entity';
 import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { auth } from '@/lib/auth/auth-options';
+import { getPossessive } from '@/lib/utils/wishlist-name';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -71,16 +72,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
       if (event) {
         const emoji = event.icon || '🎁';
-        title = `${emoji} ${ownerName}'s List`;
-        description = `View ${ownerName}'s wishlist for ${event.name}. See gift ideas and coordinate with others to avoid duplicate gifts.`;
+        title = `${emoji} ${getPossessive(ownerName)} List`;
+        description = `View ${getPossessive(ownerName)} wishlist for ${event.name}. See gift ideas and coordinate with others to avoid duplicate gifts.`;
       } else if (wishlist.type === WishlistType.BIRTHDAY) {
-        title = isOwnWishlist ? '🎂 My Birthday' : `🎂 ${ownerName}'s Birthday`;
+        title = isOwnWishlist ? '🎂 My Birthday' : `🎂 ${getPossessive(ownerName)} Birthday`;
         description = isOwnWishlist
           ? 'Manage your birthday wishlist. Add gift ideas for friends and family.'
-          : `View ${ownerName}'s birthday wishlist. See gift ideas and claim items to coordinate gift-giving.`;
+          : `View ${getPossessive(ownerName)} birthday wishlist. See gift ideas and dib items to coordinate gift-giving.`;
       } else {
         title = wishlist.name;
-        description = `View ${ownerName}'s wishlist "${wishlist.name}". Browse gift ideas and coordinate with others.`;
+        description = `View ${getPossessive(ownerName)} wishlist "${wishlist.name}". Browse gift ideas and coordinate with others.`;
       }
     } else {
       // No owner - use wishlist name directly

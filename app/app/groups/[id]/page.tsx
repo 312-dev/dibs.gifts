@@ -8,7 +8,7 @@ import { BannerSelector } from '@/shared/components/BannerSelector';
 import { EventCard } from '@/shared/components/EventCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
-import { HomePageToggle } from '@/shared/components/HomePageToggle';
+import { InlineHomePageToggle } from '@/shared/components/HomePageToggle';
 import { NotFound } from '@/shared/components/NotFound';
 import { ScrollFade } from '@/shared/components/ScrollFade';
 import {
@@ -58,6 +58,7 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { inputValueToDate } from '@/shared/lib/date-utils';
+import { getPossessive } from '@/lib/utils/wishlist-name';
 
 interface EventWithStats {
   id: string;
@@ -438,7 +439,7 @@ export default function GroupDetailPage() {
           {/* Banner - only show full height when there's a banner */}
           <div className="relative w-full">
             {isRepositioning && group.bannerOriginalUrl ? (
-              <div className="h-48 md:h-64 lg:h-80">
+              <div className="h-48 md:h-64">
                 <BannerInlineEditor
                   bannerUrl={group.bannerOriginalUrl}
                   currentPosition={group.bannerPosition?.y ?? 50}
@@ -452,7 +453,7 @@ export default function GroupDetailPage() {
                 />
               </div>
             ) : group.bannerUrl ? (
-              <div className="h-48 md:h-64 lg:h-80">
+              <div className="h-48 md:h-64">
                 {(() => {
                   // If we have zoom or crop metadata, prefer original for accurate rendering
                   const needsOriginal = !!group.bannerPosition?.cropArea || (group.bannerPosition?.zoom && group.bannerPosition.zoom > 1);
@@ -473,7 +474,7 @@ export default function GroupDetailPage() {
               </div>
             ) : (
               /* No banner - compact header with option to add one */
-              <div className="h-24 md:h-32 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10">
+              <div className="h-24 md:h-32 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10 relative">
                 {canEditBanner && (
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/20 backdrop-blur-sm">
                     <Button
@@ -488,6 +489,22 @@ export default function GroupDetailPage() {
                 )}
               </div>
             )}
+
+            {/* Overlapping Avatar - absolutely positioned at bottom of banner, translated down 50% to center on edge */}
+            <div className="absolute bottom-0 left-0 right-0 translate-y-1/2 z-10">
+              <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+                <div className="flex justify-center">
+                  <div className="ring-8 ring-base-100 rounded-full">
+                    <Avatar
+                      src={group.avatarUrl || undefined}
+                      alt={group.name}
+                      fallback={group.name.charAt(0)}
+                      className="h-32 w-32 border-0! rounded-full"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Banner Selector Dialog */}
@@ -499,66 +516,52 @@ export default function GroupDetailPage() {
               onUploadCustom={handleCustomUpload}
             />
           )}
+        </section>
 
-          {/* Overlapping Avatar - positioned so midpoint aligns with banner/content dividing line */}
-          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-16 md:-mt-20 lg:-mt-24' : '-mt-8'}`}>
+        {/* Content Container */}
+        <div className={`relative w-full bg-base-100 ${group.bannerUrl ? 'pt-20' : 'pt-12'}`}>
+          <div className="mx-auto max-w-4xl">
+            {/* Header Bar */}
             <div className="px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-center sm:justify-start">
-                <div className="ring-8 ring-base-100 rounded-full">
-                  <Avatar
-                    src={group.avatarUrl || undefined}
-                    alt={group.name}
-                    fallback={group.name.charAt(0)}
-                    className="h-32 w-32 border-0! rounded-full"
-                  />
+              <div className="flex flex-col items-center justify-between gap-4 pb-6">
+                <div className="flex-1 text-center">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content">
+                      {group.name}
+                    </h1>
+                    <InlineHomePageToggle pageType="group" groupId={groupId} />
+                  </div>
+                </div>
+                <div className="flex gap-2 justify-center">
+                  {canInvite ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowInviteDialog(true)}
+                    >
+                      <UserPlus className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Tooltip label="Only admins can invite members to this group">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled
+                      >
+                        <UserPlus className="h-4 w-4" />
+                      </Button>
+                    </Tooltip>
+                  )}
+                  <Link href={`/groups/${groupId}/settings`}>
+                    <Button variant="ghost" size="sm">
+                      <Settings className="h-4 w-4" />
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </div>
           </div>
-
-          {/* Full-width Content Container with Rounded Top Corners */}
-          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-16 pt-20 md:-mt-20 md:pt-24 lg:-mt-24 lg:pt-28' : '-mt-8 pt-12'}`}>
-            <div className="mx-auto max-w-4xl">
-              {/* Header Bar */}
-              <div className="px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
-            <div className="flex-1 text-center sm:text-left">
-              <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
-                {group.name}
-              </h1>
-              <HomePageToggle pageType="group" groupId={groupId} />
-            </div>
-            <div className="flex gap-2 justify-center sm:justify-start md:justify-end">
-              {canInvite ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowInviteDialog(true)}
-                >
-                  <UserPlus className="h-4 w-4" />
-                </Button>
-              ) : (
-                <Tooltip label="Only admins can invite members to this group">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled
-                  >
-                    <UserPlus className="h-4 w-4" />
-                  </Button>
-                </Tooltip>
-              )}
-              <Link href={`/groups/${groupId}/settings`}>
-                <Button variant="ghost" size="sm">
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        </div>
 
         {/* Sticky Navigation */}
         <nav className="sticky top-20 z-30 bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
@@ -656,7 +659,7 @@ export default function GroupDetailPage() {
                               <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
                             </CardDescription>
                           </div>
-                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300">
+                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300 min-w-16">
                             <div className="text-4xl font-black leading-none text-accent">
                               {new Date(nextEvent.startDate).getUTCDate()}
                             </div>
@@ -1046,7 +1049,7 @@ export default function GroupDetailPage() {
                                       <AnimatedCountdown targetDate={eventDate} />
                                     </div>
                                   </div>
-                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
+                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300 min-w-14">
                                     <div className="text-3xl font-black leading-none text-accent">{day}</div>
                                     <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                       {month}{!isCurrentYear && ` '${year}`}
@@ -1098,14 +1101,14 @@ export default function GroupDetailPage() {
                                     <div className="flex items-center gap-2">
                                       <Cake className="h-6 w-6 text-info" />
                                       <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
-                                        {birthday.member.user.displayName}&apos;s Birthday
+                                        {getPossessive(birthday.member.user.displayName || 'User')} Birthday
                                       </h3>
                                     </div>
                                     <div className="text-xs font-semibold text-info">
                                       <AnimatedCountdown targetDate={birthdayDate} />
                                     </div>
                                   </div>
-                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
+                                  <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300 min-w-14">
                                     <div className="text-3xl font-black leading-none text-info">{day}</div>
                                     <div className="text-xs font-semibold text-base-content/60 leading-tight">
                                       {month}{!isCurrentYear && ` '${year}`}
@@ -1192,7 +1195,7 @@ export default function GroupDetailPage() {
                                     <AnimatedCountdown targetDate={eventDate} />
                                   </div>
                                 </div>
-                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300">
+                                <div className="rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300 min-w-14">
                                   <div className="text-3xl font-black leading-none text-base-content/60 opacity-60">{day}</div>
                                   <div className="text-xs font-semibold text-base-content/60/60 leading-tight">
                                     {month}{!isCurrentYear && ` '${year}`}

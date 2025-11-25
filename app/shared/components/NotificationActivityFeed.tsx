@@ -8,10 +8,13 @@ import { Bell } from 'lucide-react';
 
 interface NotificationActivityFeedProps {
   activities: ActivityItemData[];
+  /** Called when user navigates via a notification link */
+  onNavigate?: () => void;
 }
 
 export function NotificationActivityFeed({
   activities,
+  onNavigate,
 }: NotificationActivityFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -99,12 +102,14 @@ export function NotificationActivityFeed({
             actor={activity.actor}
             action={activity.action}
             subject={activity.subject}
+            subjectLink={activity.subjectLink}
             context={activity.context}
             contextLink={activity.contextLink}
             timestamp={activity.timestamp}
             variant="full"
             priority={activity.priority}
             isRead={activity.isRead}
+            onNavigate={onNavigate}
           />
         </div>
       ))}

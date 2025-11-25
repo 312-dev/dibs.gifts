@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
   description:
-    'The easiest way to create, share, and coordinate wishlists. Perfect for birthdays, holidays, weddings, and any gift-giving occasion. Claim items secretly to avoid duplicate gifts.',
+    'The easiest way to create, share, and coordinate wishlists. Perfect for birthdays, holidays, weddings, and any gift-giving occasion. Dib items secretly to avoid duplicate gifts.',
   alternates: {
     canonical: 'https://dib.gifts',
   },
@@ -36,7 +36,7 @@ function JsonLd() {
         featureList: [
           'Create unlimited wishlists',
           'Share with family and friends',
-          'Claim items secretly',
+          'Dib items secretly',
           'Group coordination',
           'Birthday and holiday wishlists',
           'Browser bookmarklet for easy adding',

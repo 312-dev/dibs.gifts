@@ -73,7 +73,7 @@ export function LinkWishlistModal({ opened, onClose, parentWishlistId, onLinked 
       <div className="space-y-4">
         <p className="text-sm text-base-content/70">
           Choose a personal list to link. Items will appear at the bottom of this wishlist. When someone
-          dibs an item, it&apos;s marked as claimed on both lists.
+          dibs an item, it&apos;s marked as dibbed on both lists.
         </p>
 
         {/* Search */}

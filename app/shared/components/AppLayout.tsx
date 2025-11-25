@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Navigation } from './Navigation';
 import { ThemeSync } from './ThemeSync';
 import { Footer } from './Footer';
+import { RecentPagesTracker } from './RecentPagesTracker';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -15,6 +16,7 @@ export function AppLayout({ children, user }: AppLayoutProps) {
   return (
     <div className="bg-base-100 min-h-screen flex flex-col">
       <ThemeSync />
+      <RecentPagesTracker />
       <Navigation user={user} />
       <main className="py-8 flex-1">{children}</main>
       <Footer />

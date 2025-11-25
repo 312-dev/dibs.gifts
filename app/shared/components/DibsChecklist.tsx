@@ -281,7 +281,7 @@ export function DibsChecklist() {
               </div>
               <div>
                 <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-                <p className="text-base-content/60 text-sm">Items you&apos;ve claimed</p>
+                <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
               </div>
             </div>
             <div className="text-right text-sm space-y-1">
@@ -330,7 +330,7 @@ export function DibsChecklist() {
           <div className="modal-box max-w-sm w-full">
             <h3 className="font-bold text-lg">Mark as Purchased?</h3>
             <p className="py-4 text-base-content/80">
-              Marking <strong>{pendingPurchase.itemName}</strong> as purchased will prevent anyone else from claiming this item.
+              Marking <strong>{pendingPurchase.itemName}</strong> as purchased will prevent anyone else from dibbing this item.
             </p>
             <div className="modal-action">
               <button
@@ -381,7 +381,7 @@ export function DibsChecklist() {
           </div>
           <div>
             <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-            <p className="text-base-content/60 text-sm">Items you&apos;ve claimed</p>
+            <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
           </div>
         </div>
       </div>

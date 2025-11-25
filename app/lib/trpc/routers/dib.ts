@@ -405,7 +405,7 @@ export const dibRouter = router({
         const requestedQuantity = input.quantity ?? 1;
 
         if (availableQuantity <= 0) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item already fully claimed' });
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item already fully dibbed' });
         }
 
         if (requestedQuantity > availableQuantity) {
@@ -438,7 +438,9 @@ export const dibRouter = router({
               item.name,
               effectiveOwnerName,
               group.id,
-              item.id
+              item.id,
+              user.id,
+              item.wishlist.id
             );
           }
         }
@@ -534,7 +536,9 @@ export const dibRouter = router({
               item.name,
               effectiveOwnerName,
               group.id,
-              item.id
+              item.id,
+              user.id,
+              item.wishlist.id
             );
           }
         }
@@ -617,7 +621,8 @@ export const dibRouter = router({
         [initiatorDib.user.id],
         effectiveUserName,
         item.name,
-        item.wishlist.id
+        item.wishlist.id,
+        item.id
       );
 
       // TODO: Send email if initiator has email preferences enabled
@@ -697,7 +702,8 @@ export const dibRouter = router({
         dibberUserIds,
         effectiveOwnerName,
         item.name,
-        item.wishlist.id
+        item.wishlist.id,
+        item.id
       );
 
       return { dibbers };
@@ -735,11 +741,11 @@ export const dibRouter = router({
       const requestedQuantity = input.quantity ?? 1;
 
       if (availableQuantity <= 0) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Gift idea already fully claimed' });
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Gift idea already fully dibbed' });
       }
 
       if (requestedQuantity > availableQuantity) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: `Only ${availableQuantity} available to claim` });
+        throw new TRPCError({ code: 'BAD_REQUEST', message: `Only ${availableQuantity} available to dib` });
       }
 
       const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, undefined, giftIdea);
@@ -811,7 +817,8 @@ export const dibRouter = router({
             ctx.em,
             [newInitiator.user.id],
             item.name,
-            item.wishlist.id
+            item.wishlist.id,
+            item.id
           );
 
           // Remove the old initiator's dib
@@ -846,7 +853,8 @@ export const dibRouter = router({
           [initiatorDib.user.id],
           effectiveUserName,
           item.name,
-          item.wishlist.id
+          item.wishlist.id,
+          item.id
         );
         // TODO: Send email if initiator has email preferences enabled
       }
@@ -934,7 +942,8 @@ export const dibRouter = router({
           item.name,
           previousAmount,
           input.amount,
-          item.wishlist.id
+          item.wishlist.id,
+          item.id
         );
         // TODO: Send email if initiator has email preferences enabled
       }

@@ -257,7 +257,7 @@ export const giftIdeaRouter = router({
           canDelete: false,
           requiresConfirmation: true,
           dibberNames,
-          message: `This gift idea has been claimed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
+          message: `This gift idea has been dibbed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
         };
       }
 
@@ -300,7 +300,7 @@ export const giftIdeaRouter = router({
         const dibberNames = dibs.map((d) => d.user.displayName);
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',
-          message: `This gift idea has been claimed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+          message: `This gift idea has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
         });
       }
 

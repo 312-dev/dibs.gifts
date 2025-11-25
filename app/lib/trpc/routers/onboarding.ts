@@ -4,6 +4,7 @@ import { User } from '../../../entities/user/User.entity';
 import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
 import { encryptAddress } from '../../utils/encryption';
 import { TRPCError } from '@trpc/server';
+import { getPossessive } from '../../utils/wishlist-name';
 
 const onboardingDataSchema = z.object({
   displayName: z.string().min(1, 'Display name is required'),
@@ -57,7 +58,7 @@ export const onboardingRouter = router({
       const birthdayWishlist = new Wishlist(
         user,
         WishlistType.BIRTHDAY,
-        `${input.displayName}'s Birthday Wishlist`
+        `${getPossessive(input.displayName)} Birthday Wishlist`
       );
 
       await ctx.em.persistAndFlush([user, birthdayWishlist]);

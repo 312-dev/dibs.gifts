@@ -23,6 +23,8 @@ interface DraggableItemCardProps {
   hasMixedPriorities?: boolean;
   /** Optional image element to render at the top of the card (mobile only) */
   mobileImage?: React.ReactNode;
+  /** Whether this item should be highlighted (e.g., from anchor link navigation) */
+  isHighlighted?: boolean;
   children: React.ReactNode;
 }
 
@@ -34,6 +36,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
   onDraftClick,
   hasMixedPriorities = false,
   mobileImage,
+  isHighlighted = false,
   children,
 }: DraggableItemCardProps) {
   const isDisabled = isDragDisabled || hasDraftComment;
@@ -67,12 +70,14 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
       : null;
 
   return (
-    <div ref={setNodeRef} style={style} className="relative">
+    <div ref={setNodeRef} style={style} className="relative" id={`item-${item.id}`}>
       <Card
         className={cn(
           'border border-base-300 transition-transform transition-shadow transition-colors duration-200',
           // Dragging state
-          isDragging && 'scale-[0.98] shadow-lg'
+          isDragging && 'scale-[0.98] shadow-lg',
+          // Highlight state (from anchor link navigation)
+          isHighlighted && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100 animate-pulse'
         )}
       >
         {/* Mobile image - displays above card content on small screens */}

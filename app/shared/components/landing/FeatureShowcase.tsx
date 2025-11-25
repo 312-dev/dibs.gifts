@@ -14,7 +14,7 @@ type Tab = 'wishlists' | 'groups' | 'dibs' | 'events';
 const tabs: { id: Tab; label: string; icon: React.ElementType; description: string }[] = [
   { id: 'wishlists', label: 'Wishlists', icon: Heart, description: 'Your lists for birthdays, holidays, or whenever. Share with your group so they know what to get.' },
   { id: 'groups', label: 'Groups', icon: Users, description: 'A private space for family or friends. See everyone\'s lists and coordinate gifts.' },
-  { id: 'dibs', label: 'Dibs', icon: Check, description: 'Claim items so nobody buys the same thing. Mark when you\'ve purchased.' },
+  { id: 'dibs', label: 'Dibs', icon: Check, description: 'Dib items so nobody buys the same thing. Mark when you\'ve purchased.' },
   { id: 'events', label: 'Events', icon: Gift, description: 'Countdowns, gift tracking, and everyone\'s wishlists in one place.' },
 ];
 
