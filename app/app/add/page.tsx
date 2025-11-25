@@ -59,6 +59,11 @@ function AddItemContent() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Suggestion state for metadata that differs from user input
+  const [suggestedName, setSuggestedName] = useState<string | null>(null);
+  const [suggestedImage, setSuggestedImage] = useState<string | null>(null);
+  const [hasAutoFetched, setHasAutoFetched] = useState(false);
+
   // Validate token if in token mode
   const { data: tokenValidation, isLoading: isValidatingToken } = trpc.user.validateBookmarkletToken.useQuery(
     { token: tokenParam },
@@ -170,10 +175,10 @@ function AddItemContent() {
           result = await utils.item.fetchMetadata.fetch({ url: urlParam });
         }
         if (result.success && result.data) {
-          // Only auto-fill title and image from metadata
-          // Price is intentionally not auto-filled as server-side extraction is unreliable
+          // Auto-fill empty fields from metadata
           if (!name && result.data.title) setName(result.data.title);
           if (!thumbnailUrl && result.data.image) setThumbnailUrl(result.data.image);
+          if (!price && result.data.price !== undefined) setPrice(result.data.price.toString());
         }
         setHasEnrichedMetadata(true);
       } catch {
@@ -201,6 +206,13 @@ function AddItemContent() {
       router.push(`/signin?callbackUrl=${returnUrl}`);
     }
   }, [sessionStatus, router, isTokenMode]);
+
+  // Reset auto-fetch state and suggestions when URL changes
+  useEffect(() => {
+    setHasAutoFetched(false);
+    setSuggestedName(null);
+    setSuggestedImage(null);
+  }, [url]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,6 +245,46 @@ function AddItemContent() {
     }
   };
 
+  // URL validation helper
+  const isValidUrl = (urlString: string): boolean => {
+    try {
+      new URL(urlString);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // Process fetched metadata and apply/suggest values
+  const processMetadata = (data: { title?: string; image?: string; price?: number }) => {
+    const { title, image, price: fetchedPrice } = data;
+
+    // For name: if empty, auto-fill; if different, suggest
+    if (title) {
+      if (!name.trim()) {
+        setName(title);
+        setSuggestedName(null);
+      } else if (name.trim().toLowerCase() !== title.toLowerCase()) {
+        setSuggestedName(title);
+      }
+    }
+
+    // For image: if empty, auto-fill; if different, suggest
+    if (image) {
+      if (!thumbnailUrl) {
+        setThumbnailUrl(image);
+        setSuggestedImage(null);
+      } else if (thumbnailUrl !== image) {
+        setSuggestedImage(image);
+      }
+    }
+
+    // For price: auto-fill if empty
+    if (fetchedPrice !== undefined && !price) {
+      setPrice(fetchedPrice.toString());
+    }
+  };
+
   const handleRefreshMetadata = async () => {
     if (!url) {
       notifications.error('Please enter a URL first');
@@ -240,6 +292,10 @@ function AddItemContent() {
     }
 
     setIsFetchingMetadata(true);
+    setHasAutoFetched(true);
+    setSuggestedName(null);
+    setSuggestedImage(null);
+
     try {
       let result;
       if (isTokenMode) {
@@ -248,14 +304,37 @@ function AddItemContent() {
         result = await utils.item.fetchMetadata.fetch({ url });
       }
       if (result.success && result.data) {
-        // Only refresh title and image from metadata
-        // Price is not auto-filled to avoid unreliable values
-        if (result.data.title) setName(result.data.title);
-        if (result.data.image) setThumbnailUrl(result.data.image);
-        notifications.success('Refreshed item details from URL!');
+        processMetadata(result.data);
+        notifications.success('Fetched item details from URL');
       }
     } catch {
       notifications.error('Failed to fetch URL metadata');
+    } finally {
+      setIsFetchingMetadata(false);
+    }
+  };
+
+  // Auto-fetch metadata when URL input loses focus
+  const handleUrlBlur = async () => {
+    if (!url || !isValidUrl(url) || hasAutoFetched || isFetchingMetadata) return;
+    if (isTokenMode && isTokenValid !== true) return;
+    if (!isTokenMode && sessionStatus !== 'authenticated') return;
+
+    setIsFetchingMetadata(true);
+    setHasAutoFetched(true);
+    setSuggestedName(null);
+    setSuggestedImage(null);
+
+    try {
+      const result = isTokenMode
+        ? await utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url })
+        : await utils.item.fetchMetadata.fetch({ url });
+
+      if (result.success && result.data) {
+        processMetadata(result.data);
+      }
+    } catch {
+      // Silent failure for auto-fetch
     } finally {
       setIsFetchingMetadata(false);
     }
@@ -602,6 +681,18 @@ function AddItemContent() {
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
+                {suggestedName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setName(suggestedName);
+                      setSuggestedName(null);
+                    }}
+                    className="text-xs text-primary hover:underline mt-1"
+                  >
+                    Replace with &ldquo;{suggestedName}&rdquo;?
+                  </button>
+                )}
               </div>
 
               {/* URL */}
@@ -618,6 +709,7 @@ function AddItemContent() {
                     placeholder="https://example.com/product"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
+                    onBlur={handleUrlBlur}
                     className="flex-1"
                   />
                   <Button
@@ -691,6 +783,18 @@ function AddItemContent() {
                   <p className="text-xs text-base-content/60">
                     Enter a URL or upload an image (max 5MB)
                   </p>
+                  {suggestedImage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setThumbnailUrl(suggestedImage);
+                        setSuggestedImage(null);
+                      }}
+                      className="text-xs text-primary hover:underline"
+                    >
+                      Use image from URL?
+                    </button>
+                  )}
                 </div>
               </div>
 

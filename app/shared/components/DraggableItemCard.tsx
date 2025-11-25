@@ -21,6 +21,8 @@ interface DraggableItemCardProps {
   hasDraftComment?: boolean;
   onDraftClick?: () => void;
   hasMixedPriorities?: boolean;
+  /** Optional image element to render at the top of the card (mobile only) */
+  mobileImage?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -31,6 +33,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
   hasDraftComment = false,
   onDraftClick,
   hasMixedPriorities = false,
+  mobileImage,
   children,
 }: DraggableItemCardProps) {
   const isDisabled = isDragDisabled || hasDraftComment;
@@ -67,13 +70,19 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
     <div ref={setNodeRef} style={style} className="relative">
       <Card
         className={cn(
-          'border border-base-300 transition-transform transition-shadow transition-colors duration-200',
+          'border border-base-300 transition-transform transition-shadow transition-colors duration-200 overflow-hidden',
           // Dragging state
           isDragging && 'scale-[0.98] shadow-lg'
         )}
       >
-        <CardContent className="p-6">
-          <div className="flex gap-4">
+        {/* Mobile image - displays above card content on small screens */}
+        {mobileImage && (
+          <div className="md:hidden">
+            {mobileImage}
+          </div>
+        )}
+        <CardContent className="p-4 sm:p-6">
+          <div className="flex gap-3 sm:gap-4">
             {/* Drag Handle - Only visible for owners */}
             {isOwner && (
               <div className="flex items-center">
@@ -104,7 +113,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
             )}
 
             {/* Item Content */}
-            <div className="flex-1">{children}</div>
+            <div className="flex-1 min-w-0">{children}</div>
           </div>
         </CardContent>
       </Card>

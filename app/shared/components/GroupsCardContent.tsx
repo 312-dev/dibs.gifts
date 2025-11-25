@@ -11,7 +11,7 @@ export function GroupsCardContent() {
   return (
     <div className="w-full">
       <Link href="/groups" className="block">
-        <Button variant="secondary" size="lg" className="w-full relative">
+        <Button variant="secondary" className="w-full relative">
           {hasPendingInvites && (
             <style>{`
               @keyframes intensePulse {

@@ -111,7 +111,6 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
       <div className="pt-6">
         <Button
           onClick={handleContinue}
-          size="lg"
           className="px-12"
           disabled={!canContinue}
         >

@@ -208,7 +208,7 @@ export function AvatarUploadDialog({
               <Text size="sm" variant="muted">
                 or
               </Text>
-              <Button onClick={() => fileInputRef.current?.click()} size="lg">
+              <Button onClick={() => fileInputRef.current?.click()}>
                 Choose Photo
               </Button>
               <Text size="xs" variant="muted" className="mt-2">

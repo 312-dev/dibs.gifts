@@ -326,8 +326,8 @@ export function DibsChecklist() {
 
       {/* Purchase Confirmation Dialog */}
       {pendingPurchase && (
-        <div className="modal modal-open">
-          <div className="modal-box max-w-sm">
+        <div className="modal modal-open px-4">
+          <div className="modal-box max-w-sm w-full">
             <h3 className="font-bold text-lg">Mark as Purchased?</h3>
             <p className="py-4 text-base-content/80">
               Marking <strong>{pendingPurchase.itemName}</strong> as purchased will prevent anyone else from claiming this item.
@@ -375,48 +375,13 @@ export function DibsChecklist() {
 
       {/* Header */}
       <div className="card-body pb-6">
-        <div className="flex justify-between items-start">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-              <Gift className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-              <p className="text-base-content/60 text-sm">Items you&apos;ve claimed (dibs)</p>
-            </div>
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+            <Gift className="h-5 w-5 text-primary" />
           </div>
-          <div
-            className="text-right text-sm"
-            onMouseEnter={() => setIsPriceHovered(true)}
-            onMouseLeave={() => setIsPriceHovered(false)}
-          >
-            <p className="text-base-content/60">
-              Purchased <span className="font-semibold text-base-content">({purchasedCount})</span>:{' '}
-              <span
-                style={{ filter: shouldBlurPrice ? 'blur(6px)' : 'none' }}
-                className="transition-all duration-200"
-              >
-                {formatCurrency(purchasedTotal)}
-              </span>
-            </p>
-            <p className="text-base-content/60">
-              Unpurchased <span className="font-semibold text-base-content">({unpurchasedCount})</span>:{' '}
-              <span
-                style={{ filter: shouldBlurPrice ? 'blur(6px)' : 'none' }}
-                className="transition-all duration-200"
-              >
-                {formatCurrency(unpurchasedTotal)}
-              </span>
-            </p>
-            <p className="text-base font-bold text-base-content border-t border-base-content/20 mt-2 pt-2">
-              Total:{' '}
-              <span
-                style={{ filter: shouldBlurPrice ? 'blur(6px)' : 'none' }}
-                className="transition-all duration-200"
-              >
-                {formatCurrency(grandTotal)}
-              </span>
-            </p>
+          <div>
+            <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
+            <p className="text-base-content/60 text-sm">Items you&apos;ve claimed (dibs)</p>
           </div>
         </div>
       </div>
@@ -462,17 +427,9 @@ export function DibsChecklist() {
 
       {/* Checklist - Lined Note Style */}
       <div className="relative">
-        {/* Background lined pattern */}
-        <div className="absolute inset-0 pointer-events-none">
-          {Array.from({ length: filteredDibs.length }).map((_, i) => (
-            <div key={i} className="h-24 border-b border-base-content/10" />
-          ))}
-        </div>
-
         {/* Vertical ruler line */}
         <div
-          className="absolute left-14 top-0 w-0.5 bg-gradient-to-b from-error via-error/50 to-base-content/10"
-          style={{ height: `${filteredDibs.length * 96}px` }}
+          className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-gradient-to-b from-error via-error/50 to-base-content/10"
         />
 
         {/* Content */}
@@ -496,11 +453,11 @@ export function DibsChecklist() {
               return (
                 <div
                   key={dib.id}
-                  className="relative h-24 flex items-center px-6 group hover:bg-base-content/5 transition-colors cursor-pointer"
+                  className="relative min-h-20 py-3 flex items-start pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/10"
                   onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
                 >
-                  {/* Checkbox on the ruler line */}
-                  <div className="absolute -left-0 w-14 flex items-center justify-center pointer-events-none">
+                  {/* Checkbox centered in the left margin area */}
+                  <div className="absolute left-0 w-10 sm:w-14 h-full flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -510,62 +467,67 @@ export function DibsChecklist() {
                     />
                   </div>
 
-                  {/* Item details */}
-                  <div className="ml-12 flex-1 min-w-0">
-                    <div
-                      className={cn(
-                        'transition-colors duration-200',
-                        isChecked && 'text-base-content/50 strikethrough-animated'
-                      )}
-                      style={{ fontFamily: 'Caveat, cursive' }}
-                    >
-                      <p className="text-2xl font-semibold leading-snug text-base-content flex items-center gap-2">
-                        {itemName}
-                        {itemIsGroupDib && (
-                          <span className="inline-flex items-center gap-1 text-sm font-normal text-secondary bg-secondary/10 px-2 py-0.5 rounded-full" style={{ fontFamily: 'inherit' }}>
-                            <Users className="h-3 w-3" />
-                            group dib
-                          </span>
+                  {/* Item details - full width on mobile, flex row on desktop */}
+                  <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div
+                        className={cn(
+                          'transition-colors duration-200',
+                          isChecked && 'text-base-content/50 strikethrough-animated'
                         )}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Link
-                        href={`/wishlists/${dib.wishlist.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs text-primary-content/90 hover:text-primary-content hover:underline inline-flex items-center gap-1"
+                        style={{ fontFamily: 'Caveat, cursive' }}
                       >
-                        {dib.wishlist.owner.displayName}&apos;s list
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
-                      {dib.event && (
-                        <>
-                          <span className="text-base-content/60">·</span>
-                          <span className="text-xs text-base-content/80">{dib.event.name}</span>
-                        </>
-                      )}
-                      <span className="text-base-content/60">·</span>
-                      <span
-                        className="text-xs text-base-content/70"
-                        title={format(new Date(dib.createdAt), 'PPP')}
-                      >
-                        dibbed {formatDistanceToNow(new Date(dib.createdAt), { addSuffix: true })}
-                      </span>
+                        <p className="text-xl sm:text-2xl font-semibold leading-snug text-base-content">
+                          {itemName}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+                        {itemIsGroupDib && (
+                          <>
+                            <span className="inline-flex items-center gap-1 text-xs font-normal text-secondary bg-secondary/10 px-1.5 py-0.5 rounded-full">
+                              <Users className="h-3 w-3" />
+                              group
+                            </span>
+                            <span className="text-base-content/60">·</span>
+                          </>
+                        )}
+                        <Link
+                          href={`/wishlists/${dib.wishlist.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-xs text-primary-content/90 hover:text-primary-content hover:underline inline-flex items-center gap-1"
+                        >
+                          {dib.wishlist.owner.displayName}&apos;s list
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                        {dib.event && (
+                          <>
+                            <span className="text-base-content/60">·</span>
+                            <span className="text-xs text-base-content/80">{dib.event.name}</span>
+                          </>
+                        )}
+                        <span className="text-base-content/60 hidden sm:inline">·</span>
+                        <span
+                          className="text-xs text-base-content/70 hidden sm:inline"
+                          title={format(new Date(dib.createdAt), 'PPP')}
+                        >
+                          dibbed {formatDistanceToNow(new Date(dib.createdAt), { addSuffix: true })}
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Price on far right */}
-                  <div className="ml-4 text-right">
-                    <p className="text-xl font-semibold text-base-content">
-                      {formatCurrency(effectivePrice)}
-                    </p>
-                    {/* Show quantity for regular dibs, or "your share" for group dibs */}
-                    {itemIsGroupDib && itemPrice != null && (
-                      <p className="text-xs text-secondary">your share</p>
-                    )}
-                    {!itemIsGroupDib && dib.quantity > 1 && (
-                      <p className="text-xs text-base-content/60">x{dib.quantity}</p>
-                    )}
+                    {/* Price - inline on desktop, part of flow on mobile */}
+                    <div className="sm:text-right shrink-0 mt-1 sm:mt-0">
+                      <span className="text-base sm:text-xl font-semibold text-base-content">
+                        {formatCurrency(effectivePrice)}
+                      </span>
+                      {/* Show quantity for regular dibs, or "your share" for group dibs */}
+                      {itemIsGroupDib && itemPrice != null && (
+                        <span className="text-xs text-secondary ml-1 sm:ml-0 sm:block">your share</span>
+                      )}
+                      {!itemIsGroupDib && dib.quantity > 1 && (
+                        <span className="text-xs text-base-content/60 ml-1 sm:ml-0 sm:block">x{dib.quantity}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

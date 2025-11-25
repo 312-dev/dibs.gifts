@@ -499,8 +499,8 @@ export default function GroupDetailPage() {
             />
           )}
 
-          {/* Overlapping Avatar - positioned to float at midpoint */}
-          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-40' : '-mt-16'}`}>
+          {/* Overlapping Avatar - positioned so midpoint aligns with banner/content dividing line */}
+          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-16' : '-mt-8'}`}>
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex justify-start">
                 <div className="ring-8 ring-base-100 rounded-full">
@@ -516,7 +516,7 @@ export default function GroupDetailPage() {
           </div>
 
           {/* Full-width Content Container with Rounded Top Corners */}
-          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-24 pt-28' : '-mt-16 pt-20'}`}>
+          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-16 pt-20' : '-mt-8 pt-12'}`}>
             <div className="mx-auto max-w-4xl">
               {/* Header Bar */}
               <div className="px-4 sm:px-6 lg:px-8">
@@ -695,7 +695,7 @@ export default function GroupDetailPage() {
                           : 'No events have been created for this group yet.'}
                       </p>
                       {canCreateEvents && (
-                        <Button onClick={() => setShowCreateEventDialog(true)} size="lg" className="gap-2">
+                        <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
                           <Plus className="h-5 w-5" />
                           Create Event
                         </Button>

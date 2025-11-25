@@ -211,7 +211,6 @@ export default function GroupsPage() {
               <Button
                 variant="outline"
                 onClick={() => setShowJoinDialog(true)}
-                size="lg"
                 className="font-semibold"
               >
                 <Users className="h-5 w-5 mr-2" />
@@ -219,7 +218,6 @@ export default function GroupsPage() {
               </Button>
               <Button
                 onClick={() => setShowCreateDialog(true)}
-                size="lg"
                 className="font-black"
               >
                 <span className="mr-2">+</span>
@@ -599,7 +597,7 @@ export default function GroupsPage() {
               </div>
               <p className="text-lg font-semibold text-base-content mb-2">No groups yet</p>
               <p className="text-base-content/60 mb-6">You&apos;re not part of any groups yet.</p>
-              <Button onClick={() => setShowCreateDialog(true)} size="lg">Create Your First Group</Button>
+              <Button onClick={() => setShowCreateDialog(true)}>Create Your First Group</Button>
             </CardContent>
           </Card>
         )}

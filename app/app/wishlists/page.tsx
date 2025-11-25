@@ -172,7 +172,7 @@ export default function WishlistsPage() {
           icon={Heart}
           extra={<HomePageToggle pageType="wishlists" />}
           action={
-            <Button onClick={() => setShowCreateDialog(true)} size="lg">+ Create</Button>
+            <Button onClick={() => setShowCreateDialog(true)}>+ Create</Button>
           }
         />
 
@@ -307,11 +307,11 @@ export default function WishlistsPage() {
                 <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block w-full">
                   <Card className="p-0 overflow-hidden card-twist-hover transition-all duration-200 cursor-pointer">
                     <div className="flex flex-col sm:flex-row items-stretch">
-                      {/* Left section - Calendar and Title */}
-                      <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-6 py-4 flex items-center gap-4 sm:w-[45%] sm:shrink-0`}>
+                      {/* Header section - Calendar and Title */}
+                      <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 sm:w-[45%] sm:shrink-0`}>
                         {calendarData && (
-                          <div className="flex-shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50">
-                            <div className={`text-3xl font-black leading-none ${config.text}`}>
+                          <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50">
+                            <div className={`text-2xl sm:text-3xl font-black leading-none ${config.text}`}>
                               {calendarData.day}
                             </div>
                             <div className="text-xs font-semibold text-base-content/60 leading-tight">
@@ -319,15 +319,15 @@ export default function WishlistsPage() {
                             </div>
                           </div>
                         )}
-                        <div className="flex-1 min-w-0 sm:flex-shrink">
-                          <div className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-col gap-1 sm:gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               {event?.icon ? (
-                                <span className="text-2xl leading-none">{event.icon}</span>
+                                <span className="text-xl sm:text-2xl leading-none">{event.icon}</span>
                               ) : (
-                                <config.icon className={`h-6 w-6 ${config.text}`} />
+                                <config.icon className={`h-5 w-5 sm:h-6 sm:w-6 ${config.text}`} />
                               )}
-                              <h3 className="text-lg font-bold leading-tight font-heading text-base-content truncate">
+                              <h3 className="text-base sm:text-lg font-bold leading-tight font-heading text-base-content">
                                 {wishlist.event
                                   ? wishlist.event.name
                                   : wishlist.type === 'BIRTHDAY'
@@ -345,67 +345,77 @@ export default function WishlistsPage() {
                             )}
                           </div>
                         </div>
-                      </div>
-
-                      {/* Middle section - Owner/Group info */}
-                      <div className="sm:w-[30%] sm:shrink-0 border-b sm:border-b-0 sm:border-r border-base-300/50 px-6 py-4 flex items-center gap-3">
-                        {wishlist.event && group ? (
-                          <div
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              router.push(`/groups/${group.id}`);
-                            }}
-                            className="flex items-center gap-3 w-full hover:opacity-80 transition-opacity cursor-pointer"
-                          >
-                            <Avatar
-                              src={avatarSrc}
-                              alt={avatarAlt}
-                              fallback={avatarFallback}
-                              size="default"
-                              className="flex-shrink-0"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
-                                Group
-                              </div>
-                              <p className="text-sm font-bold text-base-content truncate">
-                                {group.name}
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-3 w-full">
-                            <Avatar
-                              src={avatarSrc}
-                              alt={avatarAlt}
-                              fallback={avatarFallback}
-                              size="default"
-                              className="flex-shrink-0"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
-                                Personal
-                              </div>
-                              <p className="text-sm font-bold text-base-content truncate">
-                                Your wishlist
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Right section - Items count and CTA */}
-                      <div className="flex items-center justify-end gap-4 px-6 py-4 sm:w-[25%] sm:shrink-0">
-                        <div className={`rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-[80px]`}>
-                          <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
+                        {/* Items count - mobile only, inline */}
+                        <div className={`sm:hidden shrink-0 rounded-lg ${config.bg} border ${config.border} px-3 py-1.5 text-center`}>
+                          <div className={`text-lg font-black ${config.text}`}>{itemCount}</div>
                           <div className="text-xs font-semibold text-base-content/60">
                             {itemCount === 1 ? 'item' : 'items'}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 text-sm font-semibold text-primary group-hover:text-primary/80 transition-colors whitespace-nowrap">
-                          View
-                          <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                      </div>
+
+                      {/* Bottom row on mobile / Middle+Right sections on desktop */}
+                      <div className="flex items-center sm:flex-1">
+                        {/* Owner/Group info */}
+                        <div className="flex-1 sm:w-[55%] border-r border-base-300/50 px-4 sm:px-6 py-3 sm:py-4 flex items-center gap-3">
+                          {wishlist.event && group ? (
+                            <div
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                router.push(`/groups/${group.id}`);
+                              }}
+                              className="flex items-center gap-3 w-full hover:opacity-80 transition-opacity cursor-pointer"
+                            >
+                              <Avatar
+                                src={avatarSrc}
+                                alt={avatarAlt}
+                                fallback={avatarFallback}
+                                size="sm"
+                                className="shrink-0 sm:w-10 sm:h-10"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
+                                  Group
+                                </div>
+                                <p className="text-sm font-bold text-base-content truncate">
+                                  {group.name}
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-3 w-full">
+                              <Avatar
+                                src={avatarSrc}
+                                alt={avatarAlt}
+                                fallback={avatarFallback}
+                                size="sm"
+                                className="shrink-0 sm:w-10 sm:h-10"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
+                                  Personal
+                                </div>
+                                <p className="text-sm font-bold text-base-content truncate">
+                                  Your wishlist
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Items count (desktop) and CTA */}
+                        <div className="shrink-0 flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4">
+                          <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20`}>
+                            <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
+                            <div className="text-xs font-semibold text-base-content/60">
+                              {itemCount === 1 ? 'item' : 'items'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 text-sm font-semibold text-primary">
+                            View
+                            <ArrowRight className="h-4 w-4" />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -436,10 +446,9 @@ export default function WishlistsPage() {
         <div className="mt-8 text-center">
           <Link
             href="/bookmarklet"
-            className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
+            className="text-sm text-primary hover:text-primary/80 transition-colors"
           >
-            <Bookmark className="h-4 w-4" />
-            <span>Add items from any website with our bookmarklet</span>
+            <Bookmark className="h-4 w-4 inline-block align-middle mr-1 -mt-0.5" />Add items from any website with our bookmarklet
           </Link>
         </div>
 
