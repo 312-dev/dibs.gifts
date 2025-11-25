@@ -231,7 +231,13 @@ export function ActivityCarousel() {
                     </p>
                     <div className="flex items-center gap-2 mt-1 text-xs text-base-content/60">
                       <Icon className={cn('h-4 w-4', color)} />
-                      <span className="truncate">{activity.groupName}</span>
+                      <Link
+                        href={`/groups/${activity.groupId}`}
+                        className="truncate hover:text-primary hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {activity.groupName}
+                      </Link>
                       <span>·</span>
                       <span className="whitespace-nowrap">
                         {formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ChevronDown, Eye, EyeOff, ExternalLink, Gift, Undo2, Users } from 'lucide-react';
+import { ChevronDown, Download, Eye, EyeOff, ExternalLink, Gift, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -233,6 +233,64 @@ export function DibsChecklist() {
       // Error handled by mutation
     }
   }, [undoToast, markPurchased]);
+
+  const handleExportCSV = useCallback(() => {
+    if (!eventFilteredDibs || eventFilteredDibs.length === 0) return;
+
+    // CSV header
+    const headers = ['Item', 'For', 'Event', 'Price', 'Your Cost', 'Type', 'Status', 'Dibbed On'];
+
+    // CSV rows
+    const rows = eventFilteredDibs.map((dib) => {
+      const itemName = dib.item?.name || dib.giftIdea?.name || 'Unknown Item';
+      const forPerson = dib.wishlist.owner.displayName;
+      const eventName = dib.event?.name || '';
+      const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? 0;
+      const effectivePrice = getDibPrice(dib);
+      const dibType = isGroupDib(dib.dibType) ? 'Group Dib' : 'Individual';
+      const status = dib.purchased ? 'Purchased' : 'Not Purchased';
+      const dibbedOn = format(new Date(dib.createdAt), 'yyyy-MM-dd');
+
+      // Escape quotes in values and wrap in quotes
+      const escapeCSV = (value: string | number) => {
+        const str = String(value);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      return [
+        escapeCSV(itemName),
+        escapeCSV(forPerson),
+        escapeCSV(eventName),
+        itemPrice,
+        effectivePrice,
+        escapeCSV(dibType),
+        escapeCSV(status),
+        dibbedOn,
+      ].join(',');
+    });
+
+    // Add totals row
+    rows.push('');
+    rows.push(`,,,,${purchasedTotal},Purchased Total,,`);
+    rows.push(`,,,,${unpurchasedTotal},Unpurchased Total,,`);
+    rows.push(`,,,,${grandTotal},Grand Total,,`);
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `dibs-list-${format(new Date(), 'yyyy-MM-dd')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [eventFilteredDibs, purchasedTotal, unpurchasedTotal, grandTotal]);
 
   const strikethroughStyle = `
     @keyframes strikethrough {
@@ -547,7 +605,9 @@ export function DibsChecklist() {
 
           {/* Footer stats - inside the relative content area */}
           {filteredDibs.length > 0 && (
-            <div className="px-6 pt-4 pb-6 border-t border-base-content/10 bg-base-100/50">
+            <div className="relative px-6 pt-4 pb-6 bg-base-100/50">
+              {/* Top border gradient matching ruler fade */}
+              <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error/50 to-base-content/10" />
               <div className="flex justify-end">
                 <div
                   className="text-right text-sm"
@@ -581,6 +641,13 @@ export function DibsChecklist() {
                       {formatCurrency(grandTotal)}
                     </span>
                   </p>
+                  <button
+                    onClick={handleExportCSV}
+                    className="btn btn-sm btn-ghost gap-1.5 text-base-content/60 hover:text-base-content mt-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span className="text-xs">Export CSV</span>
+                  </button>
                 </div>
               </div>
             </div>
