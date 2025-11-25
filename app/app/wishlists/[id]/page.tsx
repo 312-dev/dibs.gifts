@@ -1228,9 +1228,13 @@ export default function WishlistDetailPage() {
       setQuantitySelectorItem(null);
       setSelectedDibQuantity(1);
 
-      // Trigger confetti celebration if event has a confetti style set
+      // Trigger confetti celebration
+      // Use event's confetti style if set, otherwise default to rainbow for owner-based lists (like birthday)
       const eventConfettiStyle = (wishlist?.event as any)?.confettiStyle;
-      if (eventConfettiStyle && eventConfettiStyle !== 'none') {
+      const isOwnerBasedList = wishlist?.type === 'BIRTHDAY';
+      const shouldShowConfetti = (eventConfettiStyle && eventConfettiStyle !== 'none') || isOwnerBasedList;
+
+      if (shouldShowConfetti) {
         // Store button position for explosive confetti types
         setConfettiButtonRect(buttonRect);
         setConfettiKey(prev => prev + 1);
@@ -4938,8 +4942,18 @@ export default function WishlistDetailPage() {
       </div>
 
       {/* Confetti celebration effect for dibs */}
-      {showConfetti && wishlist?.event && (wishlist.event as any).confettiStyle && (wishlist.event as any).confettiStyle !== 'none' && (() => {
-        const style = (wishlist.event as any).confettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves';
+      {showConfetti && (() => {
+        // Use event's confetti style if set, otherwise default to rainbow for owner-based lists (like birthday)
+        const eventConfettiStyle = (wishlist?.event as any)?.confettiStyle;
+        const isOwnerBasedList = wishlist?.type === 'BIRTHDAY';
+        const style = (eventConfettiStyle && eventConfettiStyle !== 'none')
+          ? eventConfettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves'
+          : isOwnerBasedList
+            ? 'confetti-multi' as const  // Default rainbow confetti for birthday lists
+            : null;
+
+        if (!style) return null;
+
         // Only pass buttonRect for explosive confetti types, not for falling effects
         const isExplosiveStyle = style === 'confetti-pink' || style === 'confetti-blue' || style === 'confetti-multi';
         return (
