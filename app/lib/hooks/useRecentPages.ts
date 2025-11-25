@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { getPinnedPaths } from './usePinnedPages';
 
 export interface RecentPage {
   path: string;
@@ -114,11 +115,18 @@ export function useRecentPages() {
       loadPages();
     };
 
+    // Also listen for pinned pages changes to update the filtered list
+    const handlePinnedUpdate = () => {
+      loadPages();
+    };
+
     window.addEventListener('storage', handleStorage);
     window.addEventListener('recent-pages-updated', handleCustomUpdate);
+    window.addEventListener('pinned-pages-updated', handlePinnedUpdate);
     return () => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('recent-pages-updated', handleCustomUpdate);
+      window.removeEventListener('pinned-pages-updated', handlePinnedUpdate);
     };
   }, []);
 
@@ -155,8 +163,14 @@ export function useRecentPages() {
     });
   }, []);
 
-  // Get pages excluding current page for display
-  const displayPages = recentPages.filter(p => p.path !== pathname);
+  // Get pages excluding current page and pinned pages for display
+  const displayPages = recentPages.filter(p => {
+    if (p.path === pathname) return false;
+    // Filter out pinned pages
+    const pinnedPaths = getPinnedPaths();
+    if (pinnedPaths.includes(p.path)) return false;
+    return true;
+  });
 
   return {
     recentPages: displayPages,

@@ -8,6 +8,7 @@ import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
+import { PagePinButton } from '@/shared/components/PagePinButton';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import { LinkedListSection } from '@/shared/components/wishlist/LinkedListSection';
 import { type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
@@ -2148,6 +2149,12 @@ export default function WishlistDetailPage() {
                   <Badge className="badge-sm bg-accent/20 text-accent border-0">
                     You
                   </Badge>
+                )}
+                {pageTitle && (
+                  <PagePinButton
+                    path={`/wishlists/${wishlist.id}`}
+                    title={pageTitle}
+                  />
                 )}
               </div>
               {wishlist.lastItemActivity && (

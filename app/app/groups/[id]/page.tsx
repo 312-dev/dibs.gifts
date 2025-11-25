@@ -10,6 +10,7 @@ import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { InlineHomePageToggle } from '@/shared/components/HomePageToggle';
 import { NotFound } from '@/shared/components/NotFound';
+import { PagePinButton } from '@/shared/components/PagePinButton';
 import { ScrollFade } from '@/shared/components/ScrollFade';
 import {
   Card,
@@ -534,6 +535,10 @@ export default function GroupDetailPage() {
                       {group.name}
                     </h1>
                     <InlineHomePageToggle pageType="group" groupId={groupId} />
+                    <PagePinButton
+                      path={`/groups/${groupId}`}
+                      title={group.name}
+                    />
                   </div>
                 </div>
                 <div className="flex gap-2 justify-center">

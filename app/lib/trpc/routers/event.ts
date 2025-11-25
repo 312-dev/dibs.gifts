@@ -94,18 +94,22 @@ export const eventRouter = router({
             }));
 
             // Count total items across all active wishlists for this event
+            // EXCLUDING items from the current user's own wishlists (to not reveal dib info)
             const itemCount = await ctx.em.count(Item, {
               wishlist: {
                 event: { id: event.id },
-                status: WishlistStatus.ACTIVE
+                status: WishlistStatus.ACTIVE,
+                owner: { id: { $ne: ctx.user.id } }
               }
             });
 
             // Count items that have at least one dib
+            // EXCLUDING items from the current user's own wishlists (to not reveal that their items were dibbed)
             const dibbedItemCount = await ctx.em.count(Item, {
               wishlist: {
                 event: { id: event.id },
-                status: WishlistStatus.ACTIVE
+                status: WishlistStatus.ACTIVE,
+                owner: { id: { $ne: ctx.user.id } }
               },
               dibs: { $some: {} }
             });

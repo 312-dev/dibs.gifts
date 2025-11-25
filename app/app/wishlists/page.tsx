@@ -50,7 +50,13 @@ export default function WishlistsPage() {
   });
 
   const { data: wishlists, isLoading, isError, refetch } = trpc.wishlist.listByUser.useQuery({});
+  const { data: emptyUpcomingWishlists } = trpc.wishlist.getEmptyUpcoming.useQuery();
   const createWishlist = trpc.wishlist.create.useMutation();
+
+  // Create a Set of empty upcoming wishlist IDs for quick lookup
+  const emptyUpcomingIds = useMemo(() => {
+    return new Set(emptyUpcomingWishlists?.map(w => w.id) || []);
+  }, [emptyUpcomingWishlists]);
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [newWishlistName, setNewWishlistName] = useState('');
@@ -167,6 +173,7 @@ export default function WishlistsPage() {
           description="Create and manage your wishlists"
           icon={ListChecks}
           homePageToggle={{ pageType: 'wishlists' }}
+          pinnable={{ path: '/wishlists', title: 'My Wishlists' }}
           action={
             <Button onClick={() => setShowCreateDialog(true)}>+ Create</Button>
           }
@@ -362,7 +369,12 @@ export default function WishlistsPage() {
                           </div>
                         </div>
                         {/* Items count - mobile only, inline */}
-                        <div className={`sm:hidden shrink-0 rounded-lg ${config.bg} border ${config.border} px-3 py-1.5 text-center`}>
+                        <div className={`sm:hidden shrink-0 rounded-lg ${config.bg} border ${config.border} px-3 py-1.5 text-center relative`}>
+                          {emptyUpcomingIds.has(wishlist.id) && (
+                            <div className="absolute -top-1.5 -right-1.5 bg-base-100 rounded-full p-0.5 flex items-center justify-center">
+                              <AlertCircle className="h-3.5 w-3.5 text-warning" />
+                            </div>
+                          )}
                           <div className={`text-lg font-black ${config.text}`}>{itemCount}</div>
                           <div className="text-xs font-semibold text-muted">
                             {itemCount === 1 ? 'item' : 'items'}
@@ -422,7 +434,12 @@ export default function WishlistsPage() {
 
                         {/* Items count (desktop) */}
                         <div className="shrink-0 flex items-center px-4 sm:px-6 py-3 sm:py-4">
-                          <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20`}>
+                          <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20 relative`}>
+                            {emptyUpcomingIds.has(wishlist.id) && (
+                              <div className="absolute -top-2 -right-2 bg-base-100 rounded-full p-0.5 flex items-center justify-center">
+                                <AlertCircle className="h-4 w-4 text-warning" />
+                              </div>
+                            )}
                             <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
                             <div className="text-xs font-semibold text-muted">
                               {itemCount === 1 ? 'item' : 'items'}

@@ -145,7 +145,7 @@ export function BannerInlineEditor({
         {/* Zoom slider at bottom center */}
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-auto z-20 w-full max-w-md px-4">
           <div className="bg-black/60 rounded-full px-6 py-3 flex items-center gap-4">
-            <span className="text-white text-xs font-medium">Zoom</span>
+            <span className="text-white text-xs font-medium select-none">Zoom</span>
             <input
               type="range"
               min={1}
