@@ -9,6 +9,9 @@ import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
+import { LinkedListSection } from '@/shared/components/wishlist/LinkedListSection';
+import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
+import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
 import {
   StartGroupDibDialog,
   JoinGroupDibDialog,
@@ -530,6 +533,21 @@ export default function WishlistDetailPage() {
   // Undo dib confirmation state
   const [showUndoDibConfirm, setShowUndoDibConfirm] = useState(false);
   const [pendingUndoDibItem, setPendingUndoDibItem] = useState<WishlistItem | null>(null);
+
+  // Linked list state
+  const [showLinkWishlistModal, setShowLinkWishlistModal] = useState(false);
+
+  // Linked list queries (enabled for owners only, queries must be called before early returns)
+  const isOwnerForLinkedLists = wishlist?.owner?.email === session?.user?.email;
+  const { data: linkedListData } = trpc.wishlistLink.getLinkedList.useQuery(
+    { wishlistId },
+    { enabled: !!wishlistId && isOwnerForLinkedLists }
+  );
+
+  const { data: availableToLink } = trpc.wishlistLink.getAvailableToLink.useQuery(
+    { wishlistId },
+    { enabled: !!wishlistId && isOwnerForLinkedLists }
+  );
 
   // Query for group dib details (for settings dialog)
   const { data: groupDibDetails, refetch: refetchGroupDibDetails } =
@@ -1739,7 +1757,7 @@ export default function WishlistDetailPage() {
                       {copiedShareLink ? (
                         <Check className="h-4 w-4 text-success" />
                       ) : (
-                        <LinkIcon className="h-4 w-4 text-base-content/50" />
+                        <LinkIcon className="h-4 w-4 text-base-content opacity-50" />
                       )}
                       <span className="text-sm font-medium">
                         {copiedShareLink ? 'Link copied!' : 'Share this list'}
@@ -1840,7 +1858,7 @@ export default function WishlistDetailPage() {
                             />
                             <div className="flex-1">
                               <div className="flex items-center gap-1.5">
-                                <LinkIcon className="h-3.5 w-3.5 text-base-content/70" />
+                                <LinkIcon className="h-3.5 w-3.5 text-base-content opacity-70" />
                                 <span className="text-sm font-medium">My groups + anyone with link</span>
                               </div>
                               <p className="text-xs text-base-content/50">Groups and anyone with the special link</p>
@@ -3328,6 +3346,24 @@ export default function WishlistDetailPage() {
           </div>
         )}
 
+        {/* Linked List Section */}
+        {linkedListData && (
+          <LinkedListSection
+            parentWishlistId={wishlistId}
+            linkedListData={linkedListData}
+            sortBy={sortBy}
+            hideClaimedItems={hideClaimedItems}
+          />
+        )}
+
+        {/* Link Another List Prompt - only for owner without existing link */}
+        <LinkListPrompt
+          hasAvailableLists={(availableToLink?.length ?? 0) > 0}
+          hasExistingLink={!!linkedListData}
+          isOwner={isOwnWishlist}
+          onLinkClick={() => setShowLinkWishlistModal(true)}
+        />
+
         {/* Bookmarklet link - only for wishlist owner */}
         {isOwnWishlist && (
           <div className="mt-8 text-center">
@@ -4166,7 +4202,7 @@ export default function WishlistDetailPage() {
                     </>
                   ) : (
                     <div className="text-center">
-                      <ImageIcon className="text-base-content/60 mx-auto mb-1 h-8 w-8" />
+                      <ImageIcon className="mx-auto mb-1 h-8 w-8 text-base-content opacity-60" />
                       <p className="text-base-content/60 text-xs">Drop or click</p>
                     </div>
                   )}
@@ -4736,6 +4772,13 @@ export default function WishlistDetailPage() {
             handleGroupDibSuccess();
             refetchGroupDibDetails();
           }}
+        />
+
+        {/* Link Wishlist Modal */}
+        <LinkWishlistModal
+          opened={showLinkWishlistModal}
+          onClose={() => setShowLinkWishlistModal(false)}
+          parentWishlistId={wishlistId}
         />
 
         {/* Undo Dib Confirmation Dialog */}

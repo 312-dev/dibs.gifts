@@ -10,6 +10,14 @@ interface FloatingSaveIndicatorProps {
   className?: string;
 }
 
+/**
+ * FloatingSaveIndicator - Shows auto-save status
+ *
+ * Color scheme matches the corner toast notifications:
+ * - Saving: info colors (blue)
+ * - Saved: success colors (green) - oklch(85% 0.12 145) bg
+ * - Error: error colors (red)
+ */
 export function FloatingSaveIndicator({
   status,
   error,
@@ -22,17 +30,21 @@ export function FloatingSaveIndicator({
     <div
       className={cn(
         'fixed right-6 bottom-6 z-50',
-        'flex items-center gap-2 rounded-full px-4 py-2.5',
-        'bg-base-100/95 border shadow-lg backdrop-blur-sm',
+        'flex items-center gap-2 rounded-xl px-4 py-2.5',
+        'shadow-[0_10px_40px_rgba(0,0,0,0.15),0_4px_12px_rgba(0,0,0,0.1)]',
         'transition-colors transition-shadow duration-300 ease-out',
         'animate-fade-in-up',
+        // Status-specific backgrounds matching toast colors
+        status === 'saving' && 'bg-base-300 text-base-content',
+        status === 'saved' && 'bg-[oklch(85%_0.12_145)] text-[oklch(30%_0.12_145)]',
+        status === 'error' && 'bg-error text-error-content',
         className
       )}
     >
       {status === 'saving' && (
         <>
-          <Loader2 className="text-info h-4 w-4 animate-spin" />
-          <span className="text-base-content/60 text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="text-sm font-medium">
             Saving {label.toLowerCase()}...
           </span>
         </>
@@ -40,15 +52,15 @@ export function FloatingSaveIndicator({
 
       {status === 'saved' && (
         <>
-          <CheckCircle2 className="text-success h-4 w-4" />
-          <span className="text-success text-sm font-medium">{label} saved</span>
+          <CheckCircle2 className="h-4 w-4" />
+          <span className="text-sm font-medium">{label} saved</span>
         </>
       )}
 
       {status === 'error' && (
         <>
-          <XCircle className="text-error h-4 w-4" />
-          <span className="text-error text-sm font-medium">{error || 'Error saving'}</span>
+          <XCircle className="h-4 w-4" />
+          <span className="text-sm font-medium">{error || 'Error saving'}</span>
         </>
       )}
     </div>

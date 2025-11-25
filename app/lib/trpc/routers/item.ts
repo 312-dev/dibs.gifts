@@ -11,6 +11,15 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 
+// Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
+const thumbnailUrlSchema = z
+  .string()
+  .max(8000)
+  .refine(
+    (val) => val === '' || val.startsWith('/uploads/') || z.string().url().safeParse(val).success,
+    { message: 'Must be a valid URL or local upload path' }
+  );
+
 export const itemRouter = router({
   fetchMetadata: protectedProcedure
     .input(z.object({ url: z.string().url() }))
@@ -112,7 +121,7 @@ export const itemRouter = router({
         price: z.number().min(0).max(1000000).optional(),
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
         quantity: z.number().int().min(1).max(100).optional(),
-        thumbnailUrl: z.string().url().max(8000).optional().or(z.literal('')),
+        thumbnailUrl: thumbnailUrlSchema.optional().or(z.literal('')),
         size: z.string().max(100).optional(),
         color: z.string().max(100).optional(),
         colorHex: z.string().max(20).optional(),
@@ -157,7 +166,7 @@ export const itemRouter = router({
         price: z.number().min(0).max(1000000).optional().nullable(),
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
         quantity: z.number().int().min(1).max(100).optional(),
-        thumbnailUrl: z.string().url().max(8000).optional().nullable().or(z.literal('')),
+        thumbnailUrl: thumbnailUrlSchema.optional().nullable().or(z.literal('')),
         size: z.string().max(100).optional().nullable(),
         color: z.string().max(100).optional().nullable(),
         colorHex: z.string().max(20).optional().nullable(),

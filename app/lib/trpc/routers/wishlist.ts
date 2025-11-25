@@ -675,4 +675,75 @@ export const wishlistRouter = router({
 
       return { success: true };
     }),
+
+  /**
+   * Archive a wishlist
+   * Also unlinks any linked lists when the archived list was a linked child
+   */
+  archive: protectedProcedure
+    .input(z.object({ wishlistId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user || wishlist.owner.id !== user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+      }
+
+      // Archive the wishlist
+      wishlist.status = WishlistStatus.ARCHIVED;
+      wishlist.archivedAt = new Date();
+
+      // Auto-unlink: Remove any links where this wishlist was linked as a child
+      const { WishlistLink } = await import('@/entities/wishlist/WishlistLink.entity');
+      const linksAsChild = await ctx.em.find(WishlistLink, {
+        linkedWishlist: { id: input.wishlistId },
+      });
+
+      for (const link of linksAsChild) {
+        ctx.em.remove(link);
+      }
+
+      await ctx.em.flush();
+
+      return { success: true };
+    }),
+
+  /**
+   * Unarchive a wishlist
+   */
+  unarchive: protectedProcedure
+    .input(z.object({ wishlistId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user || wishlist.owner.id !== user.id) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
+      }
+
+      // Unarchive the wishlist
+      wishlist.status = WishlistStatus.ACTIVE;
+      wishlist.archivedAt = undefined;
+
+      await ctx.em.flush();
+
+      return { success: true };
+    }),
 });

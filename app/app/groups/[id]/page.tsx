@@ -1243,16 +1243,13 @@ export default function GroupDetailPage() {
 
               {/* Search Bar */}
               <div className="mb-6">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-base-content/60" />
-                  <Input
-                    type="text"
-                    placeholder="Search members..."
-                    value={memberSearchQuery}
-                    onChange={(e) => setMemberSearchQuery(e.target.value)}
-                    className="pl-10 w-full"
-                  />
-                </div>
+                <Input
+                  type="text"
+                  placeholder="Search members..."
+                  value={memberSearchQuery}
+                  onChange={(e) => setMemberSearchQuery(e.target.value)}
+                  leftIcon={<Search className="h-5 w-5 text-base-content/60" />}
+                />
                 {memberSearchQuery && (
                   <p className="text-sm text-base-content/60 mt-2">
                     Showing {filteredMembers.length} of {members?.length || 0} members
