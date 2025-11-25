@@ -139,7 +139,7 @@ export function LinkedListSection({
         <div className="flex-1 h-px bg-gradient-to-r from-transparent via-base-300 to-base-300" />
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-200">
           {isOwner ? (
-            <Tooltip content="Unlink list">
+            <Tooltip label="Unlink list">
               <button
                 onClick={() => setShowUnlinkConfirm(true)}
                 className="group/link p-0.5 rounded hover:bg-error/20 text-base-content/60 hover:text-error transition-colors"
