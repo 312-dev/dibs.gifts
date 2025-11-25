@@ -7,6 +7,13 @@ export interface UrlMetadata {
   siteName?: string;
 }
 
+/**
+ * @deprecated URL metadata extraction now uses OpenGraph.io API.
+ * See /lib/utils/opengraph-client.ts for the current implementation.
+ *
+ * This file is kept for the downloadImage function which may still be used elsewhere.
+ */
+
 // Pre-compiled regex patterns for better performance
 // These are compiled once at module load time instead of on every function call
 const REGEX_IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;

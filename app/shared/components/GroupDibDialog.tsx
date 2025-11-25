@@ -145,8 +145,8 @@ export function StartGroupDibDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md">
+    <div className="modal modal-open px-4">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -359,8 +359,8 @@ export function JoinGroupDibDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-sm">
+    <div className="modal modal-open px-4">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-sm w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -460,8 +460,8 @@ export function LeaveGroupDibDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-sm">
+    <div className="modal modal-open px-4">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-sm w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -616,8 +616,8 @@ export function GroupDibSettingsDialog({
   );
 
   return (
-    <div className="modal modal-open">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md">
+    <div className="modal modal-open px-4">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -800,8 +800,8 @@ export function GroupDibSettingsDialog({
 
       {/* Disband Confirmation Modal */}
       {showDisbandConfirm && (
-        <div className="modal modal-open z-60">
-          <div className="modal-box max-w-sm">
+        <div className="modal modal-open z-60 px-4">
+          <div className="modal-box max-w-sm w-full">
             <h3 className="font-bold text-lg text-error">Disband Group Dib?</h3>
             <p className="py-4 text-base-content/80">
               This will remove the group dib for <strong>{itemName}</strong> and notify all participants. This action cannot be undone.

@@ -2,11 +2,11 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
-import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus } from 'lucide-react';
+import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, User } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -130,7 +130,7 @@ const parseNotificationMessage = (
 
 export const Navigation = React.memo(function Navigation({ user }: NavigationProps) {
   const pathname = usePathname();
-  const router = useRouter();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
 
@@ -209,36 +209,120 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
       <div className="container mx-auto px-4">
         <div className="relative flex h-20 items-center justify-between">
           <div className="flex items-center gap-2 md:gap-6 lg:gap-12">
-            {/* Mobile Menu */}
-            <div className="md:hidden">
-              <details className="group">
-                <summary className="flex cursor-pointer items-center justify-center rounded-full p-2 text-primary-content transition-colors hover:bg-primary-content/10">
-                  <MenuIcon className="h-5 w-5" />
-                </summary>
-                <div className="absolute left-0 top-full mt-2 w-48 rounded-lg border border-base-200 bg-base-100 shadow-lg">
-                  <nav className="flex flex-col py-2">
-                    {navItems.map((item) => {
-                        const IconComponent = item.icon;
-                        const isActive = isNavItemActive(item);
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            className={cn(
-                              'flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors',
-                              isActive
-                                ? 'bg-primary/15 text-primary'
-                                : 'text-base-content hover:bg-base-200'
-                            )}
-                          >
-                            <IconComponent className="h-4 w-4" />
-                            <span>{item.label}</span>
-                          </Link>
-                        );
-                      })}
-                  </nav>
+            {/* Mobile Menu Button */}
+            <button
+              className="btn btn-ghost btn-circle text-primary-content md:hidden"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <MenuIcon className="h-5 w-5" />
+            </button>
+
+            {/* Mobile Drawer */}
+            <div
+              className={cn(
+                'fixed inset-0 z-50 md:hidden',
+                mobileMenuOpen ? 'visible' : 'invisible'
+              )}
+            >
+              {/* Overlay */}
+              <div
+                className={cn(
+                  'absolute inset-0 bg-black/50 transition-opacity duration-300',
+                  mobileMenuOpen ? 'opacity-100' : 'opacity-0'
+                )}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+              />
+              {/* Drawer panel */}
+              <div
+                className={cn(
+                  'absolute left-0 top-0 h-full w-72 bg-base-100 shadow-xl transition-transform duration-300 ease-out',
+                  mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+                )}
+              >
+                {/* Drawer header */}
+                <div className="flex items-center justify-between p-4 border-b border-base-200">
+                  <Link
+                    href="/account"
+                    className="flex items-center gap-3 flex-1 min-w-0 rounded-lg p-1 -m-1 hover:bg-base-200 transition-colors"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <Avatar
+                      src={avatarUrl}
+                      alt={user.name || 'Profile'}
+                      fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-base-content truncate">
+                        {user.name || 'User'}
+                      </p>
+                      <p className="text-xs text-base-content/60 truncate">
+                        {user.email}
+                      </p>
+                    </div>
+                  </Link>
+                  <button
+                    className="btn btn-ghost btn-circle btn-sm"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close menu"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
-              </details>
+
+                {/* Navigation menu */}
+                <ul className="menu p-4 gap-1">
+                  <li className="menu-title">
+                    <span>Navigation</span>
+                  </li>
+                  {navItems.map((item) => {
+                    const IconComponent = item.icon;
+                    const isActive = isNavItemActive(item);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          className={cn(isActive && 'menu-active')}
+                          onClick={() => setMobileMenuOpen(false)}
+                        >
+                          <IconComponent className="h-5 w-5" />
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Account section */}
+                <ul className="menu p-4 pt-0 gap-1">
+                  <li className="menu-title">
+                    <span>Account</span>
+                  </li>
+                  <li>
+                    <Link
+                      href="/account"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <User className="h-5 w-5" />
+                      Profile Settings
+                    </Link>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        signOut({ callbackUrl: '/auth/signin' });
+                      }}
+                      className="text-error hover:bg-error/10"
+                    >
+                      <LogOut className="h-5 w-5" />
+                      Sign Out
+                    </button>
+                  </li>
+                </ul>
+              </div>
             </div>
 
             {/* Logo - centered on mobile */}
@@ -450,7 +534,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               </ActionIcon>
             </Tooltip>
 
-            <Link href="/account">
+            <Link href="/account" className="hidden md:block">
               <Tooltip label="Profile" position="bottom">
                 <div className="cursor-pointer transition-all hover:opacity-80 hover:bg-white/10 rounded-full p-1">
                   <Avatar

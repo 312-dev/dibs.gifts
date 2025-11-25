@@ -52,7 +52,7 @@ export function HomePageToggle({ pageType, groupId, className = '' }: HomePageTo
   }
 
   return (
-    <label className={`flex items-center gap-2 cursor-pointer text-sm ${className}`}>
+    <label className={`hidden sm:flex items-center gap-2 cursor-pointer text-sm ${className}`}>
       <input
         type="checkbox"
         className="checkbox checkbox-sm checkbox-primary"

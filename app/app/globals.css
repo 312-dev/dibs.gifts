@@ -165,6 +165,24 @@ p {
     font-size: var(--text-size-h6);
     line-height: 1.5;
   }
+
+  /* Step down heading sizes on mobile */
+  @media (max-width: 768px) {
+    h1,
+    .heading-1 {
+      font-size: var(--text-size-h2);
+    }
+
+    h2,
+    .heading-2 {
+      font-size: var(--text-size-h3);
+    }
+
+    h3,
+    .heading-3 {
+      font-size: var(--text-size-h4);
+    }
+  }
 }
 
 @layer utilities {
@@ -434,6 +452,43 @@ p {
 
 .animate-shake {
   animation: shake 0.5s ease-in-out;
+}
+
+/* Scrollbar hiding utility */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Left vignette - controlled by JS based on scroll position */
+.vignette-left-dynamic {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.vignette-left-dynamic.visible {
+  opacity: 1;
+}
+
+/* Badge pan animation for mobile horizontal scroll */
+@keyframes badge-pan {
+  0%, 15% {
+    transform: translateX(0);
+  }
+  42.5%, 57.5% {
+    transform: translateX(var(--pan-distance, -50%));
+  }
+  85%, 100% {
+    transform: translateX(0);
+  }
+}
+
+.animate-badge-pan {
+  animation: badge-pan 12s ease-in-out infinite;
+  animation-delay: 1.5s;
 }
 
 

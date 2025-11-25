@@ -109,8 +109,8 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
     if (!opened) return null;
 
     return (
-      <div className="modal modal-open" style={zIndex ? { zIndex } : undefined}>
-        <div className={cn('modal-box relative max-h-[80vh] overflow-hidden p-0', sizeMap[size], className)}>
+      <div className="modal modal-open px-4" style={zIndex ? { zIndex } : undefined}>
+        <div className={cn('modal-box relative max-h-[80vh] overflow-hidden p-0 w-full', sizeMap[size], className)}>
           {/* Custom scrollbar track - always visible */}
           {hasOverflow && (
             <div

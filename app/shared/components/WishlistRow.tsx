@@ -134,19 +134,20 @@ export function WishlistRow({
     return (
       <Link href={`/wishlists/${wishlist.id}`} className="block w-full group">
         <div
-          className={`flex items-center px-4 py-3 rounded-xl border transition-all ${
+          className={`flex items-center px-3 sm:px-4 py-3 rounded-xl border transition-all ${
             isCurrentUser
               ? 'bg-accent/5 border-accent/30 hover:bg-accent/10 hover:border-accent/40'
               : 'bg-base-100 border-base-200 hover:bg-base-50 hover:border-base-300 hover:shadow-sm'
           }`}
         >
           {/* Avatar */}
-          <div className="relative shrink-0 mr-3">
+          <div className="relative shrink-0 mr-2 sm:mr-3">
             <Avatar
               src={avatarSrc}
               alt={displayName}
               fallback={avatarFallback}
-              size="default"
+              size="sm"
+              className="sm:w-10 sm:h-10"
             />
             {isFullyClaimed && (
               <div className="absolute -bottom-0.5 -right-0.5 bg-success text-success-content rounded-full p-0.5">
@@ -157,31 +158,25 @@ export function WishlistRow({
 
           {/* Name and meta */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold font-heading text-base-content truncate group-hover:text-accent transition-colors">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="font-semibold font-heading text-base sm:text-lg text-base-content truncate group-hover:text-accent transition-colors">
                 {displayName}
               </span>
               {isCurrentUser && (
-                <Badge className="badge-xs bg-accent/20 text-accent border-0">
+                <Badge className="badge-xs sm:badge-sm bg-accent/20 text-accent border-0 shrink-0">
                   You
                 </Badge>
               )}
             </div>
-            <p className="text-sm text-base-content/60">
-              {items} {items === 1 ? 'item' : 'items'}
+            <div className="flex items-center gap-1 text-sm sm:text-base text-base-content/60 flex-wrap">
+              <span className="whitespace-nowrap">{items} {items === 1 ? 'item' : 'items'}</span>
               {showClaimProgress && !isCurrentUser && items > 0 && (
                 <>
-                  <span className="mx-1.5">·</span>
-                  <span className="text-success">{claimedItems} claimed</span>
-                  {remaining > 0 && (
-                    <>
-                      <span className="mx-1.5">·</span>
-                      <span>{remaining} left</span>
-                    </>
-                  )}
+                  <span>·</span>
+                  <span className="text-success whitespace-nowrap">{claimedItems} claimed</span>
                 </>
               )}
-            </p>
+            </div>
           </div>
 
           {/* Progress indicator (for non-owners) */}
@@ -192,9 +187,9 @@ export function WishlistRow({
           )}
 
           {/* View CTA */}
-          <div className="flex items-center gap-1.5 text-sm font-medium text-primary group-hover:text-accent transition-colors ml-2">
+          <div className="flex items-center gap-1 text-xs sm:text-sm font-medium text-primary group-hover:text-accent transition-colors ml-1 sm:ml-2 shrink-0">
             View
-            <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </div>
       </Link>

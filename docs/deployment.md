@@ -21,6 +21,7 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `NEXT_PUBLIC_UNSPLASH_ACCESS_KEY` | Unsplash API key for banner images | None |
+| `OPENGRAPH_API_KEY` | OpenGraph.io API key for URL metadata extraction | None |
 | `PORT` | Port to run the server on | `3000` |
 
 ## 2. Database Setup

@@ -218,14 +218,14 @@ export default function EventDetailPage() {
           {/* Hero Skeleton */}
           <Card className="overflow-hidden mb-8">
             <CardHeader className="bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 pb-8">
-              <div className="flex flex-col md:flex-row md:items-start gap-6">
-                <Skeleton className="h-32 w-32 rounded-full shrink-0" />
-                <div className="flex-1 space-y-3">
-                  <Skeleton className="h-10 w-[300px]" />
-                  <Skeleton className="h-5 w-[200px]" />
-                  <Skeleton className="h-4 w-[150px]" />
+              <div className="flex flex-row items-start gap-4 md:gap-6">
+                <Skeleton className="h-20 w-20 sm:h-28 sm:w-28 md:h-32 md:w-32 rounded-full shrink-0" />
+                <div className="flex-1 space-y-2 min-w-0 pt-1 sm:pt-2">
+                  <Skeleton className="h-3 sm:h-4 w-20 sm:w-[100px]" />
+                  <Skeleton className="h-6 sm:h-8 w-[150px] sm:w-[250px]" />
+                  <Skeleton className="h-4 w-[120px] hidden sm:block" />
                 </div>
-                <Skeleton className="h-24 w-24 rounded-xl shrink-0" />
+                <Skeleton className="h-24 w-24 rounded-xl shrink-0 hidden md:block" />
               </div>
             </CardHeader>
             <CardContent className="pt-6">
@@ -292,7 +292,8 @@ export default function EventDetailPage() {
           >
             <div className="flex items-center gap-2">
               <ArrowLeft className="h-4 w-4" />
-              <span>Back to {event.group.name}</span>
+              <span className="sm:hidden">Back</span>
+              <span className="hidden sm:inline">Back to {event.group.name}</span>
             </div>
             {'members' in event && event.members && event.members.length > 0 && (
               <AvatarStack members={event.members} maxVisible={4} size="xxs" />
@@ -315,7 +316,7 @@ export default function EventDetailPage() {
         </div>
 
         {/* Hero Card */}
-        <Card className="overflow-hidden mb-8 bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/20">
+        <Card className="mb-8 bg-linear-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/20">
           <CardHeader className="relative bg-gradient-to-r from-accent/15 to-accent/5 border-b border-accent/20 pb-6">
             {/* Banner backdrop with vignetting */}
             {event.group.bannerUrl && (
@@ -329,34 +330,34 @@ export default function EventDetailPage() {
                 <div className="absolute inset-0 bg-gradient-to-b from-base-100/10 via-transparent to-base-100/30" />
               </>
             )}
-            <div className="relative flex flex-col md:flex-row md:items-center gap-6">
+            <div className="relative flex flex-row items-center gap-4 md:gap-6">
               {/* Emoji Avatar */}
-              <div className="shrink-0 self-start md:self-center">
-                <div className="flex items-center justify-center h-28 w-28 md:h-32 md:w-32 rounded-full bg-base-100 ring-4 ring-accent/30 shadow-lg">
-                  <span className="text-6xl md:text-7xl">{eventIcon}</span>
+              <div className="shrink-0">
+                <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 md:h-40 md:w-40 rounded-full bg-base-100 ring-4 ring-accent/30 shadow-lg">
+                  <span className="text-5xl sm:text-7xl md:text-8xl">{eventIcon}</span>
                 </div>
               </div>
 
               {/* Event Info */}
-              <div className="flex-1 min-w-0 self-center">
+              <div className="flex-1 min-w-0">
                 <Link
                   href={`/groups/${event.group.id}`}
-                  className="text-sm font-semibold text-accent hover:text-accent/80 transition-colors mb-1 inline-block"
+                  className="text-sm sm:text-base md:text-lg font-semibold text-accent hover:text-accent/80 transition-colors mb-1 inline-block"
                 >
                   {event.group.name}
                 </Link>
-                <CardTitle className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
+                <CardTitle className="text-3xl sm:text-5xl md:text-6xl font-bold font-heading text-base-content wrap-anywhere">
                   {event.name}
                 </CardTitle>
                 {event.description && (
-                  <CardDescription className="text-base-content/70 text-base max-w-2xl">
+                  <CardDescription className="text-base-content/70 text-sm sm:text-base max-w-2xl line-clamp-2">
                     {event.description}
                   </CardDescription>
                 )}
               </div>
 
               {/* Calendar Badge with Countdown */}
-              <div className="shrink-0 hidden md:block self-center">
+              <div className="shrink-0 hidden md:block">
                 <div className="rounded-xl bg-base-100 shadow-lg px-5 py-4 text-center border-2 border-accent/30">
                   <div className="text-xs font-bold text-accent/80 uppercase tracking-wide mb-1">
                     {eventDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}

@@ -115,7 +115,6 @@ export function EventCard({
             {/* View Button */}
             <Button
               variant="outline"
-              size="lg"
               className="shrink-0 btn-info"
             >
               View Event

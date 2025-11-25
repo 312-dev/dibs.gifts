@@ -8,6 +8,7 @@ import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
+import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import {
   StartGroupDibDialog,
   JoinGroupDibDialog,
@@ -879,10 +880,10 @@ export default function WishlistDetailPage() {
       const result = await utils.item.fetchMetadata.fetch({ url: newItem.url });
       if (result.success && result.data) {
         const updates: Partial<typeof newItem> = {};
-        // Only auto-fill title and image from metadata
-        // Price is not auto-filled to avoid unreliable values
+        // Auto-fill empty fields from metadata
         if (!newItem.name && result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
+        if (!newItem.price && result.data.price !== undefined) updates.price = result.data.price;
 
         setNewItem({ ...newItem, ...updates });
         notifications.success('Fetched item details from URL!');
@@ -908,10 +909,10 @@ export default function WishlistDetailPage() {
       const result = await utils.item.fetchMetadata.fetch({ url: editItemData.url });
       if (result.success && result.data) {
         const updates: Partial<typeof editItemData> = {};
-        // Only auto-fill title and image from metadata
-        // Price is not auto-filled to avoid unreliable values
+        // Auto-fill fields from metadata
         if (result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
+        if (!editItemData.price && result.data.price !== undefined) updates.price = result.data.price;
 
         setEditItemData({ ...editItemData, ...updates });
         notifications.success('Fetched item details from URL!');
@@ -1939,7 +1940,7 @@ export default function WishlistDetailPage() {
             </div>
           )}
 
-          {/* Countdown Bar */}
+          {/* Countdown Bar - with date on mobile */}
           {(() => {
             let targetDate: Date | null = null;
 
@@ -1965,27 +1966,40 @@ export default function WishlistDetailPage() {
 
             if (!targetDate) return null;
 
+            const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+            const day = targetDate.getUTCDate();
+            const fullYear = targetDate.getUTCFullYear();
+            const year = fullYear.toString().slice(-2);
+            const isCurrentYear = fullYear === new Date().getFullYear();
+
             return (
-              <div className="relative mb-4 pb-4 border-b border-base-300 flex items-center justify-center gap-2">
-                <Calendar className="h-4 w-4 text-primary shrink-0" />
-                <span className="text-sm font-semibold text-base-content">
-                  <AnimatedCountdown targetDate={targetDate} />
+              <div className="relative mb-4 pb-4 border-b border-base-300 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
+                {/* Mobile: Date text */}
+                <span className="text-lg font-bold text-primary sm:hidden">
+                  {month} {day}{!isCurrentYear && ` '${year}`}
                 </span>
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-primary shrink-0" />
+                  <span className="text-sm font-semibold text-base-content">
+                    <AnimatedCountdown targetDate={targetDate} />
+                  </span>
+                </div>
               </div>
             );
           })()}
 
-          <div className="relative flex items-start gap-5">
+          <div className="relative flex items-start gap-4 sm:gap-5">
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
               alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
               fallback={(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User').charAt(0).toUpperCase()}
-              size="xxl"
+              size="xl"
+              className="sm:!w-24 sm:!h-24 shrink-0"
             />
             <div className="flex-1 min-w-0">
               {/* Event and Group context - prominent and clickable */}
               {eventInfo && (
-                <div className="flex items-center gap-2 mb-1 text-sm">
+                <div className="flex items-center gap-2 mb-1 text-sm flex-wrap">
                   <Link
                     href={`/events/${eventInfo.id}`}
                     className="inline-flex items-center gap-1.5 font-medium text-base-content hover:text-primary transition-colors"
@@ -2006,8 +2020,8 @@ export default function WishlistDetailPage() {
                   )}
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl font-bold">
                   {wishlist.event ? (
                     <>
                       {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}&apos;s List
@@ -2030,35 +2044,23 @@ export default function WishlistDetailPage() {
                 </p>
               )}
             </div>
-            {/* Calendar Countdown - Top Right */}
+            {/* Calendar Widget - Desktop only */}
             {(() => {
               let targetDate: Date | null = null;
 
-              // For EVENT wishlists, use the event's start date
               if (eventInfo?.startDate) {
                 targetDate = new Date(eventInfo.startDate);
-              }
-              // For BIRTHDAY wishlists, calculate next occurrence of birthday
-              else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
-                // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
+              } else if (wishlist.type === 'BIRTHDAY' && wishlist.ownerBirthDate) {
                 const birthDate = new Date(wishlist.ownerBirthDate);
                 const now = new Date();
                 const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-
-                // Extract birthday month/day using UTC
                 const birthMonth = birthDate.getUTCMonth();
                 const birthDay = birthDate.getUTCDate();
-
-                // Get this year's birthday in UTC
                 const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
-
-                // If this year's birthday has passed (more than 7 days ago), use next year
                 const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
-                if (daysSince > 7) {
-                  targetDate = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
-                } else {
-                  targetDate = thisYearBirthday;
-                }
+                targetDate = daysSince > 7
+                  ? new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay))
+                  : thisYearBirthday;
               }
 
               if (!targetDate) return null;
@@ -2069,7 +2071,6 @@ export default function WishlistDetailPage() {
               const year = fullYear.toString().slice(-2);
               const isCurrentYear = fullYear === new Date().getFullYear();
 
-              // Calculate turning age for birthday wishlists
               let turningAge: number | null = null;
               if (wishlist.type === 'BIRTHDAY' && wishlist.ownerShowAge && wishlist.ownerBirthDate) {
                 const birthDate = new Date(wishlist.ownerBirthDate);
@@ -2077,7 +2078,7 @@ export default function WishlistDetailPage() {
               }
 
               return (
-                <div className="shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center">
+                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center">
                   <div className="text-3xl font-black leading-none text-primary">
                     {day}
                   </div>
@@ -2225,7 +2226,7 @@ export default function WishlistDetailPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-base-content">Items</h2>
             {isOwnWishlist && (
-              <Button size="lg" onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
+              <Button onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
             )}
           </div>
 
@@ -2328,15 +2329,26 @@ export default function WishlistDetailPage() {
                         hasDraftComment={hasDraftComment}
                         onDraftClick={handleDraftDragAttempt}
                         hasMixedPriorities={hasMixedPriorities}
+                        mobileImage={
+                          item.thumbnailUrl ? (
+                            <div className="relative w-full h-40 bg-base-200">
+                              <img
+                                src={item.thumbnailUrl}
+                                alt={item.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          ) : null
+                        }
                       >
                         <div>
                           {/* Main item row */}
                           <div
-                            className={`flex gap-4 ${!isOwnWishlist && item.url ? 'cursor-pointer' : ''}`}
+                            className={`flex gap-3 md:gap-4 ${!isOwnWishlist && item.url ? 'cursor-pointer' : ''}`}
                             onClick={handleCardClick}
                           >
-                            {/* Item thumbnail */}
-                            <div className="bg-base-200 relative flex h-24 w-24 shrink-0 items-center justify-center rounded">
+                            {/* Item thumbnail - hidden on mobile, shown on md+ */}
+                            <div className="hidden md:flex bg-base-200 relative h-24 w-24 shrink-0 items-center justify-center rounded">
                               {item.thumbnailUrl ? (
                                 <img
                                   src={item.thumbnailUrl}
@@ -2352,61 +2364,85 @@ export default function WishlistDetailPage() {
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
-                                  <h3 className="text-lg font-medium break-words line-clamp-2">
+                                  <h3 className="text-base md:text-lg font-medium break-words line-clamp-2">
                                     {item.quantity > 1 && <span className="text-sm text-base-content/40 font-normal mr-2">×{item.quantity}</span>}
                                     {item.name}
                                   </h3>
-                                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                                    {item.price != null && (
-                                      <Badge className="bg-success/15 text-success border-success/30 font-semibold">
-                                        ${Number(item.price).toFixed(2)}
-                                      </Badge>
-                                    )}
-                                    {item.size && (
-                                      <Tooltip label="Size">
-                                        <Badge variant="outline" className="text-xs gap-1">
-                                          <Ruler className="h-3 w-3" />
-                                          {item.size}
-                                        </Badge>
-                                      </Tooltip>
-                                    )}
-                                    {item.color && (() => {
-                                      const colorHex = (item as { colorHex?: string }).colorHex;
-                                      const hasValidHex = colorHex && /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(colorHex);
-                                      return (
-                                        <Tooltip label="Color">
-                                          {hasValidHex ? (
-                                            <Badge
-                                              className="text-xs font-medium gap-1"
-                                              style={{
-                                                backgroundColor: colorHex,
-                                                color: getContrastColor(colorHex),
-                                                borderColor: colorHex,
-                                              }}
-                                            >
-                                              <Paintbrush className="h-3 w-3" />
-                                              {item.color}
+                                  {/* Badges - render helper */}
+                                  {(() => {
+                                    const colorHex = (item as { colorHex?: string }).colorHex;
+                                    const hasValidHex = colorHex && /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(colorHex);
+
+                                    const badges = (
+                                      <>
+                                        {item.price != null && (
+                                          <Badge className="bg-success/15 text-success border-success/30 font-semibold text-xs shrink-0">
+                                            ${Number(item.price).toFixed(2)}
+                                          </Badge>
+                                        )}
+                                        {item.size && (
+                                          <Tooltip label="Size">
+                                            <Badge variant="outline" className="text-xs gap-1 shrink-0">
+                                              <Ruler className="h-3 w-3" />
+                                              {item.size}
                                             </Badge>
-                                          ) : (
-                                            <Badge variant="outline" className="text-xs gap-1">
-                                              <Paintbrush className="h-3 w-3" />
-                                              {item.color}
+                                          </Tooltip>
+                                        )}
+                                        {item.color && (
+                                          <Tooltip label="Color">
+                                            {hasValidHex ? (
+                                              <Badge
+                                                className="text-xs font-medium gap-1 shrink-0"
+                                                style={{
+                                                  backgroundColor: colorHex,
+                                                  color: getContrastColor(colorHex!),
+                                                  borderColor: colorHex,
+                                                }}
+                                              >
+                                                <Paintbrush className="h-3 w-3" />
+                                                {item.color}
+                                              </Badge>
+                                            ) : (
+                                              <Badge variant="outline" className="text-xs gap-1 shrink-0">
+                                                <Paintbrush className="h-3 w-3" />
+                                                {item.color}
+                                              </Badge>
+                                            )}
+                                          </Tooltip>
+                                        )}
+                                        {item.shipDirectlyToOwner && (
+                                          <ShippingAddressTooltip
+                                            address={wishlist.ownerShippingAddress}
+                                          >
+                                            <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30 cursor-pointer shrink-0 whitespace-nowrap">
+                                              <Package className="h-3 w-3" />
+                                              Ship to me
                                             </Badge>
-                                          )}
-                                        </Tooltip>
-                                      );
-                                    })()}
-                                    {item.shipDirectlyToOwner && (
-                                      <ShippingAddressTooltip
-                                        address={wishlist.ownerShippingAddress}
-                                      >
-                                        <Badge className="text-xs gap-1 bg-warning/15 text-warning border-warning/30 cursor-pointer">
-                                          <Package className="h-3 w-3" />
-                                          Ship to me
-                                        </Badge>
-                                      </ShippingAddressTooltip>
-                                    )}
-                                  </div>
+                                          </ShippingAddressTooltip>
+                                        )}
+                                      </>
+                                    );
+
+                                    const hasBadges = item.price != null || item.size || item.color || item.shipDirectlyToOwner;
+
+                                    if (!hasBadges) return null;
+
+                                    return (
+                                      <>
+                                        {/* Mobile: horizontal scroll with vignette and auto-pan */}
+                                        <div className="mt-1 md:hidden">
+                                          <AutoPanScroll>
+                                            {badges}
+                                          </AutoPanScroll>
+                                        </div>
+
+                                        {/* Desktop: flex-wrap */}
+                                        <div className="mt-1 hidden md:flex flex-wrap items-center gap-2">
+                                          {badges}
+                                        </div>
+                                      </>
+                                    );
+                                  })()}
                                 </div>
                                 {/* Actions menu for owner */}
                                 {isOwnWishlist && (
@@ -2439,7 +2475,7 @@ export default function WishlistDetailPage() {
                               </div>
 
                               {item.notes && (
-                                <p className="text-base-content/60 mt-1 text-sm">{item.notes}</p>
+                                <p className="text-base-content/60 mt-1 text-sm line-clamp-2 md:line-clamp-none">{item.notes}</p>
                               )}
 
                               {/* Bottom row: Reactions + See comments link */}
@@ -2575,18 +2611,18 @@ export default function WishlistDetailPage() {
                               </div>
                             </div>
 
-                            {/* Right section: Dibs button (prominent) - same size as thumbnail */}
+                            {/* Right section: Dibs button (prominent) - responsive size */}
                             {!isOwnWishlist && (
                               <div className="shrink-0 flex flex-col items-center">
                                 {/* User is part of a group dib on this item */}
                                 {isUserInGroupDib(item) ? (
                                   <button
                                     onClick={(e) => handleGroupDibButtonClick(item, e)}
-                                    className="h-24 w-24 rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-1 transition-all hover:bg-secondary/30 relative"
+                                    className="h-20 w-20 md:h-24 md:w-24 rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-secondary/30 relative"
                                   >
-                                    <Users className="h-6 w-6 text-secondary" />
-                                    <span className="text-xs font-medium text-secondary">group dibbed!</span>
-                                    <span className="text-[10px] text-base-content/60">
+                                    <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary" />
+                                    <span className="text-[10px] md:text-xs font-medium text-secondary">group dibbed!</span>
+                                    <span className="text-[9px] md:text-[10px] text-base-content/60">
                                       {getGroupDibParticipantCount(item)}/{getGroupDibInitiator(item)?.targetParticipants || '?'}
                                     </span>
                                     {/* Settings icon */}
@@ -2594,7 +2630,7 @@ export default function WishlistDetailPage() {
                                       data-group-dib-settings
                                       className="absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/20 transition-colors"
                                     >
-                                      <Settings className="h-3.5 w-3.5 text-secondary" />
+                                      <Settings className="h-3 w-3 md:h-3.5 md:w-3.5 text-secondary" />
                                     </div>
                                   </button>
                                 ) : isItemDibbedByCurrentUser(item) ? (
@@ -2604,14 +2640,14 @@ export default function WishlistDetailPage() {
                                       handleUndoDibsClick(item);
                                     }}
                                     disabled={undoDibs.isPending}
-                                    className="h-24 w-24 rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-1 transition-all hover:bg-success/30"
+                                    className="h-20 w-20 md:h-24 md:w-24 rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-success/30"
                                   >
-                                    <Check className="h-8 w-8 text-success" />
-                                    <span className="text-xs font-medium text-success">dibbed!</span>
+                                    <Check className="h-6 w-6 md:h-8 md:w-8 text-success" />
+                                    <span className="text-[10px] md:text-xs font-medium text-success">dibbed!</span>
                                   </button>
                                 ) : hasGroupDib(item) ? (
                                   /* Item has an active group dib - show join button */
-                                  <div className="h-24 w-24 flex flex-col gap-1">
+                                  <div className="h-20 w-20 md:h-24 md:w-24 flex flex-col gap-0.5 md:gap-1">
                                     <button
                                       onClick={(e) => {
                                         e.stopPropagation();
@@ -2619,18 +2655,18 @@ export default function WishlistDetailPage() {
                                       }}
                                       className="flex-1 rounded bg-secondary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-secondary/90 hover:scale-105 group"
                                     >
-                                      <Users className="h-6 w-6 text-secondary-content transition-transform group-hover:scale-110" />
-                                      <span className="text-[11px] font-semibold text-secondary-content">join group dib</span>
+                                      <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary-content transition-transform group-hover:scale-110" />
+                                      <span className="text-[10px] md:text-[11px] font-semibold text-secondary-content">join group</span>
                                     </button>
                                     {/* Progress indicator */}
-                                    <div className="h-5 flex items-center justify-center text-[10px] text-base-content/60">
+                                    <div className="h-4 md:h-5 flex items-center justify-center text-[9px] md:text-[10px] text-base-content/60">
                                       {getGroupDibParticipantCount(item)}/{getGroupDibInitiator(item)?.targetParticipants || '?'} joined
                                     </div>
                                   </div>
                                 ) : !isItemDibbed(item) ? (
                                   item.quantity === 1 && isGroupDibEligible(item) ? (
                                     /* Single quantity eligible item - show dib button + group dib row below */
-                                    <div className="h-24 w-24 flex flex-col gap-1">
+                                    <div className="h-20 w-20 md:h-24 md:w-24 flex flex-col gap-0.5 md:gap-1">
                                       {/* Main dib button */}
                                       <button
                                         onClick={(e) => {
@@ -2641,25 +2677,25 @@ export default function WishlistDetailPage() {
                                         disabled={callDibs.isPending}
                                         className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group"
                                       >
-                                        <Gift className="h-6 w-6 text-primary-content transition-transform group-hover:scale-110" />
-                                        <span className="text-[11px] font-semibold text-primary-content">dib gift</span>
+                                        <Gift className="h-5 w-5 md:h-6 md:w-6 text-primary-content transition-transform group-hover:scale-110" />
+                                        <span className="text-[10px] md:text-[11px] font-semibold text-primary-content">dib gift</span>
                                       </button>
                                       {/* Group dib row with help link */}
-                                      <div className="flex flex-row gap-1.5 h-7 items-center">
+                                      <div className="flex flex-row gap-1 md:gap-1.5 h-6 md:h-7 items-center">
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             handleStartGroupDib(item);
                                           }}
-                                          className="flex-1 h-full rounded bg-secondary/80 flex items-center justify-center gap-1 transition-all hover:bg-secondary"
+                                          className="flex-1 h-full rounded bg-secondary/80 flex items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-secondary"
                                         >
-                                          <Users className="h-3.5 w-3.5 text-secondary-content" />
-                                          <span className="text-[10px] font-medium text-secondary-content">group dib</span>
+                                          <Users className="h-3 w-3 md:h-3.5 md:w-3.5 text-secondary-content" />
+                                          <span className="text-[9px] md:text-[10px] font-medium text-secondary-content">group</span>
                                         </button>
                                         <Tooltip label="Group dibs let multiple people chip in together for expensive gifts!" position="left">
                                           <button
                                             onClick={(e) => e.stopPropagation()}
-                                            className="flex h-4 w-4 items-center justify-center rounded-full bg-base-content/15 text-[10px] font-bold text-base-content hover:bg-base-content/25"
+                                            className="flex h-3.5 w-3.5 md:h-4 md:w-4 items-center justify-center rounded-full bg-base-content/15 text-[9px] md:text-[10px] font-bold text-base-content hover:bg-base-content/25"
                                           >
                                             ?
                                           </button>
@@ -2675,16 +2711,16 @@ export default function WishlistDetailPage() {
                                         handleDibButtonClick(item, buttonRect);
                                       }}
                                       disabled={callDibs.isPending}
-                                      className="h-24 w-24 rounded bg-primary flex flex-col items-center justify-center gap-1 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group"
+                                      className="h-20 w-20 md:h-24 md:w-24 rounded bg-primary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group"
                                     >
-                                      <Gift className="h-8 w-8 text-primary-content transition-transform group-hover:scale-110" />
-                                      <span className="text-xs font-semibold text-primary-content">dib gift</span>
+                                      <Gift className="h-6 w-6 md:h-8 md:w-8 text-primary-content transition-transform group-hover:scale-110" />
+                                      <span className="text-[10px] md:text-xs font-semibold text-primary-content">dib gift</span>
                                     </button>
                                   )
                                 ) : (
-                                  <div className="h-24 w-24 rounded bg-base-200 flex flex-col items-center justify-center gap-1">
-                                    <Check className="h-8 w-8 text-base-content/40" />
-                                    <span className="text-xs text-base-content/50">dibbed</span>
+                                  <div className="h-20 w-20 md:h-24 md:w-24 rounded bg-base-200 flex flex-col items-center justify-center gap-0.5 md:gap-1">
+                                    <Check className="h-6 w-6 md:h-8 md:w-8 text-base-content/40" />
+                                    <span className="text-[10px] md:text-xs text-base-content/50">dibbed</span>
                                   </div>
                                 )}
                                 {/* Claimed count indicator */}
@@ -2693,7 +2729,7 @@ export default function WishlistDetailPage() {
                                   const claimedQuantity = dibsArray.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0);
                                   if (claimedQuantity > 0 && item.quantity > 1) {
                                     return (
-                                      <span className="mt-1 text-xs text-base-content/50">
+                                      <span className="mt-1 text-[10px] md:text-xs text-base-content/50">
                                         {claimedQuantity}/{item.quantity}
                                       </span>
                                     );
@@ -3283,10 +3319,9 @@ export default function WishlistDetailPage() {
           <div className="mt-8 text-center">
             <Link
               href="/bookmarklet"
-              className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
+              className="text-sm text-primary hover:text-primary/80 transition-colors"
             >
-              <Bookmark className="h-4 w-4" />
-              <span>Add items from any website with our bookmarklet</span>
+              <Bookmark className="h-4 w-4 inline-block align-middle mr-1 -mt-0.5" />Add items from any website with our bookmarklet
             </Link>
           </div>
         )}
@@ -3303,223 +3338,229 @@ export default function WishlistDetailPage() {
               Add an item to your wishlist
             </Text>
 
-            <BookmarkletTip variant="inline" />
 
-            <div className="flex gap-4">
-              {/* Thumbnail Sidebar */}
-              <div className="w-32 flex-shrink-0">
-                <div
-                  className={`relative flex h-32 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
-                    isDraggingNewItem
-                      ? 'border-primary bg-primary/10'
-                      : 'border-base-content/25 hover:border-primary/50'
-                  }`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDraggingNewItem(true);
-                  }}
-                  onDragLeave={() => setIsDraggingNewItem(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDraggingNewItem(false);
-                    const file = e.dataTransfer.files[0];
-                    if (file && file.type.startsWith('image/')) {
-                      handleImageUploadForNewItem(file);
-                    }
-                  }}
-                  onClick={() => document.getElementById('newItemImageUpload')?.click()}
-                >
-                  {newItem.thumbnailUrl ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={newItem.thumbnailUrl}
-                        alt="Thumbnail"
-                        className="h-full w-full rounded-lg object-cover"
-                      />
-                      <button
-                        className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setNewItem({ ...newItem, thumbnailUrl: '' });
-                        }}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </>
-                  ) : (
-                    <div className="text-center">
-                      <ImageIcon className="text-base-content/60 mx-auto mb-1 h-8 w-8" />
-                      <p className="text-base-content/60 text-xs">Drop or click</p>
-                    </div>
-                  )}
-                </div>
-                <input
-                  id="newItemImageUpload"
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleImageUploadForNewItem(file);
-                  }}
-                />
+            <div className="space-y-3">
+              {/* Thumbnail - horizontal rectangle */}
+              <div
+                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                  isDraggingNewItem
+                    ? 'border-primary bg-primary/10'
+                    : 'border-base-content/25 hover:border-primary/50'
+                }`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingNewItem(true);
+                }}
+                onDragLeave={() => setIsDraggingNewItem(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingNewItem(false);
+                  const file = e.dataTransfer.files[0];
+                  if (file && file.type.startsWith('image/')) {
+                    handleImageUploadForNewItem(file);
+                  }
+                }}
+                onClick={() => document.getElementById('newItemImageUpload')?.click()}
+              >
+                {newItem.thumbnailUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={newItem.thumbnailUrl}
+                      alt="Thumbnail"
+                      className="h-full w-full rounded-lg object-cover"
+                    />
+                    <button
+                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNewItem({ ...newItem, thumbnailUrl: '' });
+                      }}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-2 text-base-content/60">
+                    <ImageIcon className="h-6 w-6" />
+                    <p className="text-sm">Drop or click to add image</p>
+                  </div>
+                )}
               </div>
+              <input
+                id="newItemImageUpload"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleImageUploadForNewItem(file);
+                }}
+              />
 
               {/* Form Fields */}
-              <div className="flex-1 space-y-3">
-                <div>
-                  <Label htmlFor="itemName">Item Name *</Label>
+              <div>
+                <Label htmlFor="itemName">Item Name *</Label>
+                <Input
+                  id="itemName"
+                  size="sm"
+                  value={newItem.name}
+                  onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
+                  placeholder="e.g., Wireless Headphones"
+                  onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
+                />
+              </div>
+              <div>
+                <Label htmlFor="itemUrl">URL</Label>
+                <div className="flex gap-2">
                   <Input
-                    id="itemName"
-                    value={newItem.name}
-                    onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
-                    placeholder="e.g., Wireless Headphones"
+                    id="itemUrl"
+                    size="sm"
+                    value={newItem.url}
+                    onChange={(e) => setNewItem({ ...newItem, url: e.target.value })}
+                    placeholder="https://..."
+                    className="flex-1"
+                    onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleFetchMetadataForNewItem}
+                    disabled={!newItem.url || isFetchingMetadata}
+                    title="Fetch details from URL"
+                  >
+                    {isFetchingMetadata ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="itemPrice">Price</Label>
+                  <Input
+                    id="itemPrice"
+                    size="sm"
+                    type="number"
+                    step="0.01"
+                    value={newItem.price}
+                    onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+                    placeholder="0.00"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="itemUrl">URL</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="itemUrl"
-                      value={newItem.url}
-                      onChange={(e) => setNewItem({ ...newItem, url: e.target.value })}
-                      placeholder="https://..."
-                      className="flex-1"
-                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleFetchMetadataForNewItem}
-                      disabled={!newItem.url || isFetchingMetadata}
-                      title="Fetch details from URL"
-                    >
-                      {isFetchingMetadata ? (
-                        <RefreshCw className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="itemPrice">Price</Label>
-                    <Input
-                      id="itemPrice"
-                      type="number"
-                      step="0.01"
-                      value={newItem.price}
-                      onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
-                      placeholder="0.00"
-                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="itemQuantity">Quantity</Label>
-                    <Input
-                      id="itemQuantity"
-                      type="number"
-                      min="1"
-                      value={newItem.quantity}
-                      onChange={(e) => setNewItem({ ...newItem, quantity: e.target.value })}
-                      placeholder="1"
-                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <Label htmlFor="itemPriority">Priority</Label>
-                    <Select
-                      id="itemPriority"
-                      value={newItem.priority}
-                      onChange={(e) =>
-                        setNewItem({ ...newItem, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
-                      }
-                      data={[
-                        { value: 'LOW', label: 'Low' },
-                        { value: 'MEDIUM', label: 'Medium' },
-                        { value: 'HIGH', label: 'High' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="itemSize">Size</Label>
-                    <Input
-                      id="itemSize"
-                      value={newItem.size}
-                      onChange={(e) => setNewItem({ ...newItem, size: e.target.value })}
-                      placeholder="e.g., XL"
-                      onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="itemColor">Color</Label>
-                    <ColorPicker
-                      id="itemColor"
-                      value={newItem.color}
-                      onChange={(value) => setNewItem({ ...newItem, color: value })}
-                      hexValue={newItem.colorHex}
-                      onHexChange={(hex) => setNewItem({ ...newItem, colorHex: hex })}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="itemNotes">Notes</Label>
-                  <Textarea
-                    id="itemNotes"
-                    value={newItem.notes}
-                    onChange={(e) => setNewItem({ ...newItem, notes: e.target.value })}
-                    placeholder="Any additional details..."
-                    rows={2}
+                  <Label htmlFor="itemQuantity">Quantity</Label>
+                  <Input
+                    id="itemQuantity"
+                    size="sm"
+                    type="number"
+                    min="1"
+                    value={newItem.quantity}
+                    onChange={(e) => setNewItem({ ...newItem, quantity: e.target.value })}
+                    placeholder="1"
+                    onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
                 </div>
-                {/* Ship Directly To Me */}
-                <div className="space-y-2">
-                  <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={newItem.shipDirectlyToOwner}
-                      onChange={(e) => setNewItem({ ...newItem, shipDirectlyToOwner: e.target.checked })}
-                      className="checkbox checkbox-sm checkbox-primary"
-                    />
-                    <div className="flex-1">
-                      <span className="text-sm font-medium">Ship directly to me</span>
-                      <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
-                    </div>
-                  </label>
-                  {newItem.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
-                    <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div className="flex-1 text-xs">
-                        <p className="text-amber-700 dark:text-amber-500 font-medium">
-                          No shipping address set
-                        </p>
-                        <p className="text-base-content/60 mt-0.5">
-                          <Link href="/account#shipping-address" className="link link-primary font-medium">
-                            Add a shipping address
-                          </Link>
-                          {' '}so gift givers know where to ship items.
-                        </p>
-                      </div>
-                    </div>
-                  )}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label htmlFor="itemPriority">Priority</Label>
+                  <Select
+                    id="itemPriority"
+                    size="sm"
+                    value={newItem.priority}
+                    onChange={(e) =>
+                      setNewItem({ ...newItem, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
+                    }
+                    data={[
+                      { value: 'LOW', label: 'Low' },
+                      { value: 'MEDIUM', label: 'Medium' },
+                      { value: 'HIGH', label: 'High' },
+                    ]}
+                  />
                 </div>
+                <div>
+                  <Label htmlFor="itemSize">Size</Label>
+                  <Input
+                    id="itemSize"
+                    size="sm"
+                    value={newItem.size}
+                    onChange={(e) => setNewItem({ ...newItem, size: e.target.value })}
+                    placeholder="e.g., XL"
+                    onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="itemColor">Color</Label>
+                  <ColorPicker
+                    id="itemColor"
+                    size="sm"
+                    value={newItem.color}
+                    onChange={(value) => setNewItem({ ...newItem, color: value })}
+                    hexValue={newItem.colorHex}
+                    onHexChange={(hex) => setNewItem({ ...newItem, colorHex: hex })}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="itemNotes">Notes</Label>
+                <Textarea
+                  id="itemNotes"
+                  size="sm"
+                  value={newItem.notes}
+                  onChange={(e) => setNewItem({ ...newItem, notes: e.target.value })}
+                  placeholder="Any additional details..."
+                  rows={2}
+                />
+              </div>
+              {/* Ship Directly To Me */}
+              <div className="space-y-2">
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={newItem.shipDirectlyToOwner}
+                    onChange={(e) => setNewItem({ ...newItem, shipDirectlyToOwner: e.target.checked })}
+                    className="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Ship directly to me</span>
+                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                  </div>
+                </label>
+                {newItem.shipDirectlyToOwner && !wishlist?.ownerShippingAddress?.street && (
+                  <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1 text-xs">
+                      <p className="text-amber-700 dark:text-amber-500 font-medium">
+                        No shipping address set
+                      </p>
+                      <p className="text-base-content/60 mt-0.5">
+                        <Link href="/account#shipping-address" className="link link-primary font-medium">
+                          Add a shipping address
+                        </Link>
+                        {' '}so gift givers know where to ship items.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            <Group justify="end" className="mt-4">
-              <Button variant="outline" onClick={() => setShowAddItemDialog(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleAddItem} disabled={!newItem.name.trim()}>
-                Add Item
-              </Button>
-            </Group>
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <BookmarkletTip variant="compact" />
+              <Group justify="end" className="shrink-0">
+                <Button variant="outline" onClick={() => setShowAddItemDialog(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleAddItem} disabled={!newItem.name.trim()}>
+                  Add Item
+                </Button>
+              </Group>
+            </div>
           </Stack>
         </Modal>
 

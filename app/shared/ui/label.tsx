@@ -12,7 +12,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
     return (
       <label
         ref={ref}
-        className={cn('label text-base font-medium text-base-content', className)}
+        className={cn('label text-sm font-medium text-base-content py-1', className)}
         {...props}
       />
     );

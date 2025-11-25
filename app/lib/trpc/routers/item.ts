@@ -6,7 +6,7 @@ import { GroupMembership } from '../../../entities/group/GroupMembership.entity'
 import { User } from '../../../entities/user/User.entity';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
-import { scrapeUrlMetadata } from '../../utils/url-scraper';
+import { fetchOpenGraphMetadata } from '../../utils/opengraph-client';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
@@ -15,19 +15,11 @@ export const itemRouter = router({
   fetchMetadata: protectedProcedure
     .input(z.object({ url: z.string().url() }))
     .query(async ({ input }) => {
-      try {
-        const metadata = await scrapeUrlMetadata(input.url);
-        return {
-          success: true,
-          data: metadata,
-        };
-      } catch (error) {
-        console.error('Failed to fetch metadata:', error);
-        return {
-          success: false,
-          error: 'Failed to fetch metadata from URL',
-        };
-      }
+      const metadata = await fetchOpenGraphMetadata(input.url);
+      return {
+        success: true,
+        data: metadata,
+      };
     }),
 
   listByWishlist: protectedProcedure
@@ -451,13 +443,8 @@ export const itemRouter = router({
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
       }
 
-      try {
-        const metadata = await scrapeUrlMetadata(input.url);
-        return { success: true, data: metadata };
-      } catch (error) {
-        console.error('Failed to fetch metadata:', error);
-        return { success: false, error: 'Failed to fetch metadata from URL' };
-      }
+      const metadata = await fetchOpenGraphMetadata(input.url);
+      return { success: true, data: metadata };
     }),
 
   // Create item via bookmarklet token (public)

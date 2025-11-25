@@ -7,7 +7,7 @@ import Link from 'next/link';
 const STORAGE_KEY = 'bookmarklet-tip-dismissed';
 
 interface BookmarkletTipProps {
-  variant?: 'banner' | 'inline';
+  variant?: 'banner' | 'inline' | 'compact';
   className?: string;
   show?: boolean; // External control for showing/hiding (to avoid conditional hook issues)
 }
@@ -29,6 +29,23 @@ export function BookmarkletTip({ variant = 'banner', className = '', show = true
   // Don't render if dismissed or if explicitly hidden via show prop
   if (isDismissed || !show) {
     return null;
+  }
+
+  if (variant === 'compact') {
+    // Compact variant without dismiss button, for use in modal footers
+    return (
+      <div
+        className={`flex items-center gap-1.5 px-2 h-10 bg-primary/5 border border-primary/20 rounded-lg ${className}`}
+      >
+        <Bookmark className="w-3 h-3 text-primary shrink-0" />
+        <p className="text-xs text-base-content/80 whitespace-nowrap">
+          Try our{' '}
+          <Link href="/bookmarklet" className="link link-primary">
+            bookmarklet
+          </Link>
+        </p>
+      </div>
+    );
   }
 
   if (variant === 'inline') {

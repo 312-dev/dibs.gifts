@@ -90,6 +90,7 @@ export interface ColorPickerProps {
   id?: string;
   placeholder?: string;
   className?: string;
+  size?: 'sm' | 'md';
 }
 
 /**
@@ -104,56 +105,72 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
   id,
   placeholder = 'e.g., Blue, Red, Navy',
   className,
+  size = 'md',
 }) => {
   const colorInputRef = React.useRef<HTMLInputElement>(null);
-  // Track if user has explicitly picked a color via the color picker
-  const [userPickedColor, setUserPickedColor] = React.useState(false);
+  const prevValueRef = React.useRef(value);
 
   // Check if hex value is valid
   const hexPattern = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
   const isValidHex = hexValue ? hexPattern.test(hexValue) : false;
 
-  // Infer hex from text if user hasn't explicitly picked a color
+  // Infer hex from text
   const inferredHex = React.useMemo(() => inferHexFromText(value), [value]);
-  const displayHex = isValidHex ? hexValue : inferredHex;
+
+  // Determine display hex:
+  // - If text matches a known color, use that (text takes priority when it matches)
+  // - Otherwise use the explicit hex value from the color picker
+  const displayHex = inferredHex || (isValidHex ? hexValue : null);
   const hasDisplayHex = displayHex && hexPattern.test(displayHex);
 
   // Handle color picker change
   const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUserPickedColor(true);
     onHexChange?.(e.target.value);
   };
 
-  // Handle text input change
+  // Handle text input change - update hex if it matches a known color
   const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    onChange(e.target.value);
+    const newValue = e.target.value;
+    onChange(newValue);
+
+    // If the new text matches a known color, update the hex
+    if (onHexChange) {
+      const inferred = inferHexFromText(newValue);
+      if (inferred) {
+        onHexChange(inferred);
+      }
+    }
   };
 
-  // Infer hex from text on blur if user hasn't explicitly picked a color
+  // Update hex on blur if text matches a known color
   const handleTextBlur = () => {
-    if (!userPickedColor && onHexChange) {
+    if (onHexChange) {
       const inferred = inferHexFromText(value);
       if (inferred && inferred !== hexValue) {
         onHexChange(inferred);
-      } else if (!inferred && hexValue) {
+      } else if (!inferred && !value.trim()) {
+        // Clear hex if text is empty
         onHexChange('');
       }
     }
   };
 
+  const inputSizeClass = size === 'sm' ? 'input-sm' : '';
+
   return (
-    <div className={cn('flex items-center gap-2', className)}>
-      {/* Color preview dot / color picker trigger */}
-      <div className="relative shrink-0">
-        <button
-          type="button"
-          onClick={() => colorInputRef.current?.click()}
+    <label className={cn('input input-bordered flex items-center gap-0 pl-1 w-full', inputSizeClass, className)}>
+      {/* Color swatch - clickable to open color picker */}
+      <div
+        className="relative shrink-0 cursor-pointer"
+        onClick={() => colorInputRef.current?.click()}
+        title="Pick a color"
+      >
+        <div
           className={cn(
-            'w-8 h-8 rounded-full border-2 border-base-300 cursor-pointer transition-all hover:scale-105 hover:border-primary/50',
-            !hasDisplayHex && 'bg-base-200'
+            'w-5 h-5 rounded border border-base-content/20',
+            !hasDisplayHex && 'bg-base-300'
           )}
           style={hasDisplayHex ? { backgroundColor: displayHex } : undefined}
-          title="Pick a color"
         />
         <input
           ref={colorInputRef}
@@ -173,10 +190,9 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         onChange={handleTextChange}
         onBlur={handleTextBlur}
         placeholder={placeholder}
-        className="input input-bordered flex-1"
+        className={cn('grow bg-transparent outline-none ml-2', size === 'sm' ? 'text-sm' : 'text-base')}
       />
-
-    </div>
+    </label>
   );
 };
 
