@@ -912,7 +912,7 @@ export default function WishlistDetailPage() {
         // Auto-fill fields from metadata
         if (result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
-        if (!editItemData.price && result.data.price !== undefined) updates.price = result.data.price;
+        if (!editItemData.price && result.data.price !== undefined) updates.price = String(result.data.price);
 
         setEditItemData({ ...editItemData, ...updates });
         notifications.success('Fetched item details from URL!');
