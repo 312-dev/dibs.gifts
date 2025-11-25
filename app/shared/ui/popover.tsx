@@ -85,7 +85,7 @@ export const Popover: PopoverComponent = ({
 
   return (
     <PopoverContext.Provider value={{ opened, setOpened }}>
-      <div ref={popoverRef} className={cn('dropdown w-full', positionMap[position], opened && 'dropdown-open')}>
+      <div ref={popoverRef} className={cn('dropdown', positionMap[position], opened && 'dropdown-open')}>
         {children}
       </div>
     </PopoverContext.Provider>

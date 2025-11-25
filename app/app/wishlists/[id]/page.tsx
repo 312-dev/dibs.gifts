@@ -1689,7 +1689,10 @@ export default function WishlistDetailPage() {
             className="flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            {eventInfo ? `Back to ${eventInfo.icon ? `${eventInfo.icon} ` : ''}${eventInfo.name}` : 'Back'}
+            <span className="sm:hidden">Back</span>
+            <span className="hidden sm:inline">
+              {eventInfo ? `Back to ${eventInfo.icon ? `${eventInfo.icon} ` : ''}${eventInfo.name}` : 'Back'}
+            </span>
           </Link>
 
           {/* Action Buttons */}
