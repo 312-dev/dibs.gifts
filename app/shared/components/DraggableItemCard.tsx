@@ -70,14 +70,14 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
     <div ref={setNodeRef} style={style} className="relative">
       <Card
         className={cn(
-          'border border-base-300 transition-transform transition-shadow transition-colors duration-200 overflow-hidden',
+          'border border-base-300 transition-transform transition-shadow transition-colors duration-200',
           // Dragging state
           isDragging && 'scale-[0.98] shadow-lg'
         )}
       >
         {/* Mobile image - displays above card content on small screens */}
         {mobileImage && (
-          <div className="md:hidden">
+          <div className="md:hidden overflow-hidden rounded-t-2xl">
             {mobileImage}
           </div>
         )}
