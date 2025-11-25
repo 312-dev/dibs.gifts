@@ -119,6 +119,7 @@ export function GroupDibsSettings() {
               placeholder="@username"
               value={venmo}
               onChange={(e) => setVenmo(e.target.value)}
+              size="sm"
             />
           </div>
           <div>
@@ -128,6 +129,7 @@ export function GroupDibsSettings() {
               placeholder="email or @username"
               value={paypal}
               onChange={(e) => setPaypal(e.target.value)}
+              size="sm"
             />
           </div>
           <div>
@@ -137,6 +139,7 @@ export function GroupDibsSettings() {
               placeholder="email or phone"
               value={zelle}
               onChange={(e) => setZelle(e.target.value)}
+              size="sm"
             />
           </div>
           <div>
@@ -146,6 +149,7 @@ export function GroupDibsSettings() {
               placeholder="$cashtag"
               value={cashapp}
               onChange={(e) => setCashapp(e.target.value)}
+              size="sm"
             />
           </div>
           <p className="text-xs text-base-content/60">

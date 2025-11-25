@@ -551,7 +551,7 @@ export default function AccountPage() {
                           setIsRegeneratingAvatar(true);
                         }}
                         disabled={isRegeneratingAvatar}
-                        className="select select-bordered select-sm flex-1 max-w-[180px]"
+                        className="select select-bordered select-sm text-sm flex-1 max-w-[180px]"
                       >
                         <option value="thumbs">Thumbs</option>
                         <option value="avataaars">Avataaars</option>
@@ -579,7 +579,7 @@ export default function AccountPage() {
 
               {/* Display Name */}
               <div>
-                <Label htmlFor="displayName" className="text-sm font-medium">
+                <Label htmlFor="displayName">
                   Display Name
                 </Label>
                 <Input
@@ -587,6 +587,7 @@ export default function AccountPage() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Your name"
+                  size="sm"
                   className="mt-1"
                   onEnterSubmit={saveProfileNow}
                 />
@@ -594,7 +595,7 @@ export default function AccountPage() {
 
               {/* Birthday */}
               <div>
-                <Label htmlFor="birthDate" className="text-sm font-medium">
+                <Label htmlFor="birthDate">
                   Birthday
                 </Label>
                 <div className="mt-1 flex items-center gap-3">
@@ -603,7 +604,7 @@ export default function AccountPage() {
                     id="birthDate"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    className="input input-bordered flex-1"
+                    className="input input-bordered input-sm text-sm flex-1"
                   />
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-base-content/70">
                     <input
@@ -637,11 +638,11 @@ export default function AccountPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label className="text-sm font-medium">Email Address</Label>
+                <Label>Email Address</Label>
                 <div className="mt-1 flex items-center gap-3">
-                  <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-base-200 rounded-lg">
+                  <div className="flex-1 flex items-center gap-2 px-3 py-1.5 bg-base-200 rounded-lg">
                     <Mail className="h-4 w-4 text-base-content/50" />
-                    <span className="text-base-content">{user?.email}</span>
+                    <span className="text-sm text-base-content">{user?.email}</span>
                   </div>
                   <Button
                     variant="outline"
@@ -691,13 +692,13 @@ export default function AccountPage() {
 
               {/* Password Authentication */}
               <div className="border-t border-base-300 pt-4">
-                <Label className="text-sm font-medium">Password Authentication</Label>
+                <Label>Password Authentication</Label>
                 <div className="mt-1">
                   {passwordStatus?.hasPassword ? (
                     <div className="flex items-center gap-3">
-                      <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-success/10 rounded-lg">
+                      <div className="flex-1 flex items-center gap-2 px-3 py-1.5 bg-success/10 rounded-lg">
                         <Key className="h-4 w-4 text-success" />
-                        <span className="text-base-content text-sm">Password is set</span>
+                        <span className="text-sm text-base-content">Password is set</span>
                       </div>
                       <Button
                         variant="outline"
@@ -717,9 +718,9 @@ export default function AccountPage() {
                     </div>
                   ) : (
                     <div className="flex items-center gap-3">
-                      <div className="flex-1 flex items-center gap-2 px-3 py-2 bg-base-200 rounded-lg">
+                      <div className="flex-1 flex items-center gap-2 px-3 py-1.5 bg-base-200 rounded-lg">
                         <Key className="h-4 w-4 text-base-content/50" />
-                        <span className="text-base-content/70 text-sm">Magic link only</span>
+                        <span className="text-sm text-base-content/70">Magic link only</span>
                       </div>
                       <Button
                         variant="outline"
@@ -763,6 +764,7 @@ export default function AccountPage() {
                 onChange={(e) => setGiftPreferences(e.target.value)}
                 placeholder="Things I'd love, things to avoid, favorite colors, hobbies, sizes, allergies..."
                 rows={5}
+                size="sm"
                 className="focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30"
               />
               <p className="text-base-content/50 mt-2 text-xs">
@@ -786,35 +788,38 @@ export default function AccountPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
-                <Label htmlFor="street" className="text-sm font-medium">Street</Label>
+                <Label htmlFor="street">Street</Label>
                 <Input
                   id="street"
                   value={address.street}
                   onChange={(e) => setAddress({ ...address, street: e.target.value })}
                   placeholder="123 Main Street"
+                  size="sm"
                   className="mt-1"
                   onEnterSubmit={saveAddressNow}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="city" className="text-sm font-medium">City</Label>
+                  <Label htmlFor="city">City</Label>
                   <Input
                     id="city"
                     value={address.city}
                     onChange={(e) => setAddress({ ...address, city: e.target.value })}
                     placeholder="San Francisco"
+                    size="sm"
                     className="mt-1"
                     onEnterSubmit={saveAddressNow}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="state" className="text-sm font-medium">State</Label>
+                  <Label htmlFor="state">State</Label>
                   <Input
                     id="state"
                     value={address.state}
                     onChange={(e) => setAddress({ ...address, state: e.target.value })}
                     placeholder="CA"
+                    size="sm"
                     className="mt-1"
                     onEnterSubmit={saveAddressNow}
                   />
@@ -822,36 +827,39 @@ export default function AccountPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="zipCode" className="text-sm font-medium">ZIP</Label>
+                  <Label htmlFor="zipCode">ZIP</Label>
                   <Input
                     id="zipCode"
                     value={address.zipCode}
                     onChange={(e) => setAddress({ ...address, zipCode: e.target.value })}
                     placeholder="94105"
+                    size="sm"
                     className="mt-1"
                     onEnterSubmit={saveAddressNow}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="country" className="text-sm font-medium">Country</Label>
+                  <Label htmlFor="country">Country</Label>
                   <Input
                     id="country"
                     value={address.country}
                     onChange={(e) => setAddress({ ...address, country: e.target.value })}
                     placeholder="United States"
+                    size="sm"
                     className="mt-1"
                     onEnterSubmit={saveAddressNow}
                   />
                 </div>
               </div>
               <div>
-                <Label htmlFor="specialInstructions" className="text-sm font-medium">Special Instructions</Label>
+                <Label htmlFor="specialInstructions">Special Instructions</Label>
                 <Textarea
                   id="specialInstructions"
                   value={address.specialInstructions}
                   onChange={(e) => setAddress({ ...address, specialInstructions: e.target.value })}
                   placeholder="Gate code, building name, leave at door, etc."
                   rows={2}
+                  size="sm"
                   className="mt-1"
                 />
                 <p className="text-base-content/50 mt-1 text-xs">
@@ -1020,7 +1028,7 @@ export default function AccountPage() {
                           Or go directly to a specific group:
                         </label>
                         <select
-                          className="select select-bordered select-sm w-full"
+                          className="select select-bordered select-sm text-sm w-full"
                           value={homePagePreference?.type === 'group' ? homePagePreference.groupId : ''}
                           onChange={(e) => {
                             const groupId = e.target.value;
@@ -1233,15 +1241,15 @@ export default function AccountPage() {
           className="space-y-4"
         >
           <div>
-            <Label htmlFor="currentEmail" className="text-sm font-medium">
+            <Label htmlFor="currentEmail">
               Current Email
             </Label>
-            <div className="mt-1 px-3 py-2 bg-base-200 rounded-lg text-base-content/70">
+            <div className="mt-1 px-3 py-1.5 bg-base-200 rounded-lg text-sm text-base-content/70">
               {user?.email}
             </div>
           </div>
           <div>
-            <Label htmlFor="newEmail" className="text-sm font-medium">
+            <Label htmlFor="newEmail">
               New Email Address
             </Label>
             <Input
@@ -1250,6 +1258,7 @@ export default function AccountPage() {
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="Enter new email address"
+              size="sm"
               className="mt-1"
               required
             />
@@ -1315,7 +1324,7 @@ export default function AccountPage() {
             </ul>
           </div>
           <div>
-            <Label htmlFor="setPassword" className="text-sm font-medium">
+            <Label htmlFor="setPassword">
               Password
             </Label>
             <div className="relative mt-1">
@@ -1325,6 +1334,7 @@ export default function AccountPage() {
                 value={passwordForm.password}
                 onChange={(e) => setPasswordForm({ ...passwordForm, password: e.target.value })}
                 placeholder="Enter password"
+                size="sm"
                 required
                 minLength={12}
               />
@@ -1338,7 +1348,7 @@ export default function AccountPage() {
             </div>
           </div>
           <div>
-            <Label htmlFor="confirmSetPassword" className="text-sm font-medium">
+            <Label htmlFor="confirmSetPassword">
               Confirm Password
             </Label>
             <div className="relative mt-1">
@@ -1348,6 +1358,7 @@ export default function AccountPage() {
                 value={passwordForm.confirmPassword}
                 onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                 placeholder="Confirm password"
+                size="sm"
                 required
               />
               <button
@@ -1405,7 +1416,7 @@ export default function AccountPage() {
           className="space-y-4"
         >
           <div>
-            <Label htmlFor="currentPassword" className="text-sm font-medium">
+            <Label htmlFor="currentPassword">
               Current Password
             </Label>
             <div className="relative mt-1">
@@ -1415,6 +1426,7 @@ export default function AccountPage() {
                 value={changePasswordForm.currentPassword}
                 onChange={(e) => setChangePasswordForm({ ...changePasswordForm, currentPassword: e.target.value })}
                 placeholder="Enter current password"
+                size="sm"
                 required
               />
               <button
@@ -1436,7 +1448,7 @@ export default function AccountPage() {
             </ul>
           </div>
           <div>
-            <Label htmlFor="newPassword" className="text-sm font-medium">
+            <Label htmlFor="newPassword">
               New Password
             </Label>
             <div className="relative mt-1">
@@ -1446,6 +1458,7 @@ export default function AccountPage() {
                 value={changePasswordForm.newPassword}
                 onChange={(e) => setChangePasswordForm({ ...changePasswordForm, newPassword: e.target.value })}
                 placeholder="Enter new password"
+                size="sm"
                 required
                 minLength={12}
               />
@@ -1459,7 +1472,7 @@ export default function AccountPage() {
             </div>
           </div>
           <div>
-            <Label htmlFor="confirmNewPassword" className="text-sm font-medium">
+            <Label htmlFor="confirmNewPassword">
               Confirm New Password
             </Label>
             <div className="relative mt-1">
@@ -1469,6 +1482,7 @@ export default function AccountPage() {
                 value={changePasswordForm.confirmPassword}
                 onChange={(e) => setChangePasswordForm({ ...changePasswordForm, confirmPassword: e.target.value })}
                 placeholder="Confirm new password"
+                size="sm"
                 required
               />
               <button
@@ -1531,7 +1545,7 @@ export default function AccountPage() {
             </p>
           </div>
           <div>
-            <Label htmlFor="removePassword" className="text-sm font-medium">
+            <Label htmlFor="removePassword">
               Confirm with Current Password
             </Label>
             <div className="relative mt-1">
@@ -1541,6 +1555,7 @@ export default function AccountPage() {
                 value={removePasswordForm.currentPassword}
                 onChange={(e) => setRemovePasswordForm({ currentPassword: e.target.value })}
                 placeholder="Enter current password"
+                size="sm"
                 required
               />
               <button
@@ -1632,7 +1647,7 @@ export default function AccountPage() {
 
           {passwordStatus?.hasPassword && (
             <div>
-              <Label htmlFor="deleteAccountPassword" className="text-sm font-medium">
+              <Label htmlFor="deleteAccountPassword">
                 Confirm with Password
               </Label>
               <div className="relative mt-1">
@@ -1642,6 +1657,7 @@ export default function AccountPage() {
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
                   placeholder="Enter your password to confirm"
+                  size="sm"
                   required
                 />
                 <button

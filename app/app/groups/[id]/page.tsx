@@ -10,6 +10,7 @@ import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { HomePageToggle } from '@/shared/components/HomePageToggle';
 import { NotFound } from '@/shared/components/NotFound';
+import { ScrollFade } from '@/shared/components/ScrollFade';
 import {
   Card,
   CardContent,
@@ -500,9 +501,9 @@ export default function GroupDetailPage() {
           )}
 
           {/* Overlapping Avatar - positioned so midpoint aligns with banner/content dividing line */}
-          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-16' : '-mt-8'}`}>
+          <div className={`relative mx-auto max-w-4xl z-10 ${group.bannerUrl ? '-mt-16 md:-mt-20 lg:-mt-24' : '-mt-8'}`}>
             <div className="px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-start">
+              <div className="flex justify-center sm:justify-start">
                 <div className="ring-8 ring-base-100 rounded-full">
                   <Avatar
                     src={group.avatarUrl || undefined}
@@ -516,18 +517,18 @@ export default function GroupDetailPage() {
           </div>
 
           {/* Full-width Content Container with Rounded Top Corners */}
-          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-16 pt-20' : '-mt-8 pt-12'}`}>
+          <div className={`relative w-full bg-base-100 rounded-t-3xl shadow-xl z-0 ${group.bannerUrl ? '-mt-16 pt-20 md:-mt-20 md:pt-24 lg:-mt-24 lg:pt-28' : '-mt-8 pt-12'}`}>
             <div className="mx-auto max-w-4xl">
               {/* Header Bar */}
               <div className="px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
-            <div className="flex-1">
+            <div className="flex-1 text-center sm:text-left">
               <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content mb-2">
                 {group.name}
               </h1>
               <HomePageToggle pageType="group" groupId={groupId} />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 justify-center sm:justify-start md:justify-end">
               {canInvite ? (
                 <Button
                   variant="ghost"
@@ -562,67 +563,69 @@ export default function GroupDetailPage() {
         {/* Sticky Navigation */}
         <nav className="sticky top-20 z-30 bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <div className="flex gap-1 overflow-x-auto whitespace-nowrap scrollbar-hide -mb-px">
-              <button
-                onClick={() => setActiveMainTab('overview')}
-                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                  activeMainTab === 'overview'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
-                }`}
-                role="tab"
-                aria-selected={activeMainTab === 'overview'}
-                aria-controls="overview-panel"
-              >
-                <Sparkles className="h-4 w-4" />
-                Overview
-              </button>
-              <button
-                onClick={() => setActiveMainTab('events')}
-                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                  activeMainTab === 'events'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
-                }`}
-                role="tab"
-                aria-selected={activeMainTab === 'events'}
-                aria-controls="events-panel"
-              >
-                <Calendar className="h-4 w-4" />
-                Events
-                {(() => {
-                  const totalCount = (events?.length || 0) + (group?.settings?.enableBirthdays ? upcomingBirthdays.length : 0);
-                  return totalCount > 0 ? (
-                    <Badge className={`badge-sm ${activeMainTab === 'events' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${totalCount} events`}>{totalCount}</Badge>
-                  ) : null;
-                })()}
-              </button>
-              <button
-                onClick={() => setActiveMainTab('members')}
-                className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
-                  activeMainTab === 'members'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
-                }`}
-                role="tab"
-                aria-selected={activeMainTab === 'members'}
-                aria-controls="members-panel"
-              >
-                <Users className="h-4 w-4" />
-                Members
-                {members && members.length > 0 && (
-                  <Badge className={`badge-sm ${activeMainTab === 'members' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${members.length} members`}>{members.length}</Badge>
-                )}
-              </button>
-              <Link
-                href={`/groups/${groupId}/settings`}
-                className="px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-base-content/70 hover:text-base-content hover:border-base-300 transition-colors flex items-center gap-2"
-                aria-label="Group settings"
-              >
-                <Settings className="h-4 w-4" />
-                Settings
-              </Link>
-            </div>
+            <ScrollFade className="-mb-px">
+              <div className="flex gap-1 whitespace-nowrap">
+                <button
+                  onClick={() => setActiveMainTab('overview')}
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                    activeMainTab === 'overview'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                  }`}
+                  role="tab"
+                  aria-selected={activeMainTab === 'overview'}
+                  aria-controls="overview-panel"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Overview
+                </button>
+                <button
+                  onClick={() => setActiveMainTab('events')}
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                    activeMainTab === 'events'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                  }`}
+                  role="tab"
+                  aria-selected={activeMainTab === 'events'}
+                  aria-controls="events-panel"
+                >
+                  <Calendar className="h-4 w-4" />
+                  Events
+                  {(() => {
+                    const totalCount = (events?.length || 0) + (group?.settings?.enableBirthdays ? upcomingBirthdays.length : 0);
+                    return totalCount > 0 ? (
+                      <Badge className={`badge-sm ${activeMainTab === 'events' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${totalCount} events`}>{totalCount}</Badge>
+                    ) : null;
+                  })()}
+                </button>
+                <button
+                  onClick={() => setActiveMainTab('members')}
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                    activeMainTab === 'members'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
+                  }`}
+                  role="tab"
+                  aria-selected={activeMainTab === 'members'}
+                  aria-controls="members-panel"
+                >
+                  <Users className="h-4 w-4" />
+                  Members
+                  {members && members.length > 0 && (
+                    <Badge className={`badge-sm ${activeMainTab === 'members' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${members.length} members`}>{members.length}</Badge>
+                  )}
+                </button>
+                <Link
+                  href={`/groups/${groupId}/settings`}
+                  className="px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-base-content/70 hover:text-base-content hover:border-base-300 transition-colors flex items-center gap-2"
+                  aria-label="Group settings"
+                >
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </Link>
+              </div>
+            </ScrollFade>
           </div>
         </nav>
 
@@ -706,23 +709,23 @@ export default function GroupDetailPage() {
 
                 {/* Activity Timeline */}
                 <Card className="overflow-hidden mt-6">
-                  <CardHeader className="bg-gradient-to-br from-accent/5 to-transparent">
+                  <CardHeader>
                     <div className="flex items-center justify-between">
                       <div>
-                        <CardTitle className="flex items-center gap-2 text-xl">
+                        <CardTitle className="flex items-center gap-2 text-lg">
                           <Zap className="h-5 w-5 text-accent" />
                           Recent Activity
                         </CardTitle>
                         <CardDescription className="mt-1">See what your group has been up to</CardDescription>
                       </div>
                       {activity && activity.length > 0 && (
-                        <div className="badge badge-accent badge-outline">
+                        <Badge className="badge-accent badge-sm hidden sm:inline-flex">
                           {activity.length} {activity.length === 1 ? 'update' : 'updates'}
-                        </div>
+                        </Badge>
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent className="pt-6">
+                  <CardContent className="pt-4">
                     {activityLoading ? (
                       <div className="space-y-4">
                         {[...Array(3)].map((_, i) => (
@@ -737,14 +740,14 @@ export default function GroupDetailPage() {
                       </div>
                     ) : activity && activity.length > 0 ? (
                       <div className="space-y-0">
-                        <div className="divide-y divide-base-300">
+                        <div className="space-y-4">
                           {activity.map((item) => (
-                            <div key={item.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                            <div key={item.id} className="flex items-start gap-4">
                               <Avatar
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
                                 fallback={item.actor?.displayName?.charAt(0) || '?'}
-                                className="h-9 w-9 shrink-0"
+                                className="h-10 w-10 shrink-0"
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm leading-relaxed">
@@ -758,7 +761,7 @@ export default function GroupDetailPage() {
                                     <span className="font-medium text-accent">{item.target}</span>
                                   ) : null}
                                 </p>
-                                <p className="text-xs text-base-content/50 mt-0.5">
+                                <p className="text-xs text-base-content/50 mt-1">
                                   {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
                                 </p>
                               </div>
