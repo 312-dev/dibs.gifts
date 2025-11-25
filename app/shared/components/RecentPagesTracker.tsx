@@ -2,20 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-
-interface RecentPage {
-  path: string;
-  title: string;
-  timestamp: number;
-}
-
-const STORAGE_KEY = 'recent-pages';
-const MAX_RECENT_PAGES = 5;
+import { type RecentPage, STORAGE_KEY, MAX_RECENT_PAGES } from '@/lib/hooks/useRecentPages';
 
 // Pages to exclude from recent pages tracking
 const EXCLUDED_PATTERNS = [
   '/settings',
-  '/account',
   '/auth',
   '/onboarding',
   '/privacy',
@@ -29,20 +20,30 @@ const EXCLUDED_PATTERNS = [
   '/api',
 ];
 
+// Pages that use custom titles via useTrackPageVisit - skip in generic tracker
+const CUSTOM_TITLE_PATTERNS = [
+  /^\/groups\/[^/]+$/,      // /groups/:id (but not /groups/:id/settings)
+  /^\/events\/[^/]+$/,      // /events/:id
+  /^\/wishlists\/[^/]+$/,   // /wishlists/:id
+  /^\/account$/,            // /account (profile page)
+];
+
 // Helper to check if a path should be excluded
 const shouldExcludePath = (path: string): boolean => {
   return EXCLUDED_PATTERNS.some(pattern => path.includes(pattern));
 };
 
+// Helper to check if a path uses custom title tracking
+const usesCustomTitle = (path: string): boolean => {
+  return CUSTOM_TITLE_PATTERNS.some(pattern => pattern.test(path));
+};
+
 // Helper to get page title from path
 const getPageTitle = (path: string): string => {
   if (path === '/dashboard') return 'Dashboard';
-  if (path === '/wishlists') return 'Wishlists';
-  if (path === '/groups') return 'Groups';
+  if (path === '/wishlists') return 'My Wishlists';
+  if (path === '/groups') return 'My Groups';
   if (path === '/notifications') return 'Notifications';
-  if (path.startsWith('/wishlists/')) return 'Wishlist';
-  if (path.startsWith('/groups/')) return 'Group';
-  if (path.startsWith('/events/')) return 'Event';
 
   const segments = path.split('/').filter(Boolean);
   if (segments.length > 0) {
@@ -65,8 +66,9 @@ export function RecentPagesTracker() {
   }, []);
 
   // Track page visit when pathname changes
+  // Skip pages that use custom titles (they track themselves via useTrackPageVisit)
   useEffect(() => {
-    if (!isLoaded || !pathname || shouldExcludePath(pathname)) return;
+    if (!isLoaded || !pathname || shouldExcludePath(pathname) || usesCustomTitle(pathname)) return;
 
     try {
       const stored = localStorage.getItem(STORAGE_KEY);

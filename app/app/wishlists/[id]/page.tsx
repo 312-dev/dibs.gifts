@@ -50,7 +50,8 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { formatRelativeTime } from '@/shared/lib/date-utils';
-import { getPossessive } from '@/lib/utils/wishlist-name';
+import { getPossessive, getWishlistDisplayName } from '@/lib/utils/wishlist-name';
+import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
 import {
   MoreVertical,
   Pencil,
@@ -683,6 +684,22 @@ export default function WishlistDetailPage() {
   // Must wait for wishlistOwnerId to prevent showing invisible comments to the owner
   const isOwnWishlistCheck = wishlist?.owner?.email === session?.user?.email;
   const wishlistOwnerId = wishlist?.owner?.id;
+
+  // Track page visit with appropriate wishlist display name
+  const pageTitle = useMemo(() => {
+    if (!wishlist) return null;
+    return getWishlistDisplayName(
+      {
+        name: wishlist.name,
+        type: wishlist.type,
+        ownerDisplayName: wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName,
+        ownerEmail: wishlist.owner?.email,
+        event: wishlist.event,
+      },
+      { isOwnWishlist: isOwnWishlistCheck }
+    );
+  }, [wishlist, isOwnWishlistCheck]);
+  useTrackPageVisit(pageTitle);
   const { data: commentPreviews, refetch: refetchCommentPreviews } = trpc.comment.getPreviewsForItems.useQuery(
     {
       itemIds,

@@ -14,6 +14,7 @@ import {
   Badge,
   Skeleton,
   Avatar,
+  AvatarStack,
   Modal,
   Stack,
   Group,
@@ -29,8 +30,6 @@ import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import {
   Users,
-  Calendar,
-  List,
   MoreVertical,
   Settings,
   LogOut,
@@ -43,6 +42,7 @@ import {
   Mail,
   UsersRound,
   AlertCircle,
+  Calendar,
 } from 'lucide-react';
 
 export default function GroupsPage() {
@@ -363,7 +363,7 @@ export default function GroupsPage() {
           </Card>
         ) : groups && groups.length > 0 ? (
           <div className="space-y-4">
-            {groups.map(({ group, role, isSuperAdmin, stats }) => {
+            {groups.map(({ group, role, isSuperAdmin, members, stats }) => {
               const roleConfig = {
                 SUPER_ADMIN: { bg: 'from-primary/8 to-primary/3', border: 'border-primary/20', accent: 'text-primary' },
                 ADMIN: { bg: 'from-secondary/8 to-secondary/3', border: 'border-secondary/20', accent: 'text-secondary' },
@@ -439,33 +439,18 @@ export default function GroupsPage() {
                     </div>
 
                     {/* Middle section - Stats (Desktop only) */}
-                    <div className="hidden md:flex items-center gap-8 px-6 py-4 border-l border-base-300/50">
-                      <div className="flex items-center gap-2.5">
-                        <div className="icon-box-sm bg-base-200/50">
-                          <Users className="h-4 w-4 text-muted" />
-                        </div>
-                        <div className="flex flex-col justify-center">
-                          <div className="font-black text-base-content text-sm leading-tight">{stats.memberCount}</div>
-                          <span className="text-xs font-medium text-hint leading-tight">{stats.memberCount === 1 ? 'member' : 'members'}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <div className="icon-box-sm bg-base-200/50">
-                          <Calendar className="h-4 w-4 text-muted" />
-                        </div>
-                        <div className="flex flex-col justify-center">
-                          <div className="font-black text-base-content text-sm leading-tight">{stats.activeEventCount}</div>
-                          <span className="text-xs font-medium text-hint leading-tight">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <div className={`icon-box-sm ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
-                          <List className={`h-4 w-4 ${config.accent}`} />
-                        </div>
-                        <div className="flex flex-col justify-center">
-                          <div className={`font-black text-sm leading-tight ${config.accent}`}>{stats.listCount}</div>
-                          <span className="text-xs font-medium text-hint leading-tight">{stats.listCount === 1 ? 'wishlist' : 'wishlists'}</span>
-                        </div>
+                    <div className="hidden md:flex items-center gap-6 px-6 py-4 border-l border-base-300/50">
+                      {/* Member avatars */}
+                      <AvatarStack members={members} maxVisible={5} size="xs" />
+
+                      {/* Events and wishlists */}
+                      <div className="flex items-center gap-1.5 text-sm text-muted">
+                        <Calendar className="h-4 w-4 text-base-content/50" />
+                        <span className="font-black text-base-content">{stats.activeEventCount}</span>
+                        <span className="font-medium">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
+                        <span className="mx-2 text-base-300">·</span>
+                        <span className={`font-black ${config.accent}`}>{stats.listCount}</span>
+                        <span className="font-medium">{stats.listCount === 1 ? 'list' : 'lists'}</span>
                       </div>
                     </div>
 
@@ -555,33 +540,17 @@ export default function GroupsPage() {
                   </div>
 
                   {/* Mobile Stats */}
-                  <div className="md:hidden flex items-center gap-4 px-6 py-4 border-t border-base-300/30 sm:flex-wrap sm:justify-around">
-                    <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                      <div className="p-1.5 rounded-lg bg-base-200/50">
-                        <Users className="h-4 w-4 text-muted" />
-                      </div>
-                      <div>
-                        <div className="font-black text-base-content text-sm">{stats.memberCount}</div>
-                        <span className="text-xs font-semibold text-muted">members</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                      <div className="p-1.5 rounded-lg bg-base-200/50">
-                        <Calendar className="h-4 w-4 text-muted" />
-                      </div>
-                      <div>
-                        <div className="font-black text-base-content text-sm">{stats.activeEventCount}</div>
-                        <span className="text-xs font-semibold text-muted">events</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-1 sm:flex-none">
-                      <div className={`p-1.5 rounded-lg ${config.accent.includes('primary') ? 'bg-primary/10' : config.accent.includes('secondary') ? 'bg-secondary/10' : 'bg-accent/10'}`}>
-                        <List className={`h-4 w-4 ${config.accent}`} />
-                      </div>
-                      <div>
-                        <div className={`font-black text-sm ${config.accent}`}>{stats.listCount}</div>
-                        <span className="text-xs font-semibold text-muted">lists</span>
-                      </div>
+                  <div className="md:hidden flex items-center justify-between px-6 py-3 border-t border-base-300/30">
+                    {/* Member avatars */}
+                    <AvatarStack members={members} maxVisible={4} size="xxs" />
+
+                    {/* Events and wishlists */}
+                    <div className="flex items-center gap-1.5 text-sm text-muted">
+                      <Calendar className="h-3.5 w-3.5 text-base-content/50" />
+                      <span className="font-black text-base-content">{stats.activeEventCount}</span>
+                      <span className="mx-1.5 text-base-300">·</span>
+                      <span className={`font-black ${config.accent}`}>{stats.listCount}</span>
+                      <span className="font-medium">{stats.listCount === 1 ? 'list' : 'lists'}</span>
                     </div>
                   </div>
                 </Card>

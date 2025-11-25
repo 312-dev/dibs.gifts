@@ -34,6 +34,7 @@ import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { dateToInputValue } from '@/shared/lib/date-utils';
 import { useZoom, MIN_ZOOM, MAX_ZOOM, DEFAULT_ZOOM } from '@/lib/hooks/useZoom';
+import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
 
 export default function AccountPage() {
   const { data: session } = useSession({
@@ -72,6 +73,9 @@ export default function AccountPage() {
   });
   const { data: groups } = trpc.group.list.useQuery();
   const { data: homePagePreference } = trpc.user.getHomePagePreference.useQuery();
+
+  // Track page visit as "My Profile"
+  useTrackPageVisit('My Profile');
   const updateHomePagePreference = trpc.user.updateHomePagePreference.useMutation({
     onSuccess: () => {
       utils.user.getHomePagePreference.invalidate();

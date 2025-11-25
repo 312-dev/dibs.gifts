@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
 export interface RecentPage {
@@ -9,7 +9,72 @@ export interface RecentPage {
   timestamp: number;
 }
 
-const STORAGE_KEY = 'recent-pages';
+export const STORAGE_KEY = 'recent-pages';
+export const MAX_RECENT_PAGES = 8;
+
+// Pages to exclude from recent pages tracking
+const EXCLUDED_PATTERNS = [
+  '/settings',
+  '/auth',
+  '/onboarding',
+  '/privacy',
+  '/terms',
+  '/verify',
+  '/invite',
+  '/add',
+  '/bookmarklet',
+  '/test-',
+  '/demo',
+  '/api',
+];
+
+// Helper to check if a path should be excluded
+const shouldExcludePath = (path: string): boolean => {
+  return EXCLUDED_PATTERNS.some(pattern => path.includes(pattern));
+};
+
+/**
+ * Hook to track a page visit with a custom title.
+ * Call this in pages that have dynamic content (e.g., group name, wishlist name).
+ * The title will be used in the recent pages display.
+ */
+export function useTrackPageVisit(title: string | null | undefined) {
+  const pathname = usePathname();
+  const trackedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Don't track if no title, excluded path, or already tracked this path+title combo
+    if (!title || !pathname || shouldExcludePath(pathname)) return;
+
+    const trackKey = `${pathname}:${title}`;
+    if (trackedRef.current === trackKey) return;
+
+    trackedRef.current = trackKey;
+
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      const existing: RecentPage[] = stored ? JSON.parse(stored) : [];
+
+      // Remove if already exists
+      const filtered = existing.filter(p => p.path !== pathname);
+
+      // Add to front with custom title
+      const newPage: RecentPage = {
+        path: pathname,
+        title,
+        timestamp: Date.now(),
+      };
+
+      const updated = [newPage, ...filtered].slice(0, MAX_RECENT_PAGES);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+
+      // Dispatch custom event so useRecentPages can update
+      window.dispatchEvent(new CustomEvent('recent-pages-updated'));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [pathname, title]);
+}
 
 /**
  * Hook to read and manage recent pages from localStorage.
@@ -44,8 +109,17 @@ export function useRecentPages() {
       }
     };
 
+    // Listen for custom events from useTrackPageVisit
+    const handleCustomUpdate = () => {
+      loadPages();
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('recent-pages-updated', handleCustomUpdate);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('recent-pages-updated', handleCustomUpdate);
+    };
   }, []);
 
   // Reload when pathname changes (tracker may have updated storage)

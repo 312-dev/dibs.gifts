@@ -12,6 +12,7 @@ import { Item } from '../../../entities/item/Item.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
+import { Event } from '../../../entities/event/Event.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { decryptAddress } from '../../utils/encryption';
@@ -753,5 +754,122 @@ export const wishlistRouter = router({
       await ctx.em.flush();
 
       return { success: true };
+    }),
+
+  /**
+   * Get empty upcoming wishlists for the current user.
+   * Returns wishlists that:
+   * 1. Have an event with startDate in the next 60 days
+   * 2. Have no items
+   * 3. Are owned by the current user
+   * 4. Are active (not archived)
+   *
+   * Also checks for birthday wishlists if the user's birthday is within 60 days.
+   */
+  getEmptyUpcoming: protectedProcedure
+    .query(async ({ ctx }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const now = new Date();
+      const sixtyDaysFromNow = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+
+      // Find all active wishlists owned by this user
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        {
+          owner: user,
+          status: WishlistStatus.ACTIVE,
+        },
+        { populate: ['event'] }
+      );
+
+      if (wishlists.length === 0) {
+        return [];
+      }
+
+      // Get item counts for all wishlists in a single batch query
+      const wishlistIds = wishlists.map(w => w.id);
+      const items = await ctx.em.find(Item, {
+        wishlist: { id: { $in: wishlistIds } },
+      });
+      const itemCountByWishlist = new Map<string, number>();
+      for (const item of items) {
+        const count = itemCountByWishlist.get(item.wishlist.id) || 0;
+        itemCountByWishlist.set(item.wishlist.id, count + 1);
+      }
+
+      // Check if user's birthday is upcoming (within 60 days)
+      const userBirthday = user.birthDate;
+      let isBirthdayUpcoming = false;
+      let nextBirthdayDate: Date | null = null;
+
+      if (userBirthday) {
+        // Calculate this year's birthday
+        const thisYearBirthday = new Date(
+          now.getFullYear(),
+          userBirthday.getMonth(),
+          userBirthday.getDate()
+        );
+
+        // If this year's birthday has passed, check next year's
+        if (thisYearBirthday < now) {
+          thisYearBirthday.setFullYear(now.getFullYear() + 1);
+        }
+
+        if (thisYearBirthday <= sixtyDaysFromNow) {
+          isBirthdayUpcoming = true;
+          nextBirthdayDate = thisYearBirthday;
+        }
+      }
+
+      // Filter to empty wishlists with upcoming events or birthday wishlists
+      const emptyUpcoming: Array<{
+        id: string;
+        name: string;
+        type: WishlistType;
+        eventDate: Date | null;
+        eventName: string | null;
+      }> = [];
+
+      for (const wishlist of wishlists) {
+        const itemCount = itemCountByWishlist.get(wishlist.id) || 0;
+
+        // Skip wishlists that have items
+        if (itemCount > 0) continue;
+
+        // Check event-based wishlists
+        if (wishlist.event) {
+          const eventDate = wishlist.event.startDate;
+          if (eventDate >= now && eventDate <= sixtyDaysFromNow) {
+            emptyUpcoming.push({
+              id: wishlist.id,
+              name: wishlist.name,
+              type: wishlist.type,
+              eventDate,
+              eventName: wishlist.event.name,
+            });
+          }
+        }
+        // Check birthday wishlists
+        else if (wishlist.type === WishlistType.BIRTHDAY && isBirthdayUpcoming && nextBirthdayDate) {
+          emptyUpcoming.push({
+            id: wishlist.id,
+            name: wishlist.name,
+            type: wishlist.type,
+            eventDate: nextBirthdayDate,
+            eventName: 'Your Birthday',
+          });
+        }
+      }
+
+      // Sort by event date (earliest first)
+      emptyUpcoming.sort((a, b) => {
+        if (!a.eventDate) return 1;
+        if (!b.eventDate) return -1;
+        return a.eventDate.getTime() - b.eventDate.getTime();
+      });
+
+      return emptyUpcoming;
     }),
 });
