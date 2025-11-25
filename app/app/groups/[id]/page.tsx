@@ -921,7 +921,7 @@ export default function GroupDetailPage() {
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   {canCreateEvents && (
                     <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2 flex-1 sm:flex-none">
-                      <Gamepad2 className="h-4 w-4" />
+                      <Plus className="h-4 w-4" />
                       <span>Create Event</span>
                     </Button>
                   )}

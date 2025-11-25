@@ -325,6 +325,7 @@ export default function WishlistDetailPage() {
   const updateItem = trpc.item.update.useMutation({
     onSuccess: invalidateWishlistQueries,
   });
+  const uploadItemImage = trpc.item.uploadItemImage.useMutation();
   const deleteItem = trpc.item.delete.useMutation({
     onSuccess: invalidateWishlistQueries,
   });
@@ -930,7 +931,12 @@ export default function WishlistDetailPage() {
   const handleImageUploadForNewItem = async (file: File) => {
     try {
       const dataUrl = await fileToDataUrl(file);
-      setNewItem({ ...newItem, thumbnailUrl: dataUrl });
+      // Upload the image to get a URL (don't send base64 in create mutation)
+      const result = await uploadItemImage.mutateAsync({
+        imageData: dataUrl,
+        filename: file.name,
+      });
+      setNewItem({ ...newItem, thumbnailUrl: result.url });
       notifications.success('Image uploaded!');
     } catch {
       notifications.error('Failed to upload image');
@@ -941,7 +947,12 @@ export default function WishlistDetailPage() {
   const handleImageUploadForEditItem = async (file: File) => {
     try {
       const dataUrl = await fileToDataUrl(file);
-      setEditItemData({ ...editItemData, thumbnailUrl: dataUrl });
+      // Upload the image to get a URL (don't send base64 in update mutation)
+      const result = await uploadItemImage.mutateAsync({
+        imageData: dataUrl,
+        filename: file.name,
+      });
+      setEditItemData({ ...editItemData, thumbnailUrl: result.url });
       notifications.success('Image uploaded!');
     } catch {
       notifications.error('Failed to upload image');
