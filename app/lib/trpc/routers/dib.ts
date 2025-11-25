@@ -7,7 +7,7 @@ import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { NotificationType, NotificationPriority } from '../../../entities/notification/Notification.entity';
-import { WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
+import { WishlistStatus, WishlistVisibility } from '../../../entities/wishlist/Wishlist.entity';
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
@@ -28,8 +28,10 @@ export const dibRouter = router({
       {
         populate: [
           'item.wishlist',
+          'item.wishlist.owner',
           'item.wishlist.event',
           'giftIdea.wishlist',
+          'giftIdea.wishlist.owner',
           'giftIdea.wishlist.event',
         ],
       }
@@ -53,30 +55,95 @@ export const dibRouter = router({
       : [];
     const eventMap = new Map(events.map((e) => [e.id, e]));
 
-    // Get group IDs and check membership
-    const groupIds = events
-      .map((e) => (e.group as { id: string } | undefined)?.id)
-      .filter((id): id is string => !!id);
+    // Collect all wishlist owner IDs for visibility checks
+    const allWishlistOwnerIds = new Set<string>();
+    dibs.forEach((dib) => {
+      const wishlist = dib.item
+        ? (dib.item.wishlist as { owner?: { id?: string } } | undefined)
+        : (dib.giftIdea?.wishlist as { owner?: { id?: string } } | undefined);
+      if (wishlist?.owner?.id) {
+        allWishlistOwnerIds.add(wishlist.owner.id);
+      }
+    });
 
-    const userMemberships = groupIds.length > 0
-      ? await ctx.em.find(GroupMembership, { user, group: { id: { $in: groupIds } } })
+    // Get all user's group memberships
+    const allUserMemberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group'] });
+    const userGroupIds = new Set(allUserMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Get all group memberships for wishlist owners
+    const ownerMemberships = allWishlistOwnerIds.size > 0
+      ? await ctx.em.find(GroupMembership, { user: { id: { $in: Array.from(allWishlistOwnerIds) } } }, { populate: ['group', 'user'] })
       : [];
-    const memberGroupIds = new Set(userMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Build a map of owner ID -> Set of group IDs they belong to
+    const ownerGroupsMap = new Map<string, Set<string>>();
+    ownerMemberships.forEach((m) => {
+      const ownerId = (m.user as { id: string }).id;
+      const groupId = (m.group as { id: string }).id;
+      if (!ownerGroupsMap.has(ownerId)) {
+        ownerGroupsMap.set(ownerId, new Set());
+      }
+      ownerGroupsMap.get(ownerId)!.add(groupId);
+    });
+
+    // Helper to check if user shares a group with a given owner
+    const sharesGroupWithOwner = (ownerId: string): boolean => {
+      const ownerGroups = ownerGroupsMap.get(ownerId);
+      if (!ownerGroups) return false;
+      for (const groupId of userGroupIds) {
+        if (ownerGroups.has(groupId)) return true;
+      }
+      return false;
+    };
 
     // Count only dibs the user still has access to
     const count = dibs.filter((dib) => {
-      const wishlist = dib.item
-        ? (dib.item.wishlist as { id?: string; status?: string; event?: { id: string } } | undefined)
-        : (dib.giftIdea?.wishlist as { id?: string; status?: string; event?: { id: string } } | undefined);
+      type WishlistType = {
+        id?: string;
+        owner?: { id?: string };
+        status?: string;
+        visibility?: string;
+        sharedWithGroupIds?: string[];
+        event?: { id: string };
+      };
+      const wishlist: WishlistType | undefined = dib.item
+        ? (dib.item.wishlist as WishlistType | undefined)
+        : (dib.giftIdea?.wishlist as WishlistType | undefined);
 
-      if (!wishlist?.id) return false;
+      if (!wishlist?.id || !wishlist?.owner?.id) return false;
       if (wishlist.status === WishlistStatus.ARCHIVED) return false;
+
+      const ownerId = wishlist.owner.id;
+      const visibility = wishlist.visibility as WishlistVisibility | undefined;
+
+      // Check visibility-based access
+      switch (visibility) {
+        case WishlistVisibility.PRIVATE:
+          return false;
+
+        case WishlistVisibility.PUBLIC:
+          break;
+
+        case WishlistVisibility.SPECIFIC_GROUPS:
+          if (!wishlist.sharedWithGroupIds?.some((groupId) => userGroupIds.has(groupId))) {
+            return false;
+          }
+          break;
+
+        case WishlistVisibility.ALL_MY_GROUPS:
+        case WishlistVisibility.GROUPS_AND_LINK:
+        default:
+          if (!sharesGroupWithOwner(ownerId)) {
+            return false;
+          }
+          break;
+      }
 
       // Check group membership for event-based wishlists
       if (wishlist.event?.id) {
         const event = eventMap.get(wishlist.event.id);
         const groupId = (event?.group as { id: string } | undefined)?.id;
-        if (groupId && !memberGroupIds.has(groupId)) {
+        if (groupId && !userGroupIds.has(groupId)) {
           return false;
         }
       }
@@ -131,35 +198,103 @@ export const dibRouter = router({
       : [];
     const eventMap = new Map(events.map((e) => [e.id, e]));
 
-    // Get all group IDs to check membership
-    const groupIds = events
-      .map((e) => (e.group as { id: string } | undefined)?.id)
-      .filter((id): id is string => !!id);
+    // Collect all wishlist owner IDs for visibility checks
+    const allWishlistOwnerIds = new Set<string>();
+    dibs.forEach((dib) => {
+      const wishlist = dib.item
+        ? (dib.item.wishlist as { owner?: { id?: string } } | undefined)
+        : (dib.giftIdea?.wishlist as { owner?: { id?: string } } | undefined);
 
-    // Fetch user's group memberships to filter out dibs from groups they no longer belong to
-    const userMemberships = groupIds.length > 0
-      ? await ctx.em.find(GroupMembership, { user, group: { id: { $in: groupIds } } })
+      if (wishlist?.owner?.id) {
+        allWishlistOwnerIds.add(wishlist.owner.id);
+      }
+    });
+
+    // Get all user's group memberships (for checking ALL_MY_GROUPS, SPECIFIC_GROUPS, etc.)
+    const allUserMemberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group'] });
+    const userGroupIds = new Set(allUserMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Get all group memberships for wishlist owners (for checking if user shares a group with owner)
+    const ownerMemberships = allWishlistOwnerIds.size > 0
+      ? await ctx.em.find(GroupMembership, { user: { id: { $in: Array.from(allWishlistOwnerIds) } } }, { populate: ['group', 'user'] })
       : [];
-    const memberGroupIds = new Set(userMemberships.map((m) => (m.group as { id: string }).id));
+
+    // Build a map of owner ID -> Set of group IDs they belong to
+    const ownerGroupsMap = new Map<string, Set<string>>();
+    ownerMemberships.forEach((m) => {
+      const ownerId = (m.user as { id: string }).id;
+      const groupId = (m.group as { id: string }).id;
+      if (!ownerGroupsMap.has(ownerId)) {
+        ownerGroupsMap.set(ownerId, new Set());
+      }
+      ownerGroupsMap.get(ownerId)!.add(groupId);
+    });
+
+    // Helper to check if user shares a group with a given owner
+    const sharesGroupWithOwner = (ownerId: string): boolean => {
+      const ownerGroups = ownerGroupsMap.get(ownerId);
+      if (!ownerGroups) return false;
+      for (const groupId of userGroupIds) {
+        if (ownerGroups.has(groupId)) return true;
+      }
+      return false;
+    };
 
     // Filter out dibs with missing data, archived wishlists, or wishlists the user no longer has access to
     return dibs
       .filter((dib) => {
         // Must have either item or giftIdea with valid wishlist data
         // Also exclude dibs from archived wishlists and wishlists user no longer has access to
-        const wishlist = dib.item
-          ? (dib.item.wishlist as { id?: string; owner?: { id?: string }; status?: string; event?: { id: string } } | undefined)
-          : (dib.giftIdea?.wishlist as { id?: string; owner?: { id?: string }; status?: string; event?: { id: string } } | undefined);
+        type WishlistType = {
+          id?: string;
+          owner?: { id?: string };
+          status?: string;
+          visibility?: string;
+          sharedWithGroupIds?: string[];
+          event?: { id: string };
+        };
+        const wishlist: WishlistType | undefined = dib.item
+          ? (dib.item.wishlist as WishlistType | undefined)
+          : (dib.giftIdea?.wishlist as WishlistType | undefined);
 
         if (!wishlist?.id || !wishlist?.owner?.id) return false;
         if (wishlist.status === WishlistStatus.ARCHIVED) return false;
 
-        // Check if the wishlist is event-based with a group
+        const ownerId = wishlist.owner.id;
+        const visibility = wishlist.visibility as WishlistVisibility | undefined;
+
+        // Check visibility-based access
+        switch (visibility) {
+          case WishlistVisibility.PRIVATE:
+            // Private wishlists - user cannot see dibs (they can't dib their own items anyway)
+            return false;
+
+          case WishlistVisibility.PUBLIC:
+            // Public wishlists - always visible
+            break;
+
+          case WishlistVisibility.SPECIFIC_GROUPS:
+            // User must be a member of one of the specified groups
+            if (!wishlist.sharedWithGroupIds?.some((groupId) => userGroupIds.has(groupId))) {
+              return false;
+            }
+            break;
+
+          case WishlistVisibility.ALL_MY_GROUPS:
+          case WishlistVisibility.GROUPS_AND_LINK:
+          default:
+            // User must share at least one group with the owner
+            if (!sharesGroupWithOwner(ownerId)) {
+              return false;
+            }
+            break;
+        }
+
+        // Additional check: if the wishlist is event-based with a group, user must still be a member
         if (wishlist.event?.id) {
           const event = eventMap.get(wishlist.event.id);
           const groupId = (event?.group as { id: string } | undefined)?.id;
-          // If wishlist belongs to a group, user must still be a member
-          if (groupId && !memberGroupIds.has(groupId)) {
+          if (groupId && !userGroupIds.has(groupId)) {
             return false;
           }
         }

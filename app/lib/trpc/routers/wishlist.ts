@@ -800,17 +800,20 @@ export const wishlistRouter = router({
       }
 
       // Check if user's birthday is upcoming (within 60 days)
-      const userBirthday = user.birthDate;
+      const userBirthdayRaw = user.birthDate;
       let isBirthdayUpcoming = false;
       let nextBirthdayDate: Date | null = null;
 
-      if (userBirthday) {
-        // Calculate this year's birthday
-        const thisYearBirthday = new Date(
-          now.getFullYear(),
-          userBirthday.getMonth(),
-          userBirthday.getDate()
-        );
+      if (userBirthdayRaw) {
+        // Ensure we have a Date object (may come as string from DB)
+        const userBirthday = userBirthdayRaw instanceof Date ? userBirthdayRaw : new Date(userBirthdayRaw);
+
+        // Extract month and day using UTC to avoid timezone shifts
+        const birthMonth = userBirthday.getUTCMonth();
+        const birthDay = userBirthday.getUTCDate();
+
+        // Calculate this year's birthday in local time
+        const thisYearBirthday = new Date(now.getFullYear(), birthMonth, birthDay);
 
         // If this year's birthday has passed, check next year's
         if (thisYearBirthday < now) {
@@ -840,13 +843,21 @@ export const wishlistRouter = router({
 
         // Check event-based wishlists
         if (wishlist.event) {
-          const eventDate = wishlist.event.startDate;
-          if (eventDate >= now && eventDate <= sixtyDaysFromNow) {
+          const eventDateRaw = wishlist.event.startDate;
+          // Ensure we have a proper Date and normalize to local midnight for comparison
+          const eventDate = eventDateRaw instanceof Date ? eventDateRaw : new Date(eventDateRaw);
+          // Create a local date from UTC components to avoid timezone shift issues
+          const normalizedEventDate = new Date(
+            eventDate.getUTCFullYear(),
+            eventDate.getUTCMonth(),
+            eventDate.getUTCDate()
+          );
+          if (normalizedEventDate >= now && normalizedEventDate <= sixtyDaysFromNow) {
             emptyUpcoming.push({
               id: wishlist.id,
               name: wishlist.name,
               type: wishlist.type,
-              eventDate,
+              eventDate: normalizedEventDate,
               eventName: wishlist.event.name,
             });
           }

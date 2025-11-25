@@ -47,6 +47,7 @@ import {
   CalendarX2,
 } from 'lucide-react';
 import { NotFound } from '@/shared/components/NotFound';
+import { PagePinButton } from '@/shared/components/PagePinButton';
 import { getPossessive } from '@/lib/utils/wishlist-name';
 import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
 
@@ -351,9 +352,15 @@ export default function EventDetailPage() {
                 >
                   {event.group.name}
                 </Link>
-                <CardTitle className="text-3xl sm:text-5xl md:text-6xl font-bold font-heading text-base-content wrap-anywhere">
-                  {event.name}
-                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-3xl sm:text-5xl md:text-6xl font-bold font-heading text-base-content wrap-anywhere">
+                    {event.name}
+                  </CardTitle>
+                  <PagePinButton
+                    path={`/events/${eventId}`}
+                    title={event.name}
+                  />
+                </div>
                 {event.description && (
                   <CardDescription className="text-base-content/70 text-sm sm:text-base max-w-2xl line-clamp-2">
                     {event.description}

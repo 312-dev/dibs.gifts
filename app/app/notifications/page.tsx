@@ -328,6 +328,7 @@ export default function NotificationsPage() {
           title="Notifications"
           description="Stay updated on your wishlists and groups"
           icon={BellRing}
+          pinnable={{ path: '/notifications', title: 'Notifications' }}
           action={
             activeTab === 'notifications' ? (
               <div className="flex gap-2">

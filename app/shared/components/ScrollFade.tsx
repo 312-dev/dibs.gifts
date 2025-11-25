@@ -51,7 +51,7 @@ export function ScrollFade({
   }, [checkScroll, children]);
 
   return (
-    <div className={cn('relative', wrapperClassName)}>
+    <div className={cn('relative overflow-y-visible', wrapperClassName)}>
       {/* Left fade */}
       <div
         className={cn(
@@ -73,7 +73,7 @@ export function ScrollFade({
 
       <div
         ref={containerRef}
-        className={cn('overflow-x-auto scrollbar-hide', className)}
+        className={cn('overflow-x-auto overflow-y-visible scrollbar-hide', className)}
       >
         {children}
       </div>

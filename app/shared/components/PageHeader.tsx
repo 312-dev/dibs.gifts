@@ -3,6 +3,7 @@
 import { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { HomePageIconToggle, MobilePageIcon } from './HomePageToggle';
+import { PagePinButton } from './PagePinButton';
 
 type HomePageType = 'dashboard' | 'wishlists' | 'groups' | 'group';
 
@@ -17,14 +18,19 @@ interface PageHeaderProps {
     pageType: HomePageType;
     groupId?: string;
   };
+  /** Enable pin button for the page */
+  pinnable?: {
+    path: string;
+    title: string;
+  };
 }
 
-export function PageHeader({ title, description, action, extra, icon: Icon, homePageToggle }: PageHeaderProps) {
+export function PageHeader({ title, description, action, extra, icon: Icon, homePageToggle, pinnable }: PageHeaderProps) {
   return (
     <div className="mb-8">
       {/* Header with title and optional action */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           {Icon && (
             <>
               {/* Desktop: Interactive home page toggle on icon */}
@@ -44,8 +50,17 @@ export function PageHeader({ title, description, action, extra, icon: Icon, home
             </>
           )}
           <div>
-            <h1 className="heading-1 mb-1 sm:mb-2 font-heading font-bold tracking-tight">{title}</h1>
-            {description && <p className="font-sans text-base-content/60 text-base sm:text-lg">{description}</p>}
+            <div className="flex items-center gap-1.5">
+              <h1 className="heading-1 font-heading font-bold tracking-tight">{title}</h1>
+              {pinnable && (
+                <PagePinButton
+                  path={pinnable.path}
+                  title={pinnable.title}
+                  className="self-center"
+                />
+              )}
+            </div>
+            {description && <p className="font-sans text-base-content/60 text-base sm:text-lg mt-1 sm:mt-2">{description}</p>}
           </div>
         </div>
         {action && <div className="shrink-0 flex justify-center sm:justify-end">{action}</div>}

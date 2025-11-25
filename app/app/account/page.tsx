@@ -428,6 +428,7 @@ export default function AccountPage() {
           title="Account Settings"
           description="Manage your profile and preferences"
           icon={Settings}
+          pinnable={{ path: '/account', title: 'Account Settings' }}
         />
 
         <div className="flex gap-8">

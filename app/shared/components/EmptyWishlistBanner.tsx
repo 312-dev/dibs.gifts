@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { X, Gift, Calendar } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow } from 'date-fns';
@@ -9,12 +10,12 @@ import { formatDistanceToNow } from 'date-fns';
 const BANNER_DISMISSED_KEY = 'empty-wishlist-banner-dismissed';
 
 interface DismissedState {
-  dismissedAt: string;
   dismissedWishlistIds: string[];
 }
 
 export function EmptyWishlistBanner() {
-  const [isDismissed, setIsDismissed] = useState(true); // Start hidden to prevent flash
+  const pathname = usePathname();
+  const [isInitialized, setIsInitialized] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
@@ -29,48 +30,90 @@ export function EmptyWishlistBanner() {
     if (stored) {
       try {
         const parsed: DismissedState = JSON.parse(stored);
-        const dismissedAt = new Date(parsed.dismissedAt);
-        const now = new Date();
-        // Reset dismissed state after 24 hours
-        const hoursSinceDismissed = (now.getTime() - dismissedAt.getTime()) / (1000 * 60 * 60);
-        if (hoursSinceDismissed < 24) {
-          setDismissedIds(parsed.dismissedWishlistIds || []);
-        } else {
-          localStorage.removeItem(BANNER_DISMISSED_KEY);
-        }
+        setDismissedIds(parsed.dismissedWishlistIds || []);
       } catch {
         localStorage.removeItem(BANNER_DISMISSED_KEY);
       }
     }
-    setIsDismissed(false);
+    setIsInitialized(true);
   }, []);
 
   const handleDismiss = () => {
-    if (!emptyWishlists) return;
+    if (!visibleWishlists.length) return;
 
-    const wishlistIds = emptyWishlists.map(w => w.id);
+    // Add currently visible wishlist IDs to the dismissed list
+    const newDismissedIds = [...new Set([...dismissedIds, ...visibleWishlists.map(w => w.id)])];
     const dismissedState: DismissedState = {
-      dismissedAt: new Date().toISOString(),
-      dismissedWishlistIds: wishlistIds,
+      dismissedWishlistIds: newDismissedIds,
     };
     localStorage.setItem(BANNER_DISMISSED_KEY, JSON.stringify(dismissedState));
+    setDismissedIds(newDismissedIds);
 
     setIsAnimating(true);
-    setTimeout(() => setIsDismissed(true), 300);
+    // Reset animation state after it completes (for when new wishlists appear)
+    setTimeout(() => setIsAnimating(false), 300);
   };
 
   // Filter out wishlists that were already dismissed
   const visibleWishlists = emptyWishlists?.filter(w => !dismissedIds.includes(w.id)) || [];
 
-  // Don't show banner if loading, dismissed, or no empty wishlists
-  if (isLoading || isDismissed || visibleWishlists.length === 0) {
+  // Check if we're currently on one of the empty wishlist pages
+  const isOnEmptyWishlistPage = visibleWishlists.some(w => pathname === `/wishlists/${w.id}`);
+
+  // Don't show banner if not initialized, loading, no visible wishlists, or on the wishlist page itself
+  if (!isInitialized || isLoading || visibleWishlists.length === 0 || isOnEmptyWishlistPage) {
     return null;
   }
 
   const firstWishlist = visibleWishlists[0];
+  const hasMultiple = visibleWishlists.length > 1;
+  const bannerHref = hasMultiple ? '/wishlists' : `/wishlists/${firstWishlist.id}`;
   const daysUntil = firstWishlist.eventDate
     ? formatDistanceToNow(new Date(firstWishlist.eventDate), { addSuffix: false })
     : null;
+
+  // Build comma-separated list of wishlist names with "and" before the last one
+  const wishlistNames = visibleWishlists.map((w, index) => {
+    const isLast = index === visibleWishlists.length - 1;
+    const isSecondToLast = index === visibleWishlists.length - 2;
+    return (
+      <span key={w.id}>
+        <span className="font-bold">{w.eventName}</span>
+        {!isLast && (isSecondToLast ? ' and ' : ', ')}
+      </span>
+    );
+  });
+
+  const bannerContent = (
+    <>
+      <div className="flex-shrink-0 h-9 w-9 rounded-full bg-warning/20 flex items-center justify-center">
+        <Gift className="h-4 w-4 text-warning" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-base-content">
+          {hasMultiple ? (
+            <>
+              Your wishlists for {wishlistNames} are empty!
+            </>
+          ) : (
+            <>
+              Your wishlist for{' '}
+              <span className="font-bold">{firstWishlist.eventName}</span>
+              {' '}is empty!
+            </>
+          )}
+        </p>
+        <p className="text-xs text-base-content/60 flex items-center gap-1">
+          <Calendar className="h-3 w-3" />
+          {daysUntil && `${daysUntil} away`}
+          {' - '}
+          <span className="text-primary font-medium">
+            Start adding items
+          </span>
+        </p>
+      </div>
+    </>
+  );
 
   return (
     <div
@@ -80,41 +123,18 @@ export function EmptyWishlistBanner() {
     >
       <div className="w-full px-4 md:container md:mx-auto">
         <div className="flex items-center justify-between gap-4 py-3">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="flex-shrink-0 h-9 w-9 rounded-full bg-warning/20 flex items-center justify-center">
-              <Gift className="h-4 w-4 text-warning" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-base-content">
-                {visibleWishlists.length === 1 ? (
-                  <>
-                    Your wishlist for{' '}
-                    <span className="font-semibold">{firstWishlist.eventName}</span>
-                    {' '}is empty
-                  </>
-                ) : (
-                  <>
-                    You have{' '}
-                    <span className="font-semibold">{visibleWishlists.length} empty wishlists</span>
-                    {' '}for upcoming events
-                  </>
-                )}
-              </p>
-              <p className="text-xs text-base-content/60 flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {daysUntil && `${daysUntil} away`}
-                {' - '}
-                <Link
-                  href={`/wishlists/${firstWishlist.id}`}
-                  className="link link-primary"
-                >
-                  Start adding items
-                </Link>
-              </p>
-            </div>
-          </div>
+          <Link
+            href={bannerHref}
+            className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-80 transition-opacity"
+          >
+            {bannerContent}
+          </Link>
           <button
-            onClick={handleDismiss}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              handleDismiss();
+            }}
             className="btn btn-ghost btn-sm btn-circle flex-shrink-0"
             aria-label="Dismiss banner"
           >

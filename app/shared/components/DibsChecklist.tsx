@@ -375,58 +375,61 @@ export function DibsChecklist() {
 
       {/* Header */}
       <div className="card-body pb-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-            <Gift className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-            <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Controls */}
-      <div className="px-6 pb-6 flex gap-4 items-center justify-between flex-wrap">
-        <div className="flex gap-3 items-center">
-          <button
-            onClick={() => setShowPurchased(!showPurchased)}
-            className="btn btn-sm btn-ghost gap-2"
-            aria-label={showPurchased ? 'Hide purchased items' : 'Show purchased items'}
-          >
-            {showPurchased ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-            <span className="text-xs">{showPurchased ? 'Hide' : 'Show'} Purchased</span>
-          </button>
-        </div>
-
-        <div className="flex gap-3 items-center">
-          {events.length > 1 && (
-            <div className="dropdown dropdown-end">
-              <button className="btn btn-sm btn-outline gap-2">
-                <span className="text-xs font-medium">
-                  {events.find((e) => e.id === selectedEvent)?.name || 'Filter'}
-                </span>
-                <ChevronDown className="h-3 w-3" />
-              </button>
-              <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <button
-                      onClick={() => setSelectedEvent(event.id)}
-                      className={selectedEvent === event.id ? 'active' : ''}
-                    >
-                      {event.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+              <Gift className="h-5 w-5 text-primary" />
             </div>
-          )}
+            <div>
+              <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
+              <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
+            </div>
+          </div>
+
+          {/* Controls */}
+          <div className="flex gap-2 items-center flex-wrap justify-end">
+            {purchasedCount > 0 && (
+              <button
+                onClick={() => setShowPurchased(!showPurchased)}
+                className="btn btn-sm btn-ghost gap-1.5"
+                aria-label={showPurchased ? 'Hide purchased items' : 'Show purchased items'}
+              >
+                {showPurchased ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                <span className="text-xs hidden sm:inline">{showPurchased ? 'Hide' : 'Show'} Purchased</span>
+              </button>
+            )}
+            {events.length > 1 && (
+              <div className="dropdown dropdown-end">
+                <button className="btn btn-sm btn-outline gap-1.5">
+                  <span className="text-xs font-medium">
+                    {events.find((e) => e.id === selectedEvent)?.name || 'Filter'}
+                  </span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+                <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
+                  {events.map((event) => (
+                    <li key={event.id}>
+                      <button
+                        onClick={() => setSelectedEvent(event.id)}
+                        className={selectedEvent === event.id ? 'active' : ''}
+                      >
+                        {event.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Checklist - Lined Note Style */}
       <div className="relative">
+        {/* Horizontal ruler line at top (meets vertical line) */}
+        <div
+          className="absolute left-0 right-0 top-0 h-0.5 bg-gradient-to-r from-error via-error/50 to-base-content/10"
+        />
         {/* Vertical ruler line */}
         <div
           className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-gradient-to-b from-error via-error/50 to-base-content/10"
@@ -435,12 +438,20 @@ export function DibsChecklist() {
         {/* Content */}
         <div className="relative z-10">
           {filteredDibs.length === 0 ? (
-            <div className="px-6 py-12 text-center">
-              <p className="text-base-content/50 text-sm">
-                {dibs && dibs.length > 0
-                  ? 'No items match your filters'
-                  : "You haven't dibbed any items yet"}
-              </p>
+            <div className="relative">
+              {/* Empty line rulings like a notepad */}
+              <div className="border-b border-base-content/10 h-12" />
+              <div className="border-b border-base-content/10 h-12 flex items-center pl-14 sm:pl-18">
+                <p
+                  className="text-base-content text-xl sm:text-2xl"
+                  style={{ fontFamily: 'Caveat, cursive' }}
+                >
+                  {dibs && dibs.length > 0
+                    ? 'No items match your filters!'
+                    : "I haven't dibbed any items yet!"}
+                </p>
+              </div>
+              <div className="h-12" />
             </div>
           ) : (
             filteredDibs.map((dib) => {
@@ -494,7 +505,7 @@ export function DibsChecklist() {
                         <Link
                           href={`/wishlists/${dib.wishlist.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-xs text-primary-content/90 hover:text-primary-content hover:underline inline-flex items-center gap-1"
+                          className="text-xs text-primary hover:text-primary/80 hover:underline inline-flex items-center gap-1"
                         >
                           {dib.wishlist.owner.displayName}&apos;s list
                           <ExternalLink className="h-3 w-3" />

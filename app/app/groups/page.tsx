@@ -43,6 +43,7 @@ import {
   UsersRound,
   AlertCircle,
   Calendar,
+  Gift,
 } from 'lucide-react';
 
 export default function GroupsPage() {
@@ -205,6 +206,7 @@ export default function GroupsPage() {
           description="Manage your family and friend groups"
           icon={UsersRound}
           homePageToggle={{ pageType: 'groups' }}
+          pinnable={{ path: '/groups', title: 'My Groups' }}
           action={
             <div className="flex gap-3">
               <Button
@@ -387,21 +389,45 @@ export default function GroupsPage() {
                     }
                   }}
                 >
-                  {/* Banner section */}
-                  {group.bannerUrl && (
-                    <div
-                      className="relative w-full aspect-4/1 bg-cover bg-center rounded-t-box overflow-hidden"
-                      style={{
-                        backgroundImage: `url(${group.bannerUrl})`,
-                        backgroundPosition: group.bannerPosition
-                          ? `${group.bannerPosition.x ?? 50}% ${group.bannerPosition.y ?? 50}%`
-                          : 'center',
-                      }}
-                    >
-                      {/* Dark mode dimming overlay */}
-                      <div className="absolute inset-0 bg-black/0 dark:bg-black/40 pointer-events-none" />
+                  {/* Banner section - always show, with stats overlay */}
+                  <div
+                    className="relative w-full aspect-4/1 bg-cover bg-center rounded-t-box overflow-hidden"
+                    style={group.bannerUrl ? {
+                      backgroundImage: `url(${group.bannerUrl})`,
+                      backgroundPosition: group.bannerPosition
+                        ? `${group.bannerPosition.x ?? 50}% ${group.bannerPosition.y ?? 50}%`
+                        : 'center',
+                    } : undefined}
+                  >
+                    {/* Placeholder gradient when no banner */}
+                    {!group.bannerUrl && (
+                      <div className="absolute inset-0 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10" />
+                    )}
+                    {/* Dark mode dimming overlay */}
+                    <div className="absolute inset-0 bg-black/0 dark:bg-black/40 pointer-events-none" />
+
+                    {/* Stats widgets overlay - top right */}
+                    <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex gap-1.5 sm:gap-2">
+                      {/* Members count */}
+                      <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-black/40 backdrop-blur-sm text-white">
+                        <Users className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="font-bold text-xs sm:text-sm">{members.length}</span>
+                        <span className="hidden sm:inline text-xs opacity-80">{members.length === 1 ? 'member' : 'members'}</span>
+                      </div>
+                      {/* Events count */}
+                      <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-black/40 backdrop-blur-sm text-white">
+                        <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="font-bold text-xs sm:text-sm">{stats.activeEventCount}</span>
+                        <span className="hidden sm:inline text-xs opacity-80">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
+                      </div>
+                      {/* Lists count */}
+                      <div className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-black/40 backdrop-blur-sm text-white">
+                        <Gift className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="font-bold text-xs sm:text-sm">{stats.listCount}</span>
+                        <span className="hidden sm:inline text-xs opacity-80">{stats.listCount === 1 ? 'list' : 'lists'}</span>
+                      </div>
                     </div>
-                  )}
+                  </div>
                   <div className="flex flex-col sm:flex-row items-stretch">
                     {/* Left section - Avatar and Name */}
                     <div className="flex-1 px-6 py-5 flex items-center gap-4">
@@ -438,20 +464,9 @@ export default function GroupsPage() {
                       </div>
                     </div>
 
-                    {/* Middle section - Stats (Desktop only) */}
-                    <div className="hidden md:flex items-center gap-6 px-6 py-4 border-l border-base-300/50">
-                      {/* Member avatars */}
-                      <AvatarStack members={members} maxVisible={5} size="xs" />
-
-                      {/* Events and wishlists */}
-                      <div className="flex items-center gap-1.5 text-sm text-muted">
-                        <Calendar className="h-4 w-4 text-base-content/50" />
-                        <span className="font-black text-base-content">{stats.activeEventCount}</span>
-                        <span className="font-medium">{stats.activeEventCount === 1 ? 'event' : 'events'}</span>
-                        <span className="mx-2 text-base-300">·</span>
-                        <span className={`font-black ${config.accent}`}>{stats.listCount}</span>
-                        <span className="font-medium">{stats.listCount === 1 ? 'list' : 'lists'}</span>
-                      </div>
+                    {/* Middle section - Member avatars */}
+                    <div className="hidden md:flex items-center px-6 py-5 border-l border-base-300/50">
+                      <AvatarStack members={members} maxVisible={6} size="xs" />
                     </div>
 
                     {/* Right section - Actions */}
@@ -536,21 +551,6 @@ export default function GroupsPage() {
                           )}
                         </Menu.Dropdown>
                       </Menu>
-                    </div>
-                  </div>
-
-                  {/* Mobile Stats */}
-                  <div className="md:hidden flex items-center justify-between px-6 py-3 border-t border-base-300/30">
-                    {/* Member avatars */}
-                    <AvatarStack members={members} maxVisible={4} size="xxs" />
-
-                    {/* Events and wishlists */}
-                    <div className="flex items-center gap-1.5 text-sm text-muted">
-                      <Calendar className="h-3.5 w-3.5 text-base-content/50" />
-                      <span className="font-black text-base-content">{stats.activeEventCount}</span>
-                      <span className="mx-1.5 text-base-300">·</span>
-                      <span className={`font-black ${config.accent}`}>{stats.listCount}</span>
-                      <span className="font-medium">{stats.listCount === 1 ? 'list' : 'lists'}</span>
                     </div>
                   </div>
                 </Card>
