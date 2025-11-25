@@ -883,7 +883,7 @@ export default function WishlistDetailPage() {
         // Auto-fill empty fields from metadata
         if (!newItem.name && result.data.title) updates.name = result.data.title;
         if (result.data.image) updates.thumbnailUrl = result.data.image;
-        if (!newItem.price && result.data.price !== undefined) updates.price = result.data.price;
+        if (!newItem.price && result.data.price !== undefined) updates.price = String(result.data.price);
 
         setNewItem({ ...newItem, ...updates });
         notifications.success('Fetched item details from URL!');

@@ -203,7 +203,7 @@ export default function WishlistsPage() {
             >
               Past
               {pastWishlists.length > 0 && (
-                <Badge className="ml-2 bg-base-200 text-base-content/60 border-base-300">
+                <Badge className="ml-2 bg-base-200 text-muted border-base-300">
                   {pastWishlists.length}
                 </Badge>
               )}
@@ -235,7 +235,7 @@ export default function WishlistsPage() {
                 <AlertCircle className="h-12 w-12 text-error" />
               </div>
               <p className="text-lg font-semibold text-base-content mb-2">Something went wrong</p>
-              <p className="text-base-content/60 mb-6">We couldn&apos;t load your wishlists. Please try again.</p>
+              <p className="text-muted mb-6">We couldn&apos;t load your wishlists. Please try again.</p>
               <Button onClick={() => refetch()} variant="outline">Try Again</Button>
             </CardContent>
           </Card>
@@ -314,7 +314,7 @@ export default function WishlistsPage() {
                             <div className={`text-2xl sm:text-3xl font-black leading-none ${config.text}`}>
                               {calendarData.day}
                             </div>
-                            <div className="text-xs font-semibold text-base-content/60 leading-tight">
+                            <div className="text-xs font-semibold text-muted leading-tight">
                               {calendarData.month}{!calendarData.isCurrentYear && ` '${calendarData.year}`}
                             </div>
                           </div>
@@ -348,7 +348,7 @@ export default function WishlistsPage() {
                         {/* Items count - mobile only, inline */}
                         <div className={`sm:hidden shrink-0 rounded-lg ${config.bg} border ${config.border} px-3 py-1.5 text-center`}>
                           <div className={`text-lg font-black ${config.text}`}>{itemCount}</div>
-                          <div className="text-xs font-semibold text-base-content/60">
+                          <div className="text-xs font-semibold text-muted">
                             {itemCount === 1 ? 'item' : 'items'}
                           </div>
                         </div>
@@ -375,7 +375,7 @@ export default function WishlistsPage() {
                                 className="shrink-0 sm:w-10 sm:h-10"
                               />
                               <div className="flex-1 min-w-0">
-                                <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
+                                <div className="text-xs text-muted font-semibold uppercase tracking-wide">
                                   Group
                                 </div>
                                 <p className="text-sm font-bold text-base-content truncate">
@@ -393,7 +393,7 @@ export default function WishlistsPage() {
                                 className="shrink-0 sm:w-10 sm:h-10"
                               />
                               <div className="flex-1 min-w-0">
-                                <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
+                                <div className="text-xs text-muted font-semibold uppercase tracking-wide">
                                   Personal
                                 </div>
                                 <p className="text-sm font-bold text-base-content truncate">
@@ -408,7 +408,7 @@ export default function WishlistsPage() {
                         <div className="shrink-0 flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4">
                           <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20`}>
                             <div className={`text-2xl font-black ${config.text}`}>{itemCount}</div>
-                            <div className="text-xs font-semibold text-base-content/60">
+                            <div className="text-xs font-semibold text-muted">
                               {itemCount === 1 ? 'item' : 'items'}
                             </div>
                           </div>
@@ -427,7 +427,7 @@ export default function WishlistsPage() {
           ) : (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
-                <p className="text-base-content/60 mb-4">
+                <p className="text-muted mb-4">
                   No {currentTab} events to display.
                 </p>
               </CardContent>
@@ -436,7 +436,7 @@ export default function WishlistsPage() {
         ) : (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
-              <p className="text-base-content/60 mb-4">You don&apos;t have any wishlists yet.</p>
+              <p className="text-muted mb-4">You don&apos;t have any wishlists yet.</p>
               <Button onClick={() => setShowCreateDialog(true)}>Create Your First Wishlist</Button>
             </CardContent>
           </Card>

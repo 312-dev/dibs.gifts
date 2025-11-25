@@ -3,6 +3,7 @@
 import { AppLayout } from '@/shared/components/AppLayout';
 import { InviteMembersDialog } from '@/shared/components/InviteMembersDialog';
 import { AvatarUploadDialog } from '@/shared/components/AvatarUploadDialog';
+import { SectionHeader } from '@/shared/components/SectionHeader';
 import {
   Card,
   CardHeader,
@@ -441,7 +442,7 @@ export default function GroupSettingsPage() {
       <AppLayout user={session.user}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-base-content/60">Group not found</p>
+            <p className="text-muted">Group not found</p>
             <Link href="/groups">
               <Button className="mt-4">Back to Groups</Button>
             </Link>
@@ -497,7 +498,7 @@ export default function GroupSettingsPage() {
               <h1 className="heading-1 mb-2 font-heading font-bold">
                 {isAdmin ? 'Group Settings' : 'My Group Identity'}
               </h1>
-              <p className="text-base-content/60">
+              <p className="text-muted">
                 {isAdmin
                   ? "Manage your group's details and preferences"
                   : 'Customize how you appear to other members of this group'}
@@ -560,17 +561,11 @@ export default function GroupSettingsPage() {
           {/* Basic Information - Admin Only */}
           {isAdmin && (
             <Card id="basic-info" className="scroll-mt-24">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                    <Info className="h-5 w-5 text-base-content/70" />
-                  </div>
-                  <div>
-                    <CardTitle>Basic Information</CardTitle>
-                    <CardDescription>Update your group&apos;s name and description</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={Info}
+                title="Basic Information"
+                description="Update your group's name and description"
+              />
               <CardContent className="space-y-4">
                 <div>
                   <Label htmlFor="name">Group Name</Label>
@@ -598,17 +593,11 @@ export default function GroupSettingsPage() {
           {/* Appearance - Admin Only */}
           {isAdmin && (
             <Card id="appearance" className="scroll-mt-24">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                    <Palette className="h-5 w-5 text-base-content/70" />
-                  </div>
-                  <div>
-                    <CardTitle>Appearance</CardTitle>
-                    <CardDescription>Customize how your group looks</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={Palette}
+                title="Appearance"
+                description="Customize how your group looks"
+              />
               <CardContent className="space-y-4">
                 <div>
                   <Label>Group Avatar</Label>
@@ -630,7 +619,7 @@ export default function GroupSettingsPage() {
                       {group?.avatarUrl ? 'Change Avatar' : 'Upload Avatar'}
                     </Button>
                   </div>
-                  <p className="text-base-content/60 mt-1 text-xs">
+                  <p className="text-muted mt-1 text-xs">
                     Upload a custom avatar for your group
                   </p>
                 </div>
@@ -653,7 +642,7 @@ export default function GroupSettingsPage() {
                   >
                     {bannerUrl ? 'Change Banner' : 'Upload Banner'}
                   </FileButton>
-                  <p className="text-base-content/60 mt-1 text-xs">
+                  <p className="text-muted mt-1 text-xs">
                     Upload a custom banner for your group. You&apos;ll be taken to the group page to crop and position it.</p>
                 </div>
               </CardContent>
@@ -663,22 +652,16 @@ export default function GroupSettingsPage() {
           {/* Group Features - Admin Only */}
           {isAdmin && (
             <Card id="features" className="scroll-mt-24">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                    <Settings className="h-5 w-5 text-base-content/70" />
-                  </div>
-                  <div>
-                    <CardTitle>Group Features</CardTitle>
-                    <CardDescription>Enable or disable special features</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={Settings}
+                title="Group Features"
+                description="Enable or disable special features"
+              />
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="enableBirthdays">Birthday Tracking</Label>
-                    <p className="text-base-content/60 text-sm">
+                    <p className="text-muted text-sm">
                       Allow members to share birthday wishlists with the group
                     </p>
                   </div>
@@ -691,7 +674,7 @@ export default function GroupSettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="allowMemberInvites">Allow Member Invites</Label>
-                    <p className="text-base-content/60 text-sm">
+                    <p className="text-muted text-sm">
                       Allow all members to invite new people. When disabled, only admins can send invites.
                     </p>
                   </div>
@@ -704,7 +687,7 @@ export default function GroupSettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="allowMemberEventCreation">Allow Member Event Creation</Label>
-                    <p className="text-base-content/60 text-sm">
+                    <p className="text-muted text-sm">
                       Allow all members to create events. When disabled, only admins can create and modify events.
                     </p>
                   </div>
@@ -720,22 +703,14 @@ export default function GroupSettingsPage() {
 
           {/* My Identity in This Group */}
           <Card id="my-identity" className="scroll-mt-24">
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                  <UserIcon className="h-5 w-5 text-base-content/70" />
-                </div>
-                <div>
-                  <CardTitle>My Identity in This Group</CardTitle>
-                  <CardDescription>
-                    Customize how you appear to other members of this group
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={UserIcon}
+              title="My Identity in This Group"
+              description="Customize how you appear to other members of this group"
+            />
             <CardContent className="space-y-4">
               <div className="bg-base-200/50 border-base-300 mb-4 rounded-lg border p-4">
-                <p className="text-base-content/60 text-sm">
+                <p className="text-muted text-sm">
                   You can set a custom display name and avatar for this group. If not set, your
                   global profile will be used. This is great for nicknames or context-specific
                   identities!
@@ -750,7 +725,7 @@ export default function GroupSettingsPage() {
                   onChange={(e) => setPerGroupDisplayName(e.target.value)}
                   placeholder={membership?.user?.displayName || 'Your global display name'}
                 />
-                <p className="text-base-content/60 mt-1 text-xs">
+                <p className="text-muted mt-1 text-xs">
                   Leave empty to use: {membership?.user?.displayName}
                 </p>
               </div>
@@ -775,7 +750,7 @@ export default function GroupSettingsPage() {
                     {perGroupAvatarUrl ? 'Change Avatar' : 'Upload Avatar'}
                   </Button>
                 </div>
-                <p className="text-base-content/60 mt-1 text-xs">
+                <p className="text-muted mt-1 text-xs">
                   Upload a custom avatar for this group. Leave unset to use your global avatar.
                 </p>
               </div>
@@ -796,27 +771,17 @@ export default function GroupSettingsPage() {
 
           {/* Members List - All Members Can View */}
           <Card id="members" className="scroll-mt-24">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                    <Users className="h-5 w-5 text-base-content/70" />
-                  </div>
-                  <div>
-                    <CardTitle>Members</CardTitle>
-                    <CardDescription>
-                      {isAdmin ? 'Manage group members and their roles' : 'View group members'}
-                    </CardDescription>
-                  </div>
-                </div>
-                {isAdmin && (
-                  <Button variant="outline" onClick={() => setShowInviteDialog(true)}>
-                    <UserPlus className="mr-2 h-4 w-4" />
-                    Invite Member
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
+            <SectionHeader
+              icon={Users}
+              title="Members"
+              description={isAdmin ? 'Manage group members and their roles' : 'View group members'}
+              action={isAdmin && (
+                <Button variant="outline" onClick={() => setShowInviteDialog(true)}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Invite Member
+                </Button>
+              )}
+            />
             <CardContent>
               {membersLoading ? (
                 <div className="space-y-3">
@@ -853,7 +818,7 @@ export default function GroupSettingsPage() {
                             {displayName}
                           </p>
                           {isAdmin && (
-                            <p className="text-base-content/60 text-sm truncate">{member.user.email}</p>
+                            <p className="text-muted text-sm truncate">{member.user.email}</p>
                           )}
                         </div>
                         <div className="flex items-center gap-2">
@@ -881,7 +846,7 @@ export default function GroupSettingsPage() {
                               disabled={updateMemberRole.isPending}
                             />
                           ) : (
-                            <div className="flex items-center gap-2 text-base-content/60 text-sm px-3">
+                            <div className="flex items-center gap-2 text-muted text-sm px-3">
                               {member.role === 'ADMIN' ? (
                                 <>
                                   <Shield className="h-4 w-4" />
@@ -913,7 +878,7 @@ export default function GroupSettingsPage() {
                 </div>
               ) : (
                 <div className="text-center py-8">
-                  <p className="text-base-content/60 text-sm">No members found</p>
+                  <p className="text-muted text-sm">No members found</p>
                 </div>
               )}
             </CardContent>
@@ -922,19 +887,11 @@ export default function GroupSettingsPage() {
           {/* Pending Invites - Admin Only */}
           {isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 && (
             <Card id="pending-invites" className="scroll-mt-24">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-base-200">
-                    <Mail className="h-5 w-5 text-base-content/70" />
-                  </div>
-                  <div>
-                    <CardTitle>Pending Invites</CardTitle>
-                    <CardDescription>
-                      Email invitations awaiting response
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={Mail}
+                title="Pending Invites"
+                description="Email invitations awaiting response"
+              />
               <CardContent>
                 <div className="space-y-3">
                   {pendingEmailInvites.map((invite) => (
@@ -942,12 +899,12 @@ export default function GroupSettingsPage() {
                       key={invite.id}
                       className="flex items-center gap-3 rounded-lg border border-dashed border-base-300 bg-base-200/30 p-3"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-base-300">
-                        <Mail className="h-5 w-5 text-base-content/60" />
+                      <div className="icon-box-md bg-base-300 rounded-full">
+                        <Mail className="h-5 w-5 text-muted" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{invite.emailInvitedUser}</p>
-                        <div className="flex items-center gap-2 text-base-content/60 text-xs">
+                        <div className="flex items-center gap-2 text-muted text-xs">
                           <span>Invited by {invite.createdBy.displayName}</span>
                           <span>•</span>
                           <span className="flex items-center gap-1">
@@ -986,22 +943,18 @@ export default function GroupSettingsPage() {
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
             <Card id="danger-zone" className="scroll-mt-24 border-error">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-error/10">
-                    <AlertTriangle className="h-5 w-5 text-error" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-error">Danger Zone</CardTitle>
-                    <CardDescription>Irreversible and destructive actions</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={AlertTriangle}
+                title="Danger Zone"
+                description="Irreversible and destructive actions"
+                iconBoxClassName="bg-error/10"
+                iconClassName="text-error"
+              />
               <CardContent>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">Delete Group</p>
-                    <p className="text-base-content/60 text-sm">
+                    <p className="text-muted text-sm">
                       Permanently delete this group and all associated data
                     </p>
                   </div>
@@ -1016,22 +969,18 @@ export default function GroupSettingsPage() {
           {/* Leave Group - Non-Super-Admin Only */}
           {!isSuperAdmin && (
             <Card id="leave-group" className="scroll-mt-24 border-error">
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-error/10">
-                    <LogOut className="h-5 w-5 text-error" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-error">Leave Group</CardTitle>
-                    <CardDescription>Remove yourself from this group</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
+              <SectionHeader
+                icon={LogOut}
+                title="Leave Group"
+                description="Remove yourself from this group"
+                iconBoxClassName="bg-error/10"
+                iconClassName="text-error"
+              />
               <CardContent>
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="font-medium">Leave {group?.name}</p>
-                    <p className="text-base-content/60 text-sm">
+                    <p className="text-muted text-sm">
                       You will lose access to this group and all associated wishlists will be
                       archived
                     </p>

@@ -688,11 +688,11 @@ export default function GroupDetailPage() {
                 ) : (
                   <Card className="border-2 border-dashed border-base-300">
                     <CardContent className="text-center py-16">
-                      <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-base-200 mb-4">
-                        <Calendar className="h-10 w-10 text-base-content/30" />
+                      <div className="icon-circle-lg mb-4">
+                        <Calendar className="h-10 w-10 text-faint" />
                       </div>
-                      <h3 className="text-xl font-bold text-base-content/70 mb-2">No upcoming events</h3>
-                      <p className="text-sm text-base-content/50 mb-6 max-w-md mx-auto">
+                      <h3 className="text-xl font-bold text-muted mb-2">No upcoming events</h3>
+                      <p className="text-sm text-hint mb-6 max-w-md mx-auto">
                         {canCreateEvents
                           ? 'Create your first event to start organizing group wishlists.'
                           : 'No events have been created for this group yet.'}
@@ -791,11 +791,11 @@ export default function GroupDetailPage() {
                       </div>
                     ) : (
                       <div className="text-center py-12">
-                        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-base-200 mb-4">
-                          <Zap className="h-8 w-8 text-base-content/30" />
+                        <div className="icon-circle-md mb-4">
+                          <Zap className="h-8 w-8 text-faint" />
                         </div>
-                        <p className="text-base font-medium text-base-content/60 mb-2">No recent activity</p>
-                        <p className="text-sm text-base-content/40 max-w-sm mx-auto">
+                        <p className="text-base font-medium text-muted mb-2">No recent activity</p>
+                        <p className="text-sm text-disabled max-w-sm mx-auto">
                           Activity will appear here as members interact with wishlists.
                         </p>
                       </div>
@@ -816,14 +816,14 @@ export default function GroupDetailPage() {
                   </CardHeader>
                   <CardContent>
                     {group.description ? (
-                      <p className="text-sm text-base-content/60 leading-relaxed">{group.description}</p>
+                      <p className="text-sm text-muted leading-relaxed">{group.description}</p>
                     ) : (
                       <div className="text-center py-6">
-                        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
-                          <Users className="h-6 w-6 text-base-content/40" />
+                        <div className="icon-circle-sm mb-3">
+                          <Users className="h-6 w-6 text-disabled" />
                         </div>
-                        <p className="text-sm font-medium text-base-content/60 mb-1">No description yet</p>
-                        <p className="text-xs text-base-content/40">
+                        <p className="text-sm font-medium text-muted mb-1">No description yet</p>
+                        <p className="text-xs text-disabled">
                           {isAdmin ? 'Add one in settings to tell members about this group.' : 'The group description will appear here.'}
                         </p>
                       </div>
@@ -893,11 +893,11 @@ export default function GroupDetailPage() {
                         </div>
                       ) : (
                         <div className="text-center py-8">
-                          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-base-200 mb-3">
-                            <Cake className="h-6 w-6 text-base-content/40" />
+                          <div className="icon-circle-sm mb-3">
+                            <Cake className="h-6 w-6 text-disabled" />
                           </div>
-                          <p className="text-sm font-medium text-base-content/60 mb-1">No upcoming birthdays</p>
-                          <p className="text-xs text-base-content/40">No birthdays in the next 90 days.</p>
+                          <p className="text-sm font-medium text-muted mb-1">No upcoming birthdays</p>
+                          <p className="text-xs text-disabled">No birthdays in the next 90 days.</p>
                         </div>
                       )}
                     </CardContent>
@@ -913,7 +913,7 @@ export default function GroupDetailPage() {
             <div role="tabpanel" id="events-panel" aria-labelledby="events-tab">
               <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-accent/10">
+                  <div className="icon-box-md bg-accent/10">
                     <Calendar className="h-6 w-6 text-accent" />
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">Events</h2>
@@ -1234,7 +1234,7 @@ export default function GroupDetailPage() {
             <div role="tabpanel" id="members-panel" aria-labelledby="members-tab">
               <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center h-10 w-10 rounded-lg bg-primary/10">
+                  <div className="icon-box-md bg-primary/10">
                     <Users className="h-6 w-6 text-primary" />
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">Group Members</h2>
