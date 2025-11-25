@@ -27,7 +27,7 @@ const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
       >
         {Icon && (
           <div className="bg-base-200 mb-4 rounded-full p-4">
-            <Icon className="text-base-content/60 h-8 w-8" />
+            <Icon className="h-8 w-8 text-base-content opacity-50" />
           </div>
         )}
         <h3 className="mb-2 text-lg font-semibold">{title}</h3>

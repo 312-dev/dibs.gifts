@@ -55,7 +55,7 @@ export const UseCases = () => {
             <Card key={index} hover className="overflow-hidden group">
               {/* Gradient header */}
               <div className={`h-24 bg-linear-to-br ${useCase.gradient} flex items-center justify-center transition-transform group-hover:scale-105`}>
-                <useCase.icon className="h-12 w-12 text-base-content/70" />
+                <useCase.icon className="h-12 w-12 text-base-content opacity-70" />
               </div>
 
               <CardContent className="pt-4">

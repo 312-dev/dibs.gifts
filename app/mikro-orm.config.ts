@@ -11,6 +11,7 @@ import { GroupInviteSchema } from './entities/group_invite/GroupInvite.entity';
 import { GroupBlockSchema } from './entities/group_block/GroupBlock.entity';
 import { EventSchema } from './entities/event/Event.entity';
 import { WishlistSchema } from './entities/wishlist/Wishlist.entity';
+import { WishlistLinkSchema } from './entities/wishlist/WishlistLink.entity';
 import { ItemSchema } from './entities/item/Item.entity';
 import { DibSchema } from './entities/dib/Dib.entity';
 import { GiftIdeaSchema } from './entities/gift-idea/GiftIdea.entity';
@@ -51,6 +52,7 @@ export default defineConfig({
     GroupBlockSchema,
     EventSchema,
     WishlistSchema,
+    WishlistLinkSchema,
     ItemSchema,
     DibSchema,
     GiftIdeaSchema,

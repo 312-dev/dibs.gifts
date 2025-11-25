@@ -206,7 +206,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
   return (
     <nav className="sticky top-0 z-40 bg-primary shadow-xl">
-      <div className="container mx-auto px-4">
+      <div className="w-full px-4 md:container md:mx-auto">
         <div className="relative flex h-20 items-center justify-between">
           <div className="flex items-center gap-2 md:gap-6 lg:gap-12">
             {/* Mobile Menu Button */}
@@ -422,10 +422,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 <ActionIcon
                   variant="ghost"
                   size="lg"
-                  className="relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full"
+                  className="relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full"
                   aria-label={`My Dibs${activeDibsCount > 0 ? ` - ${activeDibsCount} items` : ''}`}
                 >
-                  <Gift className="h-5 w-5" />
+                  <Gift className="h-5 w-5 opacity-70 hover:opacity-100 transition-opacity" />
                   {activeDibsCount > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
                       {activeDibsCount > 99 ? '99+' : activeDibsCount}
@@ -448,12 +448,12 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <ActionIcon
                     variant="ghost"
                     size="lg"
-                    className={cn('relative transition-colors text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full', notificationsOpen && 'text-primary-content')}
+                    className={cn('relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full')}
                     aria-label="Notifications"
                     aria-haspopup="true"
                     aria-expanded={notificationsOpen}
                   >
-                    <Bell className="h-5 w-5" />
+                    <Bell className={cn('h-5 w-5 transition-opacity', notificationsOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100')} />
                     {/* Notification badge - show when there are unread notifications or pending invites */}
                     {totalBadgeCount > 0 && (
                       <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
@@ -527,10 +527,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 onClick={() => signOut({ callbackUrl: '/auth/signin' })}
                 variant="ghost"
                 size="lg"
-                className="hidden sm:flex text-primary-content/70 hover:text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 transition-colors rounded-full"
+                className="hidden sm:flex text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 transition-colors rounded-full"
                 aria-label="Sign Out"
               >
-                <LogOut className="h-5 w-5" />
+                <LogOut className="h-5 w-5 opacity-70 hover:opacity-100 transition-opacity" />
               </ActionIcon>
             </Tooltip>
 
