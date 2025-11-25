@@ -48,6 +48,8 @@ export class Wishlist {
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
   archivedAt?: Date;
+  /** Tracks when this birthday wishlist was last cleaned up after a birthday grace period */
+  lastBirthdayCleanup?: Date;
 
   constructor(owner: User, type: WishlistType, name: string) {
     this.owner = owner;
@@ -85,5 +87,6 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },
     archivedAt: { type: 'timestamp', nullable: true },
+    lastBirthdayCleanup: { type: 'timestamp', nullable: true },
   },
 });

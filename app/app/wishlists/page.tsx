@@ -17,7 +17,6 @@ import {
   Badge,
   Skeleton,
   Avatar,
-  Select,
   Modal,
   Stack,
   Group,
@@ -56,18 +55,16 @@ export default function WishlistsPage() {
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [newWishlistName, setNewWishlistName] = useState('');
-  const [newWishlistType, setNewWishlistType] = useState<'BIRTHDAY' | 'CUSTOM' | 'EVENT'>('CUSTOM');
   const [activeTab, setActiveTab] = useState<'upcoming' | 'past'>('upcoming');
 
   const handleCreateWishlist = async () => {
     try {
       await createWishlist.mutateAsync({
         name: newWishlistName,
-        type: newWishlistType,
+        type: 'CUSTOM',
       });
       setShowCreateDialog(false);
       setNewWishlistName('');
-      setNewWishlistType('CUSTOM');
       refetch();
       notifications.success('Wishlist created!');
     } catch (error) {
@@ -469,23 +466,6 @@ export default function WishlistsPage() {
                 value={newWishlistName}
                 onChange={(e) => setNewWishlistName(e.target.value)}
                 placeholder="e.g., Christmas 2025"
-              />
-            </div>
-            <div>
-              <Label htmlFor="wishlistType">Type</Label>
-              <Select
-                id="wishlistType"
-                value={newWishlistType}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === 'BIRTHDAY' || value === 'CUSTOM' || value === 'EVENT') {
-                    setNewWishlistType(value);
-                  }
-                }}
-                data={[
-                  { value: 'CUSTOM', label: 'Custom' },
-                  { value: 'BIRTHDAY', label: 'Birthday' },
-                ]}
               />
             </div>
             <Group justify="end" className="mt-4">

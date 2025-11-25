@@ -90,10 +90,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     return {
       ...baseMetadata,
-      title: `${title} | dib.gifts`,
+      title: title,
       description,
       openGraph: {
-        title: `${title} | dib.gifts`,
+        title: title,
         description,
         type: 'website',
       },
@@ -105,7 +105,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   return {
     ...baseMetadata,
-    title: 'Wishlist | dib.gifts',
+    title: 'Wishlist',
     description: 'View and manage this wishlist on dib.gifts.',
   };
 }

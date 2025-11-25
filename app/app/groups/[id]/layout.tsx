@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     if (group) {
       return {
-        title: `${group.name} | dib.gifts`,
+        title: group.name,
       };
     }
   } catch {
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   return {
-    title: 'Group | dib.gifts',
+    title: 'Group',
   };
 }
 

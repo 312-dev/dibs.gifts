@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Forgot Password | dib.gifts',
+  title: 'Forgot Password',
 };
 
 export default function ForgotPasswordLayout({

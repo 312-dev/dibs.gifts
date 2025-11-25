@@ -4,6 +4,75 @@ export interface OpenGraphMetadata {
   image?: string;
   siteName?: string;
   price?: number;
+  /** The final URL after expanding any shortened links */
+  expandedUrl?: string;
+}
+
+/**
+ * List of known URL shortener domains that should be expanded before fetching metadata.
+ * These are domains that redirect to the full URL.
+ */
+const SHORTENER_DOMAINS = [
+  'a.co',          // Amazon short links
+  'amzn.to',       // Amazon affiliate short links
+  'amzn.com',      // Amazon short domain
+  'bit.ly',        // Bitly
+  't.co',          // Twitter
+  'goo.gl',        // Google (deprecated but still works)
+  'tinyurl.com',   // TinyURL
+  'ow.ly',         // Hootsuite
+  'is.gd',         // is.gd
+  'buff.ly',       // Buffer
+];
+
+/**
+ * Check if a URL is from a known shortener domain.
+ */
+function isShortenerUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return SHORTENER_DOMAINS.some(domain =>
+      hostname === domain || hostname.endsWith(`.${domain}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Expand a shortened URL by following redirects.
+ * Returns the final URL after all redirects, or the original URL if expansion fails.
+ */
+async function expandShortenedUrl(url: string): Promise<string> {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    // Use HEAD request to follow redirects without downloading the full page
+    const response = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; LinkPreviewBot/1.0)',
+      },
+    });
+
+    clearTimeout(timeoutId);
+
+    // Return the final URL after redirects
+    const finalUrl = response.url;
+
+    if (finalUrl && finalUrl !== url) {
+      console.log(`[OpenGraph] Expanded URL: ${url} -> ${finalUrl}`);
+      return finalUrl;
+    }
+
+    return url;
+  } catch (error) {
+    console.error('[OpenGraph] Failed to expand shortened URL:', error);
+    return url;
+  }
 }
 
 /**
@@ -135,6 +204,8 @@ function extractMetadata(
  * Returns empty metadata on any failure (API down, rate limit, no key).
  * On certain errors (cached 400/403), retries with full_render=true.
  * Does NOT fall back to custom scraping.
+ *
+ * Automatically expands shortened URLs (a.co, bit.ly, etc.) before fetching metadata.
  */
 export async function fetchOpenGraphMetadata(
   url: string
@@ -146,11 +217,19 @@ export async function fetchOpenGraphMetadata(
     return {};
   }
 
+  // Expand shortened URLs before fetching metadata
+  let targetUrl = url;
+  let wasExpanded = false;
+  if (isShortenerUrl(url)) {
+    targetUrl = await expandShortenedUrl(url);
+    wasExpanded = targetUrl !== url;
+  }
+
   try {
     // First attempt: standard request with caching
-    const { data, status } = await makeOpenGraphRequest(url, apiKey);
+    const { data, status } = await makeOpenGraphRequest(targetUrl, apiKey);
 
-    console.log('[OpenGraph] Response for URL:', url);
+    console.log('[OpenGraph] Response for URL:', targetUrl);
     console.log('[OpenGraph] Status:', status);
     console.log('[OpenGraph] Response data:', JSON.stringify(data, null, 2));
 
@@ -171,34 +250,36 @@ export async function fetchOpenGraphMetadata(
       if (errorCode === -2005 && (targetCode === 400 || targetCode === 403)) {
         console.log('[OpenGraph] Retrying with full_render=true...');
 
-        const retryResult = await makeOpenGraphRequest(url, apiKey, { fullRender: true });
+        const retryResult = await makeOpenGraphRequest(targetUrl, apiKey, { fullRender: true });
 
         console.log('[OpenGraph] Retry status:', retryResult.status);
         console.log('[OpenGraph] Retry data:', JSON.stringify(retryResult.data, null, 2));
 
         if (retryResult.data.error) {
           console.error('[OpenGraph] Retry also failed:', retryResult.data.error);
-          return {};
+          return wasExpanded ? { expandedUrl: targetUrl } : {};
         }
 
-        return extractMetadata(retryResult.data);
+        const metadata = extractMetadata(retryResult.data);
+        return wasExpanded ? { ...metadata, expandedUrl: targetUrl } : metadata;
       }
 
-      return {};
+      return wasExpanded ? { expandedUrl: targetUrl } : {};
     }
 
     if (status !== 200) {
       console.error(`[OpenGraph] HTTP error: ${status}`);
-      return {};
+      return wasExpanded ? { expandedUrl: targetUrl } : {};
     }
 
-    return extractMetadata(data);
+    const metadata = extractMetadata(data);
+    return wasExpanded ? { ...metadata, expandedUrl: targetUrl } : metadata;
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       console.error('[OpenGraph] Request timed out');
     } else {
       console.error('[OpenGraph] Error fetching metadata:', error);
     }
-    return {};
+    return wasExpanded ? { expandedUrl: targetUrl } : {};
   }
 }

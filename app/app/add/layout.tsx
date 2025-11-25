@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Add Item | dib.gifts',
+  title: 'Add Item',
 };
 
 export default function AddLayout({

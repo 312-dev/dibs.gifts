@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Redirecting... | dib.gifts',
+  title: 'Redirecting...',
 };
 
 export default function RedirectLayout({

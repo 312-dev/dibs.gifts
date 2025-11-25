@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Authentication Error | dib.gifts',
+  title: 'Authentication Error',
 };
 
 export default function AuthErrorLayout({

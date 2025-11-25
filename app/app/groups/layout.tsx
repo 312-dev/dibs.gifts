@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'My Groups | dib.gifts',
+  title: 'My Groups',
 };
 
 export default function GroupsLayout({

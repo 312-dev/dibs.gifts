@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Join Group | dib.gifts',
+  title: 'Join Group',
 };
 
 export default function InviteLayout({
