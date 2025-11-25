@@ -3,6 +3,7 @@ import { Navigation } from './Navigation';
 import { ThemeSync } from './ThemeSync';
 import { Footer } from './Footer';
 import { RecentPagesTracker } from './RecentPagesTracker';
+import { EmptyWishlistBanner } from './EmptyWishlistBanner';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -18,6 +19,7 @@ export function AppLayout({ children, user }: AppLayoutProps) {
       <ThemeSync />
       <RecentPagesTracker />
       <Navigation user={user} />
+      <EmptyWishlistBanner />
       <main className="py-8 flex-1">{children}</main>
       <Footer />
     </div>

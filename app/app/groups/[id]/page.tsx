@@ -59,6 +59,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { inputValueToDate } from '@/shared/lib/date-utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
+import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
 
 interface EventWithStats {
   id: string;
@@ -213,6 +214,9 @@ export default function GroupDetailPage() {
   const isAdmin = membership?.role === 'ADMIN';
   const isSuperAdmin = session?.user?.id === group?.superAdmin?.id;
   const canEditBanner = isAdmin || isSuperAdmin;
+
+  // Track page visit with group name
+  useTrackPageVisit(group?.name);
 
   // Check if user can invite members
   // Admins can always invite; members can only invite if allowMemberInvites is explicitly set to true (default is false)

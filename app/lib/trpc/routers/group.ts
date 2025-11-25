@@ -41,14 +41,38 @@ export const groupRouter = router({
     // Extract all group IDs for batch queries
     const groupIds = memberships.map((m) => m.group.id);
 
-    // Batch query 1: Get member counts for all groups at once
-    const allMemberships = await ctx.em.find(GroupMembership, {
-      group: { id: { $in: groupIds } },
-    });
+    // Batch query 1: Get member counts and member data for all groups at once
+    const allMemberships = await ctx.em.find(
+      GroupMembership,
+      { group: { id: { $in: groupIds } } },
+      { populate: ['user'] }
+    );
     const memberCountByGroup = new Map<string, number>();
+    const membersByGroup = new Map<
+      string,
+      Array<{
+        id: string;
+        displayName: string | null;
+        avatarUrl: string | null;
+        perGroupDisplayName: string | null;
+        perGroupAvatarUrl: string | null;
+      }>
+    >();
     for (const m of allMemberships) {
-      const count = memberCountByGroup.get(m.group.id) || 0;
-      memberCountByGroup.set(m.group.id, count + 1);
+      const groupId = m.group.id;
+      const count = memberCountByGroup.get(groupId) || 0;
+      memberCountByGroup.set(groupId, count + 1);
+
+      // Build member array for avatar stack
+      const members = membersByGroup.get(groupId) || [];
+      members.push({
+        id: m.user.id,
+        displayName: m.user.displayName,
+        avatarUrl: m.user.customAvatarUrl || m.user.generatedAvatarUrl || null,
+        perGroupDisplayName: m.perGroupDisplayName || null,
+        perGroupAvatarUrl: m.perGroupAvatarUrl || null,
+      });
+      membersByGroup.set(groupId, members);
     }
 
     // Batch query 2: Get all active events for all groups at once
@@ -99,6 +123,7 @@ export const groupRouter = router({
         role: m.role,
         membership: m,
         isSuperAdmin: m.group.superAdmin.id === user.id,
+        members: membersByGroup.get(groupId) || [],
         stats: {
           memberCount: memberCountByGroup.get(groupId) || 0,
           activeEventCount: activeEventCountByGroup.get(groupId) || 0,

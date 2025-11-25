@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { NotFound } from '@/shared/components/NotFound';
 import { getPossessive } from '@/lib/utils/wishlist-name';
+import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -101,6 +102,9 @@ export default function EventDetailPage() {
   // Check if current user is admin
   const currentMembership = event ? myMemberships?.find((m: any) => m.group.id === event.group.id) : null;
   const isAdmin = currentMembership?.role === 'ADMIN';
+
+  // Track page visit with event name
+  useTrackPageVisit(event?.name);
 
   // Compute stats
   const stats = useMemo(() => {

@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils/cn';
 interface ScrollFadeProps {
   children: React.ReactNode;
   className?: string;
+  wrapperClassName?: string;
   fadeColor?: string;
   fadeWidth?: string;
 }
@@ -13,6 +14,7 @@ interface ScrollFadeProps {
 export function ScrollFade({
   children,
   className,
+  wrapperClassName,
   fadeColor = 'from-base-100',
   fadeWidth = 'w-8',
 }: ScrollFadeProps) {
@@ -49,7 +51,7 @@ export function ScrollFade({
   }, [checkScroll, children]);
 
   return (
-    <div className="relative">
+    <div className={cn('relative', wrapperClassName)}>
       {/* Left fade */}
       <div
         className={cn(
