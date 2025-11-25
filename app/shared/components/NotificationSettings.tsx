@@ -254,14 +254,14 @@ export function NotificationSettings() {
     <div className="space-y-6">
       {/* Email Consent Toggle */}
       <div className="rounded-lg border border-base-300 bg-base-100 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-primary/10 p-2">
-              <Mail className="h-5 w-5 text-primary" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="shrink-0 rounded-full bg-primary/10 p-2">
+              <Mail className="h-4 w-4 text-primary" />
             </div>
-            <div>
-              <h3 className="font-semibold">Email Notifications</h3>
-              <p className="text-sm text-base-content/60">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Email Notifications</p>
+              <p className="text-xs text-base-content/60">
                 Receive email notifications about activity
               </p>
             </div>
@@ -270,7 +270,7 @@ export function NotificationSettings() {
             checked={hasEmailConsent}
             onCheckedChange={(checked) => updateConsentMutation.mutate({ consent: checked })}
             disabled={updateConsentMutation.isPending}
-            className={hasEmailConsent ? 'toggle-primary' : ''}
+            className={`shrink-0 ${hasEmailConsent ? 'toggle-primary' : ''}`}
           />
         </div>
         {!hasEmailConsent && (
@@ -282,19 +282,19 @@ export function NotificationSettings() {
 
       {/* Header - only show when consent is enabled */}
       {hasEmailConsent && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="rounded-full bg-primary/10 p-2">
-              <Bell className="h-5 w-5 text-primary" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="shrink-0 rounded-full bg-primary/10 p-2">
+              <Bell className="h-4 w-4 text-primary" />
             </div>
-            <div>
-              <h3 className="font-semibold">Notification Types</h3>
-              <p className="text-sm text-base-content/60">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Notification Types</p>
+              <p className="text-xs text-base-content/60">
                 {enabledCount} of {totalCount} notification types enabled
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <Button
               variant="ghost"
               size="sm"
@@ -334,22 +334,20 @@ export function NotificationSettings() {
                   return (
                     <div
                       key={emailType.key}
-                      className="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-4"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 p-3 sm:p-4"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="rounded-lg bg-base-200 p-2 text-base-content/70">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="shrink-0 rounded-lg bg-base-200 p-2 text-base-content/70">
                           <Icon className="h-4 w-4" />
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">{emailType.label}</span>
-                          </div>
-                          <p className="text-sm text-base-content/60">{emailType.description}</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{emailType.label}</p>
+                          <p className="text-xs text-base-content/60 line-clamp-2">{emailType.description}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-2 text-sm text-base-content/60">
-                          <Mail className="h-4 w-4" />
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="hidden sm:flex items-center gap-1.5 text-xs text-base-content/60">
+                          <Mail className="h-3.5 w-3.5" />
                           <span>Email</span>
                         </div>
                         <Switch
@@ -412,22 +410,20 @@ export function NotificationSettings() {
                 return (
                   <div
                     key={type}
-                    className="flex items-center justify-between rounded-lg border border-base-300 bg-base-100 p-4"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 p-3 sm:p-4"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-lg bg-base-200 p-2 text-base-content/70">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="shrink-0 rounded-lg bg-base-200 p-2 text-base-content/70">
                         {info.icon}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{info.label}</span>
-                        </div>
-                        <p className="text-sm text-base-content/60">{info.description}</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{info.label}</p>
+                        <p className="text-xs text-base-content/60 line-clamp-2">{info.description}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-2 text-sm text-base-content/60">
-                        <Mail className="h-4 w-4" />
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="hidden sm:flex items-center gap-1.5 text-xs text-base-content/60">
+                        <Mail className="h-3.5 w-3.5" />
                         <span>Email</span>
                       </div>
                       <Switch

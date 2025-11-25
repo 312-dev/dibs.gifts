@@ -182,7 +182,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
   if (!activityData || activityData.totalUnread === 0 || events.length === 0) {
     return (
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-5xl font-bold tracking-tight">
+        <h1 className="mb-2 font-heading text-3xl font-bold tracking-tight md:text-5xl">
           {greeting}, {firstName}!
         </h1>
         <div className="text-lg text-base-content/60">
