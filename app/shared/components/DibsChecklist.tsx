@@ -281,7 +281,7 @@ export function DibsChecklist() {
               </div>
               <div>
                 <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-                <p className="text-base-content/60 text-sm">Items you&apos;ve claimed (dibs)</p>
+                <p className="text-base-content/60 text-sm">Items you&apos;ve claimed</p>
               </div>
             </div>
             <div className="text-right text-sm space-y-1">
@@ -381,7 +381,7 @@ export function DibsChecklist() {
           </div>
           <div>
             <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
-            <p className="text-base-content/60 text-sm">Items you&apos;ve claimed (dibs)</p>
+            <p className="text-base-content/60 text-sm">Items you&apos;ve claimed</p>
           </div>
         </div>
       </div>

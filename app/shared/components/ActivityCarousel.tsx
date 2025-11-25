@@ -132,10 +132,6 @@ export function ActivityCarousel() {
     );
   }
 
-  const currentActivity = activities[currentIndex];
-  const ActivityIcon = getActivityIcon(currentActivity.type as ActivityType);
-  const iconColor = getActivityColor(currentActivity.type as ActivityType);
-
   return (
     <div
       className="card bg-base-100 shadow-sm border border-base-300 mb-8 overflow-hidden"
@@ -173,7 +169,7 @@ export function ActivityCarousel() {
         </div>
 
         {/* Activity Content */}
-        <div className="relative mt-4">
+        <div className="relative mt-4 overflow-hidden">
           {/* Navigation arrows */}
           {activities.length > 1 && (
             <>
@@ -194,55 +190,72 @@ export function ActivityCarousel() {
             </>
           )}
 
-          {/* Activity card with transition */}
+          {/* Sliding container for all activities */}
           <div
-            key={currentActivity.id}
-            className="flex items-center gap-4 animate-in fade-in slide-in-from-right-2 duration-300"
+            className="flex w-full transition-transform duration-500 ease-in-out"
+            style={{ transform: `translateX(-${currentIndex * 100}%)` }}
           >
-            {/* Avatar */}
-            <Avatar
-              src={currentActivity.actor.avatarUrl}
-              alt={currentActivity.actor.displayName || 'User'}
-              fallback={(currentActivity.actor.displayName || 'U').charAt(0).toUpperCase()}
-              size="lg"
-              className="shrink-0"
-            />
+            {activities.map((activity) => {
+              const Icon = getActivityIcon(activity.type as ActivityType);
+              const color = getActivityColor(activity.type as ActivityType);
 
-            {/* Content */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-base-content text-base">
-                  {currentActivity.actor.displayName || 'Someone'}
-                </span>
-                <span className="text-base-content/70 text-base">
-                  {getActionVerb(currentActivity.type as ActivityType, currentActivity.action)}
-                </span>
-                <span className="font-medium text-base-content text-base truncate">
-                  {currentActivity.type === 'item_added'
-                    ? currentActivity.target.replace(' to their wishlist', '')
-                    : currentActivity.target}
-                </span>
-                {currentActivity.type === 'comment' && currentActivity.wishlistOwnerName && currentActivity.wishlistId && (
-                  <>
-                    <span className="text-base-content/70 text-base">on</span>
-                    <Link
-                      href={`/wishlists/${currentActivity.wishlistId}`}
-                      className="text-primary hover:underline text-base"
-                    >
-                      {currentActivity.wishlistOwnerName}&apos;s wishlist
-                    </Link>
-                  </>
-                )}
-              </div>
-              <div className="flex items-center gap-2 mt-1 text-sm text-base-content/60">
-                <ActivityIcon className={cn('h-4 w-4', iconColor)} />
-                <span className="truncate">{currentActivity.groupName}</span>
-                <span>·</span>
-                <span className="whitespace-nowrap">
-                  {formatDistanceToNow(new Date(currentActivity.createdAt), { addSuffix: true })}
-                </span>
-              </div>
-            </div>
+              return (
+                <div
+                  key={activity.id}
+                  className="flex items-center gap-4 w-full min-w-full shrink-0"
+                >
+                  {/* Avatar */}
+                  <Avatar
+                    src={activity.actor.avatarUrl}
+                    alt={activity.actor.displayName || 'User'}
+                    fallback={(activity.actor.displayName || 'U').charAt(0).toUpperCase()}
+                    size="lg"
+                    className="shrink-0"
+                  />
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm">
+                      <span className="font-semibold text-base-content">
+                        {activity.actor.displayName || 'Someone'}
+                      </span>
+                      {' '}
+                      <span className="text-base-content/70">
+                        {getActionVerb(activity.type as ActivityType, activity.action)}
+                      </span>
+                    </p>
+                    <p className="text-sm mt-0.5">
+                      <span className="font-medium text-base-content">
+                        {activity.type === 'item_added'
+                          ? activity.target.replace(' to their wishlist', '')
+                          : activity.target}
+                      </span>
+                      {activity.type === 'comment' && activity.wishlistOwnerName && activity.wishlistId && (
+                        <>
+                          {' '}
+                          <span className="text-base-content/70">on</span>
+                          {' '}
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}`}
+                            className="text-primary hover:underline"
+                          >
+                            {activity.wishlistOwnerName}&apos;s wishlist
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1 text-xs text-base-content/60">
+                      <Icon className={cn('h-4 w-4', color)} />
+                      <span className="truncate">{activity.groupName}</span>
+                      <span>·</span>
+                      <span className="whitespace-nowrap">
+                        {formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
