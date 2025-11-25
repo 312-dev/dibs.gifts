@@ -214,8 +214,8 @@ export function ActivityCarousel() {
                   />
 
                   {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm">
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <p className="text-sm truncate">
                       <span className="font-semibold text-base-content">
                         {activity.actor.displayName || 'Someone'}
                       </span>
@@ -223,8 +223,7 @@ export function ActivityCarousel() {
                       <span className="text-base-content/70">
                         {getActionVerb(activity.type as ActivityType, activity.action)}
                       </span>
-                    </p>
-                    <p className="text-sm mt-0.5">
+                      {' '}
                       <span className="font-medium text-base-content">
                         {activity.type === 'item_added'
                           ? activity.target.replace(' to their wishlist', '')
