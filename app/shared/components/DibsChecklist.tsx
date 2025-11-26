@@ -520,7 +520,7 @@ export function DibsChecklist() {
                     <div className="flex-1 min-w-0">
                       <div
                         className={cn(
-                          'transition-colors duration-200',
+                          'transition-colors duration-200 relative inline-block',
                           isChecked && 'text-base-content/50'
                         )}
                         style={{ fontFamily: 'Caveat, cursive' }}
@@ -528,14 +528,15 @@ export function DibsChecklist() {
                         <RoughNotation
                           type="strike-through"
                           show={isChecked}
-                          color="oklch(var(--bc) / 0.7)"
+                          color="currentColor"
                           strokeWidth={2}
-                          padding={[0, 8]}
+                          padding={[0, 4]}
                           animationDuration={400}
+                          iterations={1}
                         >
-                          <p className="text-xl sm:text-2xl font-semibold leading-snug text-base-content">
+                          <span className="text-xl sm:text-2xl font-semibold leading-snug">
                             {itemName}
-                          </p>
+                          </span>
                         </RoughNotation>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
