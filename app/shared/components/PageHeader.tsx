@@ -50,16 +50,18 @@ export function PageHeader({ title, description, action, extra, icon: Icon, home
             </>
           )}
           <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="heading-1 font-heading font-bold tracking-tight">{title}</h1>
-              {pinnable && (
-                <PagePinButton
-                  path={pinnable.path}
-                  title={pinnable.title}
-                  className="self-center"
-                />
+            <h1 className="heading-1 font-heading font-bold tracking-tight">
+              {title}{pinnable && (
+                <>
+                  {' '}
+                  <PagePinButton
+                    path={pinnable.path}
+                    title={pinnable.title}
+                    className="inline align-middle"
+                  />
+                </>
               )}
-            </div>
+            </h1>
             {description && <p className="font-sans text-base-content/60 text-base sm:text-lg mt-1 sm:mt-2">{description}</p>}
           </div>
         </div>

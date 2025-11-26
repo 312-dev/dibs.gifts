@@ -31,17 +31,60 @@ function renderContent(title?: string, message?: string) {
 }
 
 /**
+ * Attempts to parse and format Zod validation errors from tRPC
+ * tRPC sends Zod errors as JSON array in the message field
+ */
+function formatZodError(message: string): string | null {
+  try {
+    // Check if the message looks like a JSON array (Zod error format)
+    if (!message.startsWith('[')) return null;
+
+    const parsed = JSON.parse(message);
+    if (!Array.isArray(parsed)) return null;
+
+    // Extract human-readable messages from Zod issues
+    const messages = parsed
+      .map((issue: { message?: string; path?: string[] }) => {
+        if (issue.message) {
+          return issue.message;
+        }
+        return null;
+      })
+      .filter(Boolean);
+
+    if (messages.length === 0) return null;
+
+    // Return first message for single errors, or join for multiple
+    return messages.length === 1
+      ? messages[0]
+      : messages.join('. ');
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Extracts error message from various error types
  */
 function getErrorMessage(error: unknown, fallback = 'An error occurred'): string {
   if (error instanceof Error) {
+    // Try to parse as Zod validation error first
+    const zodMessage = formatZodError(error.message);
+    if (zodMessage) return zodMessage;
     return error.message;
   }
   if (typeof error === 'string') {
+    // Try to parse as Zod validation error first
+    const zodMessage = formatZodError(error);
+    if (zodMessage) return zodMessage;
     return error;
   }
   if (error && typeof error === 'object' && 'message' in error) {
-    return String((error as { message: unknown }).message);
+    const message = String((error as { message: unknown }).message);
+    // Try to parse as Zod validation error first
+    const zodMessage = formatZodError(message);
+    if (zodMessage) return zodMessage;
+    return message;
   }
   return fallback;
 }

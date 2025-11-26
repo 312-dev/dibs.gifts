@@ -41,6 +41,9 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.MAGIC_LINK]: '🔑',
   [NotificationType.SUPER_ADMIN_ASSIGNED]: '👑',
   [NotificationType.DIB_REVEALED]: '👀',
+  [NotificationType.WISHLIST_INVITE]: '📝',
+  [NotificationType.WISHLIST_INVITE_ACCEPTED]: '✅',
+  [NotificationType.WISHLIST_COLLABORATOR_ADDED]: '🤝',
 };
 
 // Map notification types to colors using branding constants
@@ -63,6 +66,9 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.MAGIC_LINK]: emailColors.primary, // Primary
   [NotificationType.SUPER_ADMIN_ASSIGNED]: emailColors.warning, // Amber
   [NotificationType.DIB_REVEALED]: emailColors.invite, // Purple
+  [NotificationType.WISHLIST_INVITE]: emailColors.invite, // Purple
+  [NotificationType.WISHLIST_INVITE_ACCEPTED]: emailColors.success, // Green
+  [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success, // Green
 };
 
 function generateNotificationEmailHtml(params: NotificationEmailParams): string {

@@ -25,6 +25,9 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.MAGIC_LINK]: false, // Never send extra emails for magic links
   [NotificationType.SUPER_ADMIN_ASSIGNED]: true,
   [NotificationType.DIB_REVEALED]: true, // Notify dibbers when their identity is revealed
+  [NotificationType.WISHLIST_INVITE]: true, // Notify when invited to collaborate on a wishlist
+  [NotificationType.WISHLIST_INVITE_ACCEPTED]: true, // Notify owner when invite is accepted
+  [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true, // Notify when added as a collaborator (for events)
 };
 
 export interface NotificationMetadata {
@@ -955,5 +958,106 @@ export class NotificationService {
         actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       },
     });
+  }
+
+  // ============================================
+  // Wishlist Collaboration Notifications
+  // ============================================
+
+  /**
+   * Notify a user when the wishlist owner accepts their collaboration invite
+   * This is sent to the owner when someone accepts their invite
+   */
+  static async notifyWishlistInviteAccepted(
+    em: EntityManager,
+    ownerId: string,
+    collaboratorName: string,
+    wishlistName: string,
+    wishlistId: string,
+    collaboratorId?: string
+  ): Promise<Notification> {
+    const title = 'Collaboration Invite Accepted';
+    const message = `${collaboratorName} accepted your invite to collaborate on "${wishlistName}"`;
+    const metadata = {
+      wishlistId,
+      wishlistName,
+      actorId: collaboratorId,
+      actorName: collaboratorName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notification = await this.create({
+      em,
+      userId: ownerId,
+      type: NotificationType.WISHLIST_INVITE_ACCEPTED,
+      title,
+      message,
+      priority: NotificationPriority.MEDIUM,
+      metadata,
+    });
+
+    // Create audit log entry
+    if (collaboratorId) {
+      await this.createAuditLog(
+        em,
+        collaboratorId,
+        NotificationType.WISHLIST_INVITE_ACCEPTED,
+        title,
+        message,
+        1,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notification;
+  }
+
+  /**
+   * Notify a user when they are added as a collaborator (for event single list mode)
+   */
+  static async notifyWishlistCollaboratorAdded(
+    em: EntityManager,
+    collaboratorId: string,
+    adderName: string,
+    wishlistName: string,
+    wishlistId: string,
+    adderId?: string
+  ): Promise<Notification> {
+    const title = 'Added as Collaborator';
+    const message = `${adderName} added you as a collaborator on "${wishlistName}"`;
+    const metadata = {
+      wishlistId,
+      wishlistName,
+      actorId: adderId,
+      actorName: adderName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notification = await this.create({
+      em,
+      userId: collaboratorId,
+      type: NotificationType.WISHLIST_COLLABORATOR_ADDED,
+      title,
+      message,
+      priority: NotificationPriority.HIGH,
+      metadata,
+    });
+
+    // Create audit log entry
+    if (adderId) {
+      await this.createAuditLog(
+        em,
+        adderId,
+        NotificationType.WISHLIST_COLLABORATOR_ADDED,
+        title,
+        message,
+        1,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notification;
   }
 }

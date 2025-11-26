@@ -13,9 +13,12 @@ import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembers
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
 import { Event } from '../../../entities/event/Event.entity';
+import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { decryptAddress } from '../../utils/encryption';
+import { getAvatarUrl } from '../../utils/avatar';
+import { canManageWishlistItems } from './wishlistCollaborator';
 
 export const wishlistRouter = router({
   getById: publicProcedure
@@ -126,22 +129,8 @@ export const wishlistRouter = router({
       shipDirectlyToOwner: true,
     }) > 0;
 
-    // SECURITY: Shipping address should only be shown to:
-    // 1. The owner themselves
-    // 2. Users who share a group with the owner AND there are "ship to me" items
-    // NOT to public/anonymous visitors or users who only have link access
-    let ownerShippingAddress = null;
-
     // Determine if viewer is in a mutual group with owner
     const viewerIsInMutualGroup = viewerSharesGroup || !!viewerMembershipInEventGroup;
-
-    if (isOwner) {
-      // Owner can always see their own address
-      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
-    } else if (viewer && hasDirectShipItems && viewerIsInMutualGroup) {
-      // Only show address to users who share a group with owner
-      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
-    }
 
     // Optionally fetch group members for avatar stack (similar to event.getById pattern)
     let members: Array<{
@@ -170,6 +159,59 @@ export const wishlistRouter = router({
       }));
     }
 
+    // Check if viewer is a collaborator
+    let isCollaborator = false;
+    let collaborators: Array<{
+      id: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+      addedAt: Date;
+    }> = [];
+
+    if (viewer) {
+      // Check if viewer is a collaborator
+      const viewerCollaborship = await ctx.em.findOne(WishlistCollaborator, {
+        wishlist,
+        user: viewer,
+      });
+      isCollaborator = !!viewerCollaborship;
+    }
+
+    // Get all collaborators for the wishlist (visible to owner and collaborators)
+    if (isOwner || isCollaborator) {
+      const wishlistCollaborators = await ctx.em.find(
+        WishlistCollaborator,
+        { wishlist },
+        { populate: ['user'] }
+      );
+
+      collaborators = wishlistCollaborators.map((c) => ({
+        id: c.user.id,
+        displayName: c.user.displayName ?? c.user.email,
+        avatarUrl: getAvatarUrl(c.user),
+        addedAt: c.addedAt,
+      }));
+    }
+
+    // SECURITY: Shipping address should only be shown to:
+    // 1. The owner themselves
+    // 2. Users who share a group with the owner AND there are "ship to me" items
+    // 3. Collaborators on the wishlist AND there are "ship to me" items
+    // NOT to public/anonymous visitors or users who only have link access
+    let ownerShippingAddress = null;
+    const canSeeShippingAddress = viewerIsInMutualGroup || isCollaborator;
+
+    if (isOwner) {
+      // Owner can always see their own address
+      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
+    } else if (viewer && hasDirectShipItems && canSeeShippingAddress) {
+      // Show address to users who share a group with owner OR are collaborators
+      ownerShippingAddress = decryptAddress(wishlist.owner.shippingAddress);
+    }
+
+    // Check if viewer can manage items
+    const canManageItems = viewer ? await canManageWishlistItems(ctx.em, wishlist.id, viewer.id) : false;
+
     return {
       ...wishlist,
       ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
@@ -179,6 +221,10 @@ export const wishlistRouter = router({
       ownerBirthDate: wishlist.owner.birthDate ?? null,
       ownerShowAge: wishlist.owner.showAge ?? false,
       isOwner,
+      isCollaborator,
+      canManageItems,
+      collaborators,
+      itemsVersion: wishlist.itemsVersion,
       lastItemActivity,
       hasDirectShipItems,
       members,
@@ -403,6 +449,144 @@ export const wishlistRouter = router({
 
       await ctx.em.persistAndFlush(wishlist);
       return wishlist;
+    }),
+
+  /**
+   * Update shipping address for a shared event wishlist.
+   * Only admins/event creators can update.
+   */
+  updateShippingAddress: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        shippingAddress: z.object({
+          name: z.string().optional(),
+          street1: z.string().optional(),
+          street2: z.string().optional(),
+          city: z.string().optional(),
+          state: z.string().optional(),
+          postalCode: z.string().optional(),
+          country: z.string().optional(),
+        }).nullable(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group', 'event.createdBy'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only allow for EVENT type wishlists (shared event lists)
+      if (wishlist.type !== WishlistType.EVENT) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Shipping address is only available for shared event lists' });
+      }
+
+      // Check if user is admin of the group or event creator
+      const isEventCreator = wishlist.event?.createdBy?.id === user.id;
+      const membership = wishlist.event?.group
+        ? await ctx.em.findOne(GroupMembership, {
+            user: { id: user.id },
+            group: { id: wishlist.event.group.id },
+          })
+        : null;
+      const isAdmin = membership?.role === 'ADMIN';
+
+      if (!isEventCreator && !isAdmin) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only event creators and admins can update the shipping address' });
+      }
+
+      // Update shipping address (null to clear it)
+      wishlist.shippingAddress = input.shippingAddress || undefined;
+
+      await ctx.em.persistAndFlush(wishlist);
+      return { success: true, shippingAddress: wishlist.shippingAddress };
+    }),
+
+  /**
+   * Update gift preferences for a shared event wishlist.
+   * Only admins/event creators can update.
+   */
+  updateGiftPreferences: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        giftPreferences: z.string().max(1000).nullable(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group', 'event.createdBy'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Only allow for EVENT type wishlists (shared event lists)
+      if (wishlist.type !== WishlistType.EVENT) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Gift preferences are only available for shared event lists' });
+      }
+
+      // Check if user is admin of the group or event creator
+      const isEventCreator = wishlist.event?.createdBy?.id === user.id;
+      const membership = wishlist.event?.group
+        ? await ctx.em.findOne(GroupMembership, {
+            user: { id: user.id },
+            group: { id: wishlist.event.group.id },
+          })
+        : null;
+      const isAdmin = membership?.role === 'ADMIN';
+
+      if (!isEventCreator && !isAdmin) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only event creators and admins can update gift preferences' });
+      }
+
+      // Update gift preferences (null to clear it)
+      wishlist.giftPreferences = input.giftPreferences || undefined;
+
+      await ctx.em.persistAndFlush(wishlist);
+      return { success: true, giftPreferences: wishlist.giftPreferences };
+    }),
+
+  /**
+   * Rename a wishlist.
+   * Owner and collaborators can rename a wishlist.
+   */
+  rename: protectedProcedure
+    .input(
+      z.object({
+        wishlistId: z.string(),
+        name: z.string().min(1).max(100),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Check if user can manage items (owner or collaborator)
+      const canManage = await canManageWishlistItems(ctx.em, wishlist.id, user.id);
+      if (!canManage) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have permission to rename this wishlist' });
+      }
+
+      wishlist.name = input.name;
+      await ctx.em.persistAndFlush(wishlist);
+
+      return { success: true, name: wishlist.name };
     }),
 
   updateVisibility: protectedProcedure

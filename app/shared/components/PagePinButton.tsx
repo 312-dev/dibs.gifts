@@ -40,7 +40,7 @@ export function PagePinButton({ path, title, className }: PagePinButtonProps) {
           }
         }}
         className={cn(
-          'flex items-center justify-center p-1 rounded transition-colors',
+          'inline-flex items-center justify-center p-1 rounded transition-colors shrink-0',
           pinned
             ? 'text-base-content/50 hover:text-base-content'
             : 'text-base-content/20 hover:text-base-content/50',

@@ -3,6 +3,7 @@ import { router, protectedProcedure } from '../init';
 import { TRPCError } from '@trpc/server';
 import { WishlistLink } from '@/entities/wishlist/WishlistLink.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '@/entities/wishlist/Wishlist.entity';
+import { WishlistCollaborator } from '@/entities/wishlist/WishlistCollaborator.entity';
 import { Item } from '@/entities/item/Item.entity';
 
 export const wishlistLinkRouter = router({
@@ -128,6 +129,14 @@ export const wishlistLinkRouter = router({
         return [];
       }
 
+      // Check if parent wishlist has collaborators (linking not allowed on collaborative lists)
+      const parentHasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.wishlistId },
+      });
+      if (parentHasCollaborators > 0) {
+        return []; // Cannot link to a collaborative list
+      }
+
       // Check if parent already has a linked list
       const existingLink = await em.findOne(WishlistLink, {
         parentWishlist: { id: input.wishlistId },
@@ -172,9 +181,16 @@ export const wishlistLinkRouter = router({
         linkedWishlist: { id: input.wishlistId },
       });
 
-      const filteredWishlists = parentAsLinked
+      let filteredWishlists = parentAsLinked
         ? availableWishlists.filter((w) => w.id !== parentAsLinked.parentWishlist.id)
         : availableWishlists;
+
+      // Exclude wishlists that have collaborators
+      const wishlistsWithCollaborators = await em.find(WishlistCollaborator, {
+        wishlist: { id: { $in: filteredWishlists.map((w) => w.id) } },
+      });
+      const collaborativeWishlistIds = new Set(wishlistsWithCollaborators.map((c) => c.wishlist.id));
+      filteredWishlists = filteredWishlists.filter((w) => !collaborativeWishlistIds.has(w.id));
 
       // Get item counts for all wishlists
       const wishlistsWithCounts = await Promise.all(
@@ -240,6 +256,21 @@ export const wishlistLinkRouter = router({
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Cannot link event wishlists. Only personal lists can be linked.',
+        });
+      }
+
+      // Check if either wishlist has collaborators (linking not allowed on collaborative lists)
+      const parentHasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.parentWishlistId },
+      });
+      const linkedHasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.linkedWishlistId },
+      });
+
+      if (parentHasCollaborators > 0 || linkedHasCollaborators > 0) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Cannot link wishlists that have collaborators. Remove collaborators first.',
         });
       }
 

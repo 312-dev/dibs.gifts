@@ -78,11 +78,14 @@ import {
   Gift,
   Lightbulb,
   Users,
+  UserPlus,
   Settings,
   Calendar,
   Share2,
   Copy,
   Link as LinkIcon,
+  Mail,
+  Clock,
   Globe,
   Lock,
   AlertTriangle,
@@ -381,10 +384,57 @@ export default function WishlistDetailPage() {
     onSuccess: () => utils.wishlist.getById.invalidate({ id: wishlistId }),
   });
 
+  // Collaborator queries and mutations
+  // Note: using inline check for owner since isOwnWishlist is defined later
+  const pendingInvitesQuery = trpc.wishlistCollaborator.listInvites.useQuery(
+    { wishlistId },
+    { enabled: wishlist?.owner?.email === session?.user?.email && wishlist?.type === 'CUSTOM' && !wishlist?.event }
+  );
+  const sendCollaboratorInvite = trpc.wishlistCollaborator.sendInvite.useMutation({
+    onSuccess: () => {
+      utils.wishlist.getById.invalidate({ id: wishlistId });
+      pendingInvitesQuery.refetch();
+      notifications.success('Invitation sent!');
+      setInviteEmail('');
+    },
+    onError: (error) => {
+      notifications.error(error.message);
+    },
+  });
+  const removeCollaborator = trpc.wishlistCollaborator.removeCollaborator.useMutation({
+    onSuccess: () => {
+      utils.wishlist.getById.invalidate({ id: wishlistId });
+      notifications.success('Collaborator removed');
+    },
+    onError: (error) => {
+      notifications.error(error.message);
+    },
+  });
+  const revokeInvite = trpc.wishlistCollaborator.revokeInvite.useMutation({
+    onSuccess: () => {
+      pendingInvitesQuery.refetch();
+      notifications.success('Invitation cancelled');
+    },
+    onError: (error) => {
+      notifications.error(error.message);
+    },
+  });
+  const renameWishlist = trpc.wishlist.rename.useMutation({
+    onSuccess: () => {
+      utils.wishlist.getById.invalidate({ id: wishlistId });
+      notifications.success('List renamed');
+    },
+    onError: (error) => {
+      notifications.error(error.message);
+    },
+  });
+
   const [showAddItemDialog, setShowAddItemDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
+  const [showCollaboratorsDialog, setShowCollaboratorsDialog] = useState(false);
   const [showShareDropdown, setShowShareDropdown] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
   const [newItem, setNewItem] = useState({
     name: '',
     notes: '',
@@ -759,6 +809,18 @@ export default function WishlistDetailPage() {
     const dib = getItemDib(item);
     return dib && dib.user && dib.user.email === session?.user?.email;
   };
+
+  // Check if item is ONLY dibbed by the current user (no other dibbers involved)
+  // Returns true if all dibs on the item belong to the current user
+  const isItemOnlyDibbedByCurrentUser = useCallback((item: WishlistItem) => {
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    if (dibsArray.length === 0) return false;
+
+    // Check if all dibs belong to the current user
+    return dibsArray.every(
+      (dib: { user?: { email?: string } }) => dib.user?.email === session?.user?.email
+    );
+  }, [session?.user?.email]);
 
   // Check if item is eligible for group dibs (price > $30 or unpriced)
   const isGroupDibEligible = useCallback((item: WishlistItem) => {
@@ -1665,6 +1727,8 @@ export default function WishlistDetailPage() {
   }
 
   const isOwnWishlist = wishlist?.owner?.email === session?.user?.email;
+  const isCollaborator = wishlist?.isCollaborator ?? false;
+  const canManageItems = wishlist?.canManageItems ?? isOwnWishlist;
   const isGroupContext = !!groupId;
 
   // Available reactions with icons
@@ -1811,6 +1875,24 @@ export default function WishlistDetailPage() {
 
           {/* Action Buttons */}
           <div className="flex gap-2">
+            {/* Collaborators Button - only for CUSTOM wishlists owned by user */}
+            {isOwnWishlist && wishlist?.type === 'CUSTOM' && !wishlist?.event && (
+              <div className="relative">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowCollaboratorsDialog(true)}
+                  className="relative"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  {((wishlist.collaborators?.length ?? 0) > 0 || (pendingInvitesQuery.data?.length ?? 0) > 0) && (
+                    <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-secondary text-secondary-content text-[10px] font-medium flex items-center justify-center">
+                      {(wishlist.collaborators?.length ?? 0) + (pendingInvitesQuery.data?.length ?? 0)}
+                    </span>
+                  )}
+                </Button>
+              </div>
+            )}
             {isOwnWishlist && (
               <Button size="sm" variant="ghost" onClick={() => setShowSettingsDialog(true)}>
                 <Settings className="h-4 w-4" />
@@ -2139,26 +2221,37 @@ export default function WishlistDetailPage() {
               )}
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl font-bold">
-                  {wishlist.event ? (
-                    <>
-                      {getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User')} List
-                    </>
-                  ) : wishlist.type === 'BIRTHDAY' ? (
-                    isOwnWishlist ? 'My Birthday' : `${getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User')} Birthday`
-                  ) : (
-                    wishlist.name
-                  )}
+                  {(() => {
+                    const titleText = wishlist.event
+                      ? `${getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User')} List`
+                      : wishlist.type === 'BIRTHDAY'
+                        ? isOwnWishlist ? 'My Birthday' : `${getPossessive(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || 'User')} Birthday`
+                        : wishlist.name;
+                    const words = titleText.split(' ');
+                    const lastWord = words.pop();
+                    return (
+                      <>
+                        {words.length > 0 && words.join(' ') + ' '}
+                        <span className="whitespace-nowrap">{lastWord}{pageTitle && (
+                          <PagePinButton
+                            path={`/wishlists/${wishlist.id}`}
+                            title={pageTitle}
+                            className="ml-1 align-[0.125em]"
+                          />
+                        )}</span>
+                      </>
+                    );
+                  })()}
                 </h1>
                 {isOwnWishlist && (
                   <Badge className="badge-sm bg-accent/20 text-accent border-0">
                     You
                   </Badge>
                 )}
-                {pageTitle && (
-                  <PagePinButton
-                    path={`/wishlists/${wishlist.id}`}
-                    title={pageTitle}
-                  />
+                {isCollaborator && !isOwnWishlist && (
+                  <Badge className="badge-sm bg-secondary/20 text-secondary border-0">
+                    Collaborator
+                  </Badge>
                 )}
               </div>
               {wishlist.lastItemActivity && (
@@ -2329,8 +2422,8 @@ export default function WishlistDetailPage() {
             )}
           </div>
 
-          {/* Spend-O-Meter Widget */}
-          {spendingData && spendingData.hasLimit && spendingData.spendLimit && !isOwnWishlist && (
+          {/* Spend-O-Meter Widget - hidden from owner and collaborators */}
+          {spendingData && spendingData.hasLimit && spendingData.spendLimit && !isOwnWishlist && !isCollaborator && (
             <div className="mt-4">
               <SpendOMeter
                 totalSpent={spendingData.totalSpent}
@@ -2348,7 +2441,7 @@ export default function WishlistDetailPage() {
           {/* Title row */}
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-base-content">Items</h2>
-            {isOwnWishlist && (
+            {canManageItems && (
               <Button onClick={() => setShowAddItemDialog(true)}>+ Add Item</Button>
             )}
           </div>
@@ -2367,7 +2460,8 @@ export default function WishlistDetailPage() {
                 <option value="price-high">Price: High to Low</option>
               </select>
             </label>
-            {!isOwnWishlist && (
+            {/* Hide claimed items toggle - hidden from owner and collaborators who don't see dibs */}
+            {!isOwnWishlist && !isCollaborator && (
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -2447,7 +2541,7 @@ export default function WishlistDetailPage() {
                       <DraggableItemCard
                         key={item.id}
                         item={item}
-                        isOwner={isOwnWishlist}
+                        isOwner={canManageItems}
                         isDragDisabled={sortBy !== 'priority'}
                         hasDraftComment={hasDraftComment}
                         onDraftClick={handleDraftDragAttempt}
@@ -2580,8 +2674,8 @@ export default function WishlistDetailPage() {
                                     );
                                   })()}
                                 </div>
-                                {/* Actions menu for owner */}
-                                {isOwnWishlist && (
+                                {/* Actions menu for owner or collaborator */}
+                                {canManageItems && (
                                   <Menu
                                     shadow="md"
                                     position="bottom-end"
@@ -2748,7 +2842,8 @@ export default function WishlistDetailPage() {
                             </div>
 
                             {/* Right section: Dibs button (prominent) - responsive size */}
-                            {!isOwnWishlist && (
+                            {/* Hide dibs from owner AND collaborators (they manage items, not claim them) */}
+                            {!isOwnWishlist && !isCollaborator && (
                               <div className="shrink-0 flex flex-col items-center">
                                 {/* User is part of a group dib on this item */}
                                 {isUserInGroupDib(item) ? (
@@ -3441,7 +3536,7 @@ export default function WishlistDetailPage() {
                     "This wishlist doesn't have any items yet."
                   )
                 }
-                action={isOwnWishlist ? {
+                action={canManageItems ? {
                   label: 'Add Item',
                   onClick: () => setShowAddItemDialog(true),
                 } : undefined}
@@ -4208,8 +4303,8 @@ export default function WishlistDetailPage() {
 
             {/* Form container with overlay for dibbed items */}
             <div className="relative">
-              {/* Warning overlay - shown when user makes sensitive changes to a dibbed item */}
-              {editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged && (
+              {/* Warning overlay - shown when user makes sensitive changes to a dibbed item (but not if they're the only one who dibbed it) */}
+              {editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-base-100/80 backdrop-blur-sm">
                   <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 mx-4 max-w-md shadow-lg">
                     <div className="flex items-start gap-3">
@@ -4279,7 +4374,7 @@ export default function WishlistDetailPage() {
               )}
 
               <div
-                className={`space-y-3 ${editingItem && isItemDibbed(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
+                className={`space-y-3 ${editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
               >
               {/* Thumbnail - horizontal rectangle */}
               <div
@@ -4510,7 +4605,7 @@ export default function WishlistDetailPage() {
                 disabled={
                   !editItemData.name.trim() ||
                   updateItem.isPending ||
-                  !!(editingItem && isItemDibbed(editingItem) && !dibAcknowledged)
+                  !!(editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged)
                 }
               >
                 Save Changes
@@ -4664,10 +4759,251 @@ export default function WishlistDetailPage() {
                 />
               </div>
 
+              {/* Collaborators section - only for CUSTOM type wishlists owned by the user, and not event wishlists */}
+              {isOwnWishlist && wishlist?.type === 'CUSTOM' && !wishlist?.event && (
+                <div className="border-t border-base-300 pt-6 mt-2">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Users className="h-5 w-5 text-secondary" />
+                    <p className="font-medium">Collaborators</p>
+                    <Badge className="badge-sm bg-secondary/20 text-secondary border-0">
+                      {wishlist.collaborators?.length ?? 0}/10
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-base-content/60 mb-4">
+                    Invite others to add and edit items on this list. Collaborators can add, edit, delete, and reorder items.
+                  </p>
+
+                  {/* Current collaborators */}
+                  {wishlist.collaborators && wishlist.collaborators.length > 0 && (
+                    <div className="space-y-2 mb-4">
+                      {wishlist.collaborators.map((collab) => (
+                        <div key={collab.id} className="flex items-center justify-between p-2 bg-base-200/50 rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <Avatar
+                              src={collab.avatarUrl || undefined}
+                              fallback={(collab.displayName || 'U').charAt(0).toUpperCase()}
+                              size="sm"
+                            />
+                            <span className="text-sm font-medium">{collab.displayName}</span>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-error hover:bg-error/10"
+                            onClick={() => {
+                              if (confirm(`Remove ${collab.displayName} as a collaborator?`)) {
+                                removeCollaborator.mutate({
+                                  wishlistId,
+                                  userId: collab.id,
+                                });
+                              }
+                            }}
+                            disabled={removeCollaborator.isPending}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Invite new collaborator */}
+                  {(wishlist.collaborators?.length ?? 0) < 10 && (
+                    <div className="flex gap-2">
+                      <Input
+                        type="email"
+                        placeholder="Enter email address"
+                        value={inviteEmail}
+                        onChange={(e) => setInviteEmail(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        onClick={() => {
+                          if (inviteEmail.trim()) {
+                            sendCollaboratorInvite.mutate({
+                              wishlistId,
+                              email: inviteEmail.trim(),
+                            });
+                          }
+                        }}
+                        disabled={!inviteEmail.trim() || sendCollaboratorInvite.isPending}
+                      >
+                        {sendCollaboratorInvite.isPending ? 'Sending...' : 'Invite'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
             </div>
 
             <Group justify="end" className="mt-4">
               <Button onClick={() => setShowSettingsDialog(false)}>Done</Button>
+            </Group>
+          </Stack>
+        </Modal>
+
+        {/* Collaborators Dialog */}
+        <Modal
+          opened={showCollaboratorsDialog}
+          onClose={() => setShowCollaboratorsDialog(false)}
+          title="Manage Collaborators"
+        >
+          <Stack gap="md">
+            <Text size="sm" variant="muted">
+              Invite others to add and edit items on this list. Collaborators can add, edit, delete, and reorder items.
+            </Text>
+
+            <div className="space-y-6 py-2">
+              {/* Current collaborators */}
+              {wishlist?.collaborators && wishlist.collaborators.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <Users className="h-4 w-4 text-secondary" />
+                    <span className="text-sm font-medium">Current Collaborators</span>
+                    <Badge className="badge-sm bg-secondary/20 text-secondary border-0">
+                      {wishlist.collaborators.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {wishlist.collaborators.map((collab) => (
+                      <div key={collab.id} className="flex items-center justify-between p-2 bg-base-200/50 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <Avatar
+                            src={collab.avatarUrl || undefined}
+                            fallback={(collab.displayName || 'U').charAt(0).toUpperCase()}
+                            size="sm"
+                          />
+                          <span className="text-sm font-medium">{collab.displayName}</span>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-error hover:bg-error/10"
+                          onClick={() => {
+                            if (confirm(`Remove ${collab.displayName} as a collaborator?`)) {
+                              removeCollaborator.mutate({
+                                wishlistId,
+                                userId: collab.id,
+                              });
+                            }
+                          }}
+                          disabled={removeCollaborator.isPending}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Pending invites */}
+              {pendingInvitesQuery.data && pendingInvitesQuery.data.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <Clock className="h-4 w-4 text-warning" />
+                    <span className="text-sm font-medium">Pending Invitations</span>
+                    <Badge className="badge-sm bg-warning/20 text-warning border-0">
+                      {pendingInvitesQuery.data.length}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {pendingInvitesQuery.data.map((invite) => (
+                      <div key={invite.id} className="flex items-center justify-between p-2 bg-warning/10 border border-warning/20 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <Mail className="h-4 w-4 text-warning" />
+                          <div className="flex flex-col">
+                            <span className="text-sm">{invite.email}</span>
+                            <span className="text-xs text-base-content/50">
+                              Sent {formatRelativeTime(invite.createdAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-error hover:bg-error/10"
+                          onClick={() => {
+                            if (confirm(`Cancel invitation to ${invite.email}?`)) {
+                              revokeInvite.mutate({ inviteId: invite.id });
+                            }
+                          }}
+                          disabled={revokeInvite.isPending}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Empty state */}
+              {(!wishlist?.collaborators || wishlist.collaborators.length === 0) &&
+               (!pendingInvitesQuery.data || pendingInvitesQuery.data.length === 0) && (
+                <div className="text-center py-4 text-base-content/60">
+                  <Users className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  <p className="text-sm">No collaborators yet</p>
+                  <p className="text-xs mt-1">Invite someone to collaborate on this list</p>
+                </div>
+              )}
+
+              {/* Invite new collaborator */}
+              {((wishlist?.collaborators?.length ?? 0) + (pendingInvitesQuery.data?.length ?? 0)) < 10 ? (
+                <div className="border-t border-base-300 pt-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <UserPlus className="h-4 w-4 text-primary" />
+                    <span className="text-sm font-medium">Send Invitation</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      type="email"
+                      placeholder="Enter email address"
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      className="flex-1"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && inviteEmail.trim()) {
+                          sendCollaboratorInvite.mutate({
+                            wishlistId,
+                            email: inviteEmail.trim(),
+                          });
+                        }
+                      }}
+                    />
+                    <Button
+                      onClick={() => {
+                        if (inviteEmail.trim()) {
+                          sendCollaboratorInvite.mutate({
+                            wishlistId,
+                            email: inviteEmail.trim(),
+                          });
+                        }
+                      }}
+                      disabled={!inviteEmail.trim() || sendCollaboratorInvite.isPending}
+                    >
+                      {sendCollaboratorInvite.isPending ? 'Sending...' : 'Invite'}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-base-content/50 mt-2">
+                    They&apos;ll receive an email to accept the invitation
+                  </p>
+                </div>
+              ) : (
+                <div className="border-t border-base-300 pt-4">
+                  <div className="flex items-center gap-2 p-3 bg-base-200/50 rounded-lg">
+                    <Users className="h-4 w-4 text-base-content/50" />
+                    <span className="text-sm text-base-content/70">
+                      Maximum of 10 collaborators reached
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <Group justify="end" className="mt-2">
+              <Button onClick={() => setShowCollaboratorsDialog(false)}>Done</Button>
             </Group>
           </Stack>
         </Modal>

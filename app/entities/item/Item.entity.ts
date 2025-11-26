@@ -30,6 +30,7 @@ export class Item {
   allowGroupDibs: boolean = false;
   shipDirectlyToOwner: boolean = false;
   viewCount: number = 0;
+  version: number = 1;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
   dibs = new Collection<Dib>(this);
@@ -66,6 +67,7 @@ export const ItemSchema = new EntitySchema<Item>({
     allowGroupDibs: { type: 'boolean', default: false },
     shipDirectlyToOwner: { type: 'boolean', default: false },
     viewCount: { type: 'integer', default: 0 },
+    version: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
     updatedAt: { type: 'datetime', onUpdate: () => new Date(), index: true },
     dibs: { kind: '1:m', entity: 'Dib', mappedBy: 'item' },

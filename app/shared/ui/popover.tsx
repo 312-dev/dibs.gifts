@@ -17,6 +17,7 @@ export interface PopoverProps {
   width?: string | number;
   opened?: boolean;
   onChange?: (opened: boolean) => void;
+  className?: string;
 }
 
 const positionMap: Record<string, string> = {
@@ -55,6 +56,7 @@ export const Popover: PopoverComponent = ({
   position = 'bottom',
   opened: controlledOpened,
   onChange,
+  className,
 }) => {
   const [uncontrolledOpened, setUncontrolledOpened] = React.useState(false);
   const popoverRef = React.useRef<HTMLDivElement>(null);
@@ -85,7 +87,7 @@ export const Popover: PopoverComponent = ({
 
   return (
     <PopoverContext.Provider value={{ opened, setOpened }}>
-      <div ref={popoverRef} className={cn('dropdown', positionMap[position], opened && 'dropdown-open')}>
+      <div ref={popoverRef} className={cn('dropdown', positionMap[position], opened && 'dropdown-open', className)}>
         {children}
       </div>
     </PopoverContext.Provider>

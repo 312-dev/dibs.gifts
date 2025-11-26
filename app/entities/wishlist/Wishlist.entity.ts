@@ -29,6 +29,16 @@ export interface WishlistSettings {
   showShippingAddress?: boolean;
 }
 
+export interface WishlistShippingAddress {
+  name?: string;
+  street1?: string;
+  street2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+}
+
 export class Wishlist {
   id: string = randomUUID();
   owner!: User;
@@ -45,6 +55,11 @@ export class Wishlist {
     allowGroupDibs: false,
     showShippingAddress: false,
   };
+  /** Gift preferences/ideas for shared event lists */
+  giftPreferences?: string;
+  /** Shipping address for shared event lists */
+  shippingAddress?: WishlistShippingAddress;
+  itemsVersion: number = 1;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
   archivedAt?: Date;
@@ -84,6 +99,9 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
       default: WishlistStatus.ACTIVE,
     },
     settings: { type: 'jsonb' },
+    giftPreferences: { type: 'text', nullable: true },
+    shippingAddress: { type: 'jsonb', nullable: true },
+    itemsVersion: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },
     archivedAt: { type: 'timestamp', nullable: true },

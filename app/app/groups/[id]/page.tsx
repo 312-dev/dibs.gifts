@@ -68,6 +68,7 @@ interface EventWithStats {
   icon?: string | null;
   startDate: Date;
   endDate?: Date | null;
+  listMode?: 'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST';
   listCount?: number;
   wishCount?: number;
   dibbedCount?: number;
@@ -193,7 +194,9 @@ export default function GroupDetailPage() {
   const [newEventStartDate, setNewEventStartDate] = useState('');
   const [newEventEndDate, setNewEventEndDate] = useState('');
   const [eventMembershipMode, setEventMembershipMode] = useState<'ALL_MEMBERS' | 'SELECTED_USERS'>('ALL_MEMBERS');
+  const [eventListMode, setEventListMode] = useState<'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST'>('ONE_LIST_PER_MEMBER');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [showBannerSelector, setShowBannerSelector] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<'overview' | 'events' | 'members'>('overview');
@@ -392,7 +395,9 @@ export default function GroupDetailPage() {
         startDate: startDateValue,
         endDate: endDateValue,
         membershipMode: eventMembershipMode,
+        listMode: eventListMode,
         selectedUserIds: eventMembershipMode === 'SELECTED_USERS' ? selectedUserIds : undefined,
+        collaboratorIds: eventListMode === 'SINGLE_SHARED_LIST' ? selectedCollaboratorIds : undefined,
       });
       setShowCreateEventDialog(false);
       setNewEventName('');
@@ -401,7 +406,9 @@ export default function GroupDetailPage() {
       setNewEventStartDate('');
       setNewEventEndDate('');
       setEventMembershipMode('ALL_MEMBERS');
+      setEventListMode('ONE_LIST_PER_MEMBER');
       setSelectedUserIds([]);
+      setSelectedCollaboratorIds([]);
       refetchEvents();
       notifications.success('Event created!');
     } catch (error) {
@@ -478,8 +485,8 @@ export default function GroupDetailPage() {
                 })()}
               </div>
             ) : (
-              /* No banner - compact header with option to add one */
-              <div className="h-24 md:h-32 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10 relative">
+              /* No banner - same height as banner to prevent avatar clipping */
+              <div className="h-48 md:h-64 bg-linear-to-r from-primary/10 via-accent/10 to-secondary/10 relative">
                 {canEditBanner && (
                   <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/20 backdrop-blur-sm">
                     <Button
@@ -524,21 +531,30 @@ export default function GroupDetailPage() {
         </section>
 
         {/* Content Container */}
-        <div className={`relative w-full bg-base-100 ${group.bannerUrl ? 'pt-20' : 'pt-12'}`}>
+        <div className="relative w-full bg-base-100 pt-20">
           <div className="mx-auto max-w-4xl">
             {/* Header Bar */}
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col items-center justify-between gap-4 pb-6">
                 <div className="flex-1 text-center">
                   <div className="flex items-center justify-center gap-2 mb-2">
+                    <InlineHomePageToggle pageType="group" groupId={groupId} defaultIcon={Users} />
                     <h1 className="text-3xl md:text-4xl font-bold font-heading text-base-content">
-                      {group.name}
+                      {(() => {
+                        const words = group.name.split(' ');
+                        const lastWord = words.pop();
+                        return (
+                          <>
+                            {words.length > 0 && words.join(' ') + ' '}
+                            <span className="whitespace-nowrap">{lastWord}<PagePinButton
+                              path={`/groups/${groupId}`}
+                              title={group.name}
+                              className="ml-1 align-[0.125em]"
+                            /></span>
+                          </>
+                        );
+                      })()}
                     </h1>
-                    <InlineHomePageToggle pageType="group" groupId={groupId} />
-                    <PagePinButton
-                      path={`/groups/${groupId}`}
-                      title={group.name}
-                    />
                   </div>
                 </div>
                 <div className="flex gap-2 justify-center">
@@ -663,6 +679,11 @@ export default function GroupDetailPage() {
                             <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-accent transition-colors">
                               {nextEvent.icon && <span className="text-3xl md:text-4xl">{nextEvent.icon}</span>}
                               {nextEvent.name}
+                              {nextEvent.listMode === 'SINGLE_SHARED_LIST' && (
+                                <Tooltip label="Collaborative list" position="bottom">
+                                  <Users className="h-5 w-5 text-base-content/40" />
+                                </Tooltip>
+                              )}
                             </CardTitle>
                             <CardDescription className="text-accent font-bold mt-3 text-base">
                               <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
@@ -1053,6 +1074,11 @@ export default function GroupDetailPage() {
                                       <h3 className="text-lg font-bold leading-tight font-heading text-base-content">
                                         {event.name}
                                       </h3>
+                                      {event.listMode === 'SINGLE_SHARED_LIST' && (
+                                        <Tooltip label="Collaborative list" position="bottom">
+                                          <Users className="h-4 w-4 text-base-content/40" />
+                                        </Tooltip>
+                                      )}
                                     </div>
                                     <div className="text-xs font-semibold text-accent">
                                       <AnimatedCountdown targetDate={eventDate} />
@@ -1199,6 +1225,11 @@ export default function GroupDetailPage() {
                                     <h3 className="text-lg font-bold leading-tight font-heading text-base-content opacity-80">
                                       {event.name}
                                     </h3>
+                                    {event.listMode === 'SINGLE_SHARED_LIST' && (
+                                      <Tooltip label="Collaborative list" position="bottom">
+                                        <Users className="h-4 w-4 text-base-content/30" />
+                                      </Tooltip>
+                                    )}
                                   </div>
                                   <div className="text-xs font-semibold text-base-content/60 opacity-70">
                                     <AnimatedCountdown targetDate={eventDate} />
@@ -1413,7 +1444,9 @@ export default function GroupDetailPage() {
               setShowCreateEventDialog(false);
               setNewEventIcon('');
               setEventMembershipMode('ALL_MEMBERS');
+              setEventListMode('ONE_LIST_PER_MEMBER');
               setSelectedUserIds([]);
+              setSelectedCollaboratorIds([]);
             }}
             title="Create New Event"
             size="lg"
@@ -1469,6 +1502,47 @@ export default function GroupDetailPage() {
               </div>
 
               <div className="space-y-3 pt-2">
+                <Label>List Mode</Label>
+                <Radio.Group
+                  value={eventListMode}
+                  onValueChange={(value) => {
+                    setEventListMode(value as 'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST');
+                    // Reset membership mode when switching to single shared list
+                    if (value === 'SINGLE_SHARED_LIST') {
+                      setEventMembershipMode('ALL_MEMBERS');
+                      setSelectedUserIds([]);
+                    }
+                  }}
+                >
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-base-300 hover:bg-base-200/50 transition-colors">
+                      <Radio
+                        value="ONE_LIST_PER_MEMBER"
+                        checked={eventListMode === 'ONE_LIST_PER_MEMBER'}
+                        onChange={(e) => setEventListMode(e.target.value as 'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST')}
+                      />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-base-content">One list per member</div>
+                        <div className="text-xs text-base-content/60">Each member has their own wishlist for this event</div>
+                      </div>
+                    </label>
+                    <label className="flex items-start gap-3 cursor-pointer p-3 rounded-lg border border-base-300 hover:bg-base-200/50 transition-colors">
+                      <Radio
+                        value="SINGLE_SHARED_LIST"
+                        checked={eventListMode === 'SINGLE_SHARED_LIST'}
+                        onChange={(e) => setEventListMode(e.target.value as 'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST')}
+                      />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium text-base-content">Single shared list</div>
+                        <div className="text-xs text-base-content/60">One collaborative list that you and selected members can edit together</div>
+                      </div>
+                    </label>
+                  </div>
+                </Radio.Group>
+              </div>
+
+              {eventListMode === 'ONE_LIST_PER_MEMBER' && (
+              <div className="space-y-3 pt-2">
                 <Label>Who should have a wishlist for this event?</Label>
                 <Radio.Group
                   value={eventMembershipMode}
@@ -1500,47 +1574,111 @@ export default function GroupDetailPage() {
                   </div>
                 </Radio.Group>
               </div>
+              )}
 
-              {eventMembershipMode === 'SELECTED_USERS' && (
+              {eventListMode === 'ONE_LIST_PER_MEMBER' && eventMembershipMode === 'SELECTED_USERS' && (
                 <div className="space-y-3 pt-2 border-t border-base-300">
                   <Label>Select Members (Optional - can add later)</Label>
-                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
-                    {members && members.length > 0 ? (
-                      members.map((member: any) => (
-                        <Checkbox
-                          key={member.user.id}
-                          checked={selectedUserIds.includes(member.user.id)}
-                          onChange={(e) => {
-                            if (e.currentTarget.checked) {
-                              setSelectedUserIds([...selectedUserIds, member.user.id]);
-                            } else {
-                              setSelectedUserIds(selectedUserIds.filter(id => id !== member.user.id));
+                  {members && members.length > 0 ? (
+                    <>
+                      <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
+                        {members.map((member: any) => (
+                          <Checkbox
+                            key={member.user.id}
+                            checked={selectedUserIds.includes(member.user.id)}
+                            onChange={(e) => {
+                              if (e.currentTarget.checked) {
+                                setSelectedUserIds([...selectedUserIds, member.user.id]);
+                              } else {
+                                setSelectedUserIds(selectedUserIds.filter(id => id !== member.user.id));
+                              }
+                            }}
+                            label={
+                              <div className="flex items-center gap-2">
+                                <Avatar
+                                  src={member.user.avatarUrl}
+                                  alt={member.user.displayName}
+                                  size="sm"
+                                  className="h-6 w-6"
+                                />
+                                <span className="text-sm text-base-content">
+                                  {member.user.displayName}
+                                </span>
+                              </div>
                             }
-                          }}
-                          label={
-                            <div className="flex items-center gap-2">
-                              <Avatar
-                                src={member.user.avatarUrl}
-                                alt={member.user.displayName}
-                                size="sm"
-                                className="h-6 w-6"
-                              />
-                              <span className="text-sm text-base-content">
-                                {member.user.displayName}
-                              </span>
-                            </div>
-                          }
-                        />
-                      ))
-                    ) : (
-                      <p className="text-sm text-base-content/60">No members available</p>
-                    )}
-                  </div>
-                  {selectedUserIds.length > 0 && (
-                    <p className="text-xs text-base-content/60">
-                      {selectedUserIds.length} member{selectedUserIds.length !== 1 ? 's' : ''} selected
-                    </p>
+                          />
+                        ))}
+                      </div>
+                      {selectedUserIds.length > 0 && (
+                        <p className="text-xs text-base-content/60">
+                          {selectedUserIds.length} member{selectedUserIds.length !== 1 ? 's' : ''} selected
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <div className="rounded-lg border border-base-300 p-4 text-center">
+                      <p className="text-sm text-base-content/60">No group members yet</p>
+                      <p className="text-xs text-base-content/40 mt-1">
+                        Invite people to this group first, then you can add them to this event
+                      </p>
+                    </div>
                   )}
+                </div>
+              )}
+
+              {eventListMode === 'SINGLE_SHARED_LIST' && (
+                <div className="space-y-3 pt-2 border-t border-base-300">
+                  <Label>Select Collaborators (Optional - can add later)</Label>
+                  <p className="text-xs text-base-content/60">
+                    You&apos;ll be the list owner. Select other group members who can add, edit, and organize items on the shared list.
+                  </p>
+                  {(() => {
+                    const otherMembers = members?.filter((member: any) => member.user.id !== session?.user?.id) ?? [];
+                    return otherMembers.length > 0 ? (
+                      <>
+                        <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
+                          {otherMembers.map((member: any) => (
+                            <Checkbox
+                              key={member.user.id}
+                              checked={selectedCollaboratorIds.includes(member.user.id)}
+                              onChange={(e) => {
+                                if (e.currentTarget.checked) {
+                                  setSelectedCollaboratorIds([...selectedCollaboratorIds, member.user.id]);
+                                } else {
+                                  setSelectedCollaboratorIds(selectedCollaboratorIds.filter(id => id !== member.user.id));
+                                }
+                              }}
+                              label={
+                                <div className="flex items-center gap-2">
+                                  <Avatar
+                                    src={member.user.avatarUrl}
+                                    alt={member.user.displayName}
+                                    size="sm"
+                                    className="h-6 w-6"
+                                  />
+                                  <span className="text-sm text-base-content">
+                                    {member.user.displayName}
+                                  </span>
+                                </div>
+                              }
+                            />
+                          ))}
+                        </div>
+                        {selectedCollaboratorIds.length > 0 && (
+                          <p className="text-xs text-base-content/60">
+                            {selectedCollaboratorIds.length} collaborator{selectedCollaboratorIds.length !== 1 ? 's' : ''} selected
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <div className="rounded-lg border border-base-300 p-4 text-center">
+                        <p className="text-sm text-base-content/60">No other group members yet</p>
+                        <p className="text-xs text-base-content/40 mt-1">
+                          Invite people to this group first, then you can add them as collaborators
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -1548,7 +1686,9 @@ export default function GroupDetailPage() {
                 <Button variant="outline" onClick={() => {
                   setShowCreateEventDialog(false);
                   setEventMembershipMode('ALL_MEMBERS');
+                  setEventListMode('ONE_LIST_PER_MEMBER');
                   setSelectedUserIds([]);
+                  setSelectedCollaboratorIds([]);
                 }}>
                   Cancel
                 </Button>

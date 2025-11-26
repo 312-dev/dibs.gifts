@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
-import { Event, EventMembershipMode, ConfettiStyle } from '../../../entities/event/Event.entity';
+import { Event, EventMembershipMode, EventListMode, ConfettiStyle } from '../../../entities/event/Event.entity';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
+import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
@@ -22,9 +23,50 @@ export const eventRouter = router({
       const event = await ctx.em.findOne(
         Event,
         { id: input.id, isActive: true },
-        { populate: ['group'] }
+        { populate: ['group', 'createdBy'] }
       );
       if (!event) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Build optional properties
+      let sharedWishlistId: string | null = null;
+      let sharedWishlistName: string | null = null;
+      let collaborators: Array<{ id: string; displayName: string; avatarUrl: string | null }> = [];
+      let members: Array<{
+        id: string;
+        displayName: string | null;
+        email: string;
+        avatarUrl: string | null;
+        perGroupDisplayName: string | null | undefined;
+        perGroupAvatarUrl: string | null | undefined;
+        role: string;
+        joinedAt: Date;
+      }> = [];
+
+      // For SINGLE_SHARED_LIST events, include collaborator info
+      if (event.listMode === EventListMode.SINGLE_SHARED_LIST) {
+        // Get the single wishlist for this event
+        const sharedWishlist = await ctx.em.findOne(Wishlist, {
+          event: { id: event.id },
+          status: WishlistStatus.ACTIVE,
+        });
+
+        if (sharedWishlist) {
+          // Get collaborators
+          const wishlistCollaborators = await ctx.em.find(
+            WishlistCollaborator,
+            { wishlist: sharedWishlist },
+            { populate: ['user'] }
+          );
+
+          sharedWishlistId = sharedWishlist.id;
+          sharedWishlistName = sharedWishlist.name;
+          collaborators = wishlistCollaborators.map((c) => ({
+            id: c.user.id,
+            displayName: c.user.displayName ?? c.user.email,
+            avatarUrl: getAvatarUrl(c.user),
+          }));
+        }
+      }
 
       // If includeGroupMembers is true, fetch all group members
       if (input.includeGroupMembers) {
@@ -40,7 +82,7 @@ export const eventRouter = router({
           }
         );
 
-        const members = memberships.map((membership) => ({
+        members = memberships.map((membership) => ({
           id: membership.user.id,
           displayName: membership.user.displayName,
           email: membership.user.email,
@@ -50,14 +92,33 @@ export const eventRouter = router({
           role: membership.role,
           joinedAt: membership.joinedAt,
         }));
-
-        return {
-          ...event,
-          members,
-        };
       }
 
-      return event;
+      return {
+        id: event.id,
+        name: event.name,
+        description: event.description,
+        icon: event.icon,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        membershipMode: event.membershipMode,
+        listMode: event.listMode,
+        showSpendingRatioBar: event.showSpendingRatioBar,
+        confettiStyle: event.confettiStyle,
+        isActive: event.isActive,
+        createdAt: event.createdAt,
+        group: {
+          id: event.group.id,
+          name: event.group.name,
+          bannerUrl: event.group.bannerUrl,
+        },
+        createdById: event.createdBy?.id ?? null,
+        createdByDisplayName: event.createdBy?.displayName ?? event.createdBy?.email ?? null,
+        sharedWishlistId,
+        sharedWishlistName,
+        collaborators,
+        members,
+      };
     }),
 
   listByGroup: protectedProcedure
@@ -137,10 +198,19 @@ export const eventRouter = router({
         name: z.string(),
         description: z.string().optional(),
         icon: z.string().optional(),
-        startDate: z.coerce.date(),
+        startDate: z.coerce.date().refine(
+          (date) => {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            return date >= today;
+          },
+          { message: 'Event start date cannot be in the past' }
+        ),
         endDate: z.coerce.date().optional(),
         membershipMode: z.enum(['ALL_MEMBERS', 'SELECTED_USERS']),
+        listMode: z.enum(['ONE_LIST_PER_MEMBER', 'SINGLE_SHARED_LIST']).default('ONE_LIST_PER_MEMBER'),
         selectedUserIds: z.array(z.string()).optional(),
+        collaboratorIds: z.array(z.string()).optional(), // For SINGLE_SHARED_LIST mode
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -148,6 +218,9 @@ export const eventRouter = router({
       if (!group) throw new TRPCError({ code: 'NOT_FOUND' });
 
       // Verify user is a group member
+      const user = await ctx.em.findOne(User, { id: ctx.user.id });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
       const membership = await ctx.em.findOne(GroupMembership, {
         group: { id: input.groupId },
         user: { id: ctx.user.id },
@@ -168,10 +241,30 @@ export const eventRouter = router({
       if (input.icon) event.icon = input.icon;
       if (input.endDate) event.endDate = input.endDate;
       event.membershipMode = input.membershipMode as EventMembershipMode;
+      event.listMode = input.listMode as EventListMode;
+      event.createdBy = user;
 
       const wishlists: Wishlist[] = [];
+      const collaborators: WishlistCollaborator[] = [];
 
-      if (input.membershipMode === 'ALL_MEMBERS') {
+      if (input.listMode === 'SINGLE_SHARED_LIST') {
+        // Create a single shared wishlist owned by the event creator
+        const sharedWishlist = new Wishlist(user, WishlistType.EVENT, input.name);
+        sharedWishlist.event = event;
+        wishlists.push(sharedWishlist);
+
+        // Add collaborators if specified
+        if (input.collaboratorIds && input.collaboratorIds.length > 0) {
+          const collaboratorUsers = await ctx.em.find(User, { id: { $in: input.collaboratorIds } });
+          for (const collaboratorUser of collaboratorUsers) {
+            // Don't add the creator as a collaborator (they're already the owner)
+            if (collaboratorUser.id !== user.id) {
+              const collab = new WishlistCollaborator(sharedWishlist, collaboratorUser, user);
+              collaborators.push(collab);
+            }
+          }
+        }
+      } else if (input.membershipMode === 'ALL_MEMBERS') {
         // Get all current group members
         const memberships = await ctx.em.find(
           GroupMembership,
@@ -189,14 +282,14 @@ export const eventRouter = router({
         // Create wishlists only for selected users
         const users = await ctx.em.find(User, { id: { $in: input.selectedUserIds } });
 
-        for (const user of users) {
-          const wishlist = new Wishlist(user, WishlistType.EVENT, input.name);
+        for (const u of users) {
+          const wishlist = new Wishlist(u, WishlistType.EVENT, input.name);
           wishlist.event = event;
           wishlists.push(wishlist);
         }
       }
 
-      await ctx.em.persistAndFlush([event, ...wishlists]);
+      await ctx.em.persistAndFlush([event, ...wishlists, ...collaborators]);
       return event;
     }),
 

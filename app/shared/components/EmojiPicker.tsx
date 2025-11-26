@@ -64,6 +64,14 @@ export function EmojiPicker({
               height={350}
               width={320}
               previewConfig={{ showPreview: false }}
+              skinTonesDisabled
+              style={{
+                "--epr-category-navigation-button-size": "24px",
+                "--epr-header-padding": "8px 8px 4px 8px",
+                "--epr-search-input-height": "32px",
+                "--epr-category-label-height": "24px",
+                "--epr-preview-height": "0px",
+              } as React.CSSProperties}
             />
             {value && (
               <div className="border-t border-base-300 px-4 py-3 flex justify-center">
@@ -128,6 +136,14 @@ export function EmojiPicker({
           height={350}
           width={320}
           previewConfig={{ showPreview: false }}
+          skinTonesDisabled
+          style={{
+            "--epr-category-navigation-button-size": "24px",
+            "--epr-header-padding": "8px 8px 4px 8px",
+            "--epr-search-input-height": "32px",
+            "--epr-category-label-height": "24px",
+            "--epr-preview-height": "0px",
+          } as React.CSSProperties}
         />
         {value && (
           <div className="border-t border-base-300 px-4 py-3 flex justify-center">

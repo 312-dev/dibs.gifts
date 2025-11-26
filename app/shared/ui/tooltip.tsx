@@ -20,11 +20,39 @@ const positionMap = {
 /**
  * Tooltip - Hover tooltip component
  * Built with daisyUI tooltip component
+ * Supports tap-to-show on mobile devices
  */
 export const Tooltip = ({ label, position = 'top', children, className }: TooltipProps) => {
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  const handleClick = (e: React.MouseEvent) => {
+    // Toggle tooltip on click/tap
+    e.stopPropagation();
+    setIsOpen((prev) => !prev);
+  };
+
+  // Close tooltip when clicking outside
+  React.useEffect(() => {
+    if (!isOpen) return;
+
+    const handleClickOutside = () => setIsOpen(false);
+    document.addEventListener('click', handleClickOutside);
+    // Auto-close after 3 seconds
+    const timeout = setTimeout(() => setIsOpen(false), 3000);
+
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+      clearTimeout(timeout);
+    };
+  }, [isOpen]);
+
   return (
-    <div className={cn('tooltip', positionMap[position], className)} data-tip={label}>
+    <span
+      className={cn('tooltip inline', positionMap[position], isOpen && 'tooltip-open', className)}
+      data-tip={label}
+      onClick={handleClick}
+    >
       {children}
-    </div>
+    </span>
   );
 };
