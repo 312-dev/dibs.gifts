@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
 import Link from 'next/link';
+import { RoughNotation } from 'react-rough-notation';
 
 const formatCurrency = (amount: number | null): string => {
   if (amount === null) return '-';
@@ -292,26 +293,6 @@ export function DibsChecklist() {
     URL.revokeObjectURL(url);
   }, [eventFilteredDibs, purchasedTotal, unpurchasedTotal, grandTotal]);
 
-  const strikethroughStyle = `
-    @keyframes strikethrough {
-      from {
-        background-size: 0 2px;
-      }
-      to {
-        background-size: 100% 2px;
-      }
-    }
-    .strikethrough-animated {
-      display: inline-block;
-      width: fit-content;
-      background-image: linear-gradient(to right, currentColor, currentColor);
-      background-repeat: no-repeat;
-      background-position: 0 50%;
-      background-size: 100% 2px;
-      animation: strikethrough 0.6s ease-out forwards;
-    }
-  `;
-
   // Helper to determine if prices should be blurred
   // Don't blur if total is $0 or if hovered
   const shouldBlurPrice = !isPriceHovered && grandTotal > 0;
@@ -380,8 +361,6 @@ export function DibsChecklist() {
       className="card shadow-sm overflow-hidden relative bg-base-200"
       style={{ background: getBackgroundStyle() }}
     >
-      <style>{strikethroughStyle}</style>
-
       {/* Purchase Confirmation Dialog */}
       {pendingPurchase && (
         <div className="modal modal-open px-4">
@@ -433,7 +412,7 @@ export function DibsChecklist() {
 
       {/* Header */}
       <div className="card-body pb-6">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
               <Gift className="h-5 w-5 text-primary" />
@@ -486,11 +465,11 @@ export function DibsChecklist() {
       <div className="relative">
         {/* Horizontal ruler line at top (meets vertical line) */}
         <div
-          className="absolute left-0 right-0 top-0 h-0.5 bg-gradient-to-r from-error via-error/50 to-base-content/10"
+          className="absolute left-0 right-0 top-0 h-0.5 bg-linear-to-r from-error via-error via-10% to-base-content/10"
         />
         {/* Vertical ruler line */}
         <div
-          className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-gradient-to-b from-error via-error/50 to-base-content/10"
+          className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error via-error/30 via-95% to-base-content/10"
         />
 
         {/* Content */}
@@ -522,11 +501,11 @@ export function DibsChecklist() {
               return (
                 <div
                   key={dib.id}
-                  className="relative min-h-20 py-3 flex items-start pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/10"
+                  className="relative min-h-16 py-2 flex items-center pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/10"
                   onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
                 >
                   {/* Checkbox centered in the left margin area */}
-                  <div className="absolute left-0 w-10 sm:w-14 h-full flex items-center justify-center pointer-events-none">
+                  <div className="absolute left-0 w-10 sm:w-14 top-0 bottom-0 flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -542,13 +521,22 @@ export function DibsChecklist() {
                       <div
                         className={cn(
                           'transition-colors duration-200',
-                          isChecked && 'text-base-content/50 strikethrough-animated'
+                          isChecked && 'text-base-content/50'
                         )}
                         style={{ fontFamily: 'Caveat, cursive' }}
                       >
-                        <p className="text-xl sm:text-2xl font-semibold leading-snug text-base-content">
-                          {itemName}
-                        </p>
+                        <RoughNotation
+                          type="strike-through"
+                          show={isChecked}
+                          color="oklch(var(--bc) / 0.7)"
+                          strokeWidth={2}
+                          padding={[0, 8]}
+                          animationDuration={400}
+                        >
+                          <p className="text-xl sm:text-2xl font-semibold leading-snug text-base-content">
+                            {itemName}
+                          </p>
+                        </RoughNotation>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                         {itemIsGroupDib && (
@@ -607,7 +595,9 @@ export function DibsChecklist() {
           {filteredDibs.length > 0 && (
             <div className="relative px-6 pt-4 pb-6 bg-base-100/50">
               {/* Top border gradient matching ruler fade */}
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error/50 to-base-content/10" />
+              <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error via-error via-10% to-base-content/10" />
+              {/* Vertical line continuation - starts solid at intersection, fades toward bottom */}
+              <div className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error to-transparent" />
               <div className="flex justify-end">
                 <div
                   className="text-right text-sm"
