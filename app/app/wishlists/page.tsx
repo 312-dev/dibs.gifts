@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
+import { PendingWishlistInvites } from '@/shared/components/PendingWishlistInvites';
 
 function getDaysUntil(date: Date): number {
   const today = new Date();
@@ -182,6 +183,9 @@ export default function WishlistsPage() {
         {/* Pending Group Invites Banner */}
         <PendingGroupInvites variant="banner" />
 
+        {/* Pending Wishlist Collaboration Invites Banner */}
+        <PendingWishlistInvites variant="banner" />
+
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (
           <div className="mb-6 flex gap-2 border-b border-base-300" role="tablist" aria-label="Wishlist filters">
@@ -326,8 +330,11 @@ export default function WishlistsPage() {
 
               const config = typeConfig[wishlist.type as keyof typeof typeConfig];
 
+              // Navigate to event page if this wishlist is part of an event, otherwise go to wishlist directly
+              const href = event ? `/events/${event.id}` : `/wishlists/${wishlist.id}`;
+
               return (
-                <Link key={wishlist.id} href={`/wishlists/${wishlist.id}`} className="block w-full">
+                <Link key={wishlist.id} href={href} className="block w-full">
                   <Card className="p-0 overflow-hidden card-twist-hover transition-all duration-200 cursor-pointer">
                     <div className="flex flex-col sm:flex-row items-stretch">
                       {/* Header section - Calendar and Title */}

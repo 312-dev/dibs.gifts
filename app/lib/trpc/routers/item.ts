@@ -10,6 +10,7 @@ import { fetchOpenGraphMetadata } from '../../utils/opengraph-client';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
+import { canManageWishlistItems } from './wishlistCollaborator';
 
 // Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
 const thumbnailUrlSchema = z
@@ -132,11 +133,12 @@ export const itemRouter = router({
       const wishlist = await ctx.em.findOne(Wishlist, { id: input.wishlistId }, { populate: ['owner'] });
       if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      // Authorization: only wishlist owner can add items
-      if (!wishlist.owner || wishlist.owner.id !== ctx.session.user?.id) {
+      // Authorization: owner or collaborator can add items
+      const canManage = await canManageWishlistItems(ctx.em, wishlist.id, ctx.session.user?.id || '');
+      if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: 'Only the wishlist owner can add items',
+          message: 'Only the wishlist owner or collaborators can add items',
         });
       }
 
@@ -171,17 +173,27 @@ export const itemRouter = router({
         color: z.string().max(100).optional().nullable(),
         colorHex: z.string().max(20).optional().nullable(),
         shipDirectlyToOwner: z.boolean().optional(),
+        expectedVersion: z.number().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: only wishlist owner can update items
-      if (!item.wishlist?.owner || item.wishlist.owner.id !== ctx.session.user?.id) {
+      // Authorization: owner or collaborator can update items
+      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
+      if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: 'Only the wishlist owner can edit items',
+          message: 'Only the wishlist owner or collaborators can edit items',
+        });
+      }
+
+      // Optimistic locking: check version if provided
+      if (input.expectedVersion !== undefined && item.version !== input.expectedVersion) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'This item was modified by someone else. Please refresh and try again.',
         });
       }
 
@@ -202,6 +214,9 @@ export const itemRouter = router({
       if (input.color !== undefined) item.color = input.color || undefined;
       if (input.colorHex !== undefined) item.colorHex = input.colorHex || undefined;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
+
+      // Increment version for optimistic locking
+      item.version = (item.version || 1) + 1;
 
       await ctx.em.flush();
 
@@ -252,11 +267,12 @@ export const itemRouter = router({
       const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: only wishlist owner can delete items
-      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+      // Authorization: owner or collaborator can delete items
+      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
+      if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: 'Only the wishlist owner can delete items',
+          message: 'Only the wishlist owner or collaborators can delete items',
         });
       }
 
@@ -303,11 +319,12 @@ export const itemRouter = router({
       const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: only wishlist owner can delete items
-      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+      // Authorization: owner or collaborator can delete items
+      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
+      if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: 'Only the wishlist owner can delete items',
+          message: 'Only the wishlist owner or collaborators can delete items',
         });
       }
 
@@ -347,9 +364,22 @@ export const itemRouter = router({
         itemId: z.string(),
         newPriority: z.enum(['LOW', 'MEDIUM', 'HIGH']),
         newIndex: z.number().int().min(0), // Position within the priority group
+        expectedItemsVersion: z.number().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
+      // Fetch the wishlist first for optimistic locking
+      const wishlist = await ctx.em.findOne(Wishlist, { id: input.wishlistId }, { populate: ['owner'] });
+      if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+
+      // Optimistic locking for reorder
+      if (input.expectedItemsVersion !== undefined && wishlist.itemsVersion !== input.expectedItemsVersion) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'Items were reordered by someone else. Please refresh and try again.',
+        });
+      }
+
       // Fetch the item being moved
       const item = await ctx.em.findOne(
         Item,
@@ -358,11 +388,12 @@ export const itemRouter = router({
       );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: only wishlist owner can reorder items
-      if (item.wishlist.owner.id !== ctx.session.user?.id) {
+      // Authorization: owner or collaborator can reorder items
+      const canManage = await canManageWishlistItems(ctx.em, wishlist.id, ctx.session.user?.id || '');
+      if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',
-          message: 'Only the wishlist owner can reorder items',
+          message: 'Only the wishlist owner or collaborators can reorder items',
         });
       }
 
@@ -402,6 +433,9 @@ export const itemRouter = router({
           itm.sortOrder = index;
         });
       }
+
+      // Increment wishlist itemsVersion for optimistic locking
+      wishlist.itemsVersion = (wishlist.itemsVersion || 1) + 1;
 
       await ctx.em.flush();
 

@@ -213,19 +213,22 @@ export function MobilePageIcon({ icon: Icon, iconClassName = 'h-5 w-5 sm:h-6 sm:
 interface InlineHomePageToggleProps {
   pageType: HomePageType;
   groupId?: string;
+  /** Optional default icon to show when not hovering (defaults to Home icon) */
+  defaultIcon?: LucideIcon;
 }
 
 /**
- * Inline home page toggle that shows a small house icon
+ * Inline home page toggle that shows an icon
  * Used for pages with custom headers (like group detail page)
- * - Shows outline house icon normally
- * - On hover: tooltip "Make this my home page"
- * - When set as home: shows solid house icon
+ * - Shows default icon normally (or outline house icon if no default)
+ * - On hover: shows house icon with tooltip "Make this my home page"
+ * - When set as home: shows solid house icon permanently
  * - On hover when set: tooltip "Unset home page"
  */
 export function InlineHomePageToggle({
   pageType,
   groupId,
+  defaultIcon: DefaultIcon,
 }: InlineHomePageToggleProps) {
   const [isHovering, setIsHovering] = useState(false);
   const utils = trpc.useUtils();
@@ -272,6 +275,10 @@ export function InlineHomePageToggle({
 
   const tooltipText = isCurrentHomePage ? 'Unset home page' : 'Make this my home page';
 
+  // Show house icon when hovering or when set as home page
+  // Otherwise show the default icon (if provided) or the house icon
+  const showHouseIcon = isCurrentHomePage || isHovering;
+
   return (
     <div
       className="tooltip tooltip-bottom hidden sm:inline-flex"
@@ -293,10 +300,16 @@ export function InlineHomePageToggle({
         `}
         aria-label={tooltipText}
       >
-        <Home
-          className={`h-5 w-5 ${isCurrentHomePage || isHovering ? 'text-primary' : 'text-base-content/60'} ${isHovering && !isCurrentHomePage ? 'animate-pulse' : ''}`}
-          fill={isCurrentHomePage ? 'currentColor' : 'none'}
-        />
+        {showHouseIcon ? (
+          <Home
+            className={`h-5 w-5 text-primary ${isHovering && !isCurrentHomePage ? 'animate-pulse' : ''}`}
+            fill={isCurrentHomePage ? 'currentColor' : 'none'}
+          />
+        ) : DefaultIcon ? (
+          <DefaultIcon className="h-5 w-5 text-base-content/60" />
+        ) : (
+          <Home className="h-5 w-5 text-base-content/60" />
+        )}
       </button>
     </div>
   );

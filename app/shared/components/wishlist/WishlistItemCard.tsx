@@ -10,8 +10,12 @@ import {
   Ruler,
   Paintbrush,
   Package,
+  X,
+  MoreVertical,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
-import { Badge, Tooltip, Card, CardContent } from '@/shared/ui';
+import { Badge, Tooltip, Card, CardContent, Button, Menu } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 
@@ -81,6 +85,12 @@ interface WishlistItemCardProps {
   } | null;
   /** Whether to show "Ship to me" badge */
   shipDirectlyToOwner?: boolean;
+  /** If true, shows edit/delete menu for this item */
+  canManageItem?: boolean;
+  /** Called when user wants to edit this item */
+  onEdit?: (item: WishlistItemData) => void;
+  /** Called when user wants to delete this item */
+  onDelete?: (item: WishlistItemData) => void;
   className?: string;
 }
 
@@ -96,6 +106,9 @@ export function WishlistItemCard({
   isDibPending = false,
   shippingAddress,
   shipDirectlyToOwner,
+  canManageItem = false,
+  onEdit,
+  onDelete,
   className,
 }: WishlistItemCardProps) {
   const { data: session } = useSession();
@@ -258,6 +271,31 @@ export function WishlistItemCard({
                   </>
                 )}
               </div>
+              {/* Actions menu for owner/collaborator */}
+              {canManageItem && (
+                <Menu shadow="md" position="bottom-end">
+                  <Menu.Target>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 p-0 shrink-0" title="Item actions">
+                      <MoreVertical className="h-4 w-4" />
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown className="min-w-[150px]">
+                    <Menu.Item onClick={() => onEdit?.(item)}>
+                      <div className="flex items-center gap-2">
+                        <Pencil className="h-4 w-4" />
+                        <span>Edit</span>
+                      </div>
+                    </Menu.Item>
+                    <Menu.Divider />
+                    <Menu.Item onClick={() => onDelete?.(item)} color="red">
+                      <div className="flex items-center gap-2">
+                        <Trash2 className="h-4 w-4" />
+                        <span>Delete</span>
+                      </div>
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              )}
             </div>
 
             {/* Notes */}
@@ -320,12 +358,16 @@ export function WishlistItemCard({
                   onClick={() => onUndoDibs?.(item)}
                   disabled={isDibPending || !onUndoDibs}
                   className={cn(
-                    'rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-success/30 disabled:opacity-50',
+                    'rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-error/20 hover:border-error disabled:opacity-50 group/dib',
                     buttonSize
                   )}
                 >
-                  <Check className="h-6 w-6 md:h-8 md:w-8 text-success" />
-                  <span className="text-[10px] md:text-xs font-medium text-success">dibbed!</span>
+                  <Check className="h-6 w-6 md:h-8 md:w-8 text-success group-hover/dib:hidden" />
+                  <X className="h-6 w-6 md:h-8 md:w-8 text-error hidden group-hover/dib:block" />
+                  <span className="text-[10px] md:text-xs font-medium text-success group-hover/dib:text-error">
+                    <span className="group-hover/dib:hidden">dibbed!</span>
+                    <span className="hidden group-hover/dib:inline">undo</span>
+                  </span>
                 </button>
               ) : hasGroupDib() ? (
                 /* Item has an active group dib - show join button */

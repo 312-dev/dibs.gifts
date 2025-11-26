@@ -29,13 +29,12 @@ export function EventNameInput({
   };
 
   return (
-    <div className="relative w-full">
-      <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start" width="target">
+    <Popover opened={emojiOpen} onChange={setEmojiOpen} position="bottom-start" width="target" className="w-full">
         <Popover.Target>
-          <div className="flex w-full items-stretch rounded-lg border border-base-content/20 bg-base-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-base-100">
+          <div className="input input-bordered flex w-full items-stretch p-0 focus-within:outline-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-base-100">
             <button
               type="button"
-              className="flex min-h-10 min-w-12 items-center justify-center border-r border-base-content/10 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70 rounded-l-lg"
+              className="flex min-h-full min-w-12 items-center justify-center border-r border-base-content/10 bg-base-200/30 px-2 transition-colors hover:bg-base-200/50 active:bg-base-200/70 rounded-l-(--radius-field)"
               onClick={() => setEmojiOpen((o) => !o)}
               title="Choose event icon"
             >
@@ -58,11 +57,11 @@ export function EventNameInput({
             onEmojiClick={handleEmojiClick}
             theme={Theme.AUTO}
             searchDisabled={false}
+            skinTonesDisabled
             height={350}
             width={320}
           />
         </Popover.Dropdown>
-      </Popover>
-    </div>
+    </Popover>
   );
 }

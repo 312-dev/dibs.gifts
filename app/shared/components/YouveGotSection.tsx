@@ -59,6 +59,9 @@ const notificationToActivity = (notification: {
     [NotificationType.MAGIC_LINK]: 'action',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'action',
     [NotificationType.DIB_REVEALED]: 'dib',
+    [NotificationType.WISHLIST_INVITE]: 'group_invite',
+    [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'member_joined',
+    [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'member_joined',
   };
 
   const actionMap: Record<NotificationType, string> = {
@@ -80,6 +83,9 @@ const notificationToActivity = (notification: {
     [NotificationType.MAGIC_LINK]: 'signed in',
     [NotificationType.SUPER_ADMIN_ASSIGNED]: 'You are now admin of',
     [NotificationType.DIB_REVEALED]: 'saw that you dibbed',
+    [NotificationType.WISHLIST_INVITE]: 'invited you to collaborate on',
+    [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'accepted your invite to',
+    [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added you as collaborator to',
   };
 
   // For DIB_REVEALED, show "Owner saw that you dibbed Item" format
