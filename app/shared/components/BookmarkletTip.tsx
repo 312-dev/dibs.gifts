@@ -76,7 +76,7 @@ export function BookmarkletTip({ variant = 'banner', className = '', show = true
   // Uses -mt-8 to counter AppLayout's py-8 padding
   return (
     <div className={`bg-secondary/10 border-b border-secondary/20 -mt-8 mb-6 ${className}`}>
-      <div className="mx-auto max-w-4xl px-4 py-3 flex items-center gap-3">
+      <div className="mx-auto max-w-5xl px-4 py-3 flex items-center gap-3">
         <Bookmark className="w-5 h-5 text-secondary shrink-0" />
         <p className="flex-1 text-sm">
           <span className="font-medium">Pro tip:</span> Add items from any website instantly using our browser

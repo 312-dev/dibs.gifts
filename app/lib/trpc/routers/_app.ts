@@ -13,6 +13,8 @@ import { reactionRouter } from './reaction';
 import { notificationRouter } from './notification';
 import { onboardingRouter } from './onboarding';
 import { spendRouter } from './spend';
+import { pushRouter } from './push';
+import { inviteRouter } from './invite';
 
 export const appRouter = router({
   user: userRouter,
@@ -29,6 +31,8 @@ export const appRouter = router({
   notification: notificationRouter,
   onboarding: onboardingRouter,
   spend: spendRouter,
+  push: pushRouter,
+  invite: inviteRouter,
 });
 
 export type AppRouter = typeof appRouter;

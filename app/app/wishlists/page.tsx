@@ -30,16 +30,7 @@ import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 import { PendingWishlistInvites } from '@/shared/components/PendingWishlistInvites';
-
-function getDaysUntil(date: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const targetDate = new Date(date);
-  targetDate.setHours(0, 0, 0, 0);
-  const diffTime = targetDate.getTime() - today.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-}
+import { getDaysUntil, getNextBirthdayDate } from '@/shared/lib/date-utils';
 
 export default function WishlistsPage() {
   const router = useRouter();
@@ -291,25 +282,7 @@ export default function WishlistsPage() {
                 eventDateToUse = new Date(event.startDate);
               } else if (wishlist.type === 'BIRTHDAY' && owner?.birthDate) {
                 // For BIRTHDAY wishlists, calculate next occurrence of birthday
-                // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
-                const birthDate = new Date(owner.birthDate);
-                const now = new Date();
-                const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-
-                // Extract birthday month/day using UTC
-                const birthMonth = birthDate.getUTCMonth();
-                const birthDay = birthDate.getUTCDate();
-
-                // Get this year's birthday in UTC
-                const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
-
-                // If this year's birthday has passed (more than 7 days ago), use next year
-                const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
-                if (daysSince > 7) {
-                  eventDateToUse = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
-                } else {
-                  eventDateToUse = thisYearBirthday;
-                }
+                eventDateToUse = getNextBirthdayDate(owner.birthDate);
               }
 
               if (eventDateToUse) {
@@ -330,8 +303,11 @@ export default function WishlistsPage() {
 
               const config = typeConfig[wishlist.type as keyof typeof typeConfig];
 
-              // Navigate to event page if this wishlist is part of an event, otherwise go to wishlist directly
-              const href = event ? `/events/${event.id}` : `/wishlists/${wishlist.id}`;
+              // Navigate to event page if this wishlist is part of a shared event with a single list,
+              // otherwise go directly to the wishlist
+              const eventListMode = (wishlist.event as { listMode?: string } | undefined)?.listMode;
+              const isSingleSharedList = eventListMode === 'SINGLE_SHARED_LIST';
+              const href = event && isSingleSharedList ? `/events/${event.id}` : `/wishlists/${wishlist.id}`;
 
               return (
                 <Link key={wishlist.id} href={href} className="block w-full">
@@ -340,7 +316,7 @@ export default function WishlistsPage() {
                       {/* Header section - Calendar and Title */}
                       <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 sm:w-[45%] sm:shrink-0`}>
                         {calendarData && (
-                          <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50 min-w-12 sm:min-w-14">
+                          <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50 w-16 sm:w-20">
                             <div className={`text-2xl sm:text-3xl font-black leading-none ${config.text}`}>
                               {calendarData.day}
                             </div>
@@ -505,6 +481,12 @@ export default function WishlistsPage() {
                 value={newWishlistName}
                 onChange={(e) => setNewWishlistName(e.target.value)}
                 placeholder="e.g., Christmas 2025"
+                autoFocus
+                onEnterSubmit={() => {
+                  if (newWishlistName.trim()) {
+                    handleCreateWishlist();
+                  }
+                }}
               />
             </div>
             <Group justify="end" className="mt-4">

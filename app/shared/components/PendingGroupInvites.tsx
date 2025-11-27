@@ -7,6 +7,7 @@ import { Button, Card, Avatar, Badge } from '@/shared/ui';
 import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { Check, X, Mail } from 'lucide-react';
+import { formatRelativeTime } from '@/shared/lib/date-utils';
 
 interface PendingGroupInvitesProps {
   /**
@@ -23,20 +24,6 @@ interface PendingGroupInvitesProps {
    * Called when an invite is accepted or declined
    */
   onInviteAction?: () => void;
-}
-
-/**
- * Formats time since invitation in a human-readable format
- */
-function formatTimeSince(date: Date | string): string {
-  const invitedAt = new Date(date);
-  const diffMs = Date.now() - invitedAt.getTime();
-  const diffMins = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  return `${diffDays}d ago`;
 }
 
 export function PendingGroupInvites({
@@ -212,7 +199,7 @@ export function PendingGroupInvites({
                   {/* Middle section - Time (Desktop only) */}
                   <div className="hidden md:flex items-center px-6 py-5 border-l border-primary/10">
                     <span className="text-sm text-base-content/60">
-                      {formatTimeSince(invite.invitedAt)}
+                      {formatRelativeTime(invite.invitedAt)}
                     </span>
                   </div>
 

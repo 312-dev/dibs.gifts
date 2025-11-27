@@ -23,6 +23,7 @@ export class GroupInvite {
   isActive: boolean = true;
   createdAt: Date = new Date();
   lastUsedAt?: Date;
+  lastSentAt?: Date;
 
   constructor(
     group: Group,
@@ -58,5 +59,6 @@ export const GroupInviteSchema = new EntitySchema<GroupInvite>({
     isActive: { type: 'boolean', default: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     lastUsedAt: { type: 'datetime', nullable: true },
+    lastSentAt: { type: 'datetime', nullable: true },
   },
 });

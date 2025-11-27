@@ -45,6 +45,7 @@ import {
   Calendar,
   Gift,
 } from 'lucide-react';
+import { formatRelativeTime } from '@/shared/lib/date-utils';
 
 export default function GroupsPage() {
   const router = useRouter();
@@ -274,16 +275,7 @@ export default function GroupsPage() {
                     {/* Middle section - Time (Desktop only) */}
                     <div className="hidden md:flex items-center px-6 py-5 border-l border-primary/10">
                       <span className="text-sm text-muted">
-                        {(() => {
-                          const invitedAt = new Date(invite.invitedAt);
-                          const diffMs = Date.now() - invitedAt.getTime();
-                          const diffMins = Math.floor(diffMs / (1000 * 60));
-                          const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-                          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                          if (diffMins < 60) return `${diffMins}m ago`;
-                          if (diffHours < 24) return `${diffHours}h ago`;
-                          return `${diffDays}d ago`;
-                        })()}
+                        {formatRelativeTime(invite.invitedAt)}
                       </span>
                     </div>
 
@@ -589,6 +581,11 @@ export default function GroupsPage() {
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="e.g., The Addams Family"
                 autoFocus
+                onEnterSubmit={() => {
+                  if (newGroupName.trim() && !createGroup.isPending) {
+                    handleCreateGroup();
+                  }
+                }}
               />
             </Stack>
 

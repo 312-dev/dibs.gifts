@@ -457,7 +457,7 @@ export const itemRouter = router({
 
   // Get wishlists for a user via bookmarklet token (public)
   listWishlistsByToken: publicProcedure
-    .input(z.object({ token: z.string() }))
+    .input(z.object({ token: z.string().max(64) }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
       if (!user) {
@@ -480,7 +480,7 @@ export const itemRouter = router({
 
   // Fetch metadata via bookmarklet token (public)
   fetchMetadataByToken: publicProcedure
-    .input(z.object({ token: z.string(), url: z.string().url() }))
+    .input(z.object({ token: z.string().max(64), url: z.string().url().max(2000) }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
       if (!user) {
@@ -495,17 +495,17 @@ export const itemRouter = router({
   createByToken: publicProcedure
     .input(
       z.object({
-        token: z.string(),
+        token: z.string().max(64),
         wishlistId: z.string(),
-        name: z.string(),
-        notes: z.string().optional(),
-        url: z.string().optional(),
-        price: z.number().optional(),
+        name: z.string().min(1).max(200),
+        notes: z.string().max(2000).optional(),
+        url: z.string().url().max(2000).optional().or(z.literal('')),
+        price: z.number().min(0).max(1000000).optional(),
         priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional(),
-        quantity: z.number().int().min(1).optional(),
-        thumbnailUrl: z.string().optional(),
-        size: z.string().optional(),
-        color: z.string().optional(),
+        quantity: z.number().int().min(1).max(100).optional(),
+        thumbnailUrl: thumbnailUrlSchema.optional().or(z.literal('')),
+        size: z.string().max(100).optional(),
+        color: z.string().max(100).optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {

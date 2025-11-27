@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function TermsOfServicePage() {
-  const lastUpdated = 'November 22, 2025';
+  const lastUpdated = 'November 27, 2025';
   const contactEmail = 'support@dib.gifts';
 
   return (
@@ -41,8 +41,11 @@ export default function TermsOfServicePage() {
             <li>Create and manage personal wishlists</li>
             <li>Join groups to share wishlists with family and friends</li>
             <li>Coordinate gift-giving by &quot;dibbing&quot; items</li>
+            <li>React to and comment on wishlist items</li>
             <li>Communicate with group members about gifts</li>
             <li>Add items from external websites using the bookmarklet feature</li>
+            <li>Receive push notifications about group activity (with your consent)</li>
+            <li>Install the service as a Progressive Web App (PWA)</li>
           </ul>
         </section>
 
@@ -76,6 +79,7 @@ export default function TermsOfServicePage() {
             <li>Use automated systems (bots, scrapers) to access the Service without permission</li>
             <li>Interfere with or disrupt the Service or servers</li>
             <li>Share your bookmarklet token with others</li>
+            <li>Misuse push notifications or attempt to spam other users</li>
           </ul>
         </section>
 
@@ -83,7 +87,7 @@ export default function TermsOfServicePage() {
           <h2 className="text-xl font-semibold text-base-content mb-4">5. User Content</h2>
           <h3 className="text-lg font-medium text-base-content mb-2">5.1 Your Content</h3>
           <p className="text-base-content/80 mb-4">
-            You retain ownership of content you create on the Service (wishlists, comments, etc.). By posting content, you grant us a non-exclusive license to display and distribute that content as necessary to provide the Service.
+            You retain ownership of content you create on the Service (wishlists, comments, reactions, etc.). By posting content, you grant us a non-exclusive license to display and distribute that content as necessary to provide the Service.
           </p>
 
           <h3 className="text-lg font-medium text-base-content mb-2">5.2 Content Responsibility</h3>

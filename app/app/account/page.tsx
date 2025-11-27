@@ -206,7 +206,6 @@ export default function AccountPage() {
   // Track active section for scroll-spy - must be called before any early returns
   const activeSection = useScrollSpy({
     sectionIds: sections.map((s) => s.id),
-    offset: 120,
   });
 
   const { data: deletionStatus, refetch: refetchDeletionStatus } = trpc.user.getAccountDeletionStatus.useQuery();
@@ -431,40 +430,38 @@ export default function AccountPage() {
           pinnable={{ path: '/account', title: 'Account Settings' }}
         />
 
-        <div className="flex gap-8">
+        <div className="flex items-start gap-8">
           {/* Sticky Table of Contents - Hidden on mobile */}
-          <nav className="hidden w-56 shrink-0 lg:block">
-            <div className="sticky top-24">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/50">
-                Settings
-              </p>
-              <div className="rounded-xl border border-base-300 bg-base-100/80 p-3 shadow-sm">
-                <ul className="space-y-1">
-                  {sections.map((section) => {
-                    const Icon = section.icon;
-                    const isActive = activeSection === section.id;
-                    return (
-                      <li key={section.id}>
-                        <a
-                          href={`#${section.id}`}
-                          className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-[colors,shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 ${
-                            isActive
-                              ? 'bg-primary/10 text-primary font-medium'
-                              : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
-                          }`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                        >
-                          <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : ''}`} />
-                          {section.label}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+          <nav className="hidden w-56 shrink-0 lg:block sticky top-24 self-start max-h-[calc(100vh-8rem)] overflow-y-auto">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-base-content/50">
+              Settings
+            </p>
+            <div className="rounded-xl border border-base-300 bg-base-100/80 p-3 shadow-sm">
+              <ul className="space-y-1">
+                {sections.map((section) => {
+                  const Icon = section.icon;
+                  const isActive = activeSection === section.id;
+                  return (
+                    <li key={section.id}>
+                      <a
+                        href={`#${section.id}`}
+                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-[colors,shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 ${
+                          isActive
+                            ? 'bg-primary/10 text-primary font-medium'
+                            : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
+                        }`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                      >
+                        <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : ''}`} />
+                        {section.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </nav>
 

@@ -334,6 +334,7 @@ export const dibRouter = router({
               name: item.name,
               price: item.price != null ? Number(item.price) : null,
               thumbnailUrl: item.thumbnailUrl,
+              url: item.url,
             },
             giftIdea: null,
             wishlist: {
@@ -388,6 +389,7 @@ export const dibRouter = router({
             name: giftIdea.name,
             price: giftIdea.price != null ? Number(giftIdea.price) : null,
             thumbnailUrl: giftIdea.thumbnailUrl,
+            url: giftIdea.url,
             addedByUserId: giftIdea.addedByUser.id,
             addedByUserDisplayName: giftIdea.addedByUser.displayName,
           },

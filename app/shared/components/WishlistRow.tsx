@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Card, Avatar, Badge } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { ArrowRight, CheckCircle2, Cake, PartyPopper, FileText, ListTodo } from 'lucide-react';
+import { getDaysUntil, getNextBirthdayDate } from '@/shared/lib/date-utils';
 
 interface WishlistRowProps {
   wishlist: {
@@ -44,16 +45,6 @@ interface WishlistRowProps {
   variant?: 'default' | 'compact';
 }
 
-function getDaysUntil(date: Date): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const targetDate = new Date(date);
-  targetDate.setHours(0, 0, 0, 0);
-  const diffTime = targetDate.getTime() - today.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays;
-}
-
 export function WishlistRow({
   wishlist,
   itemCount = 0,
@@ -87,24 +78,7 @@ export function WishlistRow({
   if (wishlist.event?.startDate) {
     eventDateToUse = new Date(wishlist.event.startDate);
   } else if (wishlist.type === 'BIRTHDAY' && owner?.birthDate) {
-    // Use UTC to avoid timezone shifts since birthDate is stored as UTC midnight
-    const birthDate = new Date(owner.birthDate);
-    const now = new Date();
-    const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-
-    // Extract birthday month/day using UTC
-    const birthMonth = birthDate.getUTCMonth();
-    const birthDay = birthDate.getUTCDate();
-
-    // Get this year's birthday in UTC
-    const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
-
-    const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
-    if (daysSince > 7) {
-      eventDateToUse = new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
-    } else {
-      eventDateToUse = thisYearBirthday;
-    }
+    eventDateToUse = getNextBirthdayDate(owner.birthDate);
   }
 
   // Calendar data

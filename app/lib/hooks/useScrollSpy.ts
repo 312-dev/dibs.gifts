@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 interface UseScrollSpyOptions {
   /**
@@ -6,15 +6,10 @@ interface UseScrollSpyOptions {
    */
   sectionIds: string[];
   /**
-   * Offset from the top of the viewport to consider a section "active"
-   * Defaults to 100px to account for sticky headers
+   * Offset from top of viewport to consider a section "active"
+   * Defaults to 200px to account for sticky headers
    */
   offset?: number;
-  /**
-   * Throttle delay in milliseconds for scroll events
-   * Defaults to 100ms
-   */
-  throttleMs?: number;
 }
 
 /**
@@ -23,94 +18,72 @@ interface UseScrollSpyOptions {
  */
 export function useScrollSpy({
   sectionIds,
-  offset = 100,
-  throttleMs = 100,
+  offset = 200,
 }: UseScrollSpyOptions): string | null {
-  const [activeSection, setActiveSection] = useState<string | null>(null);
-  const throttleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const isThrottledRef = useRef(false);
+  const [activeSection, setActiveSection] = useState<string | null>(
+    sectionIds.length > 0 ? sectionIds[0] : null
+  );
+  const rafRef = useRef<number | null>(null);
 
-  const calculateActiveSection = useCallback(() => {
+  const updateActiveSection = useCallback(() => {
     if (sectionIds.length === 0) return;
 
     const scrollY = window.scrollY;
     const viewportHeight = window.innerHeight;
+    const docHeight = document.documentElement.scrollHeight;
 
     // Check if we're at the bottom of the page
-    const isAtBottom = scrollY + viewportHeight >= document.documentElement.scrollHeight - 10;
-
-    // If at bottom, activate the last section
-    if (isAtBottom && sectionIds.length > 0) {
-      const lastSectionId = sectionIds[sectionIds.length - 1];
-      setActiveSection(lastSectionId);
+    if (scrollY + viewportHeight >= docHeight - 50) {
+      setActiveSection(sectionIds[sectionIds.length - 1]);
       return;
     }
 
-    // Find the section that is currently in view
-    let currentSection: string | null = null;
+    // Find the section whose top is closest to (but above) the offset line
+    let active: string | null = sectionIds[0];
 
     for (const sectionId of sectionIds) {
       const element = document.getElementById(sectionId);
       if (!element) continue;
 
       const rect = element.getBoundingClientRect();
-      const elementTop = rect.top;
 
-      // A section is considered active if its top is above the offset point
-      // and it's the closest section to the top that meets this criteria
-      if (elementTop <= offset) {
-        currentSection = sectionId;
+      // If the section's top is above the offset point, it's a candidate
+      if (rect.top <= offset) {
+        active = sectionId;
+      } else {
+        // Once we find a section below the offset, stop
+        // (sections are in document order)
+        break;
       }
     }
 
-    // If no section is past the offset, use the first visible section
-    if (!currentSection && sectionIds.length > 0) {
-      for (const sectionId of sectionIds) {
-        const element = document.getElementById(sectionId);
-        if (element) {
-          currentSection = sectionId;
-          break;
-        }
-      }
-    }
-
-    setActiveSection(currentSection);
+    setActiveSection(active);
   }, [sectionIds, offset]);
 
   const handleScroll = useCallback(() => {
-    if (isThrottledRef.current) return;
-
-    isThrottledRef.current = true;
-    calculateActiveSection();
-
-    throttleTimeoutRef.current = setTimeout(() => {
-      isThrottledRef.current = false;
-    }, throttleMs);
-  }, [calculateActiveSection, throttleMs]);
+    // Use RAF for smooth updates without hammering the main thread
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = requestAnimationFrame(updateActiveSection);
+  }, [updateActiveSection]);
 
   useEffect(() => {
     // Calculate initial active section
-    calculateActiveSection();
+    updateActiveSection();
 
     // Add scroll listener
     window.addEventListener('scroll', handleScroll, { passive: true });
-
-    // Also recalculate on resize
     window.addEventListener('resize', handleScroll, { passive: true });
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
-      if (throttleTimeoutRef.current) {
-        clearTimeout(throttleTimeoutRef.current);
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [handleScroll, calculateActiveSection]);
-
-  // Recalculate when section IDs change
-  useEffect(() => {
-    calculateActiveSection();
-  }, [sectionIds, calculateActiveSection]);
+  }, [handleScroll, updateActiveSection]);
 
   return activeSection;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { Card, CardTitle, CardDescription, CardContent } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
@@ -87,6 +88,25 @@ const MODULE_ANCHORS: Partial<Record<DashboardModuleId, string>> = {
 
 export function DashboardModules() {
   const { visibleModules, isLoaded } = useDashboardModules();
+
+  // Handle hash-based scrolling after modules are loaded
+  // This is needed because Next.js client-side navigation doesn't auto-scroll to hash
+  useEffect(() => {
+    if (!isLoaded) return;
+
+    const hash = window.location.hash.slice(1); // Remove the # prefix
+    if (hash) {
+      // Small delay to ensure DOM is fully rendered
+      const timeoutId = setTimeout(() => {
+        const element = document.getElementById(hash);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 100);
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isLoaded]);
 
   // Show skeleton/loading state while preferences load
   if (!isLoaded) {

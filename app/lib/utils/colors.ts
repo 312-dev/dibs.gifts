@@ -182,7 +182,7 @@ export function getContrastRatio(color1: string, color2: string): number {
  * @param hex - Hex color string
  * @returns RGB object
  */
-function hexToRGB(hex: string): { r: number; g: number; b: number } {
+export function hexToRGB(hex: string): { r: number; g: number; b: number } {
   hex = hex.replace(/^#/, '');
   return {
     r: parseInt(hex.substring(0, 2), 16),
@@ -225,6 +225,19 @@ export function getThemeAwareBorderColor(hexColor: string, isDark: boolean): str
     const adjustedL = Math.max(hsl.l - 10, 45);
     return `hsl(${hsl.h}, ${hsl.s}%, ${adjustedL}%)`;
   }
+}
+
+/**
+ * Get contrasting text color (black or white) for a given background color.
+ * Uses luminance calculation for optimal readability.
+ * @param hexColor - Background hex color
+ * @returns '#000000' for light backgrounds, '#ffffff' for dark backgrounds
+ */
+export function getContrastColor(hexColor: string): '#000000' | '#ffffff' {
+  const { r, g, b } = hexToRGB(hexColor);
+  // Using perceived luminance formula
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.5 ? '#000000' : '#ffffff';
 }
 
 /**

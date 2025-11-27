@@ -36,7 +36,7 @@ const steps = [
 
 export const HowItWorks = () => {
   return (
-    <section id="how-it-works" className="py-16 px-4 bg-base-200/50">
+    <section id="how-it-works" className="py-12 sm:py-20 px-4">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-12">
           <h2 className="text-3xl md:text-4xl font-heading text-base-content mb-3">

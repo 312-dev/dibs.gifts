@@ -9,19 +9,30 @@ import { Card, CardContent, Button, Text } from '@/shared/ui';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { isValidInviteToken } from '@/lib/utils/invite-tokens';
 
-type JoinStatus = 'loading' | 'joining' | 'success' | 'error' | 'no-token';
+type JoinStatus = 'loading' | 'checking-invite-type' | 'joining' | 'success' | 'error' | 'no-token';
 
 function InvitePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
+  const code = searchParams.get('code');
   const { data: session, status: sessionStatus } = useSession();
   const utils = trpc.useUtils();
 
   const [joinStatus, setJoinStatus] = useState<JoinStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [groupName, setGroupName] = useState<string>('');
+
+  // Check if this is an EMAIL-type invite (only for token-based invites, not codes)
+  const { data: inviteValidation, error: validationError } = trpc.invite.validateInvite.useQuery(
+    { token: token!, type: 'group' },
+    {
+      enabled: !!token && isValidInviteToken(token) && joinStatus === 'checking-invite-type',
+      retry: false,
+    }
+  );
 
   const joinGroupMutation = trpc.group.joinGroup.useMutation({
     onSuccess: (data) => {
@@ -45,29 +56,74 @@ function InvitePageContent() {
     },
   });
 
+  // Handle EMAIL-type invite detection - redirect to new flow
+  useEffect(() => {
+    if (inviteValidation) {
+      // This is an EMAIL-type invite - redirect to the new accept flow
+      // which supports auto-account creation
+      router.replace(`/invite/accept?token=${token}&type=group`);
+      return;
+    }
+    if (validationError) {
+      // Not an EMAIL-type invite or invalid - continue with normal flow
+      // This handles CODE and LINK type invites
+      if (sessionStatus === 'authenticated' && joinStatus === 'checking-invite-type') {
+        setJoinStatus('joining');
+        joinGroupMutation.mutate({ token: token! });
+      }
+    }
+  }, [inviteValidation, validationError, token, router, sessionStatus, joinStatus]);
+
   useEffect(() => {
     // Wait for session to load
     if (sessionStatus === 'loading') return;
 
-    // If not authenticated, redirect to sign in with callback
+    // Check for token or code
+    if (!token && !code) {
+      setJoinStatus('no-token');
+      return;
+    }
+
+    // If using a code (not token), go directly to join flow (codes are never EMAIL type)
+    if (code && !token) {
+      if (sessionStatus === 'unauthenticated') {
+        const callbackUrl = `/invite?code=${code}`;
+        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+        return;
+      }
+      if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
+        setJoinStatus('joining');
+        joinGroupMutation.mutate({ code });
+      }
+      return;
+    }
+
+    // For token-based invites, check if it's an EMAIL type (which supports auto-account creation)
+    if (token && isValidInviteToken(token)) {
+      if (sessionStatus === 'unauthenticated') {
+        // Check if this is an EMAIL-type invite before redirecting to sign-in
+        setJoinStatus('checking-invite-type');
+        return;
+      }
+      if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
+        // Check if EMAIL type before proceeding
+        setJoinStatus('checking-invite-type');
+      }
+      return;
+    }
+
+    // Invalid token format - try to join anyway (will fail with proper error)
     if (sessionStatus === 'unauthenticated') {
       const callbackUrl = `/invite?token=${token}`;
       router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
       return;
     }
 
-    // Check for token
-    if (!token) {
-      setJoinStatus('no-token');
-      return;
-    }
-
-    // Attempt to join
     if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
       setJoinStatus('joining');
-      joinGroupMutation.mutate({ token });
+      joinGroupMutation.mutate({ token: token! });
     }
-  }, [sessionStatus, token, joinStatus]);
+  }, [sessionStatus, token, code, joinStatus]);
 
   // Show loading while session is loading
   if (sessionStatus === 'loading') {
@@ -100,7 +156,7 @@ function InvitePageContent() {
                 </>
               )}
 
-              {(joinStatus === 'loading' || joinStatus === 'joining') && (
+              {(joinStatus === 'loading' || joinStatus === 'checking-invite-type' || joinStatus === 'joining') && (
                 <>
                   <Loader2 className="h-16 w-16 animate-spin mx-auto text-primary mb-4" />
                   <Text className="text-xl font-semibold mb-2">Joining Group...</Text>

@@ -7,20 +7,24 @@ import {
   Loader2,
   ExternalLink,
   Image as ImageIcon,
-  DollarSign,
   List,
   Check,
   AlertCircle,
   ShieldAlert,
   Clock,
-  Upload,
   X,
+  RefreshCw,
+  AlertTriangle,
 } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { LogoWithCursor } from '@/shared/components/LogoWithCursor';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { Select } from '@/shared/ui/select';
+import { Textarea } from '@/shared/ui/textarea';
+import { ColorPicker } from '@/shared/ui/color-picker';
 import { notifications } from '@/shared/lib/toast';
 import Link from 'next/link';
 
@@ -48,11 +52,16 @@ function AddItemContent() {
   const [notes, setNotes] = useState('');
   const [priority, setPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
   const [quantity, setQuantity] = useState('1');
+  const [size, setSize] = useState('');
+  const [color, setColor] = useState('');
+  const [colorHex, setColorHex] = useState('');
+  const [shipDirectlyToOwner, setShipDirectlyToOwner] = useState(false);
 
   // State
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [hasEnrichedMetadata, setHasEnrichedMetadata] = useState(false);
-  const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string } | null>(null);
+  const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string; hasShippingAddress?: boolean } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
   const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number } | null>(null);
@@ -94,6 +103,17 @@ function AddItemContent() {
 
   const wishlists = isTokenMode ? tokenWishlists : sessionWishlists;
   const isLoadingWishlists = isTokenMode ? isLoadingTokenWishlists : isLoadingSessionWishlists;
+
+  // Fetch shipping address for session mode
+  const { data: shippingAddress } = trpc.user.getShippingAddress.useQuery(
+    undefined,
+    { enabled: !isTokenMode && sessionStatus === 'authenticated' }
+  );
+
+  // Compute hasShippingAddress from token validation or session query
+  const hasShippingAddress = isTokenMode
+    ? tokenUser?.hasShippingAddress ?? false
+    : !!shippingAddress?.street;
 
   // tRPC utils for fetching metadata
   const utils = trpc.useUtils();
@@ -236,6 +256,10 @@ function AddItemContent() {
       notes: notes || undefined,
       priority,
       quantity: parseInt(quantity) || 1,
+      size: size || undefined,
+      color: color || undefined,
+      colorHex: colorHex || undefined,
+      shipDirectlyToOwner,
     };
 
     if (isTokenMode) {
@@ -577,14 +601,6 @@ function AddItemContent() {
           )}
         </div>
 
-        {/* Loading indicator for metadata enrichment */}
-        {isFetchingMetadata && (
-          <div className="alert">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Fetching item details...</span>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Wishlist Selector */}
           <div className="card bg-base-200">
@@ -644,202 +660,245 @@ function AddItemContent() {
             </div>
           </div>
 
-          {/* Item Preview & Details */}
-          <div className="card bg-base-200">
-            <div className="card-body space-y-4">
-              {/* Thumbnail Preview */}
-              {thumbnailUrl && (
-                <div className="flex justify-center">
-                  <div className="relative group">
-                    <img
-                      src={thumbnailUrl}
-                      alt="Item preview"
-                      className="max-h-48 rounded-lg object-contain"
-                      onError={() => setThumbnailUrl('')}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setThumbnailUrl('')}
-                      className="absolute top-2 right-2 btn btn-sm btn-circle btn-error opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="Remove image"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Name */}
-              <div>
-                <label className="label">
-                  <span className="label-text font-medium">Item Name *</span>
-                </label>
-                <Input
-                  type="text"
-                  placeholder="Enter item name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-                {suggestedName && (
+          {/* Item Details */}
+          <div className="space-y-3">
+            {/* Thumbnail - drag and drop zone */}
+            <div
+              className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                isDragging
+                  ? 'border-primary bg-primary/10'
+                  : 'border-base-content/25 hover:border-primary/50'
+              }`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                  handleFileSelect({ target: { files: [file] } } as unknown as React.ChangeEvent<HTMLInputElement>);
+                }
+              }}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {thumbnailUrl ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={thumbnailUrl}
+                    alt="Thumbnail"
+                    className="h-full w-full rounded-lg object-cover"
+                    onError={() => setThumbnailUrl('')}
+                  />
                   <button
                     type="button"
-                    onClick={() => {
-                      setName(suggestedName);
-                      setSuggestedName(null);
+                    className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setThumbnailUrl('');
                     }}
-                    className="text-xs text-primary hover:underline mt-1"
                   >
-                    Replace with &ldquo;{suggestedName}&rdquo;?
+                    <X className="h-3 w-3" />
                   </button>
-                )}
-              </div>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 text-base-content/60">
+                  <ImageIcon className="h-6 w-6" />
+                  <p className="text-sm">Drop or click to add image</p>
+                </div>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+            {suggestedImage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setThumbnailUrl(suggestedImage);
+                  setSuggestedImage(null);
+                }}
+                className="text-xs text-primary hover:underline"
+              >
+                Use image from URL?
+              </button>
+            )}
 
-              {/* URL */}
-              <div>
-                <label className="label">
-                  <span className="label-text font-medium flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4" />
-                    URL
-                  </span>
-                </label>
-                <div className="flex gap-2">
-                  <Input
-                    type="url"
-                    placeholder="https://example.com/product"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    onBlur={handleUrlBlur}
-                    className="flex-1"
-                  />
+            {/* Item Name */}
+            <div>
+              <Label htmlFor="itemName">Item Name *</Label>
+              <Input
+                id="itemName"
+                size="sm"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g., Wireless Headphones"
+              />
+              {suggestedName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setName(suggestedName);
+                    setSuggestedName(null);
+                  }}
+                  className="text-xs text-primary hover:underline mt-1"
+                >
+                  Replace with &ldquo;{suggestedName}&rdquo;?
+                </button>
+              )}
+            </div>
+
+            {/* URL */}
+            <div>
+              <Label htmlFor="itemUrl">URL</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="itemUrl"
+                  size="sm"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onBlur={handleUrlBlur}
+                  placeholder="https://..."
+                  className="flex-1"
+                />
+                {isFetchingMetadata ? (
+                  <div className="flex items-center justify-center w-9 h-9">
+                    <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                  </div>
+                ) : (
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={handleRefreshMetadata}
-                    disabled={!url || isFetchingMetadata}
-                    className="h-12"
+                    disabled={!url}
+                    title="Fetch details from URL"
                   >
-                    {isFetchingMetadata ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Fetch'}
+                    <RefreshCw className="h-4 w-4" />
                   </Button>
-                </div>
+                )}
               </div>
+            </div>
 
-              {/* Price */}
+            {/* Price & Quantity */}
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="label">
-                  <span className="label-text font-medium flex items-center gap-2">
-                    <DollarSign className="w-4 h-4" />
-                    Price
-                  </span>
-                </label>
+                <Label htmlFor="itemPrice">Price</Label>
                 <Input
+                  id="itemPrice"
+                  size="sm"
                   type="number"
                   step="0.01"
-                  min="0"
-                  placeholder="0.00"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
+                  placeholder="0.00"
                 />
               </div>
-
-              {/* Image Upload/URL */}
               <div>
-                <label className="label">
-                  <span className="label-text font-medium flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4" />
-                    Image
-                  </span>
-                </label>
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <Input
-                      type="url"
-                      placeholder="https://example.com/image.jpg"
-                      value={thumbnailUrl}
-                      onChange={(e) => setThumbnailUrl(e.target.value)}
-                      className="flex-1"
-                    />
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileSelect}
-                      className="hidden"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploadingImage}
-                      className="shrink-0"
-                    >
-                      {isUploadingImage ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Upload className="w-4 h-4" />
-                      )}
-                    </Button>
+                <Label htmlFor="itemQuantity">Quantity</Label>
+                <Input
+                  id="itemQuantity"
+                  size="sm"
+                  type="number"
+                  min="1"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="1"
+                />
+              </div>
+            </div>
+
+            {/* Priority, Size & Color */}
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <Label htmlFor="itemPriority">Priority</Label>
+                <Select
+                  id="itemPriority"
+                  size="sm"
+                  value={priority}
+                  onChange={(e) =>
+                    setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')
+                  }
+                  data={[
+                    { value: 'LOW', label: 'Low' },
+                    { value: 'MEDIUM', label: 'Medium' },
+                    { value: 'HIGH', label: 'High' },
+                  ]}
+                />
+              </div>
+              <div>
+                <Label htmlFor="itemSize">Size</Label>
+                <Input
+                  id="itemSize"
+                  size="sm"
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                  placeholder="e.g., XL"
+                />
+              </div>
+              <div>
+                <Label htmlFor="itemColor">Color</Label>
+                <ColorPicker
+                  id="itemColor"
+                  size="sm"
+                  value={color}
+                  onChange={(value) => setColor(value)}
+                  hexValue={colorHex}
+                  onHexChange={(hex) => setColorHex(hex)}
+                />
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div>
+              <Label htmlFor="itemNotes">Notes</Label>
+              <Textarea
+                id="itemNotes"
+                size="sm"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any additional details..."
+                rows={2}
+              />
+            </div>
+
+            {/* Ship Directly To Me */}
+            <div className="space-y-2">
+              <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={shipDirectlyToOwner}
+                  onChange={(e) => setShipDirectlyToOwner(e.target.checked)}
+                  className="checkbox checkbox-sm checkbox-primary"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-medium">Ship directly to me</span>
+                  <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+                </div>
+              </label>
+              {shipDirectlyToOwner && !hasShippingAddress && (
+                <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="flex-1 text-xs">
+                    <p className="text-amber-700 dark:text-amber-500 font-medium">
+                      No shipping address set
+                    </p>
+                    <p className="text-base-content/60 mt-0.5">
+                      <Link href="/account#shipping-address" className="link link-primary font-medium">
+                        Add a shipping address
+                      </Link>
+                      {' '}so gift givers know where to ship items.
+                    </p>
                   </div>
-                  <p className="text-xs text-base-content/60">
-                    Enter a URL or upload an image (max 5MB)
-                  </p>
-                  {suggestedImage && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setThumbnailUrl(suggestedImage);
-                        setSuggestedImage(null);
-                      }}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Use image from URL?
-                    </button>
-                  )}
                 </div>
-              </div>
-
-              {/* Priority & Quantity */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label">
-                    <span className="label-text font-medium">Priority</span>
-                  </label>
-                  <select
-                    className="select select-bordered w-full"
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')}
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label">
-                    <span className="label-text font-medium">Quantity</span>
-                  </label>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="label">
-                  <span className="label-text font-medium">Notes</span>
-                </label>
-                <textarea
-                  className="textarea textarea-bordered w-full"
-                  placeholder="Any additional notes (size, color, preferences...)"
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
+              )}
             </div>
           </div>
 

@@ -6,6 +6,9 @@ import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { WishlistRow } from '@/shared/components/WishlistRow';
 import { WishlistItemCard, type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
+import { GiftInfoSection } from '@/shared/components/GiftInfoSection';
+import { ItemListControls, type SortBy } from '@/shared/components/ItemListControls';
+import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import {
   StartGroupDibDialog,
   JoinGroupDibDialog,
@@ -37,6 +40,7 @@ import {
   ColorPicker,
   Switch,
   Tooltip,
+  Menu,
 } from '@/shared/ui';
 import { ConfettiStyle, CONFETTI_OPTIONS, ConfettiStyleType } from '@/shared/types/confetti';
 import { trpc } from '@/lib/trpc/client';
@@ -73,13 +77,25 @@ import {
   Calendar,
   Lightbulb,
   MessageCircle,
-  ThumbsUp,
-  Heart,
-  PartyPopper,
-  MessageCircleQuestion,
-  Smile,
   UserCheck,
+  MoreVertical,
+  Pencil,
+  Ruler,
+  Paintbrush,
+  Package,
+  ExternalLink,
 } from 'lucide-react';
+import { useItemReactions } from '@/shared/hooks/useItemReactions';
+import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
+import { useItemComments } from '@/shared/hooks/useItemComments';
+import { InlineCommentsSection } from '@/shared/components/comments';
+import { useDibActions, type WishlistItemWithDibs } from '@/shared/hooks/useDibActions';
+import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
+import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { PriorityRegion } from '@/shared/components/PriorityRegion';
+import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
+import { ItemPriority } from '@/entities/item/Item.entity';
 import { NotFound } from '@/shared/components/NotFound';
 import { PagePinButton } from '@/shared/components/PagePinButton';
 import { getPossessive } from '@/lib/utils/wishlist-name';
@@ -149,24 +165,8 @@ export default function EventDetailPage() {
 
   // Wishlist settings mutations for single shared lists
   const updateWishlistSettings = trpc.wishlist.updateSettings.useMutation();
-  const updateShippingAddress = trpc.wishlist.updateShippingAddress.useMutation({
-    onSuccess: () => {
-      utils.wishlist.getById.invalidate({ id: sharedWishlistId! });
-      notifications.success('Shipping address updated');
-    },
-    onError: (error) => {
-      notifications.error(error.message);
-    },
-  });
-  const updateGiftPreferences = trpc.wishlist.updateGiftPreferences.useMutation({
-    onSuccess: () => {
-      utils.wishlist.getById.invalidate({ id: sharedWishlistId! });
-      notifications.success('Gift preferences updated');
-    },
-    onError: (error) => {
-      notifications.error(error.message);
-    },
-  });
+  const updateShippingAddress = trpc.wishlist.updateShippingAddress.useMutation();
+  const updateGiftPreferences = trpc.wishlist.updateGiftPreferences.useMutation();
   const renameWishlist = trpc.wishlist.rename.useMutation({
     onSuccess: () => {
       utils.event.getById.invalidate({ id: eventId });
@@ -197,33 +197,6 @@ export default function EventDetailPage() {
     },
   });
 
-  // Comment/Reaction invalidation helpers
-  const invalidateCommentQueries = useCallback(() => {
-    utils.comment.getPreviewsForItems.invalidate();
-    utils.comment.getUnreadCounts.invalidate();
-  }, [utils]);
-
-  // Comment mutations
-  const createComment = trpc.comment.create.useMutation({
-    onSuccess: () => {
-      invalidateCommentQueries();
-    },
-  });
-  const updateComment = trpc.comment.update.useMutation({
-    onSuccess: invalidateCommentQueries,
-  });
-  const deleteComment = trpc.comment.delete.useMutation({
-    onSuccess: invalidateCommentQueries,
-  });
-  const markCommentsAsRead = trpc.comment.markAsRead.useMutation({
-    onSuccess: invalidateCommentQueries,
-  });
-
-  // Reaction mutations
-  const toggleReaction = trpc.reaction.toggle.useMutation({
-    onSuccess: () => utils.reaction.getSummariesForItems.invalidate(),
-  });
-
   // Check if this is a single shared list event
   const isSingleSharedList = event?.listMode === 'SINGLE_SHARED_LIST';
   const sharedWishlistId = event?.sharedWishlistId;
@@ -246,112 +219,108 @@ export default function EventDetailPage() {
   // Get groupId from event
   const groupId = event?.group?.id;
 
-  // Comment/Reaction state for shared event lists - must be declared before queries that use them
-  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
-  const [inlineCommentInputs, setInlineCommentInputs] = useState<Record<string, string>>({});
-  const [inlineShareWithOwner, setInlineShareWithOwner] = useState<Record<string, boolean>>({});
-  const [commentsDisplayLimit, setCommentsDisplayLimit] = useState<Record<string, number>>({});
-  const [shakeCommentInput, setShakeCommentInput] = useState<string | null>(null);
-  const [inlineReplyingTo, setInlineReplyingTo] = useState<Record<string, { commentId: string; userName: string; isVisible: boolean } | null>>({});
-  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
-  const [editCommentText, setEditCommentText] = useState('');
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [inlineCommentsCache, setInlineCommentsCache] = useState<Record<string, any[]>>({});
-  const COMMENTS_PER_PAGE = 3;
-
-  // Query for expanded comments - track which items are expanded
-  const expandedItemIds = Object.entries(expandedComments)
-    .filter(([, isExpanded]) => isExpanded)
-    .map(([id]) => id);
-  const currentExpandedItemId = expandedItemIds[0] || '';
-
-  // Query comments for expanded inline view
-  const { data: inlineCommentsData, refetch: refetchInlineComments } = trpc.comment.listByItem.useQuery(
-    {
-      itemId: currentExpandedItemId,
-      groupId: groupId || '',
-    },
-    {
-      enabled: isSingleSharedList && !!currentExpandedItemId && !!groupId,
-      refetchInterval: 10000,
-    }
-  );
-
-  // Cache comments when they are fetched
-  useEffect(() => {
-    if (currentExpandedItemId && inlineCommentsData?.comments) {
-      setInlineCommentsCache((prev) => ({
-        ...prev,
-        [currentExpandedItemId]: inlineCommentsData.comments,
-      }));
-    }
-  }, [currentExpandedItemId, inlineCommentsData?.comments]);
-
-  // Query comment previews for all items (in group context)
-  const { data: commentPreviews, refetch: refetchCommentPreviews } = trpc.comment.getPreviewsForItems.useQuery(
-    {
-      itemIds: sharedListItemIds,
-      groupId: groupId || '',
-    },
-    {
-      enabled: isSingleSharedList && sharedListItemIds.length > 0 && !!groupId,
-      refetchInterval: 30000,
-    }
-  );
-
-  // Query reaction summaries for all items
-  const { data: reactionSummaries, refetch: refetchReactionSummaries } = trpc.reaction.getSummariesForItems.useQuery(
-    {
-      itemIds: sharedListItemIds,
-      groupId: groupId || '',
-    },
-    {
-      enabled: isSingleSharedList && sharedListItemIds.length > 0 && !!groupId,
-      refetchInterval: 30000,
-    }
-  );
-
-  // Query unread comment counts for all items
-  const { data: unreadCounts, refetch: refetchUnreadCounts } = trpc.comment.getUnreadCounts.useQuery(
-    {
-      itemIds: sharedListItemIds,
-      groupId: groupId || '',
-    },
-    {
-      enabled: isSingleSharedList && sharedListItemIds.length > 0 && !!groupId,
-      refetchInterval: 30000,
-    }
-  );
-
-  // Dib mutations for inline items
-  const callDibs = trpc.dib.callDibs.useMutation({
-    onSuccess: () => {
-      refetchItems();
-      refetchWishlists();
-      notifications.success('Got it! This item is now dibbed.');
-    },
-    onError: (error) => {
-      notifications.error('Failed to dib item', error);
-    },
+  // Reactions hook for SINGLE_SHARED_LIST mode
+  const {
+    reactionSummaries,
+    toggleReaction: handleToggleReaction,
+    isToggling: isTogglingReaction,
+  } = useItemReactions({
+    itemIds: sharedListItemIds,
+    groupId,
+    enabled: isSingleSharedList && sharedListItemIds.length > 0 && !!groupId,
   });
 
-  const undoDibs = trpc.dib.undoDibs.useMutation({
-    onSuccess: () => {
-      refetchItems();
-      refetchWishlists();
-      notifications.success('Dibs removed.');
-    },
-    onError: (error) => {
-      notifications.error('Failed to remove dibs', error);
-    },
+  // Comments hook for SINGLE_SHARED_LIST mode
+  const {
+    commentPreviews,
+    unreadCounts,
+    getCommentsForItem,
+    expandedComments,
+    toggleExpandComments,
+    currentExpandedItemId,
+    getInputText,
+    setInputText,
+    getShareWithOwner,
+    setShareWithOwner,
+    getReplyTarget,
+    startReply,
+    cancelReply,
+    editingCommentId,
+    editCommentText,
+    startEditComment,
+    saveEditComment,
+    cancelEditComment,
+    setEditCommentText,
+    submitComment,
+    deleteComment: handleDeleteComment,
+    getDisplayLimit,
+    loadMoreComments,
+    shakeCommentInput,
+    hasDraftComment,
+    isSubmitting: isSubmittingComment,
+    isDeleting: isDeletingComment,
+    isUpdating: isUpdatingComment,
+    refetchCommentPreviews,
+    refetchUnreadCounts,
+    refetchInlineComments,
+  } = useItemComments({
+    itemIds: sharedListItemIds,
+    groupId,
+    wishlistOwnerId: event?.createdById ?? undefined,
+    enabled: isSingleSharedList && sharedListItemIds.length > 0 && !!groupId,
   });
 
-  // Group dib dialog state
-  const [selectedGroupDibItem, setSelectedGroupDibItem] = useState<WishlistItemData | null>(null);
-  const [showStartGroupDibDialog, setShowStartGroupDibDialog] = useState(false);
-  const [showJoinGroupDibDialog, setShowJoinGroupDibDialog] = useState(false);
-  const [showLeaveGroupDibDialog, setShowLeaveGroupDibDialog] = useState(false);
-  const [showGroupDibSettingsDialog, setShowGroupDibSettingsDialog] = useState(false);
+  // Dib actions hook for inline items
+  const handleDibSuccess = useCallback(() => {
+    refetchItems();
+    refetchWishlists();
+  }, [refetchItems, refetchWishlists]);
+
+  const {
+    callDibs: hookCallDibs,
+    undoDibs: hookUndoDibs,
+    selectedGroupDibItem: hookSelectedGroupDibItem,
+    showStartGroupDibDialog: hookShowStartGroupDibDialog,
+    showJoinGroupDibDialog: hookShowJoinGroupDibDialog,
+    showLeaveGroupDibDialog: hookShowLeaveGroupDibDialog,
+    showGroupDibSettingsDialog: hookShowGroupDibSettingsDialog,
+    openStartGroupDib,
+    openJoinGroupDib,
+    openLeaveGroupDib,
+    openGroupDibSettings,
+    closeGroupDibDialogs,
+    handleGroupDibSuccess: hookHandleGroupDibSuccess,
+    showQuantitySelector,
+    quantitySelectorItem,
+    selectedQuantity,
+    setSelectedQuantity,
+    openQuantitySelector,
+    closeQuantitySelector,
+    confirmQuantityDib,
+    showUndoConfirm,
+    pendingUndoItem,
+    openUndoConfirm,
+    confirmUndoDibs,
+    cancelUndoDibs,
+    showConfetti,
+    confettiKey,
+    confettiButtonRect,
+    triggerConfetti,
+    isDibbing,
+    isUndoing,
+    helpers: dibHelpers,
+  } = useDibActions({
+    onSuccess: handleDibSuccess,
+    currentUserEmail: session?.user?.email ?? undefined,
+  });
+
+  // Aliases for backward compatibility with existing code
+  const selectedGroupDibItem = hookSelectedGroupDibItem as WishlistItemData | null;
+  const showStartGroupDibDialog = hookShowStartGroupDibDialog;
+  const showJoinGroupDibDialog = hookShowJoinGroupDibDialog;
+  const showLeaveGroupDibDialog = hookShowLeaveGroupDibDialog;
+  const showGroupDibSettingsDialog = hookShowGroupDibSettingsDialog;
+  const handleGroupDibSuccess = hookHandleGroupDibSuccess;
 
   // Group member count for group dib dialogs (use event collaborators or group members)
   const groupMemberCount = event?.members?.length || event?.collaborators?.length || 2;
@@ -362,28 +331,83 @@ export default function EventDetailPage() {
     { enabled: !!selectedGroupDibItem && showGroupDibSettingsDialog }
   );
 
-  // Helper: Get user's share amount for an item
-  const getUserShareAmount = (item: WishlistItemData): number | null => {
-    const initiatorDib = item.dibs.find((dib) => dib.type === 'GROUP_INITIATOR');
-    if (!initiatorDib?.targetParticipants || !item.price) return null;
-    return Number(item.price) / initiatorDib.targetParticipants;
-  };
+  // Sorting and filtering state for single shared lists
+  const [sortBy, setSortBy] = useState<SortBy>('priority');
+  const [hideClaimedItems, setHideClaimedItems] = useState(false);
 
-  // Helper: Check if user is initiator of group dib
-  const isUserGroupDibInitiator = (item: WishlistItemData): boolean => {
-    return item.dibs.some(
-      (dib) => dib.type === 'GROUP_INITIATOR' && dib.user?.email === session?.user?.email
-    );
-  };
+  // Helper to check if item is fully claimed
+  const isItemFullyClaimed = useCallback((item: unknown) => {
+    return dibHelpers.isItemFullyClaimed(item as WishlistItemWithDibs);
+  }, [dibHelpers]);
 
-  // Group dib success handler
-  const handleGroupDibSuccess = () => {
-    refetchItems();
-    refetchWishlists();
-    setSelectedGroupDibItem(null);
-  };
+  // Filter function for hiding claimed items
+  const filterItem = useCallback(
+    (item: { id: string; [key: string]: unknown }) => {
+      if (hideClaimedItems && isItemFullyClaimed(item)) {
+        return false;
+      }
+      return true;
+    },
+    [hideClaimedItems, isItemFullyClaimed]
+  );
+
+  // Sort function based on selected sort option
+  const sortItemsFn = useCallback(
+    (a: { price?: number | null; sortOrder: number; [key: string]: unknown }, b: { price?: number | null; sortOrder: number; [key: string]: unknown }) => {
+      if (sortBy === 'priority') {
+        return a.sortOrder - b.sortOrder;
+      } else if (sortBy === 'price-low') {
+        return (a.price || 0) - (b.price || 0);
+      } else if (sortBy === 'price-high') {
+        return (b.price || 0) - (a.price || 0);
+      }
+      return 0;
+    },
+    [sortBy]
+  );
+
+  // Wrapper for calling dibs that also triggers confetti
+  const handleCallDibs = useCallback(async (itemId: string, buttonRect?: DOMRect) => {
+    try {
+      await hookCallDibs(itemId);
+      // Trigger confetti after successful dib from button position
+      triggerConfetti(buttonRect);
+    } catch {
+      // Error is already handled by hookCallDibs
+    }
+  }, [hookCallDibs, triggerConfetti]);
+
+  // Callback to collapse comments when drag starts
+  const handleDragStartCallback = useCallback(() => {
+    if (currentExpandedItemId) {
+      toggleExpandComments(currentExpandedItemId);
+    }
+  }, [currentExpandedItemId, toggleExpandComments]);
+
+  // Drag-and-drop hook for single shared list items
+  const {
+    sensors,
+    activeItemId,
+    activeItem,
+    handleDragStart,
+    handleDragEnd,
+    handleDragCancel,
+    handleDragOver,
+    sortedItems,
+    itemsByPriority,
+    hasMixedPriorities,
+  } = useDragAndDrop({
+    wishlistId: sharedWishlistId || '',
+    items: sharedListItems as Array<{ id: string; priority: ItemPriority; sortOrder: number; [key: string]: unknown }> | undefined,
+    enabled: isSingleSharedList && !!sharedWishlistId,
+    onReorderSuccess: refetchItems,
+    filterItem,
+    sortItems: sortItemsFn,
+    onDragStart: handleDragStartCallback,
+  });
 
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editDialogScrollTarget, setEditDialogScrollTarget] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showManageWishlistsDialog, setShowManageWishlistsDialog] = useState(false);
   const [editName, setEditName] = useState('');
@@ -435,6 +459,14 @@ export default function EventDetailPage() {
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
 
+  // Refs for URL auto-fetch on blur
+  const newItemUrlOnFocusRef = useRef<string>('');
+  const newItemUrlFocusedRef = useRef(false);
+  const newItemFetchAbortRef = useRef<AbortController | null>(null);
+  const editItemUrlOnFocusRef = useRef<string>('');
+  const editItemUrlFocusedRef = useRef(false);
+  const editItemFetchAbortRef = useRef<AbortController | null>(null);
+
   // Delete Item confirmation state
   const [itemToDelete, setItemToDelete] = useState<any | null>(null);
   const [showDeleteItemDialog, setShowDeleteItemDialog] = useState(false);
@@ -456,9 +488,25 @@ export default function EventDetailPage() {
     state: '',
     postalCode: '',
     country: '',
+    specialInstructions: '',
   });
 
   const { ConfirmModalComponent, openConfirmModal } = useConfirmModal();
+
+  // Scroll to target section when edit dialog opens
+  useEffect(() => {
+    if (showEditDialog && editDialogScrollTarget) {
+      // Small delay to let the modal render
+      const timeout = setTimeout(() => {
+        const element = document.getElementById(editDialogScrollTarget);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        setEditDialogScrollTarget(null);
+      }, 100);
+      return () => clearTimeout(timeout);
+    }
+  }, [showEditDialog, editDialogScrollTarget]);
 
   // Check if current user is admin
   const currentMembership = event ? myMemberships?.find((m: any) => m.group.id === event.group.id) : null;
@@ -491,20 +539,6 @@ export default function EventDetailPage() {
     });
   }, [wishlists, session?.user?.email]);
 
-  // Available reactions with icons
-  const availableReactions = [
-    { emoji: 'thumbs-up', icon: ThumbsUp, label: 'Like' },
-    { emoji: 'heart', icon: Heart, label: 'Love' },
-    { emoji: 'party', icon: PartyPopper, label: 'Celebrate' },
-    { emoji: 'question', icon: MessageCircleQuestion, label: 'Question' },
-  ];
-
-  // Helper function to get icon component from emoji string
-  const getReactionIcon = (emojiStr: string) => {
-    const reaction = availableReactions.find((r) => r.emoji === emojiStr);
-    return reaction ? reaction.icon : ThumbsUp;
-  };
-
   // Helper to get unread count for an item
   const getUnreadCount = (itemId: string): number => {
     return unreadCounts?.[itemId] || 0;
@@ -515,105 +549,13 @@ export default function EventDetailPage() {
     return formatRelativeTime(new Date(date));
   };
 
-  // Toggle inline comments expansion - only one item expanded at a time
-  const handleToggleExpandComments = (itemId: string) => {
-    const isCurrentlyExpanded = expandedComments[itemId];
-
-    if (isCurrentlyExpanded) {
-      // Collapsing - clear this item
-      setExpandedComments((prev) => ({ ...prev, [itemId]: false }));
-      setInlineReplyingTo((prev) => ({ ...prev, [itemId]: null }));
-    } else {
-      // Expanding - mark comments as read and collapse others
-      setExpandedComments({ [itemId]: true });
-      setCommentsDisplayLimit({});
-
-      // Mark as read after short delay
-      if (groupId) {
-        setTimeout(() => {
-          markCommentsAsRead.mutate({ itemId, groupId });
-        }, 500);
-      }
-    }
-  };
-
-  // Handle loading more comments
-  const handleLoadMoreComments = (itemId: string) => {
-    setCommentsDisplayLimit((limits) => ({
-      ...limits,
-      [itemId]: (limits[itemId] || COMMENTS_PER_PAGE) + COMMENTS_PER_PAGE,
-    }));
-  };
-
-  // Handle inline comment submission
-  const handleInlineExpandedCommentSubmit = async (itemId: string) => {
-    const text = inlineCommentInputs[itemId]?.trim();
-    if (!text || !groupId) return;
-
-    const replyTo = inlineReplyingTo[itemId];
-    const shouldBeVisible = replyTo?.isVisible || inlineShareWithOwner[itemId] || false;
-
-    try {
-      await createComment.mutateAsync({
-        itemId,
-        groupId,
-        content: text,
-        visibleToOwner: shouldBeVisible,
-        parentCommentId: replyTo?.commentId,
-      });
-      // Clear the input and reply state
-      setInlineCommentInputs((prev) => ({ ...prev, [itemId]: '' }));
-      setInlineShareWithOwner((prev) => ({ ...prev, [itemId]: false }));
-      setInlineReplyingTo((prev) => ({ ...prev, [itemId]: null }));
-
-      // Refetch to get updated comments with replies
-      refetchInlineComments();
-      refetchCommentPreviews();
-    } catch (error) {
-      notifications.error('Failed to add comment', error);
-    }
-  };
-
-  // Handle saving comment edit
-  const handleSaveEditComment = async () => {
-    if (!editingCommentId || !editCommentText.trim()) return;
-
-    try {
-      await updateComment.mutateAsync({ id: editingCommentId, content: editCommentText });
-      setEditingCommentId(null);
-      setEditCommentText('');
-      refetchInlineComments();
-      refetchCommentPreviews();
-      notifications.success('Comment updated!');
-    } catch (error) {
-      notifications.error('Failed to update comment', error);
-    }
-  };
-
-  // Toggle reaction: adds if no reaction, removes if same emoji, replaces if different emoji
-  const handleToggleReaction = async (itemId: string, emoji: string) => {
-    if (!groupId) return;
-
-    try {
-      await toggleReaction.mutateAsync({
-        itemId,
-        groupId,
-        emoji,
-      });
-      refetchReactionSummaries();
-    } catch (error) {
-      notifications.error('Failed to update reaction', error);
-    }
-  };
-
-  if (!session?.user) return null;
-
   const handleEditEvent = async () => {
     const startDateValue = inputValueToDate(editStartDate);
     const endDateValue = editEndDate ? inputValueToDate(editEndDate) : undefined;
 
     if (!event || !startDateValue) return;
     try {
+      // Update event details
       await updateEvent.mutateAsync({
         id: eventId,
         name: editName,
@@ -623,6 +565,23 @@ export default function EventDetailPage() {
         endDate: endDateValue,
         confettiStyle: editConfettiStyle,
       });
+
+      // Save shared wishlist settings if this is a single shared list
+      if (isSingleSharedList && sharedWishlistId) {
+        // Save shipping address
+        const hasAnyAddressValue = Object.values(shippingAddressForm).some(v => v.trim());
+        await updateShippingAddress.mutateAsync({
+          wishlistId: sharedWishlistId,
+          shippingAddress: hasAnyAddressValue ? shippingAddressForm : null,
+        });
+
+        // Save gift preferences
+        await updateGiftPreferences.mutateAsync({
+          wishlistId: sharedWishlistId,
+          giftPreferences: giftPreferencesForm.trim() || null,
+        });
+      }
+
       setShowEditDialog(false);
       notifications.success('Event updated!');
       window.location.reload();
@@ -641,7 +600,7 @@ export default function EventDetailPage() {
     }
   };
 
-  const openEditDialog = () => {
+  const openEditDialog = (scrollTarget?: string) => {
     if (event) {
       setEditName(event.name);
       setEditDescription(event.description || '');
@@ -650,6 +609,20 @@ export default function EventDetailPage() {
       setEditStartDate(dateToInputValue(event.startDate));
       setEditEndDate(event.endDate ? dateToInputValue(event.endDate) : '');
       setEditConfettiStyle((event as any).confettiStyle || ConfettiStyle.CONFETTI_MULTI);
+      // Initialize shipping address form with server values
+      const addr = sharedWishlist?.shippingAddress;
+      setShippingAddressForm({
+        name: addr?.name || '',
+        street1: addr?.street1 || '',
+        street2: addr?.street2 || '',
+        city: addr?.city || '',
+        state: addr?.state || '',
+        postalCode: addr?.postalCode || '',
+        country: addr?.country || '',
+        specialInstructions: addr?.specialInstructions || '',
+      });
+      setGiftPreferencesForm(sharedWishlist?.giftPreferences || '');
+      setEditDialogScrollTarget(scrollTarget || null);
       setShowEditDialog(true);
     }
   };
@@ -692,26 +665,72 @@ export default function EventDetailPage() {
   };
 
   // Helper: Fetch metadata from URL for Add Item
-  const handleFetchMetadataForNewItem = async () => {
+  const handleFetchMetadataForNewItem = async (silent = false) => {
     if (!newItem.url) return;
+
+    // Cancel any existing fetch
+    if (newItemFetchAbortRef.current) {
+      newItemFetchAbortRef.current.abort();
+    }
+    newItemFetchAbortRef.current = new AbortController();
+
     setIsFetchingMetadata(true);
     try {
       const result = await utils.item.fetchMetadata.fetch({ url: newItem.url });
+
+      // Check if aborted
+      if (newItemFetchAbortRef.current?.signal.aborted) {
+        return;
+      }
+
       if (result.success && result.data) {
         setNewItem((prev) => ({
           ...prev,
           name: result.data?.title || prev.name,
-          notes: result.data?.description || prev.notes,
           thumbnailUrl: result.data?.image || prev.thumbnailUrl,
           price: result.data?.price?.toString() || prev.price,
         }));
       }
     } catch {
-      notifications.error('Failed to fetch URL metadata');
+      // Check if aborted
+      if (newItemFetchAbortRef.current?.signal.aborted) {
+        return;
+      }
+      if (!silent) notifications.error('Failed to fetch URL metadata');
     } finally {
-      setIsFetchingMetadata(false);
+      // Only clear loading if not aborted
+      if (!newItemFetchAbortRef.current?.signal.aborted) {
+        setIsFetchingMetadata(false);
+      }
+      newItemFetchAbortRef.current = null;
     }
   };
+
+  // URL field handlers for new item - auto-fetch on blur
+  const handleNewItemUrlFocus = useCallback(() => {
+    newItemUrlFocusedRef.current = true;
+    newItemUrlOnFocusRef.current = newItem.url;
+    // Cancel any in-flight fetch if user clicks back into URL field
+    if (isFetchingMetadata && newItemFetchAbortRef.current) {
+      newItemFetchAbortRef.current.abort();
+      setIsFetchingMetadata(false);
+    }
+  }, [newItem.url, isFetchingMetadata]);
+
+  const handleNewItemUrlBlur = useCallback(() => {
+    newItemUrlFocusedRef.current = false;
+    const urlChanged = newItem.url !== newItemUrlOnFocusRef.current;
+    const hasValidUrl = newItem.url && newItem.url.trim().length > 0;
+
+    if (urlChanged && hasValidUrl && !isFetchingMetadata) {
+      // Small delay to allow click on manual fetch button to take precedence
+      setTimeout(() => {
+        if (!newItemUrlFocusedRef.current) {
+          handleFetchMetadataForNewItem(true);
+        }
+      }, 100);
+    }
+  }, [newItem.url, isFetchingMetadata]);
 
   // Helper: Handle image upload for Add Item
   const handleImageUploadForNewItem = async (file: File) => {
@@ -810,24 +829,71 @@ export default function EventDetailPage() {
   };
 
   // Helper: Fetch metadata from URL for Edit Item
-  const handleFetchMetadataForEditItem = async () => {
+  const handleFetchMetadataForEditItem = async (silent = false) => {
     if (!editItemData.url) return;
+
+    // Cancel any existing fetch
+    if (editItemFetchAbortRef.current) {
+      editItemFetchAbortRef.current.abort();
+    }
+    editItemFetchAbortRef.current = new AbortController();
+
     setIsFetchingEditMetadata(true);
     try {
       const result = await utils.item.fetchMetadata.fetch({ url: editItemData.url });
+
+      // Check if aborted
+      if (editItemFetchAbortRef.current?.signal.aborted) {
+        return;
+      }
+
       if (result.data) {
         const updates: Partial<typeof editItemData> = {};
         if (!editItemData.name && result.data.title) updates.name = result.data.title;
         if (!editItemData.thumbnailUrl && result.data.image) updates.thumbnailUrl = result.data.image;
         if (!editItemData.price && result.data.price !== undefined) updates.price = String(result.data.price);
-        setEditItemData({ ...editItemData, ...updates });
+        setEditItemData((prev) => ({ ...prev, ...updates }));
       }
     } catch {
-      notifications.error('Failed to fetch URL metadata');
+      // Check if aborted
+      if (editItemFetchAbortRef.current?.signal.aborted) {
+        return;
+      }
+      if (!silent) notifications.error('Failed to fetch URL metadata');
     } finally {
-      setIsFetchingEditMetadata(false);
+      // Only clear loading if not aborted
+      if (!editItemFetchAbortRef.current?.signal.aborted) {
+        setIsFetchingEditMetadata(false);
+      }
+      editItemFetchAbortRef.current = null;
     }
   };
+
+  // URL field handlers for edit item - auto-fetch on blur
+  const handleEditItemUrlFocus = useCallback(() => {
+    editItemUrlFocusedRef.current = true;
+    editItemUrlOnFocusRef.current = editItemData.url;
+    // Cancel any in-flight fetch if user clicks back into URL field
+    if (isFetchingEditMetadata && editItemFetchAbortRef.current) {
+      editItemFetchAbortRef.current.abort();
+      setIsFetchingEditMetadata(false);
+    }
+  }, [editItemData.url, isFetchingEditMetadata]);
+
+  const handleEditItemUrlBlur = useCallback(() => {
+    editItemUrlFocusedRef.current = false;
+    const urlChanged = editItemData.url !== editItemUrlOnFocusRef.current;
+    const hasValidUrl = editItemData.url && editItemData.url.trim().length > 0;
+
+    if (urlChanged && hasValidUrl && !isFetchingEditMetadata) {
+      // Small delay to allow click on manual fetch button to take precedence
+      setTimeout(() => {
+        if (!editItemUrlFocusedRef.current) {
+          handleFetchMetadataForEditItem(true);
+        }
+      }, 100);
+    }
+  }, [editItemData.url, isFetchingEditMetadata]);
 
   // Helper: Handle image upload for Edit Item
   const handleImageUploadForEditItem = async (file: File) => {
@@ -866,11 +932,14 @@ export default function EventDetailPage() {
     }
   };
 
+  // Early return must be after all hooks to maintain consistent hook order
+  if (!session?.user) return null;
+
   // Loading state with new layout
   if (eventLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           {/* Hero Skeleton */}
           <Card className="overflow-hidden mb-8">
             <CardHeader className="bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 pb-8">
@@ -939,7 +1008,7 @@ export default function EventDetailPage() {
 
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Top Row: Back Link with Avatars + Action Buttons */}
         <div className="flex items-center justify-between mb-3">
           <Link
@@ -1040,7 +1109,7 @@ export default function EventDetailPage() {
                 )}
               </div>
             )}
-            <Button variant="ghost" size="sm" onClick={openEditDialog}>
+            <Button variant="ghost" size="sm" onClick={() => openEditDialog()}>
               <Settings className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" className="text-error hover:bg-error/10" onClick={() => setShowDeleteDialog(true)}>
@@ -1175,79 +1244,26 @@ export default function EventDetailPage() {
           </CardHeader>
 
           {/* Single Shared List: Gift Ideas & Shipping - above spending */}
-          {isSingleSharedList && (sharedWishlist?.giftPreferences || sharedWishlist?.shippingAddress?.street1) && (
-            <div className="px-6 pt-6">
-              {/* Gift Ideas & Shipping Address - Side by Side */}
-              <div className="flex flex-col sm:flex-row gap-3">
-                {/* Gift Preferences */}
-                {sharedWishlist?.giftPreferences && (
-                  <div className="flex-1 sm:flex-2 rounded-lg border border-accent/20 bg-accent/5 px-3 py-2.5">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <Lightbulb className="h-4 w-4 text-accent shrink-0" />
-                      <span className="text-xs font-semibold text-accent uppercase tracking-wide">Gift Ideas</span>
-                    </div>
-                    <div className="pl-6">
-                      <p className="text-sm text-base-content leading-relaxed line-clamp-3">
-                        {sharedWishlist.giftPreferences}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Shipping Address */}
-                {sharedWishlist?.shippingAddress?.street1 && (
-                  <div className="flex-1 rounded-lg border border-base-300 bg-base-200/50 px-3 py-2.5">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-base-content/80 shrink-0" />
-                        <span className="text-xs font-semibold text-base-content/80 uppercase tracking-wide">Shipping</span>
-                      </div>
-                      <Tooltip label="Copy full address">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const addr = sharedWishlist.shippingAddress;
-                            if (!addr) return;
-                            const lines = [
-                              addr.name,
-                              addr.street1,
-                              addr.street2,
-                              [addr.city, addr.state, addr.postalCode].filter(Boolean).join(', '),
-                              addr.country,
-                            ].filter(Boolean);
-                            await navigator.clipboard.writeText(lines.join('\n'));
-                            notifications.success('Address copied to clipboard');
-                          }}
-                          className="btn btn-ghost btn-xs gap-1"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                      </Tooltip>
-                    </div>
-                    <div className="pl-6 space-y-0.5">
-                      {sharedWishlist.shippingAddress.name && (
-                        <p className="text-sm text-base-content font-medium">{sharedWishlist.shippingAddress.name}</p>
-                      )}
-                      <p className="text-sm text-base-content">{sharedWishlist.shippingAddress.street1}</p>
-                      {sharedWishlist.shippingAddress.street2 && (
-                        <p className="text-sm text-base-content">{sharedWishlist.shippingAddress.street2}</p>
-                      )}
-                      {(sharedWishlist.shippingAddress.city || sharedWishlist.shippingAddress.state || sharedWishlist.shippingAddress.postalCode) && (
-                        <p className="text-sm text-base-content">
-                          {[
-                            sharedWishlist.shippingAddress.city,
-                            sharedWishlist.shippingAddress.state,
-                            sharedWishlist.shippingAddress.postalCode
-                          ].filter(Boolean).join(', ')}
-                        </p>
-                      )}
-                      {sharedWishlist.shippingAddress.country && (
-                        <p className="text-sm text-base-content">{sharedWishlist.shippingAddress.country}</p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
+          {isSingleSharedList && (
+            <div className="px-6 pt-3">
+              <GiftInfoSection
+                giftPreferences={sharedWishlist?.giftPreferences}
+                shippingAddress={sharedWishlist?.shippingAddress ? {
+                  name: sharedWishlist.shippingAddress.name,
+                  street: sharedWishlist.shippingAddress.street1,
+                  street2: sharedWishlist.shippingAddress.street2,
+                  city: sharedWishlist.shippingAddress.city,
+                  state: sharedWishlist.shippingAddress.state,
+                  zipCode: sharedWishlist.shippingAddress.postalCode,
+                  country: sharedWishlist.shippingAddress.country,
+                  specialInstructions: sharedWishlist.shippingAddress.specialInstructions,
+                } : null}
+                isOwner={isAdmin}
+                hasDirectShipItems={true}
+                allowOfflistIdeas={true}
+                onEditGiftPreferences={isAdmin ? () => openEditDialog('event-gift-preferences') : undefined}
+                onEditShippingAddress={isAdmin ? () => openEditDialog('event-shipping-address') : undefined}
+              />
             </div>
           )}
 
@@ -1299,13 +1315,18 @@ export default function EventDetailPage() {
           {isSingleSharedList ? (
             /* Single Shared List: Show items inline */
             <>
-              {/* Add Item Button */}
-              <div className="flex justify-end mb-4">
-                <Button onClick={() => setShowAddItemDialog(true)} size="sm" className="gap-1.5">
-                  <Plus className="h-4 w-4" />
-                  Add Item
-                </Button>
-              </div>
+              {/* Items List Header with Controls */}
+              <ItemListControls
+                title="Items"
+                canManageItems={true}
+                onAddItem={() => setShowAddItemDialog(true)}
+                sortBy={sortBy}
+                onSortChange={setSortBy}
+                hideClaimedItems={hideClaimedItems}
+                onHideClaimedChange={setHideClaimedItems}
+                showHideClaimedToggle={true}
+                showSortControls={true}
+              />
 
               {itemsLoading || wishlistsLoading ? (
                 <div className="flex flex-col gap-3">
@@ -1322,490 +1343,183 @@ export default function EventDetailPage() {
                     </Card>
                   ))}
                 </div>
-              ) : sharedListItems && sharedListItems.length > 0 ? (
-                <div className="flex flex-col gap-3">
-                  {sharedListItems.map((item: any) => {
-                    const itemData: WishlistItemData = {
-                      id: item.id,
-                      name: item.name,
-                      notes: item.notes,
-                      url: item.url,
-                      price: item.price,
-                      quantity: item.quantity,
-                      priority: item.priority,
-                      sortOrder: item.sortOrder,
-                      thumbnailUrl: item.thumbnailUrl,
-                      size: item.size,
-                      color: item.color,
-                      colorHex: item.colorHex,
-                      createdAt: item.createdAt,
-                      dibs: item.dibs?.map((dib: any) => ({
-                        id: dib.id,
-                        type: dib.type,
-                        quantity: dib.quantity,
-                        purchased: dib.purchased,
-                        userId: dib.userId,
-                        groupId: dib.groupId,
-                        targetParticipants: dib.targetParticipants,
-                        user: dib.user,
-                      })) || [],
-                      hasDibs: item.dibs?.length > 0,
-                      totalClaimed: item.dibs?.reduce((sum: number, dib: any) => sum + (dib.quantity || 1), 0) || 0,
-                    };
+              ) : sortedItems && sortedItems.length > 0 ? (
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={handleDragStart}
+                  onDragOver={handleDragOver}
+                  onDragEnd={handleDragEnd}
+                  onDragCancel={handleDragCancel}
+                >
+                  <SortableContext items={sortedItems.map((item) => item.id)} strategy={verticalListSortingStrategy}>
+                    {(['HIGH', 'MEDIUM', 'LOW'] as ItemPriority[]).map((priority) => (
+                      <PriorityRegion
+                        key={priority}
+                        priority={priority}
+                        items={itemsByPriority[priority]}
+                        isDragging={!!activeItemId}
+                        showRegionBorders={hasMixedPriorities || !!activeItemId}
+                      >
+                        {itemsByPriority[priority].map((item: any) => {
+                          const itemData: WishlistItemData = {
+                            id: item.id,
+                            name: item.name,
+                            notes: item.notes,
+                            url: item.url,
+                            price: item.price,
+                            quantity: item.quantity,
+                            priority: item.priority,
+                            sortOrder: item.sortOrder,
+                            thumbnailUrl: item.thumbnailUrl,
+                            size: item.size,
+                            color: item.color,
+                            colorHex: item.colorHex,
+                            createdAt: item.createdAt,
+                            dibs: item.dibs?.map((dib: any) => ({
+                              id: dib.id,
+                              type: dib.type,
+                              quantity: dib.quantity,
+                              purchased: dib.purchased,
+                              userId: dib.userId,
+                              groupId: dib.groupId,
+                              targetParticipants: dib.targetParticipants,
+                              user: dib.user,
+                            })) || [],
+                            hasDibs: item.dibs?.length > 0,
+                            totalClaimed: item.dibs?.reduce((sum: number, dib: any) => sum + (dib.quantity || 1), 0) || 0,
+                          };
 
-                    return (
-                      <div key={item.id} className="flex flex-col">
-                        <WishlistItemCard
-                          item={itemData}
-                          canDib={true}
-                          onCallDibs={(item) => callDibs.mutate({ itemId: item.id })}
-                          onUndoDibs={(item) => {
-                            undoDibs.mutate({ itemId: item.id });
-                          }}
-                          onStartGroupDib={(item) => {
-                            setSelectedGroupDibItem(item);
-                            setShowStartGroupDibDialog(true);
-                          }}
-                          onJoinGroupDib={(item) => {
-                            setSelectedGroupDibItem(item);
-                            setShowJoinGroupDibDialog(true);
-                          }}
-                          onGroupDibSettings={(item) => {
-                            setSelectedGroupDibItem(item);
-                            setShowGroupDibSettingsDialog(true);
-                          }}
-                          onLeaveGroupDib={(item) => {
-                            setSelectedGroupDibItem(item);
-                            setShowLeaveGroupDibDialog(true);
-                          }}
-                          isDibPending={callDibs.isPending || undoDibs.isPending}
-                          canManageItem={true}
-                          onEdit={(item) => handleOpenEditDialog(item)}
-                          onDelete={(item) => handleOpenDeleteDialog(item)}
-                        />
-
-                        {/* Reactions + Comments Row */}
-                        {groupId && (
-                          <div className="flex items-center gap-3 mt-2 px-1 flex-wrap">
-                            {/* Reaction badges */}
-                            <div className="flex items-center gap-1">
-                              {reactionSummaries?.[item.id] && reactionSummaries[item.id].total > 0 ? (
-                                /* When there are reactions, show badges that expand to picker on hover */
-                                <div className="group/react relative inline-flex items-center gap-1">
-                                  {Object.entries(reactionSummaries[item.id].summary).map(([emoji, count]) => {
-                                    const ReactionIcon = getReactionIcon(emoji);
-                                    const isUserReaction = reactionSummaries[item.id].userReaction?.emoji === emoji;
-                                    return (
-                                      <button
-                                        key={emoji}
-                                        onClick={() => handleToggleReaction(item.id, emoji)}
-                                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs transition-colors ${
-                                          isUserReaction
-                                            ? 'bg-primary/20 text-primary border border-primary/30'
-                                            : 'bg-base-200 text-base-content/70 hover:bg-base-300'
-                                        }`}
-                                      >
-                                        <ReactionIcon className="h-3 w-3" />
-                                        <span>{count}</span>
-                                      </button>
-                                    );
-                                  })}
-                                  {/* Expanded reaction picker - appears on hover */}
-                                  <div className="absolute left-0 -top-1 flex items-center gap-0.5 rounded-full bg-base-200 p-0.5 opacity-0 scale-75 pointer-events-none transition-all duration-200 group-hover/react:opacity-100 group-hover/react:scale-100 group-hover/react:pointer-events-auto shadow-lg border border-base-300 z-10">
-                                    {availableReactions.map(({ emoji, icon: Icon, label }) => {
-                                      const isSelected = reactionSummaries?.[item.id]?.userReaction?.emoji === emoji;
-                                      return (
-                                        <button
-                                          key={emoji}
-                                          onClick={() => handleToggleReaction(item.id, emoji)}
-                                          className={`p-1.5 rounded-full transition-colors ${
-                                            isSelected ? 'bg-primary/20 text-primary' : 'hover:bg-base-300'
-                                          }`}
-                                          title={label}
-                                        >
-                                          <Icon className="h-4 w-4" />
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              ) : (
-                                /* When there are no reactions, show smile icon that expands to picker */
-                                <div className="group/react relative inline-flex w-fit">
-                                  <button
+                          return (
+                            <DraggableItemCard
+                              key={item.id}
+                              item={{ id: item.id, priority: item.priority as ItemPriority }}
+                              isOwner={true}
+                              isDragDisabled={sortBy !== 'priority'}
+                              hasMixedPriorities={hasMixedPriorities}
+                              mobileImage={item.thumbnailUrl ? (
+                                item.url ? (
+                                  <a
+                                    href={item.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="p-1 rounded-full text-base-content/40 hover:text-base-content/60 hover:bg-base-200 transition-colors"
+                                    className="relative block w-full h-40 bg-base-200 overflow-hidden group"
                                   >
-                                    <Smile className="h-4 w-4" />
-                                  </button>
-                                  <div className="absolute left-0 -top-1 flex items-center gap-0.5 rounded-full bg-base-200 p-0.5 opacity-0 scale-75 pointer-events-none transition-all duration-200 group-hover/react:opacity-100 group-hover/react:scale-100 group-hover/react:pointer-events-auto shadow-lg border border-base-300 z-10">
-                                    {availableReactions.map(({ emoji, icon: Icon, label }) => {
-                                      const isSelected = reactionSummaries?.[item.id]?.userReaction?.emoji === emoji;
-                                      return (
-                                        <button
-                                          key={emoji}
-                                          onClick={() => handleToggleReaction(item.id, emoji)}
-                                          className={`p-1.5 rounded-full transition-colors ${
-                                            isSelected ? 'bg-primary/20 text-primary' : 'hover:bg-base-300'
-                                          }`}
-                                          title={label}
-                                        >
-                                          <Icon className="h-4 w-4" />
-                                        </button>
-                                      );
-                                    })}
+                                    <img
+                                      src={item.thumbnailUrl}
+                                      alt={item.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                    <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-primary group-hover:bg-base-100 transition-colors">
+                                      <ExternalLink className="h-4 w-4" />
+                                    </div>
+                                  </a>
+                                ) : (
+                                  <div className="relative w-full h-40 bg-base-200 overflow-hidden">
+                                    <img
+                                      src={item.thumbnailUrl}
+                                      alt={item.name}
+                                      className="w-full h-full object-cover"
+                                    />
                                   </div>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* See comments link */}
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleExpandComments(item.id);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs text-base-content/60 hover:text-base-content transition-colors"
+                                )
+                              ) : undefined}
                             >
-                              <MessageCircle className="h-3 w-3" />
-                              <span>
-                                {expandedComments[item.id]
-                                  ? 'Hide comments'
-                                  : commentPreviews?.[item.id]?.count
-                                    ? 'See comments'
-                                    : 'Add a comment'
-                                }
-                              </span>
-                              {/* Unread badge with glow effect */}
-                              {!expandedComments[item.id] && getUnreadCount(item.id) > 0 && (
-                                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-content animate-pulse shadow-[0_0_8px_rgba(var(--p)/0.6)]">
-                                  {getUnreadCount(item.id)}
-                                </span>
-                              )}
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Expandable inline comments section */}
-                        {groupId && expandedComments[item.id] && (
-                          <div className="mt-3 rounded-lg bg-base-100 p-3 border border-base-300">
-                            {/* Comments list */}
-                            <div className="space-y-2 mb-3">
-                              {(() => {
-                                const itemComments = inlineCommentsCache[item.id] ||
-                                  (currentExpandedItemId === item.id ? inlineCommentsData?.comments : null) || [];
-
-                                if (itemComments.length > 0) {
-                                  const displayLimit = commentsDisplayLimit[item.id] || COMMENTS_PER_PAGE;
-                                  const visibleComments = itemComments.slice(0, displayLimit);
-                                  const remainingCount = itemComments.length - displayLimit;
-
-                                  return (
-                                    <>
-                                      {visibleComments.map((comment: any) => (
-                                        <div key={comment.id} className="flex gap-2 group/comment">
-                                          <Avatar
-                                            src={comment.userEffectiveAvatarUrl}
-                                            alt={comment.userEffectiveDisplayName}
-                                            fallback={comment.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
-                                            size="sm"
-                                            className="shrink-0 w-6! h-6!"
-                                          />
-                                          <div className="flex-1 min-w-0">
-                                            {editingCommentId === comment.id ? (
-                                              /* Edit mode */
-                                              <div className="flex flex-col gap-1">
-                                                <textarea
-                                                  value={editCommentText}
-                                                  onChange={(e) => setEditCommentText(e.target.value)}
-                                                  onKeyDown={handleCommentEnter(handleSaveEditComment, () => {
-                                                    setEditingCommentId(null);
-                                                    setEditCommentText('');
-                                                  })}
-                                                  className="textarea textarea-bordered textarea-sm w-full min-h-[60px]"
-                                                  autoFocus
-                                                />
-                                                <div className="flex gap-1 justify-end">
-                                                  <button
-                                                    onClick={() => {
-                                                      setEditingCommentId(null);
-                                                      setEditCommentText('');
-                                                    }}
-                                                    className="btn btn-ghost btn-xs"
-                                                  >
-                                                    Cancel
-                                                  </button>
-                                                  <button
-                                                    onClick={async () => {
-                                                      try {
-                                                        await updateComment.mutateAsync({ id: comment.id, content: editCommentText });
-                                                        setEditingCommentId(null);
-                                                        setEditCommentText('');
-                                                        refetchInlineComments();
-                                                        setInlineCommentsCache((prev) => {
-                                                          const updated = { ...prev };
-                                                          if (updated[item.id]) {
-                                                            updated[item.id] = updated[item.id].map((c: typeof comment) =>
-                                                              c.id === comment.id ? { ...c, content: editCommentText, isEdited: true } : c
-                                                            );
-                                                          }
-                                                          return updated;
-                                                        });
-                                                        notifications.success('Comment updated');
-                                                      } catch (error) {
-                                                        notifications.error('Failed to update comment', error);
-                                                      }
-                                                    }}
-                                                    disabled={!editCommentText.trim() || updateComment.isPending}
-                                                    className="btn btn-primary btn-xs"
-                                                  >
-                                                    Save
-                                                  </button>
-                                                </div>
-                                              </div>
-                                            ) : (
-                                              /* View mode */
-                                              <>
-                                                <p className="text-sm">
-                                                  <span className="font-semibold">{comment.userEffectiveDisplayName}</span>
-                                                  {comment.visibleToOwner && !comment.isFromOwner && (
-                                                    <span title="Visible to list owner">
-                                                      <UserCheck className="inline h-3 w-3 ml-1 text-success" />
-                                                    </span>
-                                                  )}
-                                                  <span className="text-base-content/80 ml-1">{comment.content}</span>
-                                                </p>
-                                                <div className="flex items-center gap-1">
-                                                  <span className="text-xs text-base-content/50">{getRelativeTime(comment.createdAt)}</span>
-                                                  {comment.isEdited && (
-                                                    <span className="text-xs text-base-content/40">· edited</span>
-                                                  )}
-                                                  {/* Reply/Edit/Delete actions */}
-                                                  <div className="opacity-0 group-hover/comment:opacity-100 transition-opacity flex gap-1">
-                                                    <button
-                                                      onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        const isVisibleComment = comment.visibleToOwner || comment.isFromOwner;
-                                                        setInlineReplyingTo((prev) => ({
-                                                          ...prev,
-                                                          [item.id]: {
-                                                            commentId: comment.id,
-                                                            userName: comment.userEffectiveDisplayName,
-                                                            isVisible: isVisibleComment,
-                                                          },
-                                                        }));
-                                                        if (isVisibleComment) {
-                                                          setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }));
-                                                        }
-                                                      }}
-                                                      className="text-xs text-primary hover:underline"
-                                                    >
-                                                      Reply
-                                                    </button>
-                                                    {comment.isOwnComment && (
-                                                      <>
-                                                        <span className="text-base-content/30">·</span>
-                                                        <button
-                                                          onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setEditingCommentId(comment.id);
-                                                            setEditCommentText(comment.content);
-                                                          }}
-                                                          className="text-xs text-primary hover:underline"
-                                                        >
-                                                          Edit
-                                                        </button>
-                                                        <span className="text-base-content/30">·</span>
-                                                        <button
-                                                          onClick={async (e) => {
-                                                            e.stopPropagation();
-                                                            if (confirm('Delete this comment?')) {
-                                                              try {
-                                                                await deleteComment.mutateAsync({ id: comment.id });
-                                                                refetchInlineComments();
-                                                                setInlineCommentsCache((prev) => {
-                                                                  const updated = { ...prev };
-                                                                  if (updated[item.id]) {
-                                                                    updated[item.id] = updated[item.id].filter((c: typeof comment) => c.id !== comment.id);
-                                                                  }
-                                                                  return updated;
-                                                                });
-                                                                notifications.success('Comment deleted');
-                                                              } catch (error) {
-                                                                notifications.error('Failed to delete comment', error);
-                                                              }
-                                                            }
-                                                          }}
-                                                          className="text-xs text-error hover:underline"
-                                                        >
-                                                          Delete
-                                                        </button>
-                                                      </>
-                                                    )}
-                                                  </div>
-                                                </div>
-                                                {/* Nested replies */}
-                                                {comment.replies && comment.replies.length > 0 && (
-                                                  <div className="mt-2 ml-4 pl-2 border-l-2 border-base-300 space-y-2">
-                                                    {comment.replies.map((reply: any) => (
-                                                      <div key={reply.id} className="flex gap-2 group/reply">
-                                                        <Avatar
-                                                          src={reply.userEffectiveAvatarUrl}
-                                                          alt={reply.userEffectiveDisplayName}
-                                                          fallback={reply.userEffectiveDisplayName?.charAt(0).toUpperCase() || '?'}
-                                                          size="sm"
-                                                          className="shrink-0 w-5! h-5!"
-                                                        />
-                                                        <div className="flex-1 min-w-0">
-                                                          <p className="text-sm">
-                                                            <span className="font-semibold text-xs">{reply.userEffectiveDisplayName}</span>
-                                                            {reply.visibleToOwner && (
-                                                              <span title="Visible to list owner">
-                                                                <UserCheck className="inline h-2.5 w-2.5 ml-0.5 text-success" />
-                                                              </span>
-                                                            )}
-                                                            {reply.replyToDisplayName && (
-                                                              <span className="text-primary/70 ml-1 text-xs">@{reply.replyToDisplayName}</span>
-                                                            )}
-                                                            <span className="text-base-content/80 ml-1 text-xs">{reply.content}</span>
-                                                          </p>
-                                                          <div className="flex items-center gap-1">
-                                                            <span className="text-[10px] text-base-content/50">{getRelativeTime(reply.createdAt)}</span>
-                                                            {reply.isEdited && (
-                                                              <span className="text-[10px] text-base-content/40">· edited</span>
-                                                            )}
-                                                            <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1">
-                                                              <button
-                                                                onClick={(e) => {
-                                                                  e.stopPropagation();
-                                                                  const isVisibleComment = reply.visibleToOwner;
-                                                                  setInlineReplyingTo((prev) => ({
-                                                                    ...prev,
-                                                                    [item.id]: {
-                                                                      commentId: reply.id,
-                                                                      userName: reply.userEffectiveDisplayName,
-                                                                      isVisible: isVisibleComment,
-                                                                    },
-                                                                  }));
-                                                                  if (isVisibleComment) {
-                                                                    setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: true }));
-                                                                  }
-                                                                }}
-                                                                className="text-[10px] text-primary hover:underline"
-                                                              >
-                                                                Reply
-                                                              </button>
-                                                              {reply.isOwnComment && (
-                                                                <>
-                                                                  <span className="text-base-content/30">·</span>
-                                                                  <button
-                                                                    onClick={async (e) => {
-                                                                      e.stopPropagation();
-                                                                      if (confirm('Delete this reply?')) {
-                                                                        try {
-                                                                          await deleteComment.mutateAsync({ id: reply.id });
-                                                                          refetchInlineComments();
-                                                                          notifications.success('Reply deleted');
-                                                                        } catch (error) {
-                                                                          notifications.error('Failed to delete reply', error);
-                                                                        }
-                                                                      }
-                                                                    }}
-                                                                    className="text-[10px] text-error hover:underline"
-                                                                  >
-                                                                    Delete
-                                                                  </button>
-                                                                </>
-                                                              )}
-                                                            </div>
-                                                          </div>
-                                                        </div>
-                                                      </div>
-                                                    ))}
-                                                  </div>
-                                                )}
-                                              </>
-                                            )}
-                                          </div>
-                                        </div>
-                                      ))}
-                                      {remainingCount > 0 && (
-                                        <button
-                                          onClick={() => handleLoadMoreComments(item.id)}
-                                          className="text-xs text-primary hover:underline"
-                                        >
-                                          Show {remainingCount} more {remainingCount === 1 ? 'comment' : 'comments'}
-                                        </button>
-                                      )}
-                                    </>
-                                  );
-                                } else {
-                                  return (
-                                    <p className="text-sm text-base-content/50 italic">No comments yet. Start the conversation!</p>
-                                  );
-                                }
-                              })()}
-                            </div>
-
-                            {/* Comment input */}
-                            <div className="flex flex-col gap-2">
-                              {/* Reply indicator */}
-                              {inlineReplyingTo[item.id] && (
-                                <div className="flex items-center gap-2 text-xs text-base-content/60">
-                                  <span>Replying to <span className="font-semibold">{inlineReplyingTo[item.id]?.userName}</span></span>
-                                  <button
-                                    onClick={() => {
-                                      setInlineReplyingTo((prev) => ({ ...prev, [item.id]: null }));
-                                      if (!inlineShareWithOwner[item.id]) {
-                                        setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: false }));
-                                      }
-                                    }}
-                                    className="text-error hover:underline"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              )}
-                              <div className="flex gap-2">
-                                <input
-                                  id={`comment-input-${item.id}`}
-                                  type="text"
-                                  value={inlineCommentInputs[item.id] || ''}
-                                  onChange={(e) => setInlineCommentInputs((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                                  onKeyDown={handleCommentEnter(() => handleInlineExpandedCommentSubmit(item.id))}
-                                  placeholder={inlineReplyingTo[item.id] ? 'Write a reply...' : 'Add a comment...'}
-                                  className={`input input-sm input-bordered flex-1 ${shakeCommentInput === item.id ? 'animate-shake' : ''}`}
+                              <div className="flex flex-col">
+                                <WishlistItemCard
+                                  item={itemData}
+                                  renderWithoutCard={true}
+                                  canDib={true}
+                                  onCallDibs={(cardItem: WishlistItemData, buttonRect?: DOMRect) => handleCallDibs(cardItem.id, buttonRect)}
+                                  onUndoDibs={(cardItem: WishlistItemData) => hookUndoDibs(cardItem.id)}
+                                  onStartGroupDib={(cardItem: WishlistItemData, buttonRect?: DOMRect) => openStartGroupDib(cardItem as WishlistItemWithDibs, buttonRect)}
+                                  onJoinGroupDib={(cardItem: WishlistItemData, buttonRect?: DOMRect) => openJoinGroupDib(cardItem as WishlistItemWithDibs, buttonRect)}
+                                  onGroupDibSettings={(cardItem: WishlistItemData) => openGroupDibSettings(cardItem as WishlistItemWithDibs)}
+                                  onLeaveGroupDib={(cardItem: WishlistItemData) => openLeaveGroupDib(cardItem as WishlistItemWithDibs)}
+                                  isDibPending={isDibbing || isUndoing}
+                                  canManageItem={true}
+                                  onEdit={(cardItem: WishlistItemData) => handleOpenEditDialog(cardItem)}
+                                  onDelete={(cardItem: WishlistItemData) => handleOpenDeleteDialog(cardItem)}
+                                  groupId={groupId}
+                                  reactionSummary={reactionSummaries?.[item.id]}
+                                  onToggleReaction={(emoji) => handleToggleReaction(item.id, emoji)}
+                                  isTogglingReaction={isTogglingReaction}
+                                  commentCount={commentPreviews?.[item.id]?.count || 0}
+                                  unreadCount={getUnreadCount(item.id)}
+                                  isCommentsExpanded={expandedComments[item.id] || false}
+                                  onToggleComments={() => toggleExpandComments(item.id)}
                                 />
-                                <button
-                                  onClick={() => handleInlineExpandedCommentSubmit(item.id)}
-                                  disabled={!inlineCommentInputs[item.id]?.trim() || createComment.isPending}
-                                  className="btn btn-sm btn-primary"
-                                >
-                                  {createComment.isPending ? 'Sending...' : 'Send'}
-                                </button>
-                              </div>
-                              {/* Share with owner toggle - only show when NOT replying to a visible comment */}
-                              {!inlineReplyingTo[item.id]?.isVisible && (
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                  <input
-                                    type="checkbox"
-                                    checked={inlineShareWithOwner[item.id] || false}
-                                    onChange={(e) => setInlineShareWithOwner((prev) => ({ ...prev, [item.id]: e.target.checked }))}
-                                    className="checkbox checkbox-xs checkbox-primary"
+
+                                {/* Expandable inline comments section */}
+                                {groupId && (
+                                  <InlineCommentsSection
+                                    itemId={item.id}
+                                    isExpanded={expandedComments[item.id] || false}
+                                    comments={getCommentsForItem(item.id)}
+                                    displayLimit={getDisplayLimit(item.id)}
+                                    totalCount={commentPreviews?.[item.id]?.count || 0}
+                                    inputText={getInputText(item.id)}
+                                    onInputChange={(text) => setInputText(item.id, text)}
+                                    shareWithOwner={getShareWithOwner(item.id)}
+                                    onShareWithOwnerChange={(share) => setShareWithOwner(item.id, share)}
+                                    onSubmit={() => submitComment(item.id)}
+                                    isSubmitting={isSubmittingComment}
+                                    shakeInput={shakeCommentInput === item.id}
+                                    replyTarget={getReplyTarget(item.id)}
+                                    onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
+                                    onCancelReply={() => cancelReply(item.id)}
+                                    editingCommentId={editingCommentId}
+                                    editCommentText={editCommentText}
+                                    onStartEdit={startEditComment}
+                                    onSaveEdit={() => saveEditComment(item.id)}
+                                    onCancelEdit={cancelEditComment}
+                                    onEditTextChange={setEditCommentText}
+                                    isUpdating={isUpdatingComment}
+                                    onDeleteComment={(commentId) => handleDeleteComment(commentId, item.id)}
+                                    onLoadMore={() => loadMoreComments(item.id)}
+                                    currentUserEmail={session?.user?.email || ''}
+                                    currentUserName={session?.user?.name || session?.user?.email?.split('@')[0] || 'You'}
+                                    currentUserAvatar={session?.user?.image || null}
+                                    isWishlistOwner={false}
+                                    showShareWithOwnerToggle={true}
                                   />
-                                  <span className="text-xs text-base-content/60">
-                                    Share with list collaborators
-                                    <UserCheck className="inline h-3 w-3 ml-1 text-success" />
-                                  </span>
-                                </label>
+                                )}
+                              </div>
+                            </DraggableItemCard>
+                          );
+                        })}
+                      </PriorityRegion>
+                    ))}
+                  </SortableContext>
+
+                  {/* Drag Overlay - shows a preview of the item being dragged */}
+                  <DragOverlay>
+                    {activeItem && activeItemId && (
+                      <Card className="bg-base-100 shadow-2xl opacity-90 cursor-grabbing">
+                        <CardContent className="p-4">
+                          <div className="flex gap-4">
+                            <div className="flex-1 min-w-0">
+                              <h3 className="font-medium truncate">{(activeItem as any).name}</h3>
+                              {(activeItem as any).price && (
+                                <p className="text-sm text-base-content/70">
+                                  ${Number((activeItem as any).price).toFixed(2)}
+                                </p>
                               )}
                             </div>
+                            {(activeItem as any).thumbnailUrl && (
+                              <img
+                                src={(activeItem as any).thumbnailUrl}
+                                alt=""
+                                className="h-16 w-16 rounded object-cover"
+                              />
+                            )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </DragOverlay>
+                </DndContext>
               ) : (
                 <Card className="border-2 border-dashed border-base-300">
                   <CardContent className="py-16">
@@ -2062,7 +1776,7 @@ export default function EventDetailPage() {
                 </div>
 
                 {/* Gift Ideas/Preferences Section */}
-                <div className="border-t border-base-300 pt-4 mt-4">
+                <div id="event-gift-preferences" className="border-t border-base-300 pt-4 mt-4 scroll-mt-4">
                   <div className="flex items-center gap-2 mb-3">
                     <Lightbulb className="h-4 w-4 text-accent" />
                     <p className="text-sm font-medium">Gift Ideas</p>
@@ -2073,26 +1787,14 @@ export default function EventDetailPage() {
                   <Textarea
                     placeholder="e.g., Loves cooking gadgets, prefers experiences over things, enjoys board games..."
                     rows={3}
-                    value={giftPreferencesForm || sharedWishlist?.giftPreferences || ''}
+                    size="sm"
+                    value={giftPreferencesForm}
                     onChange={(e) => setGiftPreferencesForm(e.target.value)}
-                    onBlur={(e) => {
-                      if (sharedWishlistId) {
-                        const newValue = e.target.value.trim();
-                        const currentValue = sharedWishlist?.giftPreferences || '';
-                        // Only save if value actually changed
-                        if (newValue !== currentValue) {
-                          updateGiftPreferences.mutate({
-                            wishlistId: sharedWishlistId,
-                            giftPreferences: newValue || null,
-                          });
-                        }
-                      }
-                    }}
                   />
                 </div>
 
                 {/* Shipping Address Section */}
-                <div className="border-t border-base-300 pt-4 mt-4">
+                <div id="event-shipping-address" className="border-t border-base-300 pt-4 mt-4 scroll-mt-4">
                   <div className="flex items-center gap-2 mb-3">
                     <MapPin className="h-4 w-4 text-primary" />
                     <p className="text-sm font-medium">Shipping Address</p>
@@ -2101,88 +1803,104 @@ export default function EventDetailPage() {
                     Set an address for direct shipments to the recipients
                   </p>
 
-                  {/* Auto-save address form */}
-                  {(() => {
-                    const addr = sharedWishlist?.shippingAddress;
-
-                    const saveAddress = () => {
-                      if (!sharedWishlistId) return;
-                      const formData = {
-                        name: shippingAddressForm.name || addr?.name || '',
-                        street1: shippingAddressForm.street1 || addr?.street1 || '',
-                        street2: shippingAddressForm.street2 || addr?.street2 || '',
-                        city: shippingAddressForm.city || addr?.city || '',
-                        state: shippingAddressForm.state || addr?.state || '',
-                        postalCode: shippingAddressForm.postalCode || addr?.postalCode || '',
-                        country: shippingAddressForm.country || addr?.country || '',
-                      };
-                      const hasAnyValue = Object.values(formData).some(v => v.trim());
-                      updateShippingAddress.mutate({
-                        wishlistId: sharedWishlistId,
-                        shippingAddress: hasAnyValue ? formData : null,
-                      });
-                    };
-
-                    return (
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="col-span-2">
-                          <Input
-                            placeholder="Recipient name"
-                            size="sm"
-                            value={shippingAddressForm.name || addr?.name || ''}
-                            onChange={(e) => setShippingAddressForm(prev => ({ ...prev, name: e.target.value }))}
-                            onBlur={saveAddress}
-                          />
-                        </div>
-                        <div className="col-span-2">
-                          <Input
-                            placeholder="Street address"
-                            size="sm"
-                            value={shippingAddressForm.street1 || addr?.street1 || ''}
-                            onChange={(e) => setShippingAddressForm(prev => ({ ...prev, street1: e.target.value }))}
-                            onBlur={saveAddress}
-                          />
-                        </div>
-                        <div className="col-span-2">
-                          <Input
-                            placeholder="Apt, suite, etc. (optional)"
-                            size="sm"
-                            value={shippingAddressForm.street2 || addr?.street2 || ''}
-                            onChange={(e) => setShippingAddressForm(prev => ({ ...prev, street2: e.target.value }))}
-                            onBlur={saveAddress}
-                          />
-                        </div>
+                  <div className="space-y-3">
+                    <div>
+                      <Label htmlFor="recipient-name">Recipient Name</Label>
+                      <Input
+                        id="recipient-name"
+                        placeholder="John & Jane Doe"
+                        size="sm"
+                        className="mt-1"
+                        value={shippingAddressForm.name}
+                        onChange={(e) => setShippingAddressForm(prev => ({ ...prev, name: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="street1">Street</Label>
+                      <Input
+                        id="street1"
+                        placeholder="123 Main Street"
+                        size="sm"
+                        className="mt-1"
+                        value={shippingAddressForm.street1}
+                        onChange={(e) => setShippingAddressForm(prev => ({ ...prev, street1: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="street2">Apt / Suite (optional)</Label>
+                      <Input
+                        id="street2"
+                        placeholder="Apt 4B"
+                        size="sm"
+                        className="mt-1"
+                        value={shippingAddressForm.street2}
+                        onChange={(e) => setShippingAddressForm(prev => ({ ...prev, street2: e.target.value }))}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label htmlFor="city">City</Label>
                         <Input
-                          placeholder="City"
+                          id="city"
+                          placeholder="San Francisco"
                           size="sm"
-                          value={shippingAddressForm.city || addr?.city || ''}
+                          className="mt-1"
+                          value={shippingAddressForm.city}
                           onChange={(e) => setShippingAddressForm(prev => ({ ...prev, city: e.target.value }))}
-                          onBlur={saveAddress}
-                        />
-                        <Input
-                          placeholder="State"
-                          size="sm"
-                          value={shippingAddressForm.state || addr?.state || ''}
-                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, state: e.target.value }))}
-                          onBlur={saveAddress}
-                        />
-                        <Input
-                          placeholder="ZIP / Postal code"
-                          size="sm"
-                          value={shippingAddressForm.postalCode || addr?.postalCode || ''}
-                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, postalCode: e.target.value }))}
-                          onBlur={saveAddress}
-                        />
-                        <Input
-                          placeholder="Country"
-                          size="sm"
-                          value={shippingAddressForm.country || addr?.country || ''}
-                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, country: e.target.value }))}
-                          onBlur={saveAddress}
                         />
                       </div>
-                    );
-                  })()}
+                      <div>
+                        <Label htmlFor="state">State</Label>
+                        <Input
+                          id="state"
+                          placeholder="CA"
+                          size="sm"
+                          className="mt-1"
+                          value={shippingAddressForm.state}
+                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, state: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label htmlFor="postalCode">ZIP</Label>
+                        <Input
+                          id="postalCode"
+                          placeholder="94105"
+                          size="sm"
+                          className="mt-1"
+                          value={shippingAddressForm.postalCode}
+                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, postalCode: e.target.value }))}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="country">Country</Label>
+                        <Input
+                          id="country"
+                          placeholder="United States"
+                          size="sm"
+                          className="mt-1"
+                          value={shippingAddressForm.country}
+                          onChange={(e) => setShippingAddressForm(prev => ({ ...prev, country: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label htmlFor="specialInstructions">Special Instructions</Label>
+                      <Textarea
+                        id="specialInstructions"
+                        placeholder="Gate code, building name, leave at door, etc."
+                        rows={2}
+                        size="sm"
+                        className="mt-1"
+                        value={shippingAddressForm.specialInstructions}
+                        onChange={(e) => setShippingAddressForm(prev => ({ ...prev, specialInstructions: e.target.value }))}
+                      />
+                      <p className="text-base-content/50 mt-1 text-xs">
+                        Optional delivery notes visible to gift givers when they view your wishlist
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -2420,24 +2138,28 @@ export default function EventDetailPage() {
                     size="sm"
                     value={newItem.url}
                     onChange={(e) => setNewItem({ ...newItem, url: e.target.value })}
+                    onFocus={handleNewItemUrlFocus}
+                    onBlur={handleNewItemUrlBlur}
                     placeholder="https://..."
                     className="flex-1"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleFetchMetadataForNewItem}
-                    disabled={!newItem.url || isFetchingMetadata}
-                    title="Fetch details from URL"
-                  >
-                    {isFetchingMetadata ? (
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                    ) : (
+                  {isFetchingMetadata ? (
+                    <div className="flex items-center justify-center w-9 h-9">
+                      <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleFetchMetadataForNewItem()}
+                      disabled={!newItem.url}
+                      title="Fetch details from URL"
+                    >
                       <RefreshCw className="h-4 w-4" />
-                    )}
-                  </Button>
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -2625,24 +2347,28 @@ export default function EventDetailPage() {
                     size="sm"
                     value={editItemData.url}
                     onChange={(e) => setEditItemData({ ...editItemData, url: e.target.value })}
+                    onFocus={handleEditItemUrlFocus}
+                    onBlur={handleEditItemUrlBlur}
                     placeholder="https://..."
                     className="flex-1"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleFetchMetadataForEditItem}
-                    disabled={!editItemData.url || isFetchingEditMetadata}
-                    title="Fetch details from URL"
-                  >
-                    {isFetchingEditMetadata ? (
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                    ) : (
+                  {isFetchingEditMetadata ? (
+                    <div className="flex items-center justify-center w-9 h-9">
+                      <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleFetchMetadataForEditItem()}
+                      disabled={!editItemData.url}
+                      title="Fetch details from URL"
+                    >
                       <RefreshCw className="h-4 w-4" />
-                    )}
-                  </Button>
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -2837,10 +2563,7 @@ export default function EventDetailPage() {
         {/* Group Dib Dialogs for inline items */}
         <StartGroupDibDialog
           isOpen={showStartGroupDibDialog}
-          onClose={() => {
-            setShowStartGroupDibDialog(false);
-            setSelectedGroupDibItem(null);
-          }}
+          onClose={closeGroupDibDialogs}
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
           itemPrice={selectedGroupDibItem?.price ? Number(selectedGroupDibItem.price) : null}
@@ -2850,22 +2573,16 @@ export default function EventDetailPage() {
 
         <JoinGroupDibDialog
           isOpen={showJoinGroupDibDialog}
-          onClose={() => {
-            setShowJoinGroupDibDialog(false);
-            setSelectedGroupDibItem(null);
-          }}
+          onClose={closeGroupDibDialogs}
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
-          shareAmount={selectedGroupDibItem ? getUserShareAmount(selectedGroupDibItem) : null}
+          shareAmount={selectedGroupDibItem ? dibHelpers.getUserShareAmount(selectedGroupDibItem as WishlistItemWithDibs) : null}
           onSuccess={handleGroupDibSuccess}
         />
 
         <LeaveGroupDibDialog
           isOpen={showLeaveGroupDibDialog}
-          onClose={() => {
-            setShowLeaveGroupDibDialog(false);
-            setSelectedGroupDibItem(null);
-          }}
+          onClose={closeGroupDibDialogs}
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
           onSuccess={handleGroupDibSuccess}
@@ -2873,10 +2590,7 @@ export default function EventDetailPage() {
 
         <GroupDibSettingsDialog
           isOpen={showGroupDibSettingsDialog}
-          onClose={() => {
-            setShowGroupDibSettingsDialog(false);
-            setSelectedGroupDibItem(null);
-          }}
+          onClose={closeGroupDibDialogs}
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
           groupDibDetails={
@@ -2901,10 +2615,30 @@ export default function EventDetailPage() {
                 }
               : null
           }
-          isInitiator={selectedGroupDibItem ? isUserGroupDibInitiator(selectedGroupDibItem) : false}
+          isInitiator={selectedGroupDibItem ? dibHelpers.isUserGroupDibInitiator(selectedGroupDibItem as WishlistItemWithDibs) : false}
           onSuccess={handleGroupDibSuccess}
         />
       </div>
+
+      {/* Confetti celebration effect for dibs */}
+      {showConfetti && (() => {
+        // Use event's confetti style if set, otherwise default to rainbow
+        const eventConfettiStyle = event?.confettiStyle;
+        const style = (eventConfettiStyle && eventConfettiStyle !== 'none')
+          ? eventConfettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves'
+          : 'confetti-multi' as const;  // Default rainbow confetti
+
+        // Only pass buttonRect for explosive confetti types, not for falling effects
+        const isExplosiveStyle = style === 'confetti-pink' || style === 'confetti-blue' || style === 'confetti-multi';
+        return (
+          <DynamicCanvasConfettiEffect
+            key={confettiKey}
+            variant={style}
+            duration={3000}
+            buttonRect={isExplosiveStyle ? confettiButtonRect : undefined}
+          />
+        );
+      })()}
     </AppLayout>
   );
 }

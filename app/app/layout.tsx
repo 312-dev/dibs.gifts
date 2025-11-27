@@ -8,6 +8,7 @@ import { ToastProvider } from '@/shared/components/ToastProvider';
 import { CookieConsent } from '@/shared/components/CookieConsent';
 import { PendingDeletionGuard } from '@/shared/components/PendingDeletionGuard';
 import { ZoomProvider } from '@/lib/hooks/useZoom';
+import { ServiceWorkerProvider } from '@/shared/components/ServiceWorkerProvider';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -30,8 +31,8 @@ const caveat = Caveat({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://dib.gifts'),
   title: {
-    default: 'dib.gifts - Create & Share Wishlists with Family and Friends',
-    template: '%s | dib.gifts',
+    default: 'dib.gifts',
+    template: '%s',
   },
   description:
     'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends to avoid duplicate gifts. Free, easy, and fun!',
@@ -92,6 +93,10 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   manifest: '/manifest.json',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#422AD5' },
+    { media: '(prefers-color-scheme: dark)', color: '#605DFF' },
+  ],
   alternates: {
     canonical: 'https://dib.gifts',
   },
@@ -131,14 +136,16 @@ export default function RootLayout({
       <body className={`${nunito.variable} ${poppins.variable} ${caveat.variable} font-sans antialiased bg-base-100 text-base-content`}>
         <SessionProvider>
           <TRPCProvider>
-            <ZoomProvider>
-              <ToastProvider>
-                <PendingDeletionGuard>
-                  {children}
-                </PendingDeletionGuard>
-                <CookieConsent />
-              </ToastProvider>
-            </ZoomProvider>
+            <ServiceWorkerProvider>
+              <ZoomProvider>
+                <ToastProvider>
+                  <PendingDeletionGuard>
+                    {children}
+                  </PendingDeletionGuard>
+                  <CookieConsent />
+                </ToastProvider>
+              </ZoomProvider>
+            </ServiceWorkerProvider>
           </TRPCProvider>
         </SessionProvider>
       </body>

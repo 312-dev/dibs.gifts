@@ -1,22 +1,14 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ChevronDown, Download, Eye, EyeOff, ExternalLink, Gift, Undo2, Users } from 'lucide-react';
+import { ChevronDown, Download, Eye, EyeOff, ExternalLink, Gift, ShoppingCart, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
 import Link from 'next/link';
 import { RoughNotation } from 'react-rough-notation';
-
-const formatCurrency = (amount: number | null): string => {
-  if (amount === null) return '-';
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-};
+import { formatCurrency } from '@/lib/utils/currency';
+import { Tooltip } from '@/shared/ui/tooltip';
 
 interface UndoToast {
   dibId: string;
@@ -28,6 +20,7 @@ interface UndoToast {
 interface PendingPurchase {
   dibId: string;
   itemName: string;
+  isGroupDib: boolean;
 }
 
 // Helper to check if a dib is a group dib
@@ -192,12 +185,12 @@ export function DibsChecklist() {
   );
 
   const handleTogglePurchased = useCallback(
-    async (dibId: string, itemName: string, currentPurchased: boolean) => {
+    async (dibId: string, itemName: string, currentPurchased: boolean, dibType?: string | null) => {
       const newPurchased = !currentPurchased;
 
       // If marking as purchased, show confirmation dialog
       if (newPurchased) {
-        setPendingPurchase({ dibId, itemName });
+        setPendingPurchase({ dibId, itemName, isGroupDib: isGroupDib(dibType) });
         return;
       }
 
@@ -308,7 +301,7 @@ export function DibsChecklist() {
   if (isLoading) {
     return (
       <div
-        className="card shadow-sm overflow-hidden bg-base-200"
+        className="card shadow-sm bg-base-200"
         style={{ background: getBackgroundStyle() }}
       >
         {/* Header skeleton */}
@@ -334,11 +327,11 @@ export function DibsChecklist() {
         {/* Skeleton items */}
         <div className="relative">
           <div
-            className="absolute left-14 top-0 w-0.5 bg-gradient-to-b from-error via-error/50 to-base-content/10"
+            className="absolute left-14 top-0 w-0.5 bg-gradient-to-b from-error/20 via-error/10 to-base-content/5"
             style={{ height: '288px' }}
           />
           {[1, 2, 3].map((i) => (
-            <div key={i} className="relative h-24 flex items-center px-6 border-b border-base-content/10">
+            <div key={i} className="relative h-24 flex items-center px-6 border-b border-base-content/5">
               <div className="absolute -left-0 w-14 flex items-center justify-center">
                 <div className="skeleton h-5 w-5 rounded"></div>
               </div>
@@ -358,7 +351,7 @@ export function DibsChecklist() {
 
   return (
     <div
-      className="card shadow-sm overflow-hidden relative bg-base-200"
+      className="card shadow-sm relative bg-base-200"
       style={{ background: getBackgroundStyle() }}
     >
       {/* Purchase Confirmation Dialog */}
@@ -367,7 +360,15 @@ export function DibsChecklist() {
           <div className="modal-box max-w-sm w-full">
             <h3 className="font-bold text-lg">Mark as Purchased?</h3>
             <p className="py-4 text-base-content/80">
-              Marking <strong>{pendingPurchase.itemName}</strong> as purchased will prevent anyone else from dibbing this item.
+              {pendingPurchase.isGroupDib ? (
+                <>
+                  Marking <strong>{pendingPurchase.itemName}</strong> as purchased will notify all participants in this group dib.
+                </>
+              ) : (
+                <>
+                  Mark <strong>{pendingPurchase.itemName}</strong> as purchased?
+                </>
+              )}
             </p>
             <div className="modal-action">
               <button
@@ -437,17 +438,21 @@ export function DibsChecklist() {
             )}
             {events.length > 1 && (
               <div className="dropdown dropdown-end">
-                <button className="btn btn-sm btn-outline gap-1.5">
+                <button tabIndex={0} className="btn btn-sm btn-outline gap-1.5">
                   <span className="text-xs font-medium">
                     {events.find((e) => e.id === selectedEvent)?.name || 'Filter'}
                   </span>
                   <ChevronDown className="h-3 w-3" />
                 </button>
-                <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
+                <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
                   {events.map((event) => (
                     <li key={event.id}>
                       <button
-                        onClick={() => setSelectedEvent(event.id)}
+                        onClick={(e) => {
+                          setSelectedEvent(event.id);
+                          // Close dropdown by blurring the active element
+                          (e.target as HTMLElement).closest('.dropdown')?.querySelector('button')?.blur();
+                        }}
                         className={selectedEvent === event.id ? 'active' : ''}
                       >
                         {event.name}
@@ -465,11 +470,11 @@ export function DibsChecklist() {
       <div className="relative">
         {/* Horizontal ruler line at top (meets vertical line) */}
         <div
-          className="absolute left-0 right-0 top-0 h-0.5 bg-linear-to-r from-error via-error via-10% to-base-content/10"
+          className="absolute left-0 right-0 top-0 h-0.5 bg-linear-to-r from-error/20 via-error/15 via-10% to-base-content/5"
         />
         {/* Vertical ruler line */}
         <div
-          className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error via-error/30 via-95% to-base-content/10"
+          className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error/20 via-error/10 via-95% to-base-content/5"
         />
 
         {/* Content */}
@@ -477,8 +482,8 @@ export function DibsChecklist() {
           {filteredDibs.length === 0 ? (
             <div className="relative">
               {/* Empty line rulings like a notepad */}
-              <div className="border-b border-base-content/10 h-12" />
-              <div className="border-b border-base-content/10 h-12 flex items-center pl-14 sm:pl-18">
+              <div className="border-b border-base-content/5 h-12" />
+              <div className="border-b border-base-content/5 h-12 flex items-center pl-14 sm:pl-18">
                 <p
                   className="text-base-content text-xl sm:text-2xl"
                   style={{ fontFamily: 'Caveat, cursive' }}
@@ -497,19 +502,20 @@ export function DibsChecklist() {
               const itemIsGroupDib = isGroupDib(dib.dibType);
               const effectivePrice = getDibPrice(dib);
               const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? null;
+              const itemUrl = dib.item?.url || dib.giftIdea?.url;
 
               return (
                 <div
                   key={dib.id}
-                  className="relative min-h-16 py-2 flex items-center pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/10"
-                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
+                  className="relative min-h-16 py-2 flex items-center pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/5"
+                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType)}
                 >
                   {/* Checkbox centered in the left margin area */}
                   <div className="absolute left-0 w-10 sm:w-14 top-0 bottom-0 flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased)}
+                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType)}
                       className="checkbox checkbox-sm checkbox-primary pointer-events-auto"
                       onClick={(e) => e.stopPropagation()}
                     />
@@ -552,7 +558,7 @@ export function DibsChecklist() {
                         <Link
                           href={`/wishlists/${dib.wishlist.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-xs text-primary hover:text-primary/80 hover:underline inline-flex items-center gap-1"
+                          className="text-xs text-info hover:text-info/80 hover:underline inline-flex items-center gap-1"
                         >
                           {dib.wishlist.owner.displayName}&apos;s list
                           <ExternalLink className="h-3 w-3" />
@@ -573,17 +579,32 @@ export function DibsChecklist() {
                       </div>
                     </div>
 
-                    {/* Price - inline on desktop, part of flow on mobile */}
-                    <div className="sm:text-right shrink-0 mt-1 sm:mt-0">
-                      <span className="text-base sm:text-xl font-semibold text-base-content">
-                        {formatCurrency(effectivePrice)}
-                      </span>
-                      {/* Show quantity for regular dibs, or "your share" for group dibs */}
-                      {itemIsGroupDib && itemPrice != null && (
-                        <span className="text-xs text-secondary ml-1 sm:ml-0 sm:block">your share</span>
-                      )}
-                      {!itemIsGroupDib && dib.quantity > 1 && (
-                        <span className="text-xs text-base-content/60 ml-1 sm:ml-0 sm:block">x{dib.quantity}</span>
+                    {/* Price and shop button - inline on desktop, part of flow on mobile */}
+                    <div className="flex items-center gap-2 sm:text-right shrink-0 mt-1 sm:mt-0">
+                      <div>
+                        <span className="text-base sm:text-xl font-semibold text-base-content">
+                          {formatCurrency(effectivePrice)}
+                        </span>
+                        {/* Show quantity for regular dibs, or "your share" for group dibs */}
+                        {itemIsGroupDib && itemPrice != null && (
+                          <span className="text-xs text-secondary ml-1 sm:ml-0 sm:block">your share</span>
+                        )}
+                        {!itemIsGroupDib && dib.quantity > 1 && (
+                          <span className="text-xs text-base-content/60 ml-1 sm:ml-0 sm:block">x{dib.quantity}</span>
+                        )}
+                      </div>
+                      {itemUrl && (
+                        <Tooltip label="Open product link" position="top">
+                          <a
+                            href={itemUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="btn btn-outline btn-sm text-base-content"
+                          >
+                            <ShoppingCart className="h-4 w-4" />
+                          </a>
+                        </Tooltip>
                       )}
                     </div>
                   </div>
@@ -596,9 +617,9 @@ export function DibsChecklist() {
           {filteredDibs.length > 0 && (
             <div className="relative px-6 pt-4 pb-6 bg-base-100/50">
               {/* Top border gradient matching ruler fade */}
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error via-error via-10% to-base-content/10" />
+              <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error/20 via-error/15 via-10% to-base-content/5" />
               {/* Vertical line continuation - starts solid at intersection, fades toward bottom */}
-              <div className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error to-transparent" />
+              <div className="absolute left-10 sm:left-14 top-0 bottom-0 w-0.5 bg-linear-to-b from-error/20 to-transparent" />
               <div className="flex justify-end">
                 <div
                   className="text-right text-sm"

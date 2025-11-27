@@ -27,6 +27,7 @@ import { PasswordResetRequestSchema } from './entities/password-reset-request/Pa
 import { AccountSchema } from './entities/auth/Account.entity';
 import { SessionSchema } from './entities/auth/Session.entity';
 import { VerificationTokenSchema } from './entities/auth/VerificationToken.entity';
+import { PushSubscriptionSchema } from './entities/push-subscription/PushSubscription.entity';
 
 // Enable SSL for production (D.O. managed databases require it)
 // Check both NODE_ENV and if DATABASE_URL contains sslmode
@@ -70,6 +71,7 @@ export default defineConfig({
     AccountSchema,
     SessionSchema,
     VerificationTokenSchema,
+    PushSubscriptionSchema,
   ],
   migrations: {
     path: './migrations',

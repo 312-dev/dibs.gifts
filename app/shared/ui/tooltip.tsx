@@ -8,6 +8,7 @@ export interface TooltipProps {
   position?: 'top' | 'bottom' | 'left' | 'right';
   children: React.ReactElement;
   className?: string;
+  onClick?: (e: React.MouseEvent) => void;
 }
 
 const positionMap = {
@@ -22,13 +23,19 @@ const positionMap = {
  * Built with daisyUI tooltip component
  * Supports tap-to-show on mobile devices
  */
-export const Tooltip = ({ label, position = 'top', children, className }: TooltipProps) => {
+export const Tooltip = ({ label, position = 'top', children, className, onClick }: TooltipProps) => {
   const [isOpen, setIsOpen] = React.useState(false);
 
   const handleClick = (e: React.MouseEvent) => {
     // Toggle tooltip on click/tap
-    e.stopPropagation();
     setIsOpen((prev) => !prev);
+    // Forward click to parent handler if provided (e.g., from Popover.Target)
+    onClick?.(e);
+  };
+
+  const handleMouseLeave = () => {
+    // Close tooltip when mouse leaves
+    setIsOpen(false);
   };
 
   // Close tooltip when clicking outside
@@ -51,6 +58,7 @@ export const Tooltip = ({ label, position = 'top', children, className }: Toolti
       className={cn('tooltip inline', positionMap[position], isOpen && 'tooltip-open', className)}
       data-tip={label}
       onClick={handleClick}
+      onMouseLeave={handleMouseLeave}
     >
       {children}
     </span>

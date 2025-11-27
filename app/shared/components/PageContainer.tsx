@@ -9,13 +9,13 @@ interface PageContainerProps {
 
 const sizeMap = {
   sm: 'max-w-2xl',
-  md: 'max-w-4xl',
-  lg: 'max-w-6xl',
+  md: 'max-w-5xl', // 1024px - matches nav container width
+  lg: 'max-w-6xl', // 1152px
 };
 
 export function PageContainer({ children, className, size = 'lg' }: PageContainerProps) {
   return (
-    <div className={cn('mx-auto px-6 py-8 sm:px-8', sizeMap[size], className)}>
+    <div className={cn('mx-auto px-4 py-8 sm:px-6 lg:px-8', sizeMap[size], className)}>
       {children}
     </div>
   );

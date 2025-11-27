@@ -55,7 +55,7 @@ export function CookieConsent({ className }: CookieConsentProps) {
         isAnimating ? 'translate-y-full opacity-0' : 'translate-y-0 opacity-100'
       } ${className || ''}`}
     >
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-5xl">
         <div className="bg-base-200 border border-base-300 rounded-lg shadow-xl p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
             <div className="flex gap-3 flex-1">

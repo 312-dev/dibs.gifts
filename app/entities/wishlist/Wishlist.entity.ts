@@ -37,6 +37,7 @@ export interface WishlistShippingAddress {
   state?: string;
   postalCode?: string;
   country?: string;
+  specialInstructions?: string;
 }
 
 export class Wishlist {

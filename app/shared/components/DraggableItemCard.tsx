@@ -88,9 +88,9 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
         )}
         <CardContent className="p-4 sm:p-6">
           <div className="flex gap-3 sm:gap-4">
-            {/* Drag Handle - Only visible for owners */}
+            {/* Drag Handle - Only visible for owners, positioned at thumbnail midpoint */}
             {isOwner && (
-              <div className="flex items-center">
+              <div className="flex items-start">
                 <button
                   type="button"
                   {...attributes}
@@ -98,7 +98,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
                   disabled={isDisabled}
                   onClick={hasDraftComment ? onDraftClick : undefined}
                   className={cn(
-                    'text-base-content/60 flex h-full w-6 touch-none items-center justify-center transition-colors',
+                    'text-base-content/60 flex w-6 touch-none items-center justify-center transition-colors mt-9',
                     isDisabled
                       ? 'cursor-not-allowed opacity-50'
                       : 'hover:text-base-content cursor-grab active:cursor-grabbing'

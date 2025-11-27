@@ -16,6 +16,25 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 | `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@dib.gifts>` |
 | `CRON_SECRET` | Secret token for authenticating cron job requests | Use `openssl rand -base64 32` |
 
+### Push Notifications (VAPID Keys)
+
+To enable browser push notifications, you need to generate VAPID keys:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | VAPID public key (shared with browser) | `BIT7vB5bYF...` |
+| `VAPID_PRIVATE_KEY` | VAPID private key (keep secret) | `6W2Vxrqs...` |
+| `VAPID_SUBJECT` | Contact email for push service | `mailto:admin@dib.gifts` |
+
+**Important:**
+- Generate your own keys for production - do not reuse development keys
+- The public key is safe to expose in the browser
+- The private key must be kept secret on the server
+
 ### Optional Variables
 
 | Variable | Description | Default |
@@ -171,6 +190,7 @@ Before deploying to production:
 - [ ] `NEXTAUTH_SECRET` is a unique, random 32+ character string
 - [ ] `ENCRYPTION_KEY` is a unique, random 32-character string
 - [ ] `CRON_SECRET` is a unique, random string
+- [ ] VAPID keys are generated fresh for production (not reused from dev)
 - [ ] HTTPS is enforced (redirect HTTP to HTTPS)
 - [ ] Database connection uses SSL (`?sslmode=require` in connection string)
 - [ ] SMTP credentials are for a production email service
@@ -214,3 +234,4 @@ A production Dockerfile would need to be created. The current `docker-compose.ym
 - [ ] Verify HTTPS certificate is valid
 - [ ] Set up database backups
 - [ ] Configure monitoring/alerting
+- [ ] Test push notifications with production VAPID keys

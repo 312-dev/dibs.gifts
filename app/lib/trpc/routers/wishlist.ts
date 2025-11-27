@@ -237,7 +237,16 @@ export const wishlistRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      const userId = input.userId || user.id;
+      // Security: Only allow users to list their own wishlists
+      // If userId is provided and doesn't match current user, deny access
+      if (input.userId && input.userId !== user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You can only view your own wishlists',
+        });
+      }
+
+      const userId = user.id;
       const wishlists = await ctx.em.find(
         Wishlist,
         { owner: { id: userId } },
@@ -467,6 +476,7 @@ export const wishlistRouter = router({
           state: z.string().optional(),
           postalCode: z.string().optional(),
           country: z.string().optional(),
+          specialInstructions: z.string().optional(),
         }).nullable(),
       })
     )

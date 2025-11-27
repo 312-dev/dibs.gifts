@@ -84,11 +84,11 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
 
       frame();
     } else {
-      // Standard confetti burst from button position
+      // Standard confetti burst from top center of button
       const origin = buttonRect
         ? {
             x: (buttonRect.left + buttonRect.width / 2) / window.innerWidth,
-            y: (buttonRect.top + buttonRect.height / 2) / window.innerHeight,
+            y: buttonRect.top / window.innerHeight,
           }
         : { x: 0.5, y: 0.6 };
 

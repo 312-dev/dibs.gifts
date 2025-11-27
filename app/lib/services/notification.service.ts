@@ -4,6 +4,7 @@ import { SentNotification } from '../../entities/notification/SentNotification.e
 import { User } from '../../entities/user/User.entity';
 import { sendNotificationEmail } from '../email/templates/notification-email';
 import { getPossessive } from '../utils/wishlist-name';
+import { PushService } from './push.service';
 
 // Default email preferences for each notification type
 const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
@@ -123,6 +124,33 @@ export class NotificationService {
       } catch (error) {
         console.error('Failed to send notification email:', error);
         // Don't fail the notification creation if email fails
+      }
+    }
+
+    // Send push notification if enabled
+    const shouldSendPush = PushService.isPushEnabled(user, type);
+    if (shouldSendPush) {
+      try {
+        const pushResult = await PushService.sendToUser(em, userId, {
+          title,
+          message,
+          actionUrl: metadata?.actionUrl,
+          tag: `${type}-${notification.id}`,
+          priority,
+          notificationId: notification.id,
+        });
+
+        if (pushResult.sent > 0) {
+          notification.pushSent = true;
+          await em.flush();
+        }
+
+        if (pushResult.expired > 0) {
+          console.log(`Cleaned up ${pushResult.expired} expired push subscriptions for user ${userId}`);
+        }
+      } catch (error) {
+        console.error('Failed to send push notification:', error);
+        // Don't fail the notification creation if push fails
       }
     }
 

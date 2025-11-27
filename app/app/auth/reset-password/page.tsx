@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { trpc } from '@/lib/trpc/client';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
+import { Loader2, CheckCircle, AlertTriangle } from 'lucide-react';
+import { AuthShell } from '@/shared/components/auth/AuthShell';
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -59,14 +60,19 @@ function ResetPasswordContent() {
     });
   };
 
+  const cardClasses = 'w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl';
+
   // No token provided
   if (!token) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Invalid Reset Link</CardTitle>
-            <CardDescription>
+      <AuthShell promoTitle="Reset your password">
+        <Card className={cardClasses}>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/20">
+              <AlertTriangle className="h-8 w-8 text-error" />
+            </div>
+            <CardTitle className="justify-center">Invalid Reset Link</CardTitle>
+            <CardDescription className="text-center">
               This password reset link is invalid or missing.
             </CardDescription>
           </CardHeader>
@@ -78,32 +84,35 @@ function ResetPasswordContent() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AuthShell>
     );
   }
 
   // Checking token validity
   if (isCheckingToken) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="flex flex-col items-center justify-center py-8">
+      <AuthShell promoTitle="Reset your password">
+        <Card className={cardClasses}>
+          <CardContent className="flex flex-col items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-base-content/60 mt-4 text-sm">Verifying reset link...</p>
           </CardContent>
         </Card>
-      </div>
+      </AuthShell>
     );
   }
 
   // Token is invalid or expired
   if (tokenCheck && !tokenCheck.valid) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Reset Link Invalid</CardTitle>
-            <CardDescription>{tokenCheck.reason}</CardDescription>
+      <AuthShell promoTitle="Reset your password">
+        <Card className={cardClasses}>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/20">
+              <AlertTriangle className="h-8 w-8 text-error" />
+            </div>
+            <CardTitle className="justify-center">Reset Link Invalid</CardTitle>
+            <CardDescription className="text-center">{tokenCheck.reason}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-center">
@@ -113,18 +122,21 @@ function ResetPasswordContent() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AuthShell>
     );
   }
 
   // Password reset successful
   if (success) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Password Reset Successful</CardTitle>
-            <CardDescription>
+      <AuthShell promoTitle="Reset your password">
+        <Card className={cardClasses}>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
+              <CheckCircle className="h-8 w-8 text-success" />
+            </div>
+            <CardTitle className="justify-center">Password Reset Successful</CardTitle>
+            <CardDescription className="text-center">
               Your password has been updated. You can now sign in with your new password.
             </CardDescription>
           </CardHeader>
@@ -134,14 +146,14 @@ function ResetPasswordContent() {
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </AuthShell>
     );
   }
 
   // Reset password form
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-md">
+    <AuthShell promoTitle="Reset your password">
+      <Card className={cardClasses}>
         <CardHeader>
           <CardTitle>Reset Your Password</CardTitle>
           <CardDescription>Enter your new password below.</CardDescription>
@@ -149,7 +161,7 @@ function ResetPasswordContent() {
         <CardContent>
           {error && (
             <div className="alert alert-error mb-4">
-              <span>{error}</span>
+              <span className="text-sm">{error}</span>
             </div>
           )}
 
@@ -210,7 +222,7 @@ function ResetPasswordContent() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -218,14 +230,14 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center px-4">
-          <Card className="w-full max-w-md">
-            <CardContent className="flex flex-col items-center justify-center py-8">
+        <AuthShell promoTitle="Reset your password">
+          <Card className="w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl">
+            <CardContent className="flex flex-col items-center justify-center py-12">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-base-content/60 mt-4 text-sm">Loading...</p>
             </CardContent>
           </Card>
-        </div>
+        </AuthShell>
       }
     >
       <ResetPasswordContent />

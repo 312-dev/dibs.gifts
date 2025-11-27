@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import { WishlistRow } from '@/shared/components/WishlistRow';
-import { AvatarStack } from '@/shared/ui';
+import { Card, CardContent } from '@/shared/ui/card';
+import { AvatarStack, Avatar, Badge } from '@/shared/ui';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { Heart, Users, Check, Gift, ExternalLink, PartyPopper, Home } from 'lucide-react';
+import { Heart, Users, Check, Gift, ExternalLink, PartyPopper, Home, Play, Pause, ChevronLeft, ChevronRight, Sparkles, Cake, ListTodo } from 'lucide-react';
 import { generateAvatar } from '@/lib/utils/avatar';
+import { formatCurrency } from '@/lib/utils/currency';
+import { cn } from '@/lib/utils/cn';
+import { getNextBirthdayDate } from '@/shared/lib/date-utils';
 
 type Tab = 'wishlists' | 'groups' | 'dibs' | 'events';
 
@@ -18,35 +20,36 @@ const tabs: { id: Tab; label: string; icon: React.ElementType; description: stri
   { id: 'events', label: 'Events', icon: Gift, description: 'Countdowns, gift tracking, and everyone\'s wishlists in one place.' },
 ];
 
-// --- Mock Data for Real Components ---
+// --- Mock Data for Preview Components ---
+// Using obviously generic/fictional names to make it clear this is a demo
 
 const mockOwner = {
   id: 'user-1',
-  name: 'Sarah Chen',
-  displayName: 'Sarah',
-  avatarUrl: generateAvatar('sarah-chen', 'thumbs'),
-  email: 'sarah@example.com',
+  name: 'Alex Example',
+  displayName: 'Alex',
+  avatarUrl: generateAvatar('alex-example', 'thumbs'),
+  email: 'alex@example.com',
 };
 
 const mockGroup = {
   id: 'group-1',
-  name: 'Chen Family',
-  avatarUrl: generateAvatar('chen-family-group', 'bottts'),
+  name: 'The Johnsons',
+  avatarUrl: generateAvatar('johnson-family-group', 'bottts'),
 };
 
 const mockMembers = [
-  { id: '1', displayName: 'Mom', email: 'mom@example.com', avatarUrl: generateAvatar('mom-chen', 'thumbs') },
-  { id: '2', displayName: 'Dad', email: 'dad@example.com', avatarUrl: generateAvatar('dad-chen', 'thumbs') },
-  { id: '3', displayName: 'Sarah', email: 'sarah@example.com', avatarUrl: generateAvatar('sarah-chen', 'thumbs') },
-  { id: '4', displayName: 'Mike', email: 'mike@example.com', avatarUrl: generateAvatar('mike-chen', 'thumbs') },
-  { id: '5', displayName: 'Emma', email: 'emma@example.com', avatarUrl: generateAvatar('emma-chen', 'thumbs') },
+  { id: '1', displayName: 'Mom', email: 'mom@example.com', avatarUrl: generateAvatar('demo-mom', 'thumbs') },
+  { id: '2', displayName: 'Dad', email: 'dad@example.com', avatarUrl: generateAvatar('demo-dad', 'thumbs') },
+  { id: '3', displayName: 'Alex', email: 'alex@example.com', avatarUrl: generateAvatar('alex-example', 'thumbs') },
+  { id: '4', displayName: 'Sam', email: 'sam@example.com', avatarUrl: generateAvatar('demo-sam', 'thumbs') },
+  { id: '5', displayName: 'Jordan', email: 'jordan@example.com', avatarUrl: generateAvatar('demo-jordan', 'thumbs') },
 ];
 
 const mockUpcomingEvents = [
   {
     id: 'event-1',
-    name: 'Christmas Morning',
-    icon: '🎄',
+    name: 'Holiday Gift Exchange',
+    icon: '🎁',
     startDate: new Date('2025-12-25'),
     wishCount: 32,
     dibbedCount: 21,
@@ -54,7 +57,7 @@ const mockUpcomingEvents = [
   },
   {
     id: 'event-2',
-    name: "Mom's 60th Birthday",
+    name: "Birthday Celebration",
     icon: '🎂',
     startDate: new Date('2025-03-04'),
     wishCount: 18,
@@ -80,7 +83,7 @@ const mockDibs = [
     id: 'd-1',
     itemName: 'Noise-Canceling Headphones',
     ownerLabel: "Dad's wishlist",
-    eventLabel: "Dad's Birthday",
+    eventLabel: "Birthday",
     price: 249,
     quantity: 1,
     purchased: true,
@@ -88,33 +91,25 @@ const mockDibs = [
   },
   {
     id: 'd-2',
-    itemName: 'Apple Watch Series 9',
+    itemName: 'Fitness Tracker',
     ownerLabel: "Mom's wishlist",
-    eventLabel: 'Group Gift Exchange',
-    price: 399,
+    eventLabel: 'Gift Exchange',
+    price: 199,
     quantity: 1,
     purchased: false,
     dibbedAt: new Date('2025-11-02T09:00:00Z'),
   },
   {
     id: 'd-3',
-    itemName: 'LEGO Icons Flower Bouquet',
-    ownerLabel: "Emma's wishlist",
-    eventLabel: 'Christmas Morning',
+    itemName: 'LEGO Flower Bouquet',
+    ownerLabel: "Jordan's wishlist",
+    eventLabel: 'Holiday',
     price: 59,
     quantity: 1,
     purchased: false,
     dibbedAt: new Date('2025-11-10T14:00:00Z'),
   },
 ];
-
-const formatCurrency = (amount: number) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
 
 const dibStrikethroughStyle = `
   @keyframes landingStrikethrough {
@@ -138,79 +133,174 @@ const dibStrikethroughStyle = `
 
 // --- Preview Components ---
 
+// Mock wishlist data that matches the actual wishlists page structure
+const mockWishlists = [
+  {
+    id: 'w-1',
+    name: 'My Birthday',
+    type: 'BIRTHDAY' as const,
+    itemCount: 12,
+    owner: { ...mockOwner, birthDate: new Date('1990-12-15') },
+  },
+  {
+    id: 'w-2',
+    name: 'Holiday Wishlist',
+    type: 'EVENT' as const,
+    itemCount: 8,
+    event: {
+      id: 'e-1',
+      name: 'Holiday Gift Exchange',
+      icon: '🎁',
+      startDate: new Date('2025-12-25'),
+      group: mockGroup,
+    },
+    owner: mockOwner,
+  },
+  {
+    id: 'w-3',
+    name: 'Home Office Upgrades',
+    type: 'GENERAL' as const,
+    itemCount: 5,
+    owner: mockOwner,
+  },
+];
+
+const typeConfig = {
+  BIRTHDAY: { bg: 'bg-info/10', border: 'border-info/30', text: 'text-info', icon: Cake },
+  EVENT: { bg: 'bg-primary/10', border: 'border-primary/30', text: 'text-primary', icon: PartyPopper },
+  GENERAL: { bg: 'bg-neutral/10', border: 'border-neutral/30', text: 'text-neutral-content', icon: ListTodo },
+};
+
 const WishlistsPreview = () => (
-  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none pointer-events-none">
-    <div>
-      <WishlistRow
-        wishlist={{
-          id: 'w-1',
-          name: "My Birthday List",
-          type: 'BIRTHDAY',
-          owner: { ...mockOwner, birthDate: new Date('1990-12-15') },
-        }}
-        itemCount={12}
-        claimedItems={3}
-        totalItems={12}
-        ownerEffectiveDisplayName="Sarah"
-        ownerEffectiveAvatarUrl={mockOwner.avatarUrl}
-        isCurrentUser={true}
-        showEventInfo={true}
-      />
-    </div>
-    <div className="opacity-90">
-      <WishlistRow
-        wishlist={{
-          id: 'w-2',
-          name: "Christmas 2025",
-          type: 'EVENT',
-          event: {
-            id: 'e-1',
-            name: 'Christmas',
-            startDate: new Date('2025-12-25'),
-            group: mockGroup,
-          },
-          owner: mockOwner,
-        }}
-        itemCount={8}
-        claimedItems={0}
-        totalItems={8}
-        ownerEffectiveDisplayName="Sarah"
-        ownerEffectiveAvatarUrl={mockOwner.avatarUrl}
-        isCurrentUser={true}
-        showEventInfo={true}
-      />
-    </div>
-    <div className="opacity-80">
-      <WishlistRow
-        wishlist={{
-          id: 'w-3',
-          name: "Home Office Upgrades",
-          type: 'GENERAL',
-          owner: mockOwner,
-        }}
-        itemCount={5}
-        claimedItems={2}
-        totalItems={5}
-        ownerEffectiveDisplayName="Sarah"
-        ownerEffectiveAvatarUrl={mockOwner.avatarUrl}
-        isCurrentUser={true}
-        showEventInfo={true}
-      />
-    </div>
+  <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none">
+    {mockWishlists.map((wishlist, index) => {
+      const config = typeConfig[wishlist.type];
+      const group = wishlist.event?.group;
+      const owner = wishlist.owner;
+
+      // Calculate calendar data
+      let calendarData = null;
+      let eventDateToUse: Date | null = null;
+
+      if (wishlist.event?.startDate) {
+        eventDateToUse = new Date(wishlist.event.startDate);
+      } else if (wishlist.type === 'BIRTHDAY' && 'birthDate' in owner && owner.birthDate) {
+        eventDateToUse = getNextBirthdayDate(owner.birthDate);
+      }
+
+      if (eventDateToUse) {
+        const month = eventDateToUse.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+        const day = eventDateToUse.getUTCDate();
+        const fullYear = eventDateToUse.getUTCFullYear();
+        const year = fullYear.toString().slice(-2);
+        const isCurrentYear = fullYear === new Date().getFullYear();
+        calendarData = { month, day, year, isCurrentYear };
+      }
+
+      const avatarSrc = group ? group.avatarUrl : owner.avatarUrl;
+      const avatarAlt = group?.name || owner.displayName || 'User';
+      const avatarFallback = avatarAlt.charAt(0).toUpperCase();
+
+      return (
+        <div
+          key={wishlist.id}
+          style={{ opacity: 1 - index * 0.1 }}
+        >
+          <Card className="p-0 overflow-hidden">
+            <div className="flex flex-col sm:flex-row items-stretch">
+              {/* Header section - Calendar and Title */}
+              <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 sm:w-[45%] sm:shrink-0`}>
+                {calendarData && (
+                  <div className="shrink-0 rounded-lg bg-base-100/60 px-2.5 sm:px-3 py-1.5 sm:py-2 text-center border border-base-300/50 w-16 sm:w-20">
+                    <div className={`text-2xl sm:text-3xl font-black leading-none ${config.text}`}>
+                      {calendarData.day}
+                    </div>
+                    <div className="text-xs font-semibold text-base-content/60 leading-tight">
+                      {calendarData.month}{!calendarData.isCurrentYear && ` '${calendarData.year}`}
+                    </div>
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-col gap-1 sm:gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {wishlist.event?.icon ? (
+                        <span className="text-xl sm:text-2xl leading-none">{wishlist.event.icon}</span>
+                      ) : (
+                        <config.icon className={`h-5 w-5 sm:h-6 sm:w-6 ${config.text}`} />
+                      )}
+                      <h3 className="text-base sm:text-lg font-bold leading-tight font-heading text-base-content">
+                        {wishlist.event ? wishlist.event.name : wishlist.name}
+                      </h3>
+                      <Badge className="badge-xs bg-accent/20 text-accent border-accent/30 shrink-0">
+                        You
+                      </Badge>
+                    </div>
+                    {eventDateToUse && (
+                      <div className="text-xs font-semibold text-base-content">
+                        <AnimatedCountdown targetDate={eventDateToUse} />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {/* Items count - mobile only */}
+                <div className={`sm:hidden shrink-0 rounded-lg ${config.bg} border ${config.border} px-3 py-1.5 text-center`}>
+                  <div className={`text-lg font-black ${config.text}`}>{wishlist.itemCount}</div>
+                  <div className="text-xs font-semibold text-base-content/60">
+                    {wishlist.itemCount === 1 ? 'item' : 'items'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Middle + Right sections */}
+              <div className="flex items-center sm:flex-1">
+                {/* Owner/Group info */}
+                <div className="flex-1 sm:w-[55%] border-r border-base-300/50 px-4 sm:px-6 py-3 sm:py-4 flex items-center gap-3">
+                  <Avatar
+                    src={avatarSrc}
+                    alt={avatarAlt}
+                    fallback={avatarFallback}
+                    size="sm"
+                    className="shrink-0 sm:w-10 sm:h-10"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-base-content/60 font-semibold uppercase tracking-wide">
+                      {group ? 'Group' : 'Personal'}
+                    </div>
+                    <p className="text-sm font-bold text-base-content truncate">
+                      {group ? group.name : 'Your wishlist'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Items count (desktop) */}
+                <div className="shrink-0 flex items-center px-4 sm:px-6 py-3 sm:py-4">
+                  <div className={`hidden sm:block rounded-lg ${config.bg} border ${config.border} px-4 py-2.5 text-center min-w-20`}>
+                    <div className={`text-2xl font-black ${config.text}`}>{wishlist.itemCount}</div>
+                    <div className="text-xs font-semibold text-base-content/60">
+                      {wishlist.itemCount === 1 ? 'item' : 'items'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </div>
+      );
+    })}
   </div>
 );
 
 const GroupsPreview = () => (
-  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none">
     <div className="bg-base-100 rounded-xl p-6 border border-base-300 shadow-sm">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center">
             <Home className="h-7 w-7 text-primary" />
           </div>
-          <h4 className="font-heading text-xl font-bold text-base-content">Chen Family</h4>
+          <h4 className="font-heading text-xl font-bold text-base-content">The Johnsons</h4>
         </div>
-        <button className="btn btn-sm btn-outline">Settings</button>
+        <button className="btn btn-sm btn-outline pointer-events-none">Settings</button>
       </div>
 
       <div className="mb-5">
@@ -222,9 +312,9 @@ const GroupsPreview = () => (
 
       <div className="flex items-center justify-between p-4 bg-base-200/50 rounded-xl border border-base-200">
         <div className="flex items-center gap-3">
-          <span className="text-2xl">🎄</span>
+          <span className="text-2xl">🎁</span>
           <div>
-            <span className="font-bold text-base-content block">Christmas Exchange</span>
+            <span className="font-bold text-base-content block">Holiday Gift Exchange</span>
             <span className="text-xs text-base-content/60">Dec 25</span>
           </div>
         </div>
@@ -242,7 +332,7 @@ const DibsPreview = () => {
   const height = mockDibs.length * 96;
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 select-none pointer-events-none">
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 select-none">
       <style>{dibStrikethroughStyle}</style>
       <div className="rounded-[28px] border border-base-300 bg-base-200 shadow-xl overflow-hidden">
         <div className="p-6 pb-4 flex flex-wrap items-start justify-between gap-4">
@@ -408,7 +498,7 @@ const LandingEventCard = ({ event, variant }: { event: LandingEvent; variant: 'u
 };
 
 const EventsPreview = () => (
-  <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none pointer-events-none">
+  <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500 select-none">
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {mockUpcomingEvents.map((event) => (
         <LandingEventCard key={event.id} event={event} variant="upcoming" />
@@ -428,6 +518,28 @@ const EventsPreview = () => (
 
 export const FeatureShowcase = () => {
   const [activeTab, setActiveTab] = useState<Tab>('wishlists');
+  const [isAutoPlaying, setIsAutoPlaying] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const goToNext = useCallback(() => {
+    const currentIndex = tabs.findIndex((t) => t.id === activeTab);
+    const nextIndex = (currentIndex + 1) % tabs.length;
+    setActiveTab(tabs[nextIndex].id);
+  }, [activeTab]);
+
+  const goToPrev = useCallback(() => {
+    const currentIndex = tabs.findIndex((t) => t.id === activeTab);
+    const prevIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    setActiveTab(tabs[prevIndex].id);
+  }, [activeTab]);
+
+  // Auto-rotate carousel every 6 seconds
+  useEffect(() => {
+    if (!isAutoPlaying || isPaused) return;
+
+    const interval = setInterval(goToNext, 6000);
+    return () => clearInterval(interval);
+  }, [isAutoPlaying, isPaused, goToNext]);
 
   const renderContent = () => {
     switch (activeTab) {
@@ -442,67 +554,161 @@ export const FeatureShowcase = () => {
     }
   };
 
+  const currentTabIndex = tabs.findIndex((t) => t.id === activeTab);
+
   return (
-    <section className="py-16 px-4 bg-base-200/30">
+    <section className="py-12 sm:py-20 px-4">
       <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-5xl font-black font-heading text-base-content mb-4">
-            A quick peek inside the app
+        {/* Header with "Interactive Preview" badge */}
+        <div className="text-center mb-6 sm:mb-10">
+          <div className="inline-flex items-center gap-2 bg-accent/10 text-accent px-3 sm:px-4 py-1.5 sm:py-2 rounded-full mb-4 sm:mb-6 border border-accent/20">
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span className="text-xs sm:text-sm font-semibold">Interactive Preview</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl md:text-5xl font-black font-heading text-base-content mb-3 sm:mb-4">
+            See how it works
           </h2>
-          <p className="text-lg md:text-xl text-base-content/60 max-w-2xl mx-auto">
-            Preview the same wishlist, group, dibs, and event views your crew uses to stay organized.
+          <p className="text-base sm:text-lg md:text-xl text-base-content/60 max-w-2xl mx-auto px-2">
+            Explore a demo of the features your group will use to coordinate gifts and avoid duplicates.
           </p>
         </div>
 
-        {/* Tabs */}
-        <div className="flex justify-center mb-4">
-          <div className="tabs tabs-box bg-base-100 p-1.5 rounded-2xl shadow-sm border border-base-200">
-            {tabs.map((tab) => (
+        {/* Feature carousel controls - simplified on mobile */}
+        <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+          {/* Navigation arrows */}
+          <button
+            onClick={goToPrev}
+            className="btn btn-circle btn-xs sm:btn-sm btn-ghost"
+            aria-label="Previous feature"
+          >
+            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          {/* Dot indicators */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {tabs.map((tab, idx) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`tab h-10 px-6 rounded-xl transition-all duration-300 gap-2 font-bold ${
+                className={cn(
+                  'h-2 sm:h-2.5 rounded-full transition-all duration-300',
+                  idx === currentTabIndex
+                    ? 'w-6 sm:w-8 bg-primary'
+                    : 'w-2 sm:w-2.5 bg-base-300 hover:bg-base-content/30'
+                )}
+                aria-label={`Go to ${tab.label}`}
+              />
+            ))}
+          </div>
+
+          <button
+            onClick={goToNext}
+            className="btn btn-circle btn-xs sm:btn-sm btn-ghost"
+            aria-label="Next feature"
+          >
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          {/* Play/pause button - hidden on mobile for simplicity */}
+          <button
+            onClick={() => setIsAutoPlaying(!isAutoPlaying)}
+            className={cn(
+              'btn btn-circle btn-xs sm:btn-sm hidden sm:flex',
+              isAutoPlaying ? 'btn-ghost' : 'btn-outline'
+            )}
+            aria-label={isAutoPlaying ? 'Pause auto-play' : 'Start auto-play'}
+          >
+            {isAutoPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+          </button>
+        </div>
+
+        {/* Tabs (also clickable) - more compact on mobile */}
+        <div className="flex justify-center mb-3 sm:mb-4">
+          <div className="tabs tabs-box bg-base-100 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl shadow-sm border border-base-200">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setIsAutoPlaying(false); // Stop auto-play when user manually selects
+                }}
+                className={cn(
+                  'tab h-8 sm:h-10 px-3 sm:px-6 rounded-lg sm:rounded-xl transition-all duration-300 gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm',
                   activeTab === tab.id
                     ? 'bg-primary text-primary-content shadow-md'
                     : 'hover:bg-base-200 text-base-content/60'
-                }`}
+                )}
               >
-                <tab.icon className="w-4 h-4" />
+                <tab.icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span className="hidden sm:inline">{tab.label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Feature Description */}
-        <div className="text-center mb-8 min-h-12">
+        {/* Feature Description - hidden on mobile to save space */}
+        <div className="hidden sm:block text-center mb-8 min-h-12">
           <p className="text-base text-base-content/70 max-w-xl mx-auto animate-in fade-in duration-300" key={activeTab}>
             {tabs.find((t) => t.id === activeTab)?.description}
           </p>
         </div>
 
-        {/* Content */}
+        {/* Content with device mockup frame */}
         <div className="max-w-4xl mx-auto">
-          <div className="relative">
-            {/* Decorative background blob */}
-            <div className="absolute -inset-4 bg-linear-to-r from-primary/20 via-secondary/20 to-accent/20 rounded-4xl blur-2xl opacity-50 -z-10" />
-            
-            <Card className="bg-base-100/80 backdrop-blur-sm border-base-200 shadow-xl">
-              <CardHeader className="pb-2">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  {tabs.find((t) => t.id === activeTab)?.icon &&
-                    React.createElement(tabs.find((t) => t.id === activeTab)!.icon, {
-                      className: 'w-5 h-5 text-primary',
-                    })}
-                  {tabs.find((t) => t.id === activeTab)?.label}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-4 min-h-[360px] sm:min-h-[420px]">
-                {renderContent()}
-              </CardContent>
-            </Card>
+          <div
+            className="relative"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
+            {/* Decorative background blob - smaller on mobile */}
+            <div className="absolute -inset-2 sm:-inset-4 bg-linear-to-r from-primary/20 via-secondary/20 to-accent/20 rounded-3xl sm:rounded-4xl blur-xl sm:blur-2xl opacity-50 -z-10" />
+
+            {/* Device frame wrapper - simpler on mobile */}
+            <div className="rounded-2xl sm:rounded-3xl border-2 sm:border-4 border-base-300 bg-base-300 shadow-xl sm:shadow-2xl overflow-hidden">
+              {/* Browser-style header bar - hidden on mobile */}
+              <div className="hidden sm:flex bg-base-300 px-4 py-2 items-center gap-2">
+                <div className="flex gap-1.5">
+                  <div className="w-3 h-3 rounded-full bg-error/60" />
+                  <div className="w-3 h-3 rounded-full bg-warning/60" />
+                  <div className="w-3 h-3 rounded-full bg-success/60" />
+                </div>
+                <div className="flex-1 flex justify-center">
+                  <div className="bg-base-200 rounded-lg px-4 py-1 text-xs text-base-content/50 font-mono flex items-center gap-2">
+                    <span className="text-success">🔒</span>
+                    dib.gifts/demo
+                  </div>
+                </div>
+                <div className="w-16" /> {/* Spacer for symmetry */}
+              </div>
+
+              {/* Content area */}
+              <Card className="bg-base-100 border-0 rounded-none shadow-none cursor-not-allowed">
+                <div className="p-3 sm:p-4 pb-2 flex items-center justify-between border-b border-base-200">
+                  <div className="flex items-center gap-2 text-base sm:text-lg font-bold">
+                    {tabs.find((t) => t.id === activeTab)?.icon &&
+                      React.createElement(tabs.find((t) => t.id === activeTab)!.icon, {
+                        className: 'w-4 h-4 sm:w-5 sm:h-5 text-primary',
+                      })}
+                    {tabs.find((t) => t.id === activeTab)?.label}
+                  </div>
+                  <span className="badge badge-outline badge-xs sm:badge-sm text-base-content/50">
+                    Example
+                  </span>
+                </div>
+                <CardContent className="p-3 sm:p-6 pt-3 sm:pt-4 min-h-[320px] sm:min-h-[420px]">
+                  <div className="pointer-events-none">
+                    {renderContent()}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
+
+        {/* Help text - smaller on mobile */}
+        <p className="text-center text-xs sm:text-sm text-base-content/50 mt-4 sm:mt-6 px-4">
+          This is a preview with sample data. Your real wishlists will look just like this!
+        </p>
       </div>
     </section>
   );

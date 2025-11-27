@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { trpc } from '@/lib/trpc/client';
-import { Switch, Button } from '@/shared/ui';
-import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle, UserPlus, UserMinus, ShoppingCart, Clock, RefreshCw, TrendingDown } from 'lucide-react';
+import { Checkbox, Button } from '@/shared/ui';
+import { Bell, Mail, RotateCcw, Users, Gift, MessageSquare, Calendar, Shield, AlertCircle, UserPlus, UserMinus, ShoppingCart, Clock, RefreshCw, TrendingDown, Smartphone } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
+import { usePushNotifications } from '@/shared/hooks/usePushNotifications';
 
 // Notification type display info
 const NOTIFICATION_TYPE_INFO: Record<
@@ -112,11 +113,35 @@ type GroupDibEmailKey = typeof GROUP_DIB_EMAIL_TYPES[number]['key'];
 // Group notification types by category
 const CATEGORIES = ['Groups', 'Wishlists', 'Events', 'Group Dibs'];
 
+// Channel types for notification delivery
+type NotificationChannel = 'email' | 'push' | 'app';
+
 export function NotificationSettings() {
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.user.getNotificationPreferences.useQuery();
   const { data: emailConsent, isLoading: isLoadingConsent } = trpc.user.getEmailConsent.useQuery();
-  const toggleMutation = trpc.user.toggleEmailNotification.useMutation({
+  const { data: pushSubscriptions, isLoading: isLoadingPush } = trpc.push.listSubscriptions.useQuery();
+
+  // Push notifications hook
+  const {
+    isSupported: isPushSupported,
+    isSubscribed: isPushSubscribed,
+    isLoading: isPushHookLoading,
+    isDenied: isPushDenied,
+    subscribe: subscribePush,
+    unsubscribe: unsubscribePush,
+    testPush,
+    isSubscribing,
+    isUnsubscribing,
+    isTesting,
+  } = usePushNotifications();
+
+  const toggleEmailMutation = trpc.user.toggleEmailNotification.useMutation({
+    onSuccess: () => {
+      utils.user.getNotificationPreferences.invalidate();
+    },
+  });
+  const togglePushMutation = trpc.user.togglePushNotification.useMutation({
     onSuccess: () => {
       utils.user.getNotificationPreferences.invalidate();
     },
@@ -214,7 +239,7 @@ export function NotificationSettings() {
     return groupDibEmailPrefs[key];
   };
 
-  if (isLoading || isLoadingConsent || isLoadingGroupDibs) {
+  if (isLoading || isLoadingConsent || isLoadingGroupDibs || isLoadingPush) {
     return (
       <div className="space-y-4">
         <div className="skeleton h-8 w-48" />
@@ -227,21 +252,41 @@ export function NotificationSettings() {
   const currentPrefs = data?.preferences ?? { email: [], push: [] };
   const availableTypes = data?.availableTypes ?? [];
   const hasEmailConsent = emailConsent?.hasConsent ?? false;
+  const hasPushEnabled = isPushSubscribed;
 
   const isEmailEnabled = (type: string) => {
-    if (pendingToggles[type] !== undefined) {
-      return pendingToggles[type];
+    if (pendingToggles[`email:${type}`] !== undefined) {
+      return pendingToggles[`email:${type}`];
     }
     return currentPrefs.email.includes(type);
   };
 
-  const handleToggle = async (type: string, enabled: boolean) => {
-    setPendingToggles((prev) => ({ ...prev, [type]: enabled }));
+  const isPushEnabled = (type: string) => {
+    if (pendingToggles[`push:${type}`] !== undefined) {
+      return pendingToggles[`push:${type}`];
+    }
+    return currentPrefs.push?.includes(type) ?? false;
+  };
+
+  const handleEmailToggle = async (type: string, enabled: boolean) => {
+    setPendingToggles((prev) => ({ ...prev, [`email:${type}`]: enabled }));
     try {
-      await toggleMutation.mutateAsync({ type: type as never, enabled });
+      await toggleEmailMutation.mutateAsync({ type: type as never, enabled });
     } finally {
       setPendingToggles((prev) => {
-        const { [type]: _, ...rest } = prev;
+        const { [`email:${type}`]: _, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
+
+  const handlePushToggle = async (type: string, enabled: boolean) => {
+    setPendingToggles((prev) => ({ ...prev, [`push:${type}`]: enabled }));
+    try {
+      await togglePushMutation.mutateAsync({ type: type as never, enabled });
+    } finally {
+      setPendingToggles((prev) => {
+        const { [`push:${type}`]: _, ...rest } = prev;
         return rest;
       });
     }
@@ -250,203 +295,351 @@ export function NotificationSettings() {
   const enabledCount = currentPrefs.email.length;
   const totalCount = availableTypes.length;
 
+  // Render a notification row with checkboxes for each channel
+  const renderNotificationRow = (
+    key: string,
+    label: string,
+    description: string,
+    icon: React.ReactNode,
+    emailEnabled: boolean,
+    pushEnabled: boolean,
+    onEmailToggle: (checked: boolean) => void,
+    onPushToggle: (checked: boolean) => void,
+    isEmailPending: boolean,
+    isPushPending: boolean
+  ) => (
+    <tr key={key} className="hover">
+      <td className="py-3">
+        <div className="flex items-center gap-3">
+          <div className="shrink-0 rounded-lg bg-base-200 p-2 text-base-content/70">
+            {icon}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">{label}</p>
+            <p className="text-xs text-base-content/60 hidden sm:block">{description}</p>
+          </div>
+        </div>
+      </td>
+      <td className="text-center py-3">
+        <Checkbox
+          checked={emailEnabled}
+          onCheckedChange={onEmailToggle}
+          disabled={isEmailPending || !hasEmailConsent}
+          size="sm"
+          className={!hasEmailConsent ? 'opacity-50' : ''}
+        />
+      </td>
+      <td className="text-center py-3">
+        <Checkbox
+          checked={pushEnabled}
+          onCheckedChange={onPushToggle}
+          disabled={isPushPending || !hasPushEnabled}
+          size="sm"
+          className={!hasPushEnabled ? 'opacity-50' : ''}
+        />
+      </td>
+      <td className="text-center py-3">
+        <Checkbox
+          checked={true}
+          disabled
+          size="sm"
+        />
+      </td>
+    </tr>
+  );
+
+  // Push notification handlers
+  const handleSubscribePush = async () => {
+    try {
+      const success = await subscribePush();
+      if (success) {
+        notifications.success('Push notifications enabled!');
+        utils.push.listSubscriptions.invalidate();
+      }
+    } catch (error) {
+      notifications.error('Failed to enable push notifications');
+    }
+  };
+
+  const handleUnsubscribePush = async () => {
+    try {
+      await unsubscribePush();
+      notifications.success('Push notifications disabled');
+      utils.push.listSubscriptions.invalidate();
+    } catch (error) {
+      notifications.error('Failed to disable push notifications');
+    }
+  };
+
+  const handleTestPush = async () => {
+    try {
+      const result = await testPush();
+      if (result.sent > 0) {
+        notifications.success('Test notification sent!');
+      } else {
+        notifications.warning('No active subscriptions to send to');
+      }
+    } catch (error) {
+      notifications.error('Failed to send test notification');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Email Consent Toggle */}
-      <div className="rounded-lg border border-base-300 bg-base-100 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="shrink-0 rounded-full bg-primary/10 p-2">
-              <Mail className="h-4 w-4 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Email Notifications</p>
-              <p className="text-xs text-base-content/60">
-                Receive email notifications about activity
-              </p>
-            </div>
-          </div>
-          <Switch
-            checked={hasEmailConsent}
-            onCheckedChange={(checked) => updateConsentMutation.mutate({ consent: checked })}
-            disabled={updateConsentMutation.isPending}
-            className={`shrink-0 ${hasEmailConsent ? 'toggle-primary' : ''}`}
-          />
+      {/* GDPR Consent Section */}
+      <div className="rounded-lg border border-base-300 bg-base-100 overflow-hidden">
+        <div className="bg-base-200 px-4 py-2.5 border-b border-base-300">
+          <p className="text-sm font-medium flex items-center gap-2">
+            <Shield className="h-3.5 w-3.5 text-base-content/70" />
+            Communication Preferences
+          </p>
+          <p className="text-xs text-base-content/60 mt-0.5">
+            Control how we contact you. You can change these settings at any time.
+          </p>
         </div>
-        {!hasEmailConsent && (
-          <div className="mt-3 alert alert-warning alert-soft text-sm">
-            <p>Email notifications are disabled. Enable them to receive emails about group activity, dibs, and updates.</p>
+
+        <div className="divide-y divide-base-300">
+          {/* Email Consent */}
+          <div className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="shrink-0 rounded-full bg-primary/10 p-2 mt-0.5">
+                  <Mail className="h-4 w-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Email Notifications</p>
+                  <p className="text-xs text-base-content/60 mt-1">
+                    Receive emails about group invitations, gift activity, and event reminders.
+                    We'll only send emails for the notification types you select below.
+                  </p>
+                  <p className="text-xs text-base-content/50 mt-2">
+                    Your email address is stored securely and never shared with third parties.
+                  </p>
+                </div>
+              </div>
+              <div className="shrink-0">
+                <input
+                  type="checkbox"
+                  className="toggle toggle-primary"
+                  checked={hasEmailConsent}
+                  onChange={(e) => updateConsentMutation.mutate({ consent: e.target.checked })}
+                  disabled={updateConsentMutation.isPending}
+                />
+              </div>
+            </div>
           </div>
-        )}
+
+          {/* Push Notifications Consent */}
+          <div className="p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="shrink-0 rounded-full bg-primary/10 p-2 mt-0.5">
+                  <Smartphone className="h-4 w-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">Push Notifications</p>
+                  <p className="text-xs text-base-content/60 mt-1">
+                    Get instant notifications on this device when there's activity on your wishlists or groups.
+                  </p>
+                  {isPushDenied && (
+                    <p className="text-xs text-error mt-2">
+                      Push notifications are blocked in your browser settings.
+                      Please update your browser permissions to enable them.
+                    </p>
+                  )}
+                  {!isPushSupported && (
+                    <p className="text-xs text-base-content/50 mt-2">
+                      Push notifications are not supported in this browser.
+                    </p>
+                  )}
+                  {isPushSubscribed && (
+                    <button
+                      onClick={handleTestPush}
+                      disabled={isTesting}
+                      className="text-xs link link-primary mt-2 block"
+                    >
+                      {isTesting ? 'Sending...' : 'Send a test notification'}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="shrink-0">
+                {isPushHookLoading ? (
+                  <span className="loading loading-spinner loading-sm"></span>
+                ) : isPushSupported && !isPushDenied ? (
+                  <input
+                    type="checkbox"
+                    className="toggle toggle-primary"
+                    checked={isPushSubscribed}
+                    onChange={(e) => e.target.checked ? handleSubscribePush() : handleUnsubscribePush()}
+                    disabled={isSubscribing || isUnsubscribing}
+                  />
+                ) : (
+                  <input
+                    type="checkbox"
+                    className="toggle"
+                    checked={false}
+                    disabled
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Header - only show when consent is enabled */}
-      {hasEmailConsent && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="shrink-0 rounded-full bg-primary/10 p-2">
-              <Bell className="h-4 w-4 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Notification Types</p>
-              <p className="text-xs text-base-content/60">
-                {enabledCount} of {totalCount} notification types enabled
-              </p>
-            </div>
+      {/* Header with actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="shrink-0 rounded-full bg-primary/10 p-2">
+            <Bell className="h-4 w-4 text-primary" />
           </div>
-          <div className="flex gap-2 shrink-0">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Notification Preferences</p>
+            <p className="text-xs text-base-content/60">
+              Choose how you want to be notified for each activity type
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          {hasEmailConsent && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => disableAllMutation.mutate()}
               disabled={disableAllMutation.isPending || enabledCount === 0}
             >
-              Disable All
+              Disable All Emails
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => resetMutation.mutate()}
-              disabled={resetMutation.isPending}
-            >
-              <RotateCcw className="mr-1 h-4 w-4" />
-              Reset
-            </Button>
-          </div>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => resetMutation.mutate()}
+            disabled={resetMutation.isPending}
+          >
+            <RotateCcw className="mr-1 h-4 w-4" />
+            Reset
+          </Button>
         </div>
-      )}
+      </div>
 
-      {/* Categories - only show when consent is enabled */}
-      {hasEmailConsent && CATEGORIES.map((category) => {
-        // Special handling for Group Dibs category
-        if (category === 'Group Dibs') {
-          return (
-            <div key={category} className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
-              </div>
-              <div className="space-y-2">
-                {GROUP_DIB_EMAIL_TYPES.map((emailType) => {
-                  const Icon = emailType.icon;
-                  const enabled = getGroupDibPrefValue(emailType.key);
-                  const isPending = pendingToggles[emailType.key] !== undefined;
-
-                  return (
-                    <div
-                      key={emailType.key}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 p-3 sm:p-4"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="shrink-0 rounded-lg bg-base-200 p-2 text-base-content/70">
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium">{emailType.label}</p>
-                          <p className="text-xs text-base-content/60 line-clamp-2">{emailType.description}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="hidden sm:flex items-center gap-1.5 text-xs text-base-content/60">
-                          <Mail className="h-3.5 w-3.5" />
-                          <span>Email</span>
-                        </div>
-                        <Switch
-                          checked={enabled}
-                          onCheckedChange={(checked) => handleGroupDibToggle(emailType.key, checked)}
-                          disabled={isPending}
-                          className={enabled ? 'toggle-primary' : ''}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        }
-
-        const typesInCategory = availableTypes.filter(
-          (type) => NOTIFICATION_TYPE_INFO[type]?.category === category
-        );
-
-        if (typesInCategory.length === 0) return null;
-
-        // Check if category has any non-default settings
-        const categoryDefaults = typesInCategory.filter((type) =>
-          data?.defaults.email.includes(type)
-        );
-        const categoryEnabled = typesInCategory.filter((type) =>
-          isEmailEnabled(type)
-        );
-        const isCategoryAtDefault =
-          categoryDefaults.length === categoryEnabled.length &&
-          categoryDefaults.every((type) => categoryEnabled.includes(type));
-
-        return (
-          <div key={category} className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
-              {!isCategoryAtDefault && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => resetCategoryMutation.mutate({ category })}
-                  disabled={resetCategoryMutation.isPending}
-                  className="text-xs h-7 px-2"
-                >
-                  <RotateCcw className="mr-1 h-3 w-3" />
-                  Reset to default
-                </Button>
-              )}
-            </div>
-            <div className="space-y-2">
-              {typesInCategory.map((type) => {
-                const info = NOTIFICATION_TYPE_INFO[type];
-                if (!info) return null;
-
-                const enabled = isEmailEnabled(type);
-                const isPending = pendingToggles[type] !== undefined;
-
+      {/* Notification Table */}
+      <div className="overflow-x-auto rounded-lg border border-base-300">
+        <table className="table table-sm">
+          <thead className="bg-base-200">
+            <tr>
+              <th className="font-medium">Notification</th>
+              <th className="text-center font-medium w-20">
+                <div className="flex flex-col items-center gap-1">
+                  <Mail className="h-4 w-4" />
+                  <span className="text-xs">Email</span>
+                </div>
+              </th>
+              <th className="text-center font-medium w-20">
+                <div className="flex flex-col items-center gap-1">
+                  <Smartphone className="h-4 w-4" />
+                  <span className="text-xs">Push</span>
+                </div>
+              </th>
+              <th className="text-center font-medium w-20">
+                <div className="flex flex-col items-center gap-1">
+                  <Bell className="h-4 w-4" />
+                  <span className="text-xs">App</span>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {CATEGORIES.map((category) => {
+              // Special handling for Group Dibs category
+              if (category === 'Group Dibs') {
                 return (
-                  <div
-                    key={type}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 p-3 sm:p-4"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="shrink-0 rounded-lg bg-base-200 p-2 text-base-content/70">
-                        {info.icon}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">{info.label}</p>
-                        <p className="text-xs text-base-content/60 line-clamp-2">{info.description}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="hidden sm:flex items-center gap-1.5 text-xs text-base-content/60">
-                        <Mail className="h-3.5 w-3.5" />
-                        <span>Email</span>
-                      </div>
-                      <Switch
-                        checked={enabled}
-                        onCheckedChange={(checked) => handleToggle(type, checked)}
-                        disabled={isPending}
-                        className={enabled ? 'toggle-primary' : ''}
-                      />
-                    </div>
-                  </div>
+                  <React.Fragment key={category}>
+                    <tr className="bg-base-200/50">
+                      <td colSpan={4} className="py-2">
+                        <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+                      </td>
+                    </tr>
+                    {GROUP_DIB_EMAIL_TYPES.map((emailType) => {
+                      const Icon = emailType.icon;
+                      const emailEnabled = getGroupDibPrefValue(emailType.key);
+                      const isEmailPending = pendingToggles[emailType.key] !== undefined;
+                      // Group Dibs don't have push notifications for now
+                      return renderNotificationRow(
+                        emailType.key,
+                        emailType.label,
+                        emailType.description,
+                        <Icon className="h-4 w-4" />,
+                        emailEnabled,
+                        false, // No push for group dibs yet
+                        (checked) => handleGroupDibToggle(emailType.key, checked),
+                        () => {}, // No-op for push
+                        isEmailPending,
+                        false
+                      );
+                    })}
+                  </React.Fragment>
                 );
-              })}
-            </div>
-          </div>
-        );
-      })}
+              }
+
+              const typesInCategory = availableTypes.filter(
+                (type) => NOTIFICATION_TYPE_INFO[type]?.category === category
+              );
+
+              if (typesInCategory.length === 0) return null;
+
+              return (
+                <React.Fragment key={category}>
+                  <tr className="bg-base-200/50">
+                    <td colSpan={4} className="py-2">
+                      <h4 className="text-sm font-medium text-base-content/70">{category}</h4>
+                    </td>
+                  </tr>
+                  {typesInCategory.map((type) => {
+                    const info = NOTIFICATION_TYPE_INFO[type];
+                    if (!info) return null;
+
+                    const emailEnabled = isEmailEnabled(type);
+                    const pushEnabled = isPushEnabled(type);
+                    const isEmailPending = pendingToggles[`email:${type}`] !== undefined;
+                    const isPushPending = pendingToggles[`push:${type}`] !== undefined;
+
+                    return renderNotificationRow(
+                      type,
+                      info.label,
+                      info.description,
+                      info.icon,
+                      emailEnabled,
+                      pushEnabled,
+                      (checked) => handleEmailToggle(type, checked),
+                      (checked) => handlePushToggle(type, checked),
+                      isEmailPending,
+                      isPushPending
+                    );
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* Info note */}
-      <div className="rounded-lg bg-base-200 p-4 text-sm text-base-content/70">
+      <div className="rounded-lg bg-base-200 p-4 text-sm text-base-content/70 space-y-3">
         <p>
-          <strong>Note:</strong> In-app notifications are always enabled and cannot be turned off.
-          Email notifications are optional and require your consent (GDPR).
+          <strong>In-app notifications</strong> are always enabled and appear in your notification center.
+          These don't require any personal data sharing.
         </p>
+        <div className="divider my-2"></div>
+        <div className="space-y-1">
+          <p className="font-medium text-base-content/80">Your Privacy Rights</p>
+          <ul className="text-xs space-y-1 list-disc list-inside text-base-content/60">
+            <li>You can withdraw consent for email or push notifications at any time using the toggles above</li>
+            <li>Disabling notifications won't affect your account or access to features</li>
+            <li>You can request a copy of your data or deletion from your account settings</li>
+          </ul>
+        </div>
       </div>
     </div>
   );

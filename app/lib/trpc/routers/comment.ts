@@ -36,6 +36,19 @@ export const commentRouter = router({
 
       // Check if current user is the wishlist owner
       const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+
+      // Security: Verify user is a member of the group before returning comments
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user: { email: ctx.user.email },
+        group: { id: input.groupId },
+      });
+
+      if (!membership) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You must be a member of this group to view comments',
+        });
+      }
       const isWishlistOwner = input.wishlistOwnerId && currentUser?.id === input.wishlistOwnerId;
 
       // Fetch all comments for these items in this group
