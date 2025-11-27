@@ -290,7 +290,7 @@ export function BannerSelector({
               >
                 Choose File
               </Button>
-              <Text size="xs" className="text-base-content/50 mt-2">
+              <Text size="xs" className="text-base-content/50 mt-2 text-center">
                 PNG, JPG, or WebP (max 5MB) • Paste from clipboard with Ctrl+V
               </Text>
             </Stack>

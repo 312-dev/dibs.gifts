@@ -93,6 +93,7 @@ export const BannerDisplay = React.memo(function BannerDisplay({
     <div
       className={cn(
         'relative w-full',
+        menuOpened && 'z-20',
         className
       )}
       style={{ height: `${actualHeight}px` }}
@@ -137,6 +138,8 @@ export const BannerDisplay = React.memo(function BannerDisplay({
                   size="default"
                   leftIcon={<Edit3 className="h-4 w-4" />}
                   className="shadow-lg pointer-events-auto"
+                  onFocus={() => setMenuOpened(true)}
+                  onBlur={() => setTimeout(() => setMenuOpened(false), 150)}
                 >
                   Edit Banner
                 </Button>
