@@ -1466,6 +1466,7 @@ export default function EventDetailPage() {
                                     onSubmit={() => submitComment(item.id)}
                                     isSubmitting={isSubmittingComment}
                                     shakeInput={shakeCommentInput === item.id}
+                                    onClose={() => toggleExpandComments(item.id)}
                                     replyTarget={getReplyTarget(item.id)}
                                     onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
                                     onCancelReply={() => cancelReply(item.id)}

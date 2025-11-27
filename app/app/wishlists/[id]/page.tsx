@@ -2321,6 +2321,7 @@ export default function WishlistDetailPage() {
                               onSubmit={() => handleInlineExpandedCommentSubmit(item.id)}
                               isSubmitting={isSubmittingComment}
                               shakeInput={shakeCommentInput === item.id}
+                              onClose={() => handleToggleExpandComments(item.id)}
                               replyTarget={getReplyTarget(item.id)}
                               onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
                               onCancelReply={() => cancelReply(item.id)}
