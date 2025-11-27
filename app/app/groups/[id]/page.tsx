@@ -351,6 +351,8 @@ export default function GroupDetailPage() {
             filename: file.name,
             // No cropArea - upload the full image as original
           });
+          // Wait for the group data to be refetched before entering reposition mode
+          await utils.group.getById.invalidate({ id: groupId });
           // After upload succeeds, enter repositioning mode so user can crop/position inline
           setIsRepositioning(true);
         } catch {
@@ -359,7 +361,7 @@ export default function GroupDetailPage() {
       };
       reader.readAsDataURL(file);
     },
-    [uploadCustomBanner, groupId]
+    [uploadCustomBanner, groupId, utils.group.getById]
   );
 
 
@@ -447,7 +449,7 @@ export default function GroupDetailPage() {
                   currentPosition={group.bannerPosition?.y ?? 50}
                   currentXPosition={group.bannerPosition?.x ?? 50}
                   currentZoom={group.bannerPosition?.zoom ?? 1}
-                  currentHeight={group.bannerHeightPercent}
+                  currentHeight={group.bannerHeightPercent ?? 100}
                   cropArea={group.bannerPosition?.cropArea}
                   onSave={handleRepositionBanner}
                   onCancel={() => setIsRepositioning(false)}
