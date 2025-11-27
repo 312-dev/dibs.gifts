@@ -1,3 +1,5 @@
+import { lookup } from 'dns/promises';
+
 export interface OpenGraphMetadata {
   title?: string;
   description?: string;
@@ -6,6 +8,71 @@ export interface OpenGraphMetadata {
   price?: number;
   /** The final URL after expanding any shortened links */
   expandedUrl?: string;
+}
+
+/**
+ * Check if an IP address is in a private/reserved range.
+ * This prevents SSRF attacks by blocking requests to internal networks.
+ */
+function isPrivateIP(ip: string): boolean {
+  // IPv4 private ranges
+  const ipv4PrivateRanges = [
+    /^127\./,                    // Loopback (127.0.0.0/8)
+    /^10\./,                     // Private Class A (10.0.0.0/8)
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./, // Private Class B (172.16.0.0/12)
+    /^192\.168\./,               // Private Class C (192.168.0.0/16)
+    /^169\.254\./,               // Link-local (169.254.0.0/16)
+    /^0\./,                      // Current network (0.0.0.0/8)
+    /^224\./,                    // Multicast (224.0.0.0/4)
+    /^240\./,                    // Reserved (240.0.0.0/4)
+    /^255\./,                    // Broadcast
+  ];
+
+  // IPv6 private ranges
+  const ipv6PrivateRanges = [
+    /^::1$/,                     // Loopback
+    /^fe80:/i,                   // Link-local
+    /^fc00:/i,                   // Unique local (fc00::/7)
+    /^fd/i,                      // Unique local
+    /^::ffff:127\./,             // IPv4-mapped loopback
+    /^::ffff:10\./,              // IPv4-mapped private
+    /^::ffff:172\.(1[6-9]|2[0-9]|3[0-1])\./, // IPv4-mapped private
+    /^::ffff:192\.168\./,        // IPv4-mapped private
+  ];
+
+  // Check IPv4 ranges
+  for (const range of ipv4PrivateRanges) {
+    if (range.test(ip)) return true;
+  }
+
+  // Check IPv6 ranges
+  for (const range of ipv6PrivateRanges) {
+    if (range.test(ip)) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Validate that a URL doesn't resolve to a private IP address.
+ * Returns true if the URL is safe, false if it resolves to a private IP.
+ */
+async function isUrlSafe(url: string): Promise<boolean> {
+  try {
+    const hostname = new URL(url).hostname;
+
+    // Check if hostname is already an IP address
+    if (/^[\d.]+$/.test(hostname) || hostname.includes(':')) {
+      return !isPrivateIP(hostname);
+    }
+
+    // Resolve hostname to IP and check
+    const result = await lookup(hostname);
+    return !isPrivateIP(result.address);
+  } catch {
+    // If we can't resolve, allow it (DNS errors will fail later anyway)
+    return true;
+  }
 }
 
 /**
@@ -42,33 +109,78 @@ function isShortenerUrl(url: string): boolean {
 /**
  * Expand a shortened URL by following redirects.
  * Returns the final URL after all redirects, or the original URL if expansion fails.
+ * Includes SSRF protection by validating final URL doesn't resolve to private IPs.
  */
 async function expandShortenedUrl(url: string): Promise<string> {
   try {
+    // Security: Validate the initial URL doesn't point to private IP
+    if (!(await isUrlSafe(url))) {
+      console.warn(`[OpenGraph] Blocked request to private IP: ${url}`);
+      return url;
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     // Use HEAD request to follow redirects without downloading the full page
-    const response = await fetch(url, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; LinkPreviewBot/1.0)',
-      },
-    });
+    // Using 'manual' redirect to control redirect count and validate each hop
+    let currentUrl = url;
+    let redirectCount = 0;
+    const MAX_REDIRECTS = 5;
+
+    while (redirectCount < MAX_REDIRECTS) {
+      const response = await fetch(currentUrl, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; LinkPreviewBot/1.0)',
+        },
+      });
+
+      // If not a redirect, we're done
+      if (response.status < 300 || response.status >= 400) {
+        clearTimeout(timeoutId);
+
+        // Validate final URL doesn't point to private IP
+        if (!(await isUrlSafe(currentUrl))) {
+          console.warn(`[OpenGraph] Blocked redirect to private IP: ${currentUrl}`);
+          return url; // Return original URL
+        }
+
+        if (currentUrl !== url) {
+          console.log(`[OpenGraph] Expanded URL: ${url} -> ${currentUrl}`);
+        }
+        return currentUrl;
+      }
+
+      // Get redirect location
+      const location = response.headers.get('location');
+      if (!location) {
+        break;
+      }
+
+      // Resolve relative URLs
+      currentUrl = new URL(location, currentUrl).toString();
+
+      // Security: Validate each redirect hop
+      if (!(await isUrlSafe(currentUrl))) {
+        console.warn(`[OpenGraph] Blocked redirect to private IP: ${currentUrl}`);
+        clearTimeout(timeoutId);
+        return url; // Return original URL
+      }
+
+      redirectCount++;
+    }
 
     clearTimeout(timeoutId);
 
-    // Return the final URL after redirects
-    const finalUrl = response.url;
-
-    if (finalUrl && finalUrl !== url) {
-      console.log(`[OpenGraph] Expanded URL: ${url} -> ${finalUrl}`);
-      return finalUrl;
+    if (redirectCount >= MAX_REDIRECTS) {
+      console.warn(`[OpenGraph] Max redirects exceeded for: ${url}`);
+      return url;
     }
 
-    return url;
+    return currentUrl;
   } catch (error) {
     console.error('[OpenGraph] Failed to expand shortened URL:', error);
     return url;

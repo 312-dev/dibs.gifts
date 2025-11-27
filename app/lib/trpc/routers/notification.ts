@@ -274,8 +274,9 @@ export const notificationRouter = router({
         };
         groupName: string;
         groupId: string;
-        wishlistId?: string;
-        wishlistOwnerName?: string;
+        wishlistId: string;
+        wishlistOwnerName: string;
+        itemId: string;
       };
 
       const rawActivities: RawActivity[] = [];
@@ -313,6 +314,9 @@ export const notificationRouter = router({
           },
           groupName: dib.item.wishlist.event.group.name,
           groupId: dib.item.wishlist.event.group.id,
+          wishlistId: dib.item.wishlist.id,
+          wishlistOwnerName: dib.item.wishlist.owner.displayName || 'Someone',
+          itemId: dib.item.id,
         });
       }
 
@@ -351,6 +355,9 @@ export const notificationRouter = router({
           },
           groupName: item.wishlist.event.group.name,
           groupId: item.wishlist.event.group.id,
+          wishlistId: item.wishlist.id,
+          wishlistOwnerName: item.wishlist.owner.displayName || 'Someone',
+          itemId: item.id,
         });
       }
 
@@ -390,6 +397,7 @@ export const notificationRouter = router({
           groupId: comment.group.id,
           wishlistId: comment.item.wishlist.id,
           wishlistOwnerName: comment.item.wishlist.owner.displayName || 'Someone',
+          itemId: comment.item.id,
         });
       }
 
@@ -434,6 +442,7 @@ export const notificationRouter = router({
           groupId: a.groupId,
           wishlistId: a.wishlistId,
           wishlistOwnerName: a.wishlistOwnerName,
+          itemId: a.itemId,
         })),
       };
     }),

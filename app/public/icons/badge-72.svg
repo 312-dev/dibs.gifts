@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <!-- Monochrome badge icon for notifications -->
+  <circle cx="36" cy="36" r="36" fill="#6419e6"/>
+  <text x="36" y="48" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="36" font-weight="900" fill="white">d</text>
+</svg>

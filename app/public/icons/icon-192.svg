@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <!-- Primary color background matching nav bar -->
+  <rect width="192" height="192" rx="36" fill="#6419e6"/>
+
+  <!-- Gift box - white for contrast -->
+  <rect x="36" y="60" width="120" height="96" rx="12" fill="white"/>
+
+  <!-- Bow - left loop -->
+  <path d="M 60 66 Q 42 42 60 30 Q 84 36 90 54 Q 72 66 60 66 Z" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Bow - right loop -->
+  <path d="M 132 66 Q 150 42 132 30 Q 108 36 102 54 Q 120 66 132 66 Z" fill="none" stroke="white" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Bow - center knot -->
+  <circle cx="96" cy="60" r="12" fill="none" stroke="white" stroke-width="9"/>
+
+  <!-- "d" letter -->
+  <text x="96" y="132" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="900" fill="#6419e6">d</text>
+</svg>

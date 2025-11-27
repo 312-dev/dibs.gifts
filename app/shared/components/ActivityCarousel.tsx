@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Activity, Hand, MessageSquare, Gift, ChevronRight } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
@@ -26,7 +27,7 @@ const getActivityIcon = (type: ActivityType) => {
 const getActionVerb = (type: ActivityType, action: string) => {
   switch (type) {
     case 'dib':
-      return 'snagged';
+      return 'dibbed';
     case 'comment':
       return 'chatted about';
     case 'item_added':
@@ -50,11 +51,21 @@ const getActivityColor = (type: ActivityType) => {
 };
 
 export function ActivityCarousel() {
+  const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
+  const handleItemClick = useCallback(
+    (wishlistId: string, itemId: string) => {
+      // Navigate to the wishlist with the item anchor
+      // The wishlist page handles scroll and highlight automatically
+      router.push(`/wishlists/${wishlistId}#item-${itemId}`);
+    },
+    [router]
+  );
+
   const { data, isLoading } = trpc.notification.getCrossGroupActivity.useQuery(
-    { limit: 5 },
+    { limit: 10 },
     {
       refetchInterval: 60000, // Refetch every minute
     }
@@ -67,11 +78,11 @@ export function ActivityCarousel() {
     setCurrentIndex((prev) => (prev + 1) % activities.length);
   }, [activities.length]);
 
-  // Auto-rotate every 5 seconds
+  // Auto-rotate every 8 seconds
   useEffect(() => {
     if (isPaused || activities.length <= 1) return;
 
-    const interval = setInterval(goToNext, 5000);
+    const interval = setInterval(goToNext, 8000);
     return () => clearInterval(interval);
   }, [isPaused, activities.length, goToNext]);
 
@@ -202,26 +213,44 @@ export function ActivityCarousel() {
                   {/* Content */}
                   <div className="flex-1 min-w-0 overflow-hidden">
                     <p className="text-sm truncate">
-                      <span className="font-semibold text-base-content">
+                      <Link
+                        href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleItemClick(activity.wishlistId, activity.itemId);
+                        }}
+                        className="font-semibold text-base-content hover:text-primary hover:underline"
+                      >
                         {activity.actor.displayName || 'Someone'}
-                      </span>
+                      </Link>
                       {' '}
                       <span className="text-base-content/70">
                         {getActionVerb(activity.type as ActivityType, activity.action)}
                       </span>
                       {' '}
-                      <span className="font-medium text-base-content">
+                      <Link
+                        href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleItemClick(activity.wishlistId, activity.itemId);
+                        }}
+                        className="font-medium text-base-content hover:text-primary hover:underline"
+                      >
                         {activity.type === 'item_added'
                           ? activity.target.replace(' to their wishlist', '')
                           : activity.target}
-                      </span>
-                      {activity.type === 'comment' && activity.wishlistOwnerName && activity.wishlistId && (
+                      </Link>
+                      {activity.type === 'comment' && activity.wishlistOwnerName && (
                         <>
                           {' '}
                           <span className="text-base-content/70">on</span>
                           {' '}
                           <Link
-                            href={`/wishlists/${activity.wishlistId}`}
+                            href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleItemClick(activity.wishlistId, activity.itemId);
+                            }}
                             className="text-primary hover:underline"
                           >
                             {activity.wishlistOwnerName}&apos;s wishlist

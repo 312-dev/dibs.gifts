@@ -38,9 +38,20 @@ export const AuthShell = ({
         className="absolute inset-y-0 left-1/2 w-1/2 bg-linear-to-br from-primary/5 via-secondary/5 to-accent/10 blur-3xl opacity-70"
         aria-hidden
       />
-      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-6 sm:py-12">
         <div className="w-full max-w-6xl">
-          <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] items-stretch">
+          {/* Mobile: Show logo and simplified header above form */}
+          <div className="lg:hidden mb-6 text-center max-w-md mx-auto">
+            <div className="flex justify-center mb-3">
+              <LogoWithCursor />
+            </div>
+            <h1 className="text-lg sm:text-xl font-bold font-heading text-base-content leading-snug px-2">
+              {promoTitle}
+            </h1>
+          </div>
+
+          {/* Desktop: Two-column layout */}
+          <div className="hidden lg:grid gap-8 lg:grid-cols-[1.1fr_0.9fr] items-stretch">
             <aside className="rounded-4xl border border-base-200/80 bg-base-100/80 p-8 sm:p-10 shadow-[0_20px_80px_-40px_rgba(15,23,42,0.9)] backdrop-blur">
               <div className="mb-8">
                 <LogoWithCursor />
@@ -61,10 +72,18 @@ export const AuthShell = ({
               </ul>
               {promoFooter && <div className="mt-8">{promoFooter}</div>}
             </aside>
+
             <div className="flex items-center">
               <div className="w-full">
                 {children}
               </div>
+            </div>
+          </div>
+
+          {/* Mobile: Form only, centered */}
+          <div className="lg:hidden flex justify-center">
+            <div className="w-full max-w-md">
+              {children}
             </div>
           </div>
         </div>

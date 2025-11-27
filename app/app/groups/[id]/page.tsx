@@ -419,7 +419,7 @@ export default function GroupDetailPage() {
   if (groupLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <Skeleton className="mb-8 h-32 w-full" />
           <Skeleton className="mb-4 h-10 w-[300px]" />
           <Skeleton className="h-64 w-full" />
@@ -504,7 +504,7 @@ export default function GroupDetailPage() {
 
             {/* Overlapping Avatar - absolutely positioned at bottom of banner, translated down 50% to center on edge */}
             <div className="absolute bottom-0 left-0 right-0 translate-y-1/2 z-10">
-              <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+              <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-center">
                   <div className="ring-8 ring-base-100 rounded-full">
                     <Avatar
@@ -532,7 +532,7 @@ export default function GroupDetailPage() {
 
         {/* Content Container */}
         <div className="relative w-full bg-base-100 pt-20">
-          <div className="mx-auto max-w-4xl">
+          <div className="mx-auto max-w-5xl">
             {/* Header Bar */}
             <div className="px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col items-center justify-between gap-4 pb-6">
@@ -590,7 +590,7 @@ export default function GroupDetailPage() {
 
         {/* Sticky Navigation */}
         <nav className="sticky top-20 z-30 bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <ScrollFade className="-mb-px">
               <div className="flex gap-1 whitespace-nowrap">
                 <button
@@ -658,7 +658,7 @@ export default function GroupDetailPage() {
         </nav>
 
         {/* Tab Content */}
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 bg-base-100">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 bg-base-100">
           {/* Overview Tab */}
           {activeMainTab === 'overview' && (
             <div role="tabpanel" id="overview-panel" aria-labelledby="overview-tab">

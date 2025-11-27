@@ -906,6 +906,44 @@ export const userRouter = router({
       return { success: true, preferences: user.notificationPreferences };
     }),
 
+  togglePushNotification: protectedProcedure
+    .input(
+      z.object({
+        type: z.nativeEnum(NotificationType),
+        enabled: z.boolean(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) {
+        throw new TRPCError({ code: 'NOT_FOUND' });
+      }
+
+      // Initialize preferences if not set
+      if (!user.notificationPreferences) {
+        user.notificationPreferences = {
+          email: [...DEFAULT_EMAIL_ENABLED],
+          push: [],
+        };
+      }
+
+      const currentPush = user.notificationPreferences.push ?? [];
+
+      if (input.enabled) {
+        // Add type if not already present
+        if (!currentPush.includes(input.type)) {
+          user.notificationPreferences.push = [...currentPush, input.type];
+        }
+      } else {
+        // Remove type
+        user.notificationPreferences.push = currentPush.filter((t) => t !== input.type);
+      }
+
+      await ctx.em.persistAndFlush(user);
+
+      return { success: true, preferences: user.notificationPreferences };
+    }),
+
   disableAllEmailNotifications: protectedProcedure.mutation(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) {
@@ -1556,7 +1594,8 @@ export const userRouter = router({
 
     // Auto-generate token if it doesn't exist
     if (!user.bookmarkletToken) {
-      user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+      // Use randomBytes for stronger entropy (256-bit / 64 hex chars)
+      user.bookmarkletToken = randomBytes(32).toString('hex');
       user.bookmarkletTokenCreatedAt = new Date();
       await ctx.em.persistAndFlush(user);
     }
@@ -1581,8 +1620,8 @@ export const userRouter = router({
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
 
-    // Generate new token with fresh timestamp
-    user.bookmarkletToken = randomUUID().replace(/-/g, '').substring(0, 24);
+    // Generate new token with fresh timestamp using randomBytes for stronger entropy (256-bit / 64 hex chars)
+    user.bookmarkletToken = randomBytes(32).toString('hex');
     user.bookmarkletTokenCreatedAt = new Date();
     await ctx.em.persistAndFlush(user);
 
@@ -1622,6 +1661,7 @@ export const userRouter = router({
         user: {
           id: user.id,
           displayName: user.displayName,
+          hasShippingAddress: !!user.shippingAddress?.encrypted,
         },
       };
     }),

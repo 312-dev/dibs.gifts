@@ -9,8 +9,9 @@ import { Card, CardContent, Button, Text } from '@/shared/ui';
 import { PageContainer } from '@/shared/components/PageContainer';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { Loader2, CheckCircle, XCircle, Users } from 'lucide-react';
+import { isValidInviteToken } from '@/lib/utils/invite-tokens';
 
-type JoinStatus = 'loading' | 'joining' | 'success' | 'error' | 'no-token';
+type JoinStatus = 'loading' | 'checking-invite' | 'joining' | 'success' | 'error' | 'no-token';
 
 function WishlistInvitePageContent() {
   const router = useRouter();
@@ -22,6 +23,15 @@ function WishlistInvitePageContent() {
   const [joinStatus, setJoinStatus] = useState<JoinStatus>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [wishlistId, setWishlistId] = useState<string>('');
+
+  // Check invite to determine if we should use the new auto-account flow
+  const { data: inviteValidation, error: validationError } = trpc.invite.validateInvite.useQuery(
+    { token: token!, type: 'wishlist' },
+    {
+      enabled: !!token && isValidInviteToken(token) && joinStatus === 'checking-invite',
+      retry: false,
+    }
+  );
 
   const acceptInviteMutation = trpc.wishlistCollaborator.acceptInvite.useMutation({
     onSuccess: (data) => {
@@ -42,16 +52,41 @@ function WishlistInvitePageContent() {
     },
   });
 
+  // Handle invite validation - redirect to new flow if no account exists
+  useEffect(() => {
+    if (inviteValidation) {
+      if (!inviteValidation.accountExists) {
+        // No account exists - redirect to new accept flow with auto-account creation
+        router.replace(`/invite/accept?token=${token}&type=wishlist`);
+        return;
+      }
+      // Account exists - continue with normal flow if authenticated
+      if (sessionStatus === 'authenticated' && joinStatus === 'checking-invite') {
+        // Verify email matches
+        if (session?.user?.email?.toLowerCase() === inviteValidation.invitedEmail?.toLowerCase()) {
+          setJoinStatus('joining');
+          acceptInviteMutation.mutate({ token: token! });
+        } else {
+          setJoinStatus('error');
+          setErrorMessage(
+            `This invite was sent to ${inviteValidation.invitedEmail}. Please sign in with that email address.`
+          );
+        }
+      } else if (sessionStatus === 'unauthenticated') {
+        // Need to sign in
+        const callbackUrl = `/invite/wishlist?token=${token}`;
+        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+      }
+    }
+    if (validationError) {
+      setJoinStatus('error');
+      setErrorMessage(validationError.message || 'Invalid or expired invite');
+    }
+  }, [inviteValidation, validationError, token, router, sessionStatus, session, joinStatus]);
+
   useEffect(() => {
     // Wait for session to load
     if (sessionStatus === 'loading') return;
-
-    // If not authenticated, redirect to sign in with callback
-    if (sessionStatus === 'unauthenticated') {
-      const callbackUrl = `/invite/wishlist?token=${token}`;
-      router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
-      return;
-    }
 
     // Check for token
     if (!token) {
@@ -59,10 +94,16 @@ function WishlistInvitePageContent() {
       return;
     }
 
-    // Attempt to join
-    if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
-      setJoinStatus('joining');
-      acceptInviteMutation.mutate({ token });
+    // Validate token format
+    if (!isValidInviteToken(token)) {
+      setJoinStatus('error');
+      setErrorMessage('Invalid invite token format');
+      return;
+    }
+
+    // Check the invite first (to handle auto-account creation for new users)
+    if (joinStatus === 'loading') {
+      setJoinStatus('checking-invite');
     }
   }, [sessionStatus, token, joinStatus]);
 
@@ -97,7 +138,7 @@ function WishlistInvitePageContent() {
                 </>
               )}
 
-              {(joinStatus === 'loading' || joinStatus === 'joining') && (
+              {(joinStatus === 'loading' || joinStatus === 'checking-invite' || joinStatus === 'joining') && (
                 <>
                   <Loader2 className="h-16 w-16 animate-spin mx-auto text-secondary mb-4" />
                   <Text className="text-xl font-semibold mb-2">Accepting Invitation...</Text>

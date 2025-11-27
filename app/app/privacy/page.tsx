@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPolicyPage() {
-  const lastUpdated = 'November 22, 2025';
+  const lastUpdated = 'November 27, 2025';
   const contactEmail = 'privacy@dib.gifts';
 
   return (
@@ -80,6 +80,21 @@ export default function PrivacyPolicyPage() {
                   <td>Contract performance</td>
                 </tr>
                 <tr>
+                  <td><strong>Reactions</strong></td>
+                  <td>Expressing interest in wishlist items</td>
+                  <td>Contract performance</td>
+                </tr>
+                <tr>
+                  <td><strong>Push Subscription Data</strong></td>
+                  <td>Delivering push notifications to your devices</td>
+                  <td>Consent</td>
+                </tr>
+                <tr>
+                  <td><strong>Device Information</strong></td>
+                  <td>Identifying devices for push notifications (browser type, OS)</td>
+                  <td>Consent</td>
+                </tr>
+                <tr>
                   <td><strong>Preferences</strong></td>
                   <td>Customizing your experience</td>
                   <td>Contract performance</td>
@@ -95,7 +110,8 @@ export default function PrivacyPolicyPage() {
             <li><strong>Account Management:</strong> Creating and managing your user account</li>
             <li><strong>Service Delivery:</strong> Enabling wishlist creation, sharing, and group collaboration</li>
             <li><strong>Authentication:</strong> Verifying your identity via email magic links or password</li>
-            <li><strong>Notifications:</strong> Sending email notifications about group activities (with your consent)</li>
+            <li><strong>Notifications:</strong> Sending email and push notifications about group activities (with your consent)</li>
+            <li><strong>Push Notifications:</strong> Delivering real-time updates to your subscribed devices</li>
             <li><strong>Bookmarklet Feature:</strong> Token-based authentication for adding items from external websites</li>
             <li><strong>URL Metadata Fetching:</strong> Retrieving product information when you add items via URL</li>
           </ul>
@@ -110,6 +126,7 @@ export default function PrivacyPolicyPage() {
             <li><strong>Secure Sessions:</strong> JWT-based sessions with automatic expiration</li>
             <li><strong>Token Expiration:</strong> Bookmarklet tokens expire after 90 days</li>
             <li><strong>Access Controls:</strong> Group-based permissions control data visibility</li>
+            <li><strong>Push Encryption:</strong> Push notification subscriptions use Web Push Protocol encryption</li>
           </ul>
         </section>
 
@@ -119,6 +136,7 @@ export default function PrivacyPolicyPage() {
           <ul className="list-disc list-inside text-base-content/80 space-y-2">
             <li><strong>Within Groups:</strong> Your display name, avatar, wishlists, and comments are visible to group members based on your visibility settings</li>
             <li><strong>Email Service:</strong> We use SMTP services to send notification emails (email address and notification content)</li>
+            <li><strong>Push Service:</strong> We use Web Push services to deliver push notifications to your subscribed devices</li>
             <li><strong>Public Wishlists:</strong> If you set a wishlist to public, its contents are accessible via shareable link</li>
           </ul>
           <p className="text-base-content/80 mt-4">We do not sell your personal data to third parties.</p>
@@ -162,6 +180,14 @@ export default function PrivacyPolicyPage() {
                 <tr>
                   <td>Notifications</td>
                   <td>Until read and cleared, or account deletion</td>
+                </tr>
+                <tr>
+                  <td>Push Subscriptions</td>
+                  <td>Until unsubscribed, device inactive, or account deletion</td>
+                </tr>
+                <tr>
+                  <td>Reactions</td>
+                  <td>Until removed by you, item deletion, or account deletion</td>
                 </tr>
               </tbody>
             </table>
@@ -222,7 +248,8 @@ export default function PrivacyPolicyPage() {
             <li><strong>Access & Export:</strong> Use the &quot;Download My Data&quot; feature in Account Settings</li>
             <li><strong>Rectification:</strong> Edit your profile information in Account Settings</li>
             <li><strong>Erasure:</strong> Use the &quot;Delete Account&quot; option in Account Settings</li>
-            <li><strong>Email Preferences:</strong> Manage notification settings in Account Settings</li>
+            <li><strong>Email Preferences:</strong> Manage email notification settings in Account Settings</li>
+            <li><strong>Push Notifications:</strong> Enable, disable, or manage push notifications and devices in Account Settings</li>
           </ul>
         </section>
 
@@ -262,6 +289,16 @@ export default function PrivacyPolicyPage() {
               </tbody>
             </table>
           </div>
+
+          <h3 className="text-lg font-medium text-base-content mb-3">Service Worker & PWA</h3>
+          <p className="text-base-content/80 mb-4">
+            dib.gifts can be installed as a Progressive Web App (PWA). When installed or when push notifications are enabled, a service worker is registered on your device. The service worker:
+          </p>
+          <ul className="list-disc list-inside text-base-content/80 space-y-2 mb-4">
+            <li>Enables push notification delivery when the app is not open</li>
+            <li>Does not cache or store your personal data offline</li>
+            <li>Can be unregistered at any time through your browser settings</li>
+          </ul>
 
           <div className="alert alert-success mb-4">
             <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>

@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import { AlertTriangle } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Button } from '@/shared/ui/button';
+import { AuthShell } from '@/shared/components/auth/AuthShell';
 
 export default function AuthErrorPage({ searchParams }: { searchParams: { error?: string } }) {
   const error = searchParams.error;
@@ -15,37 +19,24 @@ export default function AuthErrorPage({ searchParams }: { searchParams: { error?
     : errorMessages.Default;
 
   return (
-    <div className="bg-base-100 flex min-h-screen items-center justify-center">
-      <div className="mx-auto w-full max-w-md p-8">
-        <div className="bg-base-200 rounded-lg border p-8 text-center">
-          <div className="mb-6">
-            <svg
-              className="text-error mx-auto h-16 w-16"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
+    <AuthShell promoTitle="Authentication Error">
+      <Card className="w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-error/20">
+            <AlertTriangle className="h-8 w-8 text-error" />
           </div>
-          <h1 className="mb-4 text-3xl font-bold">Authentication Error</h1>
-          <p className="text-base-content/60 mb-6">{errorMessage}</p>
+          <CardTitle className="justify-center">Authentication Error</CardTitle>
+          <CardDescription className="text-center">{errorMessage}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
           {error === 'Verification' && (
-            <p className="text-base-content/60 mb-6 text-sm">Please request a new sign-in link.</p>
+            <p className="text-base-content/60 text-sm text-center">Please request a new sign-in link.</p>
           )}
-          <Link
-            href="/auth/signin"
-            className="focus-visible:ring-primary bg-primary text-primary-content hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
-          >
-            Back to Sign In
-          </Link>
-        </div>
-      </div>
-    </div>
+          <Button asChild className="w-full">
+            <Link href="/auth/signin">Back to Sign In</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </AuthShell>
   );
 }

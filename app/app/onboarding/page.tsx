@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { redirect, useRouter } from 'next/navigation';
+import { redirect, useRouter, useSearchParams } from 'next/navigation';
 import { trpc } from '@/lib/trpc/client';
 import { Progress } from '@/shared/ui';
 import { WelcomeStep } from './components/WelcomeStep';
@@ -10,6 +10,7 @@ import { ProfileSetupStep } from './components/ProfileSetupStep';
 import { ShippingAddressStep } from './components/ShippingAddressStep';
 import { CompletionStep } from './components/CompletionStep';
 import { notifications } from '@/shared/lib/toast';
+import { Loader2 } from 'lucide-react';
 
 type OnboardingStep = 'welcome' | 'profile' | 'shipping' | 'completion';
 
@@ -30,8 +31,11 @@ interface OnboardingData {
   };
 }
 
-export default function OnboardingPage() {
+function OnboardingPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextUrl = searchParams.get('next'); // Optional redirect after onboarding (e.g., from invite flow)
+
   const { data: session, status } = useSession({
     required: true,
     onUnauthenticated() {
@@ -60,6 +64,14 @@ export default function OnboardingPage() {
   const completeOnboardingMutation = trpc.onboarding.completeOnboarding.useMutation({
     onSuccess: async () => {
       setCurrentStep('completion');
+
+      // If we have a specific next URL (e.g., from invite flow), use that
+      if (nextUrl) {
+        setTimeout(() => {
+          router.push(nextUrl);
+        }, 2000);
+        return;
+      }
 
       // Check for pending invites
       try {
@@ -121,7 +133,7 @@ export default function OnboardingPage() {
 
   // Redirect if already completed onboarding
   if (onboardingStatus?.hasCompletedOnboarding) {
-    router.push('/dashboard');
+    router.push(nextUrl || '/dashboard');
     return null;
   }
 
@@ -136,7 +148,7 @@ export default function OnboardingPage() {
           : 100;
 
   return (
-    <div className="from-base-100 to-base-200/20 flex min-h-screen items-center justify-center bg-gradient-to-br p-4">
+    <div className="from-base-100 to-base-200/20 flex min-h-screen items-center justify-center bg-linear-to-br p-4">
       <div className="w-full max-w-2xl">
         {/* Progress indicator */}
         <div className="mb-8">
@@ -192,5 +204,24 @@ export default function OnboardingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function LoadingFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-base-100">
+      <div className="text-center">
+        <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+        <p className="mt-4 text-base-content/60">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <OnboardingPageContent />
+    </Suspense>
   );
 }

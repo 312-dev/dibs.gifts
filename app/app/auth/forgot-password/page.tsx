@@ -6,6 +6,8 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import Link from 'next/link';
+import { Mail } from 'lucide-react';
+import { AuthShell } from '@/shared/components/auth/AuthShell';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -22,19 +24,24 @@ export default function ForgotPasswordPage() {
     initiateReset.mutate({ email });
   };
 
+  const cardClasses = 'w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl';
+
   if (sent) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Check your email</CardTitle>
-            <CardDescription>
-              If an account exists for <strong>{email}</strong>, we&apos;ve sent password reset
+      <AuthShell promoTitle="Reset your password">
+        <Card className={cardClasses}>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
+              <Mail className="h-8 w-8 text-success" />
+            </div>
+            <CardTitle className="justify-center">Check your email</CardTitle>
+            <CardDescription className="text-center">
+              If an account exists for <strong className="text-base-content">{email}</strong>, we&apos;ve sent password reset
               instructions.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-base-content/60 text-sm">
+            <p className="text-base-content/60 text-sm text-center">
               The reset link will expire in 1 hour. If you don&apos;t see the email, check your spam
               folder.
             </p>
@@ -45,13 +52,13 @@ export default function ForgotPasswordPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-md">
+    <AuthShell promoTitle="Reset your password">
+      <Card className={cardClasses}>
         <CardHeader>
           <CardTitle>Forgot your password?</CardTitle>
           <CardDescription>
@@ -91,6 +98,6 @@ export default function ForgotPasswordPage() {
           </form>
         </CardContent>
       </Card>
-    </div>
+    </AuthShell>
   );
 }

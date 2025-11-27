@@ -229,7 +229,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
   return (
     <nav className="sticky top-0 z-40 bg-primary shadow-xl">
-      <div className="w-full px-4 md:container md:mx-auto">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative flex h-20 items-center justify-between">
           <div className="flex items-center gap-2 md:gap-6 lg:gap-12">
             {/* Mobile Menu Button */}
@@ -260,91 +260,95 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               {/* Drawer panel */}
               <div
                 className={cn(
-                  'absolute left-0 top-0 h-full w-72 bg-base-100 shadow-xl transition-transform duration-300 ease-out',
+                  'absolute left-0 top-0 h-full w-[85vw] max-w-sm bg-base-100 shadow-xl transition-transform duration-300 ease-out flex flex-col',
                   mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
                 )}
               >
                 {/* Drawer header */}
-                <div className="flex items-center justify-between p-4 border-b border-base-200">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-base-200 bg-base-100">
                   <Link
                     href="/account"
-                    className="flex items-center gap-3 flex-1 min-w-0 rounded-lg p-1 -m-1 hover:bg-base-200 transition-colors"
+                    className="flex items-center gap-4 flex-1 min-w-0 rounded-xl p-2 -m-2 active:bg-base-200 transition-colors"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <Avatar
                       src={avatarUrl}
                       alt={user.name || 'Profile'}
                       fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
-                      size="md"
+                      size="lg"
                     />
                     <div className="min-w-0">
-                      <p className="font-semibold text-base-content truncate">
+                      <p className="font-bold text-lg text-base-content truncate">
                         {user.name || 'User'}
                       </p>
-                      <p className="text-xs text-base-content/60 truncate">
+                      <p className="text-sm text-base-content/60 truncate">
                         {user.email}
                       </p>
                     </div>
                   </Link>
                   <button
-                    className="btn btn-ghost btn-circle btn-sm"
+                    className="btn btn-ghost btn-circle"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Close menu"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-6 w-6" />
                   </button>
                 </div>
 
-                {/* Navigation menu */}
-                <ul className="menu p-4 gap-1">
-                  <li className="menu-title">
-                    <span>Navigation</span>
-                  </li>
-                  {navItems.map((item) => {
-                    const IconComponent = item.icon;
-                    const isActive = isNavItemActive(item);
-                    return (
-                      <li key={item.href}>
+                {/* Navigation menu - full width touch targets */}
+                <nav className="flex-1 overflow-y-auto">
+                  <div className="py-2">
+                    {navItems.map((item) => {
+                      const IconComponent = item.icon;
+                      const isActive = isNavItemActive(item);
+                      return (
                         <Link
+                          key={item.href}
                           href={item.href}
-                          className={cn(isActive && 'menu-active')}
+                          className={cn(
+                            'flex items-center gap-3 px-5 py-3.5 text-sm font-medium transition-colors active:bg-base-200',
+                            isActive
+                              ? 'text-primary bg-primary/10 border-l-4 border-primary'
+                              : 'text-base-content hover:bg-base-200'
+                          )}
                           onClick={() => setMobileMenuOpen(false)}
                         >
-                          <IconComponent className="h-5 w-5" />
-                          {item.label}
+                          <IconComponent className={cn('h-5 w-5', isActive ? 'text-primary' : 'text-base-content/70')} />
+                          <span>{item.label}</span>
                         </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                      );
+                    })}
+                  </div>
 
-                {/* Account section */}
-                <ul className="menu p-4 pt-0 gap-1">
-                  <li className="menu-title">
-                    <span>Account</span>
-                  </li>
-                  <li>
+                  {/* Divider */}
+                  <div className="mx-5 border-t border-base-200" />
+
+                  {/* Account section */}
+                  <div className="py-2">
                     <Link
                       href="/account"
+                      className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-base-content transition-colors active:bg-base-200 hover:bg-base-200"
                       onClick={() => setMobileMenuOpen(false)}
                     >
-                      <User className="h-5 w-5" />
-                      Profile Settings
+                      <User className="h-5 w-5 text-base-content/70" />
+                      <span>Profile Settings</span>
                     </Link>
-                  </li>
-                  <li>
-                    <button
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        signOut({ callbackUrl: '/auth/signin' });
-                      }}
-                      className="text-error hover:bg-error/10"
-                    >
-                      <LogOut className="h-5 w-5" />
-                      Sign Out
-                    </button>
-                  </li>
-                </ul>
+                  </div>
+                </nav>
+
+                {/* Sign out at bottom - always visible */}
+                <div className="border-t border-base-200 p-4 bg-base-100">
+                  <button
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      signOut({ callbackUrl: '/auth/signin' });
+                    }}
+                    className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg text-sm font-medium text-error bg-error/10 active:bg-error/20 transition-colors"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </div>
               </div>
             </div>
 

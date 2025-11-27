@@ -24,6 +24,7 @@ import {
   Avatar,
   FloatingSaveIndicator,
   FileButton,
+  Tooltip,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
@@ -34,7 +35,7 @@ import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
-import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut, ArrowLeft, Eye } from 'lucide-react';
+import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut, ArrowLeft, Eye, RefreshCw } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
 
 export default function GroupSettingsPage() {
@@ -102,6 +103,16 @@ export default function GroupSettingsPage() {
     },
     onError: (error) => {
       notifications.error('Failed to cancel invite', error);
+    },
+  });
+
+  const resendInvite = trpc.group.resendEmailInvite.useMutation({
+    onSuccess: async () => {
+      await refetchInvites();
+      notifications.success('Invitation resent');
+    },
+    onError: (error) => {
+      notifications.error('Failed to resend invite', error);
     },
   });
 
@@ -302,6 +313,31 @@ export default function GroupSettingsPage() {
     [uploadPerGroupAvatar, utils, groupId, refetchMembership]
   );
 
+  // Section definitions for table of contents - vary by role
+  // Must be defined before early returns to ensure consistent hook order
+  const sections = useMemo(() => [
+    ...(isAdmin ? [
+      { id: 'basic-info', label: 'Basic Information', icon: Info },
+      { id: 'appearance', label: 'Appearance', icon: Palette },
+      { id: 'features', label: 'Group Features', icon: Settings },
+    ] : []),
+    { id: 'my-identity', label: 'My Identity', icon: UserIcon },
+    { id: 'members', label: 'Members', icon: Users },
+    ...(isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 ? [
+      { id: 'pending-invites', label: 'Pending Invites', icon: Mail },
+    ] : []),
+    ...(isSuperAdmin ? [
+      { id: 'danger-zone', label: 'Danger Zone', icon: AlertTriangle },
+    ] : [
+      { id: 'leave-group', label: 'Leave Group', icon: LogOut },
+    ]),
+  ], [isAdmin, isSuperAdmin, pendingEmailInvites]);
+
+  // Track active section for scroll-spy - must be called before early returns
+  const activeSection = useScrollSpy({
+    sectionIds: sections.map((s) => s.id),
+  });
+
   // Early return after all hooks
   if (!session?.user) return null;
 
@@ -405,7 +441,7 @@ export default function GroupSettingsPage() {
   if (groupLoading) {
     return (
       <AppLayout user={session.user}>
-        <div className="mx-auto max-w-4xl px-6 py-8 sm:px-8">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
           {/* Header skeleton */}
           <div className="mb-8">
             <Skeleton className="mb-2 h-10 w-[250px]" />
@@ -452,34 +488,9 @@ export default function GroupSettingsPage() {
     );
   }
 
-  // Section definitions for table of contents - vary by role
-  const sections = [
-    ...(isAdmin ? [
-      { id: 'basic-info', label: 'Basic Information', icon: Info },
-      { id: 'appearance', label: 'Appearance', icon: Palette },
-      { id: 'features', label: 'Group Features', icon: Settings },
-    ] : []),
-    { id: 'my-identity', label: 'My Identity', icon: UserIcon },
-    { id: 'members', label: 'Members', icon: Users },
-    ...(isAdmin && pendingEmailInvites && pendingEmailInvites.length > 0 ? [
-      { id: 'pending-invites', label: 'Pending Invites', icon: Mail },
-    ] : []),
-    ...(isSuperAdmin ? [
-      { id: 'danger-zone', label: 'Danger Zone', icon: AlertTriangle },
-    ] : [
-      { id: 'leave-group', label: 'Leave Group', icon: LogOut },
-    ]),
-  ];
-
-  // Track active section for scroll-spy
-  const activeSection = useScrollSpy({
-    sectionIds: sections.map((s) => s.id),
-    offset: 120,
-  });
-
   return (
     <AppLayout user={session.user}>
-      <div className="mx-auto max-w-4xl px-6 sm:px-8">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Back Navigation */}
         <div className="mb-4">
           <Link
@@ -524,7 +535,7 @@ export default function GroupSettingsPage() {
         <div className="flex gap-8">
           {/* Sticky Table of Contents - Hidden on mobile */}
           <nav className="hidden lg:block w-56 shrink-0">
-            <div className="sticky top-24">
+            <div className="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto">
               <p className="text-xs font-semibold text-base-content/50 uppercase tracking-wider mb-3">
                 Settings
               </p>
@@ -894,47 +905,82 @@ export default function GroupSettingsPage() {
               />
               <CardContent>
                 <div className="space-y-3">
-                  {pendingEmailInvites.map((invite) => (
-                    <div
-                      key={invite.id}
-                      className="flex items-center gap-3 rounded-lg border border-dashed border-base-300 bg-base-200/30 p-3"
-                    >
-                      <div className="icon-box-md bg-base-300 rounded-full">
-                        <Mail className="h-5 w-5 text-muted" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">{invite.emailInvitedUser}</p>
-                        <div className="flex items-center gap-2 text-muted text-xs">
-                          <span>Invited by {invite.createdBy.displayName}</span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            Expires {new Date(invite.expiresAt).toLocaleDateString()}
-                          </span>
+                  {pendingEmailInvites.map((invite) => {
+                    // Check if resend is allowed (once per hour)
+                    const lastSentAt = invite.lastSentAt ? new Date(invite.lastSentAt) : null;
+                    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+                    const canResend = !lastSentAt || lastSentAt < oneHourAgo;
+                    const minutesUntilResend = lastSentAt && !canResend
+                      ? Math.ceil((lastSentAt.getTime() + 60 * 60 * 1000 - Date.now()) / (60 * 1000))
+                      : 0;
+                    const isResending = resendInvite.isPending && resendInvite.variables?.inviteId === invite.id;
+
+                    return (
+                      <div
+                        key={invite.id}
+                        className="flex items-center gap-3 rounded-lg border border-dashed border-base-300 bg-base-200/30 p-3"
+                      >
+                        <div className="icon-box-md bg-base-300 rounded-full">
+                          <Mail className="h-5 w-5 text-muted" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{invite.emailInvitedUser}</p>
+                          <div className="flex items-center gap-2 text-muted text-xs">
+                            <span>Invited by {invite.createdBy.displayName}</span>
+                            <span>•</span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              Expires {new Date(invite.expiresAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Tooltip
+                            label={canResend ? 'Resend invitation email' : `Resend available in ${minutesUntilResend} min`}
+                            position="top"
+                          >
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => resendInvite.mutate({ inviteId: invite.id })}
+                              className={canResend
+                                ? 'text-primary hover:bg-primary/10 hover:text-primary'
+                                : 'text-base-content/30 cursor-not-allowed'
+                              }
+                              disabled={!canResend || resendInvite.isPending || disableInvite.isPending}
+                            >
+                              {isResending ? (
+                                <span className="loading loading-spinner loading-xs" />
+                              ) : (
+                                <RefreshCw className={`h-4 w-4 ${!canResend ? 'opacity-50' : ''}`} />
+                              )}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip label="Cancel invitation" position="top">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                openConfirmModal({
+                                  title: 'Cancel Invitation',
+                                  message: `Are you sure you want to cancel the invitation for ${invite.emailInvitedUser}?`,
+                                  confirmLabel: 'Cancel Invite',
+                                  confirmVariant: 'destructive',
+                                  onConfirm: async () => {
+                                    await disableInvite.mutateAsync({ inviteId: invite.id });
+                                  },
+                                });
+                              }}
+                              className="text-error hover:bg-error/10 hover:text-error"
+                              disabled={disableInvite.isPending || resendInvite.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </Tooltip>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          openConfirmModal({
-                            title: 'Cancel Invitation',
-                            message: `Are you sure you want to cancel the invitation for ${invite.emailInvitedUser}?`,
-                            confirmLabel: 'Cancel Invite',
-                            confirmVariant: 'destructive',
-                            onConfirm: async () => {
-                              await disableInvite.mutateAsync({ inviteId: invite.id });
-                            },
-                          });
-                        }}
-                        title="Cancel invitation"
-                        className="text-error hover:bg-error/10 hover:text-error"
-                        disabled={disableInvite.isPending}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>

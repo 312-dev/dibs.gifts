@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { timingSafeEqual } from 'crypto';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
 import { Wishlist } from '@/entities/wishlist/Wishlist.entity';
@@ -37,7 +38,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  // Use timing-safe comparison to prevent timing attacks
+  const expectedHeader = `Bearer ${cronSecret}`;
+  const authHeaderBuffer = Buffer.from(authHeader || '');
+  const expectedBuffer = Buffer.from(expectedHeader);
+
+  if (
+    authHeaderBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(authHeaderBuffer, expectedBuffer)
+  ) {
     console.error('[CRON] Unauthorized cron request');
     return NextResponse.json(
       { error: 'Unauthorized' },

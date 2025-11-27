@@ -124,6 +124,19 @@ export const eventRouter = router({
   listByGroup: protectedProcedure
     .input(z.object({ groupId: z.string(), includeStats: z.boolean().optional() }))
     .query(async ({ ctx, input }) => {
+      // Security: Verify user is a member of the group before listing events
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user: { email: ctx.user.email },
+        group: { id: input.groupId },
+      });
+
+      if (!membership) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You must be a member of this group to view its events',
+        });
+      }
+
       const events = await ctx.em.find(
         Event,
         { group: { id: input.groupId }, isActive: true },

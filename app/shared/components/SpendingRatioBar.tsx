@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
+import { formatCurrency } from '@/lib/utils/currency';
 
 interface SpendingRecipient {
   userId: string;
@@ -43,14 +44,8 @@ export function SpendingRatioBar({
     router.push(`/wishlists/${wishlistId}`);
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
+  // Helper to format currency with cents for spending display
+  const formatSpending = (amount: number) => formatCurrency(amount, { showCents: true });
 
   if (compact) {
     return (
@@ -68,7 +63,7 @@ export function SpendingRatioBar({
                 <div
                   key={recipient.userId}
                   className="tooltip tooltip-top h-full"
-                  data-tip={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
+                  data-tip={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
                   style={{
                     width: `${recipient.percentage}%`,
                     minWidth: recipient.percentage > 0 ? '4px' : '0',
@@ -82,7 +77,7 @@ export function SpendingRatioBar({
                       index === spendingByRecipient.length - 1 && 'rounded-r-full'
                     )}
                     style={{ backgroundColor: recipient.color }}
-                    aria-label={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)}`}
+                    aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
                   />
                 </div>
               ))
@@ -98,7 +93,7 @@ export function SpendingRatioBar({
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium">Your Spending Distribution</span>
         <span className="text-sm text-base-content/60">
-          Total: {formatCurrency(totalEventSpending)}
+          Total: {formatSpending(totalEventSpending)}
         </span>
       </div>
       {/* Main stacked bar - wrapper without overflow hidden for tooltips */}
@@ -112,7 +107,7 @@ export function SpendingRatioBar({
               <div
                 key={recipient.userId}
                 className="tooltip tooltip-top h-full"
-                data-tip={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
+                data-tip={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
                 style={{
                   width: `${recipient.percentage}%`,
                   minWidth: recipient.percentage > 0 ? '8px' : '0',
@@ -126,7 +121,7 @@ export function SpendingRatioBar({
                     index === spendingByRecipient.length - 1 && 'rounded-r-full'
                   )}
                   style={{ backgroundColor: recipient.color }}
-                  aria-label={`${recipient.displayName}: ${formatCurrency(recipient.totalSpent)}`}
+                  aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
                 />
               </div>
             ))}

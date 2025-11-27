@@ -683,6 +683,7 @@ export const groupRouter = router({
         expiresAt: invite.expiresAt,
         createdAt: invite.createdAt,
         lastUsedAt: invite.lastUsedAt,
+        lastSentAt: invite.lastSentAt,
       }));
     }),
 
@@ -828,6 +829,7 @@ export const groupRouter = router({
       const invite = new GroupInvite(group, plainToken, InviteType.EMAIL, user, expiresAt);
       invite.emailInvitedUser = input.email;
       invite.maxUses = 1; // Email invites are single-use
+      invite.lastSentAt = new Date();
 
       await ctx.em.persistAndFlush(invite);
 
@@ -859,6 +861,97 @@ export const groupRouter = router({
       }
 
       return { success: true, inviteId: invite.id };
+    }),
+
+  resendEmailInvite: protectedProcedure
+    .input(z.object({ inviteId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const invite = await ctx.em.findOne(
+        GroupInvite,
+        { id: input.inviteId },
+        { populate: ['group', 'createdBy'] }
+      );
+
+      if (!invite) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Invite not found' });
+      }
+
+      // Check it's an email invite
+      if (invite.type !== InviteType.EMAIL || !invite.emailInvitedUser) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Can only resend email invites' });
+      }
+
+      // Check invite is still active
+      if (!invite.isActive || invite.expiresAt < new Date()) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This invite has expired' });
+      }
+
+      // Check admin or member with invite permission
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: invite.group,
+      });
+
+      if (!membership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not a member of this group' });
+      }
+
+      const isAdmin = membership.role === GroupRole.ADMIN;
+      const canInvite = isAdmin || invite.group.settings?.allowMemberInvites === true;
+
+      if (!canInvite) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have permission to resend invites' });
+      }
+
+      // Check rate limit: once per hour
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      if (invite.lastSentAt && invite.lastSentAt > oneHourAgo) {
+        const minutesRemaining = Math.ceil((invite.lastSentAt.getTime() + 60 * 60 * 1000 - Date.now()) / (60 * 1000));
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: `Please wait ${minutesRemaining} minute${minutesRemaining === 1 ? '' : 's'} before resending this invite`,
+        });
+      }
+
+      // Send the invitation email
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const inviteUrl = `${baseUrl}/invite?token=${invite.token}`;
+
+      try {
+        await sendGroupInviteEmail({
+          to: invite.emailInvitedUser,
+          inviterName: user.displayName, // Use current user as resender
+          groupName: invite.group.name,
+          inviteUrl,
+        });
+
+        // Update lastSentAt
+        invite.lastSentAt = new Date();
+        await ctx.em.persistAndFlush(invite);
+      } catch (error) {
+        console.error('Failed to resend email invite:', error);
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Failed to send email. Please try again later.',
+        });
+      }
+
+      // If the invited user already has an account, also create an in-app notification
+      const existingUser = await ctx.em.findOne(User, { email: invite.emailInvitedUser });
+      if (existingUser) {
+        await NotificationService.notifyGroupInvite(
+          ctx.em,
+          existingUser.id,
+          invite.group.name,
+          user.displayName,
+          invite.group.id
+        );
+      }
+
+      return { success: true };
     }),
 
   listPendingInvitesForUser: protectedProcedure.query(async ({ ctx }) => {

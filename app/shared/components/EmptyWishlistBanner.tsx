@@ -121,7 +121,7 @@ export function EmptyWishlistBanner() {
         isAnimating ? 'opacity-0 -translate-y-full' : 'opacity-100 translate-y-0'
       }`}
     >
-      <div className="w-full px-4 md:container md:mx-auto">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 py-3">
           <Link
             href={bannerHref}

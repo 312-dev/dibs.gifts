@@ -48,6 +48,31 @@ export function setStoredTheme(theme: Theme): void {
   }
 }
 
+// Theme colors for browser toolbar
+const THEME_COLORS = {
+  light: '#422AD5',
+  dark: '#605DFF',
+};
+
+/**
+ * Updates the theme-color meta tag for browser toolbar
+ */
+function updateThemeColorMeta(resolvedTheme: 'light' | 'dark'): void {
+  if (typeof document === 'undefined') return;
+
+  const color = THEME_COLORS[resolvedTheme];
+
+  // Find existing theme-color meta tags and update them
+  const existingMetas = document.querySelectorAll('meta[name="theme-color"]');
+  existingMetas.forEach((meta) => meta.remove());
+
+  // Create a single theme-color meta tag with the current color
+  const meta = document.createElement('meta');
+  meta.name = 'theme-color';
+  meta.content = color;
+  document.head.appendChild(meta);
+}
+
 /**
  * Applies the theme to the document by setting data-theme attribute
  */
@@ -63,6 +88,9 @@ export function applyTheme(theme: Theme): void {
   } else {
     document.documentElement.classList.remove('dark');
   }
+
+  // Update browser toolbar color
+  updateThemeColorMeta(resolvedTheme);
 }
 
 /**

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Input,
@@ -54,6 +54,8 @@ interface ItemFormProps {
   isFetchingMetadata: boolean;
   hasShippingAddress: boolean;
   imageInputId: string;
+  /** Called when the URL field loses focus - used to cancel in-flight fetch */
+  onCancelFetch?: () => void;
 }
 
 export function ItemForm({
@@ -65,8 +67,41 @@ export function ItemForm({
   isFetchingMetadata,
   hasShippingAddress,
   imageInputId,
+  onCancelFetch,
 }: ItemFormProps) {
   const [isDragging, setIsDragging] = useState(false);
+
+  // Track URL at time of focus to detect changes on blur
+  const urlOnFocusRef = useRef<string>('');
+  const isUrlFocusedRef = useRef(false);
+
+  // Handle URL field focus - cancel any in-flight fetch and store current URL
+  const handleUrlFocus = useCallback(() => {
+    isUrlFocusedRef.current = true;
+    urlOnFocusRef.current = data.url;
+    // If a fetch is in progress and user clicks back into URL field, cancel it
+    if (isFetchingMetadata && onCancelFetch) {
+      onCancelFetch();
+    }
+  }, [data.url, isFetchingMetadata, onCancelFetch]);
+
+  // Handle URL field blur - auto-fetch if URL changed and is valid
+  const handleUrlBlur = useCallback(() => {
+    isUrlFocusedRef.current = false;
+    const urlChanged = data.url !== urlOnFocusRef.current;
+    const hasValidUrl = data.url && data.url.trim().length > 0;
+
+    // Auto-fetch if URL changed and we have a valid URL
+    if (urlChanged && hasValidUrl && !isFetchingMetadata) {
+      // Small delay to allow click on the manual fetch button to take precedence
+      setTimeout(() => {
+        // Only fetch if still not focused (user didn't immediately click back)
+        if (!isUrlFocusedRef.current) {
+          onFetchMetadata();
+        }
+      }, 100);
+    }
+  }, [data.url, isFetchingMetadata, onFetchMetadata]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -162,24 +197,28 @@ export function ItemForm({
             size="sm"
             value={data.url}
             onChange={(e) => onChange({ ...data, url: e.target.value })}
+            onFocus={handleUrlFocus}
+            onBlur={handleUrlBlur}
             placeholder="https://..."
             className="flex-1"
             onEnterSubmit={() => data.name.trim() && onSubmit()}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onFetchMetadata}
-            disabled={!data.url || isFetchingMetadata}
-            title="Fetch details from URL"
-          >
-            {isFetchingMetadata ? (
-              <RefreshCw className="h-4 w-4 animate-spin" />
-            ) : (
+          {isFetchingMetadata ? (
+            <div className="flex items-center justify-center w-9 h-9">
+              <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onFetchMetadata}
+              disabled={!data.url}
+              title="Fetch details from URL"
+            >
               <RefreshCw className="h-4 w-4" />
-            )}
-          </Button>
+            </Button>
+          )}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">

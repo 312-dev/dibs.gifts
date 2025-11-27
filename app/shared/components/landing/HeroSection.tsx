@@ -40,15 +40,15 @@ interface WishlistShowcaseItem {
 const wishlistShowcaseItems: WishlistShowcaseItem[] = [
   {
     id: 'headphones',
-    title: 'Sony WH-1000XM5 Headphones',
+    title: 'Wireless Headphones',
     meta: 'Color: Black',
-    price: '$348',
+    price: '$299',
     dibber: 'Mom',
     status: 'dibbed',
   },
   {
     id: 'hoodie',
-    title: 'Carhartt Midweight Hoodie',
+    title: 'Cozy Winter Hoodie',
     meta: 'Size: Large · Color: Navy',
     price: '$65',
     dibber: 'Dad',
@@ -56,17 +56,17 @@ const wishlistShowcaseItems: WishlistShowcaseItem[] = [
   },
   {
     id: 'game',
-    title: 'Zelda: Tears of the Kingdom',
-    meta: 'Nintendo Switch',
+    title: 'Popular Video Game',
+    meta: 'Any Console',
     price: '$60',
-    dibber: 'Sarah',
+    dibber: 'Alex',
     status: 'dibbed',
   },
   {
     id: 'coffee',
-    title: 'Fellow Stagg EKG Kettle',
+    title: 'Pour-Over Coffee Kettle',
     meta: 'Matte Black',
-    price: '$195',
+    price: '$149',
     dibber: '',
     status: 'available',
   },
@@ -183,7 +183,7 @@ export const HeroSection = () => {
 
           <h1 className="text-4xl md:text-6xl font-black font-heading text-base-content mb-6 leading-tight">
             One wishlist every group{' '}
-            <span className="text-primary inline-block transform -rotate-2 decoration-wavy underline decoration-primary">
+            <span className="text-primary underline decoration-wavy decoration-primary underline-offset-4">
               actually uses
             </span>
             .
@@ -212,10 +212,16 @@ export const HeroSection = () => {
         <div className="hidden lg:flex relative w-full">
           <div className="relative w-full max-w-xl ml-auto">
             <Card className="relative rounded-[36px] border border-white/15 bg-base-100/80 shadow-[0_25px_70px_rgba(8,8,20,0.45)] backdrop-blur overflow-hidden">
+              {/* Demo badge */}
+              <div className="absolute top-4 right-4 z-10">
+                <span className="badge badge-sm badge-outline bg-base-100/80 backdrop-blur-sm text-base-content/60 border-base-content/20">
+                  Example
+                </span>
+              </div>
               <CardContent className="px-8 py-10">
                 <div className="mb-8">
                   <p className="text-xs uppercase tracking-[0.35em] text-base-content/50">Wishlist</p>
-                  <p className="text-2xl font-black text-base-content">Jake&apos;s 30th Birthday</p>
+                  <p className="text-2xl font-black text-base-content">Birthday Wishlist</p>
                 </div>
 
                 <div className="space-y-3">

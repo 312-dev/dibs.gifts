@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils/cn';
 import { handleInputEnter } from '@/lib/utils/formKeyHandler';
 
-const inputVariants = cva('input input-bordered w-full', {
+const inputVariants = cva('input w-full', {
   variants: {
     inputSize: {
       sm: 'input-sm text-sm',
@@ -59,7 +59,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       return (
         <label
           className={cn(
-            'input input-bordered flex items-center gap-2 w-full',
+            'input flex items-center gap-2 w-full',
             inputVariants({ inputSize: finalSize, variant }),
             className
           )}

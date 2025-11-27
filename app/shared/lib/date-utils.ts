@@ -128,6 +128,73 @@ export function calculateDaysUntil(date: Date | string): number {
 }
 
 /**
+ * Get days until a target date from today (local timezone).
+ * Simple version for use with already-calculated dates.
+ * Returns positive number for future dates, negative for past dates.
+ */
+export function getDaysUntil(date: Date): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const targetDate = new Date(date);
+  targetDate.setHours(0, 0, 0, 0);
+  const diffTime = targetDate.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays;
+}
+
+/**
+ * Calculate the next occurrence of a birthday from a birth date.
+ * Uses UTC to avoid timezone shifts since birthDate is stored as UTC midnight.
+ * Returns the upcoming birthday date (either this year or next year).
+ *
+ * @param birthDate - The original birth date
+ * @param gracePeriodDays - Number of days after birthday to still show current year (default: 7)
+ */
+export function getNextBirthdayDate(birthDate: Date | string, gracePeriodDays: number = 7): Date {
+  const birth = typeof birthDate === 'string' ? new Date(birthDate) : birthDate;
+  const now = new Date();
+  const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
+  // Extract birthday month/day using UTC
+  const birthMonth = birth.getUTCMonth();
+  const birthDay = birth.getUTCDate();
+
+  // Get this year's birthday in UTC
+  const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+
+  // If this year's birthday has passed beyond the grace period, use next year
+  const daysSince = Math.floor((todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysSince > gracePeriodDays) {
+    return new Date(Date.UTC(todayUTC.getUTCFullYear() + 1, birthMonth, birthDay));
+  }
+
+  return thisYearBirthday;
+}
+
+/**
+ * Calculate someone's current age in years from their birth date.
+ * Uses UTC to avoid timezone shifts.
+ */
+export function calculateAge(birthDate: Date | string): number {
+  const birth = typeof birthDate === 'string' ? new Date(birthDate) : birthDate;
+  const now = new Date();
+
+  const birthYear = birth.getUTCFullYear();
+  const birthMonth = birth.getUTCMonth();
+  const birthDay = birth.getUTCDate();
+
+  let age = now.getFullYear() - birthYear;
+
+  // Check if birthday hasn't occurred yet this year
+  const monthDiff = now.getMonth() - birthMonth;
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birthDay)) {
+    age--;
+  }
+
+  return age;
+}
+
+/**
  * Format days until as a human-readable string with support for months and years
  * (e.g., "in 5d", "in 3mo", "in 2y", "tomorrow", "today")
  */
