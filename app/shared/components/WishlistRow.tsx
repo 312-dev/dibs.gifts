@@ -179,11 +179,11 @@ export function WishlistRow({
           {showEventInfo && (
             <div className={`${config.bg} border-b sm:border-b-0 sm:border-r ${config.border} px-4 py-4 flex items-center gap-3 sm:w-[45%] sm:shrink-0`}>
               {calendarData && (
-                <div className="shrink-0 rounded-lg bg-base-100/60 px-3 py-2 text-center border border-base-300/50 min-w-14">
+                <div className={`shrink-0 rounded-lg px-3 py-2 text-center border-2 min-w-14 ${config.border} ${config.bg} shadow-sm`}>
                   <div className={`text-3xl font-black leading-none ${config.text}`}>
                     {calendarData.day}
                   </div>
-                  <div className="text-xs font-semibold text-base-content/60 leading-tight">
+                  <div className={`text-xs font-semibold leading-tight ${config.text} opacity-80`}>
                     {calendarData.month}{!calendarData.isCurrentYear && ` '${calendarData.year}`}
                   </div>
                 </div>
