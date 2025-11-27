@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Nunito, Poppins, Caveat } from 'next/font/google';
 import './globals.css';
 import './scrollbar.css';
@@ -27,6 +27,10 @@ const caveat = Caveat({
   weight: ['400', '500', '600', '700'],
   variable: '--font-caveat',
 });
+
+export const viewport: Viewport = {
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://dib.gifts'),
