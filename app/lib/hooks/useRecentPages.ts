@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { getPinnedPaths } from './usePinnedPages';
 
 export interface RecentPage {
   path: string;
@@ -80,8 +79,9 @@ export function useTrackPageVisit(title: string | null | undefined) {
 /**
  * Hook to read and manage recent pages from localStorage.
  * Note: Tracking/writing is handled by RecentPagesTracker component in AppLayout.
+ * @param pinnedPaths - Array of pinned page paths to exclude from display
  */
-export function useRecentPages() {
+export function useRecentPages(pinnedPaths: string[] = []) {
   const pathname = usePathname();
   const [recentPages, setRecentPages] = useState<RecentPage[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -115,18 +115,11 @@ export function useRecentPages() {
       loadPages();
     };
 
-    // Also listen for pinned pages changes to update the filtered list
-    const handlePinnedUpdate = () => {
-      loadPages();
-    };
-
     window.addEventListener('storage', handleStorage);
     window.addEventListener('recent-pages-updated', handleCustomUpdate);
-    window.addEventListener('pinned-pages-updated', handlePinnedUpdate);
     return () => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('recent-pages-updated', handleCustomUpdate);
-      window.removeEventListener('pinned-pages-updated', handlePinnedUpdate);
     };
   }, []);
 
@@ -167,7 +160,6 @@ export function useRecentPages() {
   const displayPages = recentPages.filter(p => {
     if (p.path === pathname) return false;
     // Filter out pinned pages
-    const pinnedPaths = getPinnedPaths();
     if (pinnedPaths.includes(p.path)) return false;
     return true;
   });

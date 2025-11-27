@@ -1,19 +1,29 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { signIn } from 'next-auth/react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { signIn, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import Link from 'next/link';
-import { Mail } from 'lucide-react';
+import { Mail, Loader2, CheckCircle } from 'lucide-react';
 import { AuthShell } from '@/shared/components/auth/AuthShell';
+import { useIsStandalone } from '@/shared/hooks/useIsStandalone';
 
 type AuthMode = 'magic-link' | 'password';
 
+const POLL_INTERVAL_MS = 3000; // Poll every 3 seconds
+const POLL_TIMEOUT_MS = 10 * 60 * 1000; // Stop polling after 10 minutes
+
+function generateUUID(): string {
+  return crypto.randomUUID();
+}
+
 export default function SignInPage() {
   const router = useRouter();
+  const { update: updateSession } = useSession();
+  const isStandalone = useIsStandalone();
   const [authMode, setAuthMode] = useState<AuthMode>('magic-link');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,30 +32,127 @@ export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
+  // PWA polling state
+  const [authSessionId, setAuthSessionId] = useState<string | null>(null);
+  const [isPolling, setIsPolling] = useState(false);
+  const [pollExpired, setPollExpired] = useState(false);
+  const [authCompleted, setAuthCompleted] = useState(false);
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   // Scroll card into view on mobile when form state changes
   useEffect(() => {
     if (sent && cardRef.current) {
-      // Small delay to allow DOM to update
       setTimeout(() => {
         cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);
     }
   }, [sent]);
 
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
+    };
+  }, []);
+
+  const stopPolling = useCallback(() => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
+    setIsPolling(false);
+  }, []);
+
+  const checkAuthStatus = useCallback(async (sessionId: string) => {
+    try {
+      const res = await fetch(`/api/auth/magic-link-status?id=${sessionId}`);
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      if (data.status === 'completed') {
+        stopPolling();
+        setAuthCompleted(true);
+        // Refresh the session to pick up the new auth state
+        await updateSession();
+        // Small delay to show success state
+        setTimeout(() => {
+          router.push('/auth/redirect');
+        }, 1000);
+      } else if (data.status === 'expired') {
+        stopPolling();
+        setPollExpired(true);
+      }
+    } catch (err) {
+      console.error('Error checking auth status:', err);
+    }
+  }, [stopPolling, updateSession, router]);
+
+  const startPolling = useCallback((sessionId: string) => {
+    setIsPolling(true);
+    setPollExpired(false);
+
+    // Start polling interval
+    pollIntervalRef.current = setInterval(() => {
+      checkAuthStatus(sessionId);
+    }, POLL_INTERVAL_MS);
+
+    // Set timeout to stop polling after 10 minutes
+    pollTimeoutRef.current = setTimeout(() => {
+      stopPolling();
+      setPollExpired(true);
+    }, POLL_TIMEOUT_MS);
+  }, [checkAuthStatus, stopPolling]);
+
   const handleMagicLinkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
+    setPollExpired(false);
 
     try {
+      let callbackUrl = '/dashboard';
+      let newAuthSessionId: string | null = null;
+
+      // If in PWA standalone mode, create a magic link session for polling
+      if (isStandalone) {
+        newAuthSessionId = generateUUID();
+
+        // Register the session with the server
+        const registerRes = await fetch('/api/auth/magic-link-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, authSessionId: newAuthSessionId }),
+        });
+
+        if (!registerRes.ok) {
+          const data = await registerRes.json();
+          throw new Error(data.error || 'Failed to register session');
+        }
+
+        // Include authSessionId in the callback URL
+        callbackUrl = `/dashboard?authSessionId=${newAuthSessionId}`;
+        setAuthSessionId(newAuthSessionId);
+      }
+
       const result = await signIn('resend', {
         email,
         redirect: false,
-        callbackUrl: '/dashboard',
+        callbackUrl,
       });
 
       if (result?.ok) {
         setSent(true);
+        // Start polling if in PWA mode
+        if (isStandalone && newAuthSessionId) {
+          startPolling(newAuthSessionId);
+        }
       } else {
         setError('Failed to send magic link. Please try again.');
       }
@@ -55,6 +162,15 @@ export default function SignInPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleResendMagicLink = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    stopPolling();
+    setPollExpired(false);
+    setAuthCompleted(false);
+    setAuthSessionId(null);
+    await handleMagicLinkSubmit(e as unknown as React.FormEvent);
   };
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
@@ -71,7 +187,6 @@ export default function SignInPage() {
       });
 
       if (result?.error) {
-        // NextAuth returns error in result.error for credentials provider
         setError('Invalid email or password. Make sure you have set up a password for your account.');
       } else if (result?.ok) {
         router.push('/auth/redirect');
@@ -88,6 +203,23 @@ export default function SignInPage() {
 
   const cardClasses = 'w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl';
 
+  // Success state - auth completed via polling (PWA mode)
+  if (authCompleted) {
+    return (
+      <AuthShell>
+        <Card ref={cardRef} className={cardClasses}>
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
+              <CheckCircle className="h-8 w-8 text-success" />
+            </div>
+            <CardTitle className="justify-center">You&apos;re signed in!</CardTitle>
+            <CardDescription className="text-center">Redirecting...</CardDescription>
+          </CardHeader>
+        </Card>
+      </AuthShell>
+    );
+  }
+
   // Success state after magic link sent
   if (sent) {
     return (
@@ -103,6 +235,17 @@ export default function SignInPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-center">
+            {isStandalone && isPolling && (
+              <div className="flex items-center justify-center gap-2 text-base-content/70 text-sm">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Waiting for you to sign in...</span>
+              </div>
+            )}
+            {pollExpired && (
+              <div className="alert alert-warning text-sm">
+                <span>The link has expired. Please request a new one.</span>
+              </div>
+            )}
             <p className="text-base-content/70 text-sm">
               Click the link in the email to sign in. The link will expire in 24 hours.
             </p>
@@ -111,8 +254,11 @@ export default function SignInPage() {
               variant="outline"
               className="w-full"
               onClick={() => {
+                stopPolling();
                 setSent(false);
                 setError(null);
+                setAuthSessionId(null);
+                setPollExpired(false);
               }}
             >
               Try again with a different email
@@ -120,7 +266,7 @@ export default function SignInPage() {
             <Button
               variant="ghost"
               className="w-full"
-              onClick={(e) => handleMagicLinkSubmit(e as unknown as React.FormEvent)}
+              onClick={handleResendMagicLink}
               disabled={isLoading}
             >
               {isLoading ? 'Sending...' : 'Resend magic link'}

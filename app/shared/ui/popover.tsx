@@ -45,7 +45,7 @@ interface PopoverComponent extends React.FC<PopoverProps> {
 
 const PopoverContext = React.createContext<{
   opened: boolean;
-  setOpened: (opened: boolean) => void;
+  setOpened: (opened: boolean | ((prev: boolean) => boolean)) => void;
 }>({
   opened: false,
   setOpened: () => {},
@@ -62,11 +62,15 @@ export const Popover: PopoverComponent = ({
   const popoverRef = React.useRef<HTMLDivElement>(null);
 
   const opened = controlledOpened !== undefined ? controlledOpened : uncontrolledOpened;
-  const setOpened = React.useCallback((newOpened: boolean) => {
+  const openedRef = React.useRef(opened);
+  openedRef.current = opened;
+
+  const setOpened = React.useCallback((newOpened: boolean | ((prev: boolean) => boolean)) => {
+    const nextValue = typeof newOpened === 'function' ? newOpened(openedRef.current) : newOpened;
     if (onChange) {
-      onChange(newOpened);
+      onChange(nextValue);
     } else {
-      setUncontrolledOpened(newOpened);
+      setUncontrolledOpened(nextValue);
     }
   }, [onChange]);
 
@@ -85,8 +89,10 @@ export const Popover: PopoverComponent = ({
     };
   }, [opened, setOpened]);
 
+  const contextValue = React.useMemo(() => ({ opened, setOpened }), [opened, setOpened]);
+
   return (
-    <PopoverContext.Provider value={{ opened, setOpened }}>
+    <PopoverContext.Provider value={contextValue}>
       <div ref={popoverRef} className={cn('dropdown', positionMap[position], opened && 'dropdown-open', className)}>
         {children}
       </div>
@@ -95,13 +101,14 @@ export const Popover: PopoverComponent = ({
 };
 
 const PopoverTargetComponent: React.FC<PopoverTargetProps> = ({ children }) => {
-  const { opened, setOpened } = React.useContext(PopoverContext);
+  const { setOpened } = React.useContext(PopoverContext);
 
-  const handleClick = React.useCallback(() => {
-    setOpened(!opened);
-  }, [opened, setOpened]);
+  const handleClick = React.useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    setOpened((prev) => !prev);
+  }, [setOpened]);
 
-  return React.cloneElement(children as React.ReactElement<{ onClick?: () => void }>, {
+  return React.cloneElement(children as React.ReactElement<{ onClick?: (e: React.MouseEvent) => void }>, {
     onClick: handleClick,
   });
 };
