@@ -81,15 +81,6 @@ interface EventWithStats {
 }
 
 // Helper Functions
-function getNextEvent(events: EventWithStats[] | undefined): EventWithStats | null {
-  if (!events) return null;
-  const now = new Date();
-  const upcoming = events.filter((e) => new Date(e.startDate) >= now);
-  return (
-    upcoming.sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())[0] || null
-  );
-}
-
 function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
   if (!members) return [];
   const now = new Date();
@@ -233,7 +224,6 @@ export default function GroupDetailPage() {
   const canCreateEvents = isAdmin || allowMemberEventCreation;
 
   // Memoized computed values
-  const nextEvent = useMemo(() => getNextEvent(events), [events]);
   const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
   const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
 
@@ -665,80 +655,160 @@ export default function GroupDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Column - Feed */}
               <div className="lg:col-span-2 space-y-12">
-                {/* Next Up Hero Card */}
-                {nextEvent ? (
-                  <Link href={`/events/${nextEvent.id}`}>
-                    <Card className="overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
-                      <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/30">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/30 mb-2">
-                              <Sparkles className="h-3 w-3 text-accent" />
-                              <span className="text-xs font-bold text-accent uppercase tracking-wide">Coming Up Next</span>
-                            </div>
-                            <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-accent transition-colors">
-                              {nextEvent.icon && <span className="text-3xl md:text-4xl">{nextEvent.icon}</span>}
-                              {nextEvent.name}
-                              {nextEvent.listMode === 'SINGLE_SHARED_LIST' && (
-                                <Tooltip label="Collaborative list" position="bottom">
-                                  <Users className="h-5 w-5 text-base-content/40" />
-                                </Tooltip>
-                              )}
-                            </CardTitle>
-                            <CardDescription className="text-accent font-bold mt-3 text-base">
-                              <AnimatedCountdown targetDate={new Date(nextEvent.startDate)} />
-                            </CardDescription>
+                {/* Next Up Hero Card - shows first upcoming item (event or birthday) */}
+                {(() => {
+                  const nextItem = upcomingCalendarItems[0];
+                  if (!nextItem) {
+                    return (
+                      <Card className="border-2 border-dashed border-base-300">
+                        <CardContent className="flex flex-col items-center justify-center py-16">
+                          <div className="icon-circle-lg mb-4">
+                            <Calendar className="h-10 w-10 text-base-content/30" strokeWidth={2.5} />
                           </div>
-                          <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300 min-w-16">
-                            <div className="text-4xl font-black leading-none text-accent">
-                              {new Date(nextEvent.startDate).getUTCDate()}
-                            </div>
-                            <div className="text-xs font-bold text-accent/80 leading-tight mt-1 uppercase">
-                              {new Date(nextEvent.startDate).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
-                            </div>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-6 pb-6">
-                        <div className="flex items-center gap-4 px-2">
-                          {nextEvent.members && nextEvent.members.length > 0 && (
-                            <AvatarStack members={nextEvent.members} maxVisible={5} size="sm" />
+                          <h3 className="text-xl font-bold text-muted mb-2">No upcoming events</h3>
+                          <p className="text-sm text-hint mb-6 max-w-md text-center">
+                            {canCreateEvents
+                              ? 'Create your first event to start organizing group wishlists.'
+                              : 'No events have been created for this group yet.'}
+                          </p>
+                          {canCreateEvents && (
+                            <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
+                              <Plus className="h-5 w-5" />
+                              Create Event
+                            </Button>
                           )}
-                          <div className="flex items-center gap-2 text-base-content/70">
-                            <Gift className="h-5 w-5 text-accent" />
-                            <span className="text-lg font-bold text-accent">{nextEvent.wishCount || 0}</span>
-                            <span className="text-sm">{nextEvent.wishCount === 1 ? 'gift' : 'gifts'}</span>
-                            {(nextEvent.wishCount || 0) > 0 && (
-                              <span className="text-base-content/50">
-                                · {Math.round(((nextEvent.dibbedCount || 0) / (nextEvent.wishCount || 1)) * 100)}% dibbed
-                              </span>
-                            )}
+                        </CardContent>
+                      </Card>
+                    );
+                  }
+
+                  if (nextItem.type === 'event') {
+                    const event = nextItem.data;
+                    return (
+                      <Link href={`/events/${event.id}`}>
+                        <Card className="overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
+                          <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/30">
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="flex-1">
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/30 mb-2">
+                                  <Sparkles className="h-3 w-3 text-accent" />
+                                  <span className="text-xs font-bold text-accent uppercase tracking-wide">Coming Up Next</span>
+                                </div>
+                                <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-accent transition-colors">
+                                  {event.icon && <span className="text-3xl md:text-4xl">{event.icon}</span>}
+                                  {event.name}
+                                  {event.listMode === 'SINGLE_SHARED_LIST' && (
+                                    <Tooltip label="Collaborative list" position="bottom">
+                                      <Users className="h-5 w-5 text-base-content/40" />
+                                    </Tooltip>
+                                  )}
+                                </CardTitle>
+                                <CardDescription className="text-accent font-bold mt-3 text-base">
+                                  <AnimatedCountdown targetDate={new Date(event.startDate)} />
+                                </CardDescription>
+                              </div>
+                              <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300 min-w-16">
+                                <div className="text-4xl font-black leading-none text-accent">
+                                  {new Date(event.startDate).getUTCDate()}
+                                </div>
+                                <div className="text-xs font-bold text-accent/80 leading-tight mt-1 uppercase">
+                                  {new Date(event.startDate).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
+                                </div>
+                              </div>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="pt-6 pb-6">
+                            <div className="flex items-center gap-4 px-2">
+                              {event.members && event.members.length > 0 && (
+                                <AvatarStack members={event.members} maxVisible={5} size="sm" />
+                              )}
+                              <div className="flex items-center gap-2 text-base-content/70">
+                                <Gift className="h-5 w-5 text-accent" />
+                                <span className="text-lg font-bold text-accent">{event.wishCount || 0}</span>
+                                <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                                {(event.wishCount || 0) > 0 && (
+                                  <span className="text-base-content/50">
+                                    · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    );
+                  } else {
+                    // Birthday hero card
+                    const birthday = nextItem.data;
+                    const birthdayDate = birthday.nextBirthday;
+                    const birthdayHref = birthday.member.user.birthdayWishlistId
+                      ? `/wishlists/${birthday.member.user.birthdayWishlistId}`
+                      : null;
+
+                    const heroCard = (
+                      <Card className="overflow-hidden bg-gradient-to-br from-info/10 via-info/5 to-base-200 border-2 border-info/30 hover:shadow-2xl hover:shadow-info/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
+                        <CardHeader className="bg-gradient-to-r from-info/20 to-info/10 border-b-2 border-info/30">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-info/20 border border-info/30 mb-2">
+                                <Cake className="h-3 w-3 text-info" />
+                                <span className="text-xs font-bold text-info uppercase tracking-wide">Coming Up Next</span>
+                              </div>
+                              <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-info transition-colors">
+                                <Cake className="h-8 w-8 text-info" />
+                                {getPossessive(birthday.member.user.displayName || 'User')} Birthday
+                              </CardTitle>
+                              <CardDescription className="text-info font-bold mt-3 text-base">
+                                <AnimatedCountdown targetDate={birthdayDate} />
+                              </CardDescription>
+                            </div>
+                            <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-info/30 group-hover:border-info group-hover:scale-105 transition-all duration-300 min-w-16">
+                              <div className="text-4xl font-black leading-none text-info">
+                                {birthdayDate.getUTCDate()}
+                              </div>
+                              <div className="text-xs font-bold text-info/80 leading-tight mt-1 uppercase">
+                                {birthdayDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ) : (
-                  <Card className="border-2 border-dashed border-base-300">
-                    <CardContent className="text-center py-16">
-                      <div className="icon-circle-lg mb-4">
-                        <Calendar className="h-10 w-10 text-faint" />
-                      </div>
-                      <h3 className="text-xl font-bold text-muted mb-2">No upcoming events</h3>
-                      <p className="text-sm text-hint mb-6 max-w-md mx-auto">
-                        {canCreateEvents
-                          ? 'Create your first event to start organizing group wishlists.'
-                          : 'No events have been created for this group yet.'}
-                      </p>
-                      {canCreateEvents && (
-                        <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
-                          <Plus className="h-5 w-5" />
-                          Create Event
-                        </Button>
-                      )}
-                    </CardContent>
-                  </Card>
-                )}
+                        </CardHeader>
+                        <CardContent className="pt-6 pb-6">
+                          <div className="flex items-center gap-4 px-2">
+                            <Avatar
+                              src={birthday.member.user.avatarUrl || undefined}
+                              alt={birthday.member.user.displayName}
+                              fallback={birthday.member.user.displayName?.charAt(0) || '?'}
+                              size="md"
+                              className="h-12 w-12 ring-2 ring-info/20"
+                            />
+                            <div className="flex items-center gap-2 text-base-content/70">
+                              {birthday.member.user.showAge && (
+                                <>
+                                  <span className="text-lg font-bold text-info">Turning {birthday.turningAge}</span>
+                                  <span className="text-base-content/50">•</span>
+                                </>
+                              )}
+                              <span className="text-sm">
+                                {birthday.daysUntil === 0 ? (
+                                  <span className="flex items-center gap-1">
+                                    <PartyPopper className="h-4 w-4 text-info" />
+                                    Today!
+                                  </span>
+                                ) : birthday.daysUntil === 1 ? 'Tomorrow' : `In ${birthday.daysUntil} days`}
+                              </span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+
+                    return birthdayHref ? (
+                      <Link href={birthdayHref}>{heroCard}</Link>
+                    ) : (
+                      heroCard
+                    );
+                  }
+                })()}
 
                 {/* Activity Timeline */}
                 <Card className="overflow-hidden mt-6">
