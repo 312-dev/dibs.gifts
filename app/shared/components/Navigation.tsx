@@ -327,7 +327,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 </nav>
 
                 {/* Sign out at bottom - always visible */}
-                <div className="border-t border-base-200 p-4 bg-base-100">
+                <div className="border-t border-base-200 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-base-100">
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);

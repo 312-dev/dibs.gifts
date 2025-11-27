@@ -100,7 +100,7 @@ export const notificationRouter = router({
         count: grouped.newMembers.length,
         items: grouped.newMembers.slice(0, 5),
       },
-      recentActivity: notifications.slice(0, 10),
+      recentActivity: notifications.slice(0, 8),
     };
   }),
 
