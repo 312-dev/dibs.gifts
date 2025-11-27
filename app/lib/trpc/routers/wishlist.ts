@@ -1036,7 +1036,8 @@ export const wishlistRouter = router({
         if (itemCount > 0) continue;
 
         // Check event-based wishlists
-        if (wishlist.event) {
+        // Skip if event is inactive or deleted
+        if (wishlist.event && wishlist.event.isActive && !wishlist.event.deletedAt) {
           const eventDateRaw = wishlist.event.startDate;
           // Ensure we have a proper Date and normalize to local midnight for comparison
           const eventDate = eventDateRaw instanceof Date ? eventDateRaw : new Date(eventDateRaw);
