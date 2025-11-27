@@ -91,7 +91,29 @@ export const itemRouter = router({
           }
 
           return {
-            ...dib,
+            id: dib.id,
+            type: dib.type,
+            quantity: dib.quantity,
+            purchased: dib.purchased,
+            purchasedAt: dib.purchasedAt,
+            createdAt: dib.createdAt,
+            isAnonymousToOutsiders: dib.isAnonymousToOutsiders,
+            // Group dib fields
+            groupDibId: dib.groupDibId,
+            targetParticipants: dib.targetParticipants,
+            contributionAmount: dib.contributionAmount,
+            allowFlexibleContributions: dib.allowFlexibleContributions,
+            deadline: dib.deadline,
+            participantPurchased: dib.participantPurchased,
+            participantPurchasedAt: dib.participantPurchasedAt,
+            participantSettled: dib.participantSettled,
+            participantSettledAt: dib.participantSettledAt,
+            // User info
+            user: {
+              id: dib.user.id,
+              email: dib.user.email,
+              displayName: dib.user.displayName,
+            },
             ...(dibberDisplay && {
               userEffectiveDisplayName: dibberDisplay.effectiveDisplayName,
               userEffectiveAvatarUrl: dibberDisplay.effectiveAvatarUrl,
