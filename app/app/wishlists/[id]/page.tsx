@@ -2270,24 +2270,20 @@ export default function WishlistDetailPage() {
                                 item={itemData}
                                 renderWithoutCard={true}
                                 canDib={showDibs}
-                                onCallDibs={showDibs ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => {
-                                  handleDibButtonClick({ id: cardItem.id } as typeof item, buttonRect);
+                                onCallDibs={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => {
+                                  handleDibButtonClick(item, buttonRect);
                                 } : undefined}
-                                onUndoDibs={showDibs ? (cardItem: WishlistItemData) => handleUndoDibsClick({ id: cardItem.id } as typeof item) : undefined}
-                                onStartGroupDib={showDibs ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib({ id: cardItem.id } as typeof item, buttonRect) : undefined}
-                                onJoinGroupDib={showDibs ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib({ id: cardItem.id } as typeof item, buttonRect) : undefined}
-                                onGroupDibSettings={showDibs ? (cardItem: WishlistItemData) => {
-                                  const fullItem = itemsByPriority[priority].find(i => i.id === cardItem.id);
-                                  if (fullItem && isUserGroupDibInitiator(fullItem)) {
-                                    hookOpenGroupDibSettings(fullItem as WishlistItemWithDibs);
-                                  } else if (fullItem) {
-                                    hookOpenLeaveGroupDib(fullItem as WishlistItemWithDibs);
+                                onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
+                                onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
+                                onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
+                                onGroupDibSettings={showDibs ? () => {
+                                  if (isUserGroupDibInitiator(item)) {
+                                    hookOpenGroupDibSettings(item as WishlistItemWithDibs);
+                                  } else {
+                                    hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
                                   }
                                 } : undefined}
-                                onLeaveGroupDib={showDibs ? (cardItem: WishlistItemData) => {
-                                  const fullItem = itemsByPriority[priority].find(i => i.id === cardItem.id);
-                                  if (fullItem) hookOpenLeaveGroupDib(fullItem as WishlistItemWithDibs);
-                                } : undefined}
+                                onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
                                 isDibPending={callDibs.isPending || undoDibs.isPending}
                                 shippingAddress={wishlist.ownerShippingAddress}
                                 shipDirectlyToOwner={item.shipDirectlyToOwner}
