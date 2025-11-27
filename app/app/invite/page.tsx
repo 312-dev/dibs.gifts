@@ -64,12 +64,16 @@ function InvitePageContent() {
       router.replace(`/invite/accept?token=${token}&type=group`);
       return;
     }
-    if (validationError) {
+    if (validationError && joinStatus === 'checking-invite-type') {
       // Not an EMAIL-type invite or invalid - continue with normal flow
       // This handles CODE and LINK type invites
-      if (sessionStatus === 'authenticated' && joinStatus === 'checking-invite-type') {
+      if (sessionStatus === 'authenticated') {
         setJoinStatus('joining');
         joinGroupMutation.mutate({ token: token! });
+      } else if (sessionStatus === 'unauthenticated') {
+        // LINK/CODE type invite requires authentication - redirect to sign in
+        const callbackUrl = `/invite?token=${token}`;
+        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
       }
     }
   }, [inviteValidation, validationError, token, router, sessionStatus, joinStatus]);
