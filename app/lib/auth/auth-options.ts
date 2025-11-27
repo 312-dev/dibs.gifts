@@ -8,6 +8,10 @@ import { User } from '../../entities/user/User.entity';
 import { Wishlist, WishlistType } from '../../entities/wishlist/Wishlist.entity';
 import { MikroOrmAdapter } from './mikro-orm-adapter';
 import { getPossessive } from '../utils/wishlist-name';
+import {
+  MagicLinkSession,
+  MagicLinkSessionStatus,
+} from '../../entities/auth/MagicLinkSession.entity';
 
 // Helper to get a forked EntityManager for the adapter
 async function getEM() {
@@ -201,6 +205,31 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
       // Only redirect to /auth/redirect for home page preference check when:
       // - The callbackUrl is exactly /dashboard (the default from sign-in page)
       // If user was trying to access a specific protected page, honor that original destination
+
+      // Check for authSessionId in the URL (PWA magic link flow)
+      try {
+        const urlObj = new URL(url, baseUrl);
+        const authSessionId = urlObj.searchParams.get('authSessionId');
+
+        if (authSessionId) {
+          // Mark the MagicLinkSession as completed
+          const orm = await getORM();
+          const em = orm.em.fork();
+          const magicLinkSession = await em.findOne(MagicLinkSession, { id: authSessionId });
+
+          if (magicLinkSession && magicLinkSession.status === MagicLinkSessionStatus.PENDING) {
+            magicLinkSession.status = MagicLinkSessionStatus.COMPLETED;
+            await em.flush();
+            console.log('[AUTH] Marked MagicLinkSession as completed:', authSessionId);
+          }
+
+          // Redirect to pwa-success page with the authSessionId
+          return `${baseUrl}/auth/pwa-success?authSessionId=${authSessionId}`;
+        }
+      } catch (error) {
+        console.error('[AUTH] Error processing authSessionId in redirect:', error);
+      }
+
       if (url === `${baseUrl}/dashboard` || url === '/dashboard') {
         return `${baseUrl}/auth/redirect`;
       }

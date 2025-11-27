@@ -211,8 +211,8 @@ export function ActivityCarousel() {
                   />
 
                   {/* Content */}
-                  <div className="flex-1 min-w-0 overflow-hidden">
-                    <p className="text-sm truncate">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm line-clamp-3">
                       <Link
                         href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
                         onClick={(e) => {

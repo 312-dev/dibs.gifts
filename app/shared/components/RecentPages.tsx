@@ -30,8 +30,10 @@ const getPageColor = (path: string): string => {
 };
 
 export function RecentPages() {
-  const { recentPages, removePage, isLoaded } = useRecentPages();
-  const { pinPage, canPinMore } = usePinnedPages();
+  const { pinnedPages, pinPage, canPinMore, isLoaded: pinnedLoaded } = usePinnedPages();
+  const pinnedPaths = pinnedPages.map(p => p.path);
+  const { recentPages, removePage, isLoaded: recentLoaded } = useRecentPages(pinnedPaths);
+  const isLoaded = pinnedLoaded && recentLoaded;
 
   // Don't render until loaded
   if (!isLoaded) {

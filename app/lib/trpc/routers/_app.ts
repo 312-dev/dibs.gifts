@@ -15,6 +15,7 @@ import { onboardingRouter } from './onboarding';
 import { spendRouter } from './spend';
 import { pushRouter } from './push';
 import { inviteRouter } from './invite';
+import { pinRouter } from './pin';
 
 export const appRouter = router({
   user: userRouter,
@@ -33,6 +34,7 @@ export const appRouter = router({
   spend: spendRouter,
   push: pushRouter,
   invite: inviteRouter,
+  pin: pinRouter,
 });
 
 export type AppRouter = typeof appRouter;

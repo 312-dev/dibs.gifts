@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import { usePathname } from 'next/navigation';
+import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@/shared/lib/toast';
 
 export interface PinnedPage {
@@ -10,135 +11,124 @@ export interface PinnedPage {
   timestamp: number;
 }
 
-export const PINNED_STORAGE_KEY = 'pinned-pages';
 export const MAX_PINNED_PAGES = 10;
 
 /**
- * Hook to manage pinned pages in localStorage.
+ * Hook to manage pinned pages in the database via tRPC.
  * Provides functions to pin/unpin pages and check pin status.
  */
 export function usePinnedPages() {
   const pathname = usePathname();
-  const [pinnedPages, setPinnedPages] = useState<PinnedPage[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const utils = trpc.useUtils();
 
-  // Load from localStorage on mount and listen for changes
-  useEffect(() => {
-    const loadPages = () => {
-      try {
-        const stored = localStorage.getItem(PINNED_STORAGE_KEY);
-        if (stored) {
-          const parsed = JSON.parse(stored) as PinnedPage[];
-          setPinnedPages(parsed);
-        }
-      } catch {
-        // Ignore parse errors
+  // Query for pinned pages
+  const { data: pinsData, isLoading } = trpc.pin.list.useQuery(undefined, {
+    staleTime: 30000, // 30 seconds
+  });
+
+  // Transform to legacy format for compatibility
+  const pinnedPages: PinnedPage[] = (pinsData ?? []).map((pin) => ({
+    path: pin.path,
+    title: pin.title,
+    timestamp: new Date(pin.createdAt).getTime(),
+  }));
+
+  // Pin mutation
+  const pinMutation = trpc.pin.pin.useMutation({
+    onSuccess: () => {
+      utils.pin.list.invalidate();
+      notifications.success('Pinned to dashboard');
+    },
+    onError: (error) => {
+      if (error.message.includes('Maximum')) {
+        notifications.warning('Maximum pins reached', `You can only pin up to ${MAX_PINNED_PAGES} pages`);
+      } else {
+        notifications.error('Failed to pin page');
       }
-      setIsLoaded(true);
-    };
+    },
+  });
 
-    loadPages();
+  // Unpin mutation
+  const unpinMutation = trpc.pin.unpin.useMutation({
+    onSuccess: () => {
+      utils.pin.list.invalidate();
+    },
+    onError: () => {
+      notifications.error('Failed to unpin page');
+    },
+  });
 
-    // Listen for storage changes (from other tabs)
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === PINNED_STORAGE_KEY) {
-        loadPages();
-      }
-    };
-
-    // Listen for custom events from pin/unpin actions
-    const handleCustomUpdate = () => {
-      loadPages();
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('pinned-pages-updated', handleCustomUpdate);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('pinned-pages-updated', handleCustomUpdate);
-    };
-  }, []);
+  // Reorder mutation
+  const reorderMutation = trpc.pin.reorder.useMutation({
+    onSuccess: () => {
+      utils.pin.list.invalidate();
+    },
+    onError: () => {
+      notifications.error('Failed to reorder pins');
+    },
+  });
 
   // Pin a page
-  const pinPage = useCallback((path: string, title: string) => {
-    setPinnedPages(prev => {
-      // Check if already at max
-      if (prev.length >= MAX_PINNED_PAGES) {
+  const pinPage = useCallback(
+    (path: string, title: string) => {
+      if (pinnedPages.length >= MAX_PINNED_PAGES) {
         notifications.warning('Maximum pins reached', `You can only pin up to ${MAX_PINNED_PAGES} pages`);
-        return prev;
+        return;
       }
 
-      // Check if already pinned
-      if (prev.some(p => p.path === path)) {
-        return prev;
+      if (pinnedPages.some((p) => p.path === path)) {
+        return; // Already pinned
       }
 
-      const newPage: PinnedPage = {
-        path,
-        title,
-        timestamp: Date.now(),
-      };
-
-      const updated = [newPage, ...prev];
-      try {
-        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent('pinned-pages-updated'));
-      } catch {
-        // Ignore storage errors
-      }
-
-      notifications.success('Pinned to dashboard');
-      return updated;
-    });
-  }, []);
+      pinMutation.mutate({ path, title });
+    },
+    [pinnedPages, pinMutation]
+  );
 
   // Unpin a page
-  const unpinPage = useCallback((path: string) => {
-    setPinnedPages(prev => {
-      const updated = prev.filter(p => p.path !== path);
-      try {
-        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent('pinned-pages-updated'));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-  }, []);
+  const unpinPage = useCallback(
+    (path: string) => {
+      unpinMutation.mutate({ path });
+    },
+    [unpinMutation]
+  );
 
   // Reorder pinned pages
-  const reorderPins = useCallback((fromIndex: number, toIndex: number) => {
-    setPinnedPages(prev => {
-      if (fromIndex < 0 || fromIndex >= prev.length || toIndex < 0 || toIndex >= prev.length) {
-        return prev;
+  const reorderPins = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (
+        fromIndex < 0 ||
+        fromIndex >= pinnedPages.length ||
+        toIndex < 0 ||
+        toIndex >= pinnedPages.length
+      ) {
+        return;
       }
-      const updated = [...prev];
-      const [moved] = updated.splice(fromIndex, 1);
-      updated.splice(toIndex, 0, moved);
-      try {
-        localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent('pinned-pages-updated'));
-      } catch {
-        // Ignore storage errors
-      }
-      return updated;
-    });
-  }, []);
+      reorderMutation.mutate({ fromIndex, toIndex });
+    },
+    [pinnedPages.length, reorderMutation]
+  );
 
   // Toggle pin status
-  const togglePin = useCallback((path: string, title: string) => {
-    const isPinned = pinnedPages.some(p => p.path === path);
-    if (isPinned) {
-      unpinPage(path);
-    } else {
-      pinPage(path, title);
-    }
-  }, [pinnedPages, pinPage, unpinPage]);
+  const togglePin = useCallback(
+    (path: string, title: string) => {
+      const isPinnedPath = pinnedPages.some((p) => p.path === path);
+      if (isPinnedPath) {
+        unpinPage(path);
+      } else {
+        pinPage(path, title);
+      }
+    },
+    [pinnedPages, pinPage, unpinPage]
+  );
 
   // Check if a path is pinned
-  const isPinned = useCallback((path: string) => {
-    return pinnedPages.some(p => p.path === path);
-  }, [pinnedPages]);
+  const isPinned = useCallback(
+    (path: string) => {
+      return pinnedPages.some((p) => p.path === path);
+    },
+    [pinnedPages]
+  );
 
   // Check if current page is pinned
   const isCurrentPagePinned = isPinned(pathname);
@@ -151,23 +141,16 @@ export function usePinnedPages() {
     togglePin,
     isPinned,
     isCurrentPagePinned,
-    isLoaded,
+    isLoaded: !isLoading,
     canPinMore: pinnedPages.length < MAX_PINNED_PAGES,
   };
 }
 
 /**
- * Get pinned paths from localStorage (for use in useRecentPages)
+ * Get pinned paths - now returns empty array since we can't access tRPC outside of components.
+ * The useRecentPages hook should use a different approach if it needs this data.
+ * @deprecated This function is no longer useful with database-backed pins
  */
 export function getPinnedPaths(): string[] {
-  try {
-    const stored = localStorage.getItem(PINNED_STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored) as PinnedPage[];
-      return parsed.map(p => p.path);
-    }
-  } catch {
-    // Ignore parse errors
-  }
   return [];
 }

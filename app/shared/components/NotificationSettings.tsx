@@ -128,6 +128,7 @@ export function NotificationSettings() {
     isSubscribed: isPushSubscribed,
     isLoading: isPushHookLoading,
     isDenied: isPushDenied,
+    canAttemptEnable: canAttemptPushEnable,
     subscribe: subscribePush,
     unsubscribe: unsubscribePush,
     testPush,
@@ -441,6 +442,7 @@ export function NotificationSettings() {
                   <p className="text-xs text-base-content/60 mt-1">
                     Get instant notifications on this device when there's activity on your wishlists or groups.
                   </p>
+                  {/* Only show blocked message if user has actually tried to enable and was denied */}
                   {isPushDenied && (
                     <p className="text-xs text-error mt-2">
                       Push notifications are blocked in your browser settings.
@@ -466,7 +468,9 @@ export function NotificationSettings() {
               <div className="shrink-0">
                 {isPushHookLoading ? (
                   <span className="loading loading-spinner loading-sm"></span>
-                ) : isPushSupported && !isPushDenied ? (
+                ) : canAttemptPushEnable ? (
+                  // Show toggle if we can attempt to enable (includes Android Chrome PWA
+                  // where permission may look 'denied' but user hasn't actually been prompted)
                   <input
                     type="checkbox"
                     className="toggle toggle-primary"
@@ -475,6 +479,7 @@ export function NotificationSettings() {
                     disabled={isSubscribing || isUnsubscribing}
                   />
                 ) : (
+                  // Truly disabled - either unsupported or confirmed denied
                   <input
                     type="checkbox"
                     className="toggle"

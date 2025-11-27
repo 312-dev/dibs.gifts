@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { RoughNotation } from 'react-rough-notation';
 import { formatCurrency } from '@/lib/utils/currency';
 import { Tooltip } from '@/shared/ui/tooltip';
+import { GroupDibSettingsDialog } from './GroupDibDialog';
 
 interface UndoToast {
   dibId: string;
@@ -52,10 +53,17 @@ export function DibsChecklist() {
   const [isPriceHovered, setIsPriceHovered] = useState(false);
   const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(null);
+  const [groupDibSettingsOpen, setGroupDibSettingsOpen] = useState(false);
+  const [selectedGroupDibItemId, setSelectedGroupDibItemId] = useState<string | null>(null);
+  const [selectedGroupDibItemName, setSelectedGroupDibItemName] = useState<string>('');
   const undoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const utils = trpc.useUtils();
   const { data: dibs, isLoading } = trpc.dib.getMyDibs.useQuery();
+  const { data: groupDibDetails } = trpc.dib.getGroupDibDetails.useQuery(
+    { itemId: selectedGroupDibItemId! },
+    { enabled: !!selectedGroupDibItemId && groupDibSettingsOpen }
+  );
   const markPurchased = trpc.dib.markPurchased.useMutation({
     onSuccess: () => {
       utils.dib.getMyDibs.invalidate();
@@ -209,6 +217,22 @@ export function DibsChecklist() {
   const handleCancelPurchase = useCallback(() => {
     setPendingPurchase(null);
   }, []);
+
+  const handleOpenGroupDibSettings = useCallback((itemId: string, itemName: string) => {
+    setSelectedGroupDibItemId(itemId);
+    setSelectedGroupDibItemName(itemName);
+    setGroupDibSettingsOpen(true);
+  }, []);
+
+  const handleCloseGroupDibSettings = useCallback(() => {
+    setGroupDibSettingsOpen(false);
+    setSelectedGroupDibItemId(null);
+  }, []);
+
+  const handleGroupDibSettingsSuccess = useCallback(() => {
+    utils.dib.getMyDibs.invalidate();
+    utils.dib.getGroupDibDetails.invalidate();
+  }, [utils]);
 
   const handleUndo = useCallback(async () => {
     if (!undoToast) return;
@@ -500,9 +524,11 @@ export function DibsChecklist() {
               const isChecked = dib.purchased;
               const itemName = dib.item?.name || dib.giftIdea?.name || 'Unknown Item';
               const itemIsGroupDib = isGroupDib(dib.dibType);
+              const isGroupDibInitiator = dib.dibType === 'GROUP_INITIATOR';
               const effectivePrice = getDibPrice(dib);
               const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? null;
               const itemUrl = dib.item?.url || dib.giftIdea?.url;
+              const itemId = dib.item?.id || dib.giftIdea?.id;
 
               return (
                 <div
@@ -539,6 +565,7 @@ export function DibsChecklist() {
                           padding={[0, 4]}
                           animationDuration={400}
                           iterations={1}
+                          multiline={true}
                         >
                           <span className="text-xl sm:text-2xl font-semibold leading-snug">
                             {itemName}
@@ -546,15 +573,6 @@ export function DibsChecklist() {
                         </RoughNotation>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-                        {itemIsGroupDib && (
-                          <>
-                            <span className="inline-flex items-center gap-1 text-xs font-normal text-secondary bg-secondary/10 px-1.5 py-0.5 rounded-full">
-                              <Users className="h-3 w-3" />
-                              group
-                            </span>
-                            <span className="text-base-content/60">·</span>
-                          </>
-                        )}
                         <Link
                           href={`/wishlists/${dib.wishlist.id}`}
                           onClick={(e) => e.stopPropagation()}
@@ -593,6 +611,19 @@ export function DibsChecklist() {
                           <span className="text-xs text-base-content/60 ml-1 sm:ml-0 sm:block">x{dib.quantity}</span>
                         )}
                       </div>
+                      {isGroupDibInitiator && itemId && (
+                        <Tooltip label="Group dib settings" position="bottom">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenGroupDibSettings(itemId, itemName);
+                            }}
+                            className="btn btn-outline btn-sm text-secondary"
+                          >
+                            <Users className="h-4 w-4" />
+                          </button>
+                        </Tooltip>
+                      )}
                       {itemUrl && (
                         <Tooltip label="Open product link" position="top">
                           <a
@@ -666,6 +697,36 @@ export function DibsChecklist() {
           )}
         </div>
       </div>
+
+      {/* Group Dib Settings Dialog */}
+      {selectedGroupDibItemId && (
+        <GroupDibSettingsDialog
+          isOpen={groupDibSettingsOpen}
+          onClose={handleCloseGroupDibSettings}
+          itemId={selectedGroupDibItemId}
+          itemName={selectedGroupDibItemName}
+          groupDibDetails={groupDibDetails ? {
+            targetParticipants: groupDibDetails.targetParticipants,
+            currentParticipants: groupDibDetails.currentParticipants,
+            allowFlexibleContributions: groupDibDetails.allowFlexibleContributions,
+            deadline: groupDibDetails.deadline ?? null,
+            participants: groupDibDetails.participants.map((p) => ({
+              userId: p.userId,
+              displayName: p.displayName ?? null,
+              avatarUrl: p.avatarUrl ?? null,
+              contributionAmount: p.contributionAmount,
+              participantSettled: p.participantSettled,
+              isCurrentUser: p.isCurrentUser,
+              type: p.type,
+            })),
+            baseShare: groupDibDetails.baseShare,
+            unallocated: groupDibDetails.unallocated,
+            itemPrice: groupDibDetails.itemPrice,
+          } : null}
+          isInitiator={groupDibDetails?.isInitiator ?? true}
+          onSuccess={handleGroupDibSettingsSuccess}
+        />
+      )}
     </div>
   );
 }

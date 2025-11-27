@@ -14,6 +14,7 @@ export function PushNotificationPrompt({ onSubscribed, className = '' }: PushNot
     isSubscribed,
     isLoading,
     isDenied,
+    canAttemptEnable,
     subscribe,
     unsubscribe,
     testPush,
@@ -42,7 +43,10 @@ export function PushNotificationPrompt({ onSubscribed, className = '' }: PushNot
     );
   }
 
-  if (isDenied) {
+  // Only show blocked message if user has actually attempted to enable and was denied
+  // This prevents showing "blocked" on Android Chrome PWA where permission may look
+  // 'denied' but user hasn't actually been prompted yet
+  if (isDenied && !canAttemptEnable) {
     return (
       <div className={`alert alert-error ${className}`}>
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">

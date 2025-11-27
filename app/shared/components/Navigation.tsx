@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
-import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, User } from 'lucide-react';
+import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -266,18 +266,14 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               >
                 {/* Drawer header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-base-200 bg-base-100">
-                  <Link
-                    href="/account"
-                    className="flex items-center gap-4 flex-1 min-w-0 rounded-xl p-2 -m-2 active:bg-base-200 transition-colors"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
+                  <div className="flex items-center gap-4 flex-1 min-w-0">
                     <Avatar
                       src={avatarUrl}
                       alt={user.name || 'Profile'}
                       fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
                       size="lg"
                     />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="font-bold text-lg text-base-content truncate">
                         {user.name || 'User'}
                       </p>
@@ -285,7 +281,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         {user.email}
                       </p>
                     </div>
-                  </Link>
+                    <Link
+                      href="/account"
+                      className="btn btn-ghost btn-circle"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-label="Profile settings"
+                    >
+                      <Settings className="h-5 w-5 text-base-content/70" />
+                    </Link>
+                  </div>
                   <button
                     className="btn btn-ghost btn-circle"
                     onClick={() => setMobileMenuOpen(false)}
@@ -320,20 +324,6 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     })}
                   </div>
 
-                  {/* Divider */}
-                  <div className="mx-5 border-t border-base-200" />
-
-                  {/* Account section */}
-                  <div className="py-2">
-                    <Link
-                      href="/account"
-                      className="flex items-center gap-3 px-5 py-3.5 text-sm font-medium text-base-content transition-colors active:bg-base-200 hover:bg-base-200"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      <User className="h-5 w-5 text-base-content/70" />
-                      <span>Profile Settings</span>
-                    </Link>
-                  </div>
                 </nav>
 
                 {/* Sign out at bottom - always visible */}
@@ -471,22 +461,20 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               onChange={setNotificationsOpen}
             >
               <Popover.Target>
-                <Tooltip label="Notifications" position="bottom">
-                  <ActionIcon
-                    variant="ghost"
-                    size="lg"
-                    className={cn('relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full')}
-                    aria-label="Notifications"
-                    aria-haspopup="true"
-                    aria-expanded={notificationsOpen}
-                  >
-                    <Bell className={cn('h-5 w-5 transition-opacity', notificationsOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100')} />
-                    {/* Notification badge - show when there are unread notifications or pending invites */}
-                    {totalBadgeCount > 0 && (
-                      <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
-                    )}
-                  </ActionIcon>
-                </Tooltip>
+                <ActionIcon
+                  variant="ghost"
+                  size="lg"
+                  className={cn('relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full')}
+                  aria-label="Notifications"
+                  aria-haspopup="true"
+                  aria-expanded={notificationsOpen}
+                >
+                  <Bell className={cn('h-5 w-5 transition-opacity', notificationsOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100')} />
+                  {/* Notification badge - show when there are unread notifications or pending invites */}
+                  {totalBadgeCount > 0 && (
+                    <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
+                  )}
+                </ActionIcon>
               </Popover.Target>
               <Popover.Dropdown className="p-0 w-80 bg-base-100 border border-base-200 rounded-xl shadow-xl overflow-hidden">
                 <div className="px-4 py-3 bg-base-100">
