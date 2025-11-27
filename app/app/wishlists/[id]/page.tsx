@@ -2058,15 +2058,15 @@ export default function WishlistDetailPage() {
               }
 
               return (
-                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3 text-center min-w-16">
+                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/20 border-2 border-primary px-4 py-3 text-center min-w-16 shadow-md">
                   <div className="text-3xl font-black leading-none text-primary">
                     {day}
                   </div>
-                  <div className="text-xs font-semibold text-primary/60 leading-tight mt-0.5">
+                  <div className="text-xs font-semibold text-primary leading-tight mt-0.5">
                     {month}{!isCurrentYear && ` '${year}`}
                   </div>
                   {turningAge !== null && (
-                    <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/15">
+                    <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/50">
                       Turning {turningAge}
                     </div>
                   )}
