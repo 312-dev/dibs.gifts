@@ -45,7 +45,7 @@ export const CommentSchema = new EntitySchema<Comment>({
   tableName: 'comment',
   properties: {
     id: { type: 'uuid', primary: true },
-    item: { kind: 'm:1', entity: () => Item },
+    item: { kind: 'm:1', entity: () => Item, deleteRule: 'cascade' },
     user: { kind: 'm:1', entity: () => User },
     group: { kind: 'm:1', entity: () => Group },
     content: { type: 'text' },

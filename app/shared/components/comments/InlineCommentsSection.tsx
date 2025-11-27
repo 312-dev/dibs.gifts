@@ -22,6 +22,7 @@ export interface InlineCommentsSectionProps {
   onSubmit: () => void;
   isSubmitting: boolean;
   shakeInput: boolean;
+  onClose?: () => void;
 
   // Reply
   replyTarget: ReplyTarget | null;
@@ -64,6 +65,7 @@ export function InlineCommentsSection({
   onSubmit,
   isSubmitting,
   shakeInput,
+  onClose,
   replyTarget,
   onStartReply,
   onCancelReply,
@@ -322,6 +324,7 @@ export function InlineCommentsSection({
           inputText={inputText}
           onInputChange={onInputChange}
           onSubmit={onSubmit}
+          onClose={onClose}
           shareWithOwner={shareWithOwner}
           onShareWithOwnerChange={onShareWithOwnerChange}
           isSubmitting={isSubmitting}
@@ -340,6 +343,7 @@ interface MainCommentInputProps {
   inputText: string;
   onInputChange: (text: string) => void;
   onSubmit: () => void;
+  onClose?: () => void;
   shareWithOwner: boolean;
   onShareWithOwnerChange: (share: boolean) => void;
   isSubmitting: boolean;
@@ -353,6 +357,7 @@ function MainCommentInput({
   inputText,
   onInputChange,
   onSubmit,
+  onClose,
   shareWithOwner,
   onShareWithOwnerChange,
   isSubmitting,
@@ -380,7 +385,7 @@ function MainCommentInput({
             e.target.style.height = 'auto';
             e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
           }}
-          onKeyDown={handleCommentEnter(onSubmit)}
+          onKeyDown={handleCommentEnter(onSubmit, onClose)}
           placeholder="Add a comment..."
           className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           rows={1}
