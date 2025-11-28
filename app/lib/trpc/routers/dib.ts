@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { router, protectedProcedure } from '../init';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
-import { Item } from '../../../entities/item/Item.entity';
-import { GiftIdea } from '../../../entities/gift-idea/GiftIdea.entity';
-import { User } from '../../../entities/user/User.entity';
+import { Item, ItemType } from '../../../entities/item/Item.entity';
+import { User, ShippingAddress as UserShippingAddress } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { NotificationType, NotificationPriority } from '../../../entities/notification/Notification.entity';
@@ -11,6 +10,23 @@ import { WishlistStatus, WishlistVisibility } from '../../../entities/wishlist/W
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
+import { decryptAddress, decryptPaymentMethods, PaymentMethods } from '../../utils/encryption';
+
+/**
+ * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
+ */
+function getDecryptedPaymentMethods(user: User): PaymentMethods {
+  if (!user.paymentMethods) {
+    return {};
+  }
+
+  if (user.paymentMethodsEncrypted) {
+    return decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
+  }
+
+  // Legacy plaintext data
+  return user.paymentMethods;
+}
 
 export const dibRouter = router({
   /**
@@ -30,9 +46,6 @@ export const dibRouter = router({
           'item.wishlist',
           'item.wishlist.owner',
           'item.wishlist.event',
-          'giftIdea.wishlist',
-          'giftIdea.wishlist.owner',
-          'giftIdea.wishlist.event',
         ],
       }
     );
@@ -42,9 +55,6 @@ export const dibRouter = router({
       .map((dib) => {
         if (dib.item) {
           return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
-        }
-        if (dib.giftIdea) {
-          return (dib.giftIdea.wishlist as { event?: { id: string } } | undefined)?.event?.id;
         }
         return undefined;
       })
@@ -58,9 +68,7 @@ export const dibRouter = router({
     // Collect all wishlist owner IDs for visibility checks
     const allWishlistOwnerIds = new Set<string>();
     dibs.forEach((dib) => {
-      const wishlist = dib.item
-        ? (dib.item.wishlist as { owner?: { id?: string } } | undefined)
-        : (dib.giftIdea?.wishlist as { owner?: { id?: string } } | undefined);
+      const wishlist = dib.item?.wishlist as { owner?: { id?: string } } | undefined;
       if (wishlist?.owner?.id) {
         allWishlistOwnerIds.add(wishlist.owner.id);
       }
@@ -106,9 +114,7 @@ export const dibRouter = router({
         sharedWithGroupIds?: string[];
         event?: { id: string };
       };
-      const wishlist: WishlistType | undefined = dib.item
-        ? (dib.item.wishlist as WishlistType | undefined)
-        : (dib.giftIdea?.wishlist as WishlistType | undefined);
+      const wishlist: WishlistType | undefined = dib.item?.wishlist as WishlistType | undefined;
 
       if (!wishlist?.id || !wishlist?.owner?.id) return false;
       if (wishlist.status === WishlistStatus.ARCHIVED) return false;
@@ -155,7 +161,7 @@ export const dibRouter = router({
   }),
 
   /**
-   * Get all dibs for the current user with item/giftIdea, wishlist, and event info
+   * Get all dibs for the current user with item, wishlist, and event info
    */
   getMyDibs: protectedProcedure.query(async ({ ctx }) => {
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
@@ -170,11 +176,7 @@ export const dibRouter = router({
           'item.wishlist',
           'item.wishlist.owner',
           'item.wishlist.event',
-          'giftIdea',
-          'giftIdea.wishlist',
-          'giftIdea.wishlist.owner',
-          'giftIdea.wishlist.event',
-          'giftIdea.addedByUser',
+          'item.addedByUser',
         ],
         orderBy: { createdAt: 'DESC' },
       }
@@ -185,9 +187,6 @@ export const dibRouter = router({
       .map((dib) => {
         if (dib.item) {
           return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
-        }
-        if (dib.giftIdea) {
-          return (dib.giftIdea.wishlist as { event?: { id: string } } | undefined)?.event?.id;
         }
         return undefined;
       })
@@ -201,10 +200,7 @@ export const dibRouter = router({
     // Collect all wishlist owner IDs for visibility checks
     const allWishlistOwnerIds = new Set<string>();
     dibs.forEach((dib) => {
-      const wishlist = dib.item
-        ? (dib.item.wishlist as { owner?: { id?: string } } | undefined)
-        : (dib.giftIdea?.wishlist as { owner?: { id?: string } } | undefined);
-
+      const wishlist = dib.item?.wishlist as { owner?: { id?: string } } | undefined;
       if (wishlist?.owner?.id) {
         allWishlistOwnerIds.add(wishlist.owner.id);
       }
@@ -243,8 +239,6 @@ export const dibRouter = router({
     // Filter out dibs with missing data, archived wishlists, or wishlists the user no longer has access to
     return dibs
       .filter((dib) => {
-        // Must have either item or giftIdea with valid wishlist data
-        // Also exclude dibs from archived wishlists and wishlists user no longer has access to
         type WishlistType = {
           id?: string;
           owner?: { id?: string };
@@ -253,9 +247,7 @@ export const dibRouter = router({
           sharedWithGroupIds?: string[];
           event?: { id: string };
         };
-        const wishlist: WishlistType | undefined = dib.item
-          ? (dib.item.wishlist as WishlistType | undefined)
-          : (dib.giftIdea?.wishlist as WishlistType | undefined);
+        const wishlist: WishlistType | undefined = dib.item?.wishlist as WishlistType | undefined;
 
         if (!wishlist?.id || !wishlist?.owner?.id) return false;
         if (wishlist.status === WishlistStatus.ARCHIVED) return false;
@@ -266,15 +258,12 @@ export const dibRouter = router({
         // Check visibility-based access
         switch (visibility) {
           case WishlistVisibility.PRIVATE:
-            // Private wishlists - user cannot see dibs (they can't dib their own items anyway)
             return false;
 
           case WishlistVisibility.PUBLIC:
-            // Public wishlists - always visible
             break;
 
           case WishlistVisibility.SPECIFIC_GROUPS:
-            // User must be a member of one of the specified groups
             if (!wishlist.sharedWithGroupIds?.some((groupId) => userGroupIds.has(groupId))) {
               return false;
             }
@@ -283,7 +272,6 @@ export const dibRouter = router({
           case WishlistVisibility.ALL_MY_GROUPS:
           case WishlistVisibility.GROUPS_AND_LINK:
           default:
-            // User must share at least one group with the owner
             if (!sharesGroupWithOwner(ownerId)) {
               return false;
             }
@@ -302,73 +290,37 @@ export const dibRouter = router({
         return true;
       })
       .map((dib) => {
-        // Handle item-based dibs
-        if (dib.item) {
-          const item = dib.item as Item & {
-            wishlist: {
-              id: string;
-              name: string;
-              owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
-              event?: { id: string; name: string };
-            };
-          };
-
-          const eventId = item.wishlist?.event?.id;
-          const event = eventId ? eventMap.get(eventId) : undefined;
-
-          return {
-            id: dib.id,
-            createdAt: dib.createdAt,
-            purchased: dib.purchased,
-            purchasedAt: dib.purchasedAt,
-            quantity: dib.quantity,
-            type: 'item' as const,
-            // Group dib fields
-            dibType: dib.type,
-            contributionAmount: dib.contributionAmount != null ? Number(dib.contributionAmount) : null,
-            participantPurchased: dib.participantPurchased,
-            participantSettled: dib.participantSettled,
-            groupDibId: dib.groupDibId,
-            item: {
-              id: item.id,
-              name: item.name,
-              price: item.price != null ? Number(item.price) : null,
-              thumbnailUrl: item.thumbnailUrl,
-              url: item.url,
-            },
-            giftIdea: null,
-            wishlist: {
-              id: item.wishlist.id,
-              name: item.wishlist.name,
-              owner: {
-                id: item.wishlist.owner.id,
-                displayName: item.wishlist.owner.displayName,
-                avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
-              },
-            },
-            event: event
-              ? {
-                  id: event.id,
-                  name: event.name,
-                  groupId: (event.group as { id: string } | undefined)?.id,
-                }
-              : null,
-          };
-        }
-
-        // Handle gift idea-based dibs
-        const giftIdea = dib.giftIdea as GiftIdea & {
+        const item = dib.item as Item & {
           wishlist: {
             id: string;
             name: string;
-            owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
+            owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string; shippingAddress?: UserShippingAddress };
             event?: { id: string; name: string };
           };
-          addedByUser: { id: string; displayName: string };
+          addedByUser?: { id: string; displayName: string };
         };
 
-        const eventId = giftIdea.wishlist?.event?.id;
+        const eventId = item.wishlist?.event?.id;
         const event = eventId ? eventMap.get(eventId) : undefined;
+
+        // Decrypt shipping address if item should ship directly to owner (only for regular items)
+        let shippingAddress: { street: string; city: string; state: string; zipCode: string; country: string } | null = null;
+        if (item.type === ItemType.ITEM && item.shipDirectlyToOwner && item.wishlist.owner.shippingAddress?.encrypted) {
+          try {
+            const decrypted = decryptAddress(item.wishlist.owner.shippingAddress);
+            shippingAddress = {
+              street: decrypted.street,
+              city: decrypted.city,
+              state: decrypted.state,
+              zipCode: decrypted.zipCode,
+              country: decrypted.country,
+            };
+          } catch {
+            // If decryption fails, just don't include the address
+          }
+        }
+
+        const isGiftIdea = item.type === ItemType.GIFT_IDEA;
 
         return {
           id: dib.id,
@@ -376,32 +328,47 @@ export const dibRouter = router({
           purchased: dib.purchased,
           purchasedAt: dib.purchasedAt,
           quantity: dib.quantity,
-          type: 'giftIdea' as const,
+          type: isGiftIdea ? ('giftIdea' as const) : ('item' as const),
           // Group dib fields
           dibType: dib.type,
           contributionAmount: dib.contributionAmount != null ? Number(dib.contributionAmount) : null,
           participantPurchased: dib.participantPurchased,
           participantSettled: dib.participantSettled,
           groupDibId: dib.groupDibId,
-          item: null,
-          giftIdea: {
-            id: giftIdea.id,
-            name: giftIdea.name,
-            price: giftIdea.price != null ? Number(giftIdea.price) : null,
-            thumbnailUrl: giftIdea.thumbnailUrl,
-            url: giftIdea.url,
-            addedByUserId: giftIdea.addedByUser.id,
-            addedByUserDisplayName: giftIdea.addedByUser.displayName,
+          item: {
+            id: item.id,
+            name: item.name,
+            price: item.price != null ? Number(item.price) : null,
+            thumbnailUrl: item.thumbnailUrl,
+            url: item.url,
+            shipDirectlyToOwner: item.shipDirectlyToOwner,
+            itemType: item.type,
+            // Gift idea fields (included in item now)
+            addedByUserId: item.addedByUser?.id,
+            addedByUserDisplayName: item.addedByUser?.displayName,
           },
+          // Keep giftIdea field for backwards compatibility with frontend
+          giftIdea: isGiftIdea
+            ? {
+                id: item.id,
+                name: item.name,
+                price: item.price != null ? Number(item.price) : null,
+                thumbnailUrl: item.thumbnailUrl,
+                url: item.url,
+                addedByUserId: item.addedByUser?.id,
+                addedByUserDisplayName: item.addedByUser?.displayName,
+              }
+            : null,
           wishlist: {
-            id: giftIdea.wishlist.id,
-            name: giftIdea.wishlist.name,
+            id: item.wishlist.id,
+            name: item.wishlist.name,
             owner: {
-              id: giftIdea.wishlist.owner.id,
-              displayName: giftIdea.wishlist.owner.displayName,
-              avatarUrl: giftIdea.wishlist.owner.customAvatarUrl || giftIdea.wishlist.owner.generatedAvatarUrl,
+              id: item.wishlist.owner.id,
+              displayName: item.wishlist.owner.displayName,
+              avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
             },
           },
+          shippingAddress,
           event: event
             ? {
                 id: event.id,
@@ -549,7 +516,7 @@ export const dibRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not enough quantity available' });
         }
 
-        const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, item, undefined);
+        const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, item);
         em.persist(dib);
         await em.flush();
 
@@ -640,7 +607,7 @@ export const dibRouter = router({
 
         // Create group dib as initiator
         const groupDibId = `group_${Date.now()}_${user.id}`;
-        const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item, undefined);
+        const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item);
         dib.groupDibId = groupDibId;
         dib.targetParticipants = input.targetParticipants;
         dib.group = item.wishlist.event?.group;
@@ -744,7 +711,7 @@ export const dibRouter = router({
         : undefined;
 
       // Create participant dib linked to the group dib
-      const dib = new Dib(user, DibType.GROUP_PARTICIPANT, 1, item, undefined);
+      const dib = new Dib(user, DibType.GROUP_PARTICIPANT, 1, item);
       dib.groupDibId = initiatorDib.groupDibId;
       dib.group = group;
       dib.contributionAmount = baseShare;
@@ -759,7 +726,9 @@ export const dibRouter = router({
         effectiveUserName,
         item.name,
         item.wishlist.id,
-        item.id
+        item.id,
+        undefined, // no gift idea id
+        user.id
       );
 
       // TODO: Send email if initiator has email preferences enabled
@@ -780,9 +749,23 @@ export const dibRouter = router({
       const dib = await ctx.em.findOne(Dib, {
         item: { id: input.itemId },
         user,
-      });
+      }, { populate: ['item'] });
 
       if (!dib) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Check if this is a private offlist idea
+      // Private offlist ideas (GIFT_IDEA with visibleToGroup=false) should be deleted
+      // when the creator undos their dib, since no one else can see or dib them
+      const item = dib.item;
+      if (item) {
+        const isPrivateOfflistIdea = item.type === ItemType.GIFT_IDEA && !item.visibleToGroup;
+
+        if (isPrivateOfflistIdea) {
+          // Delete the item entirely (dib will be cascade deleted)
+          await ctx.em.removeAndFlush(item);
+          return { success: true, deleted: true };
+        }
+      }
 
       await ctx.em.removeAndFlush(dib);
       return { success: true };
@@ -844,71 +827,6 @@ export const dibRouter = router({
       );
 
       return { dibbers };
-    }),
-
-  /**
-   * Call dibs on a gift idea
-   */
-  callDibsOnGiftIdea: protectedProcedure
-    .input(z.object({ giftIdeaId: z.string(), quantity: z.number().min(1).optional() }))
-    .mutation(async ({ ctx, input }) => {
-      const giftIdea = await ctx.em.findOne(
-        GiftIdea,
-        { id: input.giftIdeaId },
-        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'addedByUser', 'dibs'] }
-      );
-      if (!giftIdea) throw new TRPCError({ code: 'NOT_FOUND' });
-
-      const user = await ctx.em.findOne(User, { email: ctx.user.email });
-      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
-
-      // Can't dib on your own idea
-      if (giftIdea.addedByUser.id === user.id) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'You cannot call dibs on your own gift idea',
-        });
-      }
-
-      // Check existing dibs
-      const existingDibs = await ctx.em.find(Dib, { giftIdea }, { populate: ['group'] });
-      const claimedQuantity = existingDibs.reduce((sum, dib) => sum + dib.quantity, 0);
-      const availableQuantity = giftIdea.quantity - claimedQuantity;
-
-      const requestedQuantity = input.quantity ?? 1;
-
-      if (availableQuantity <= 0) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Gift idea already fully dibbed' });
-      }
-
-      if (requestedQuantity > availableQuantity) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: `Only ${availableQuantity} available to dib` });
-      }
-
-      const dib = new Dib(user, DibType.INDIVIDUAL, requestedQuantity, undefined, giftIdea);
-      await ctx.em.persistAndFlush(dib);
-
-      return dib;
-    }),
-
-  /**
-   * Undo dibs on a gift idea
-   */
-  undoDibsOnGiftIdea: protectedProcedure
-    .input(z.object({ giftIdeaId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const user = await ctx.em.findOne(User, { email: ctx.user.email });
-      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
-
-      const dib = await ctx.em.findOne(Dib, {
-        giftIdea: { id: input.giftIdeaId },
-        user,
-      });
-
-      if (!dib) throw new TRPCError({ code: 'NOT_FOUND' });
-
-      await ctx.em.removeAndFlush(dib);
-      return { success: true };
     }),
 
   /**
@@ -991,7 +909,9 @@ export const dibRouter = router({
           effectiveUserName,
           item.name,
           item.wishlist.id,
-          item.id
+          item.id,
+          undefined, // no gift idea id
+          user.id
         );
         // TODO: Send email if initiator has email preferences enabled
       }
@@ -1219,7 +1139,7 @@ export const dibRouter = router({
         contributionAmount: d.contributionAmount ? Number(d.contributionAmount) : baseShare,
         participantPurchased: d.participantPurchased,
         participantSettled: d.participantSettled,
-        paymentMethods: d.user.paymentMethods,
+        paymentMethods: getDecryptedPaymentMethods(d.user),
         isCurrentUser: d.user.id === user.id,
       }));
 

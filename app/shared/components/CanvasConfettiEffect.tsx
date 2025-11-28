@@ -20,6 +20,9 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
   const animationRef = useRef<number | null>(null);
 
   useEffect(() => {
+    // Track if cleanup has already run to prevent double-removal
+    let isCleanedUp = false;
+
     const canvas = document.createElement('canvas');
     canvas.style.position = 'fixed';
     canvas.style.left = '0';
@@ -34,6 +37,18 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
       resize: true,
       useWorker: true,
     });
+
+    // Safe cleanup helper that checks if canvas is still in DOM
+    const safeRemoveCanvas = () => {
+      if (!isCleanedUp && canvas) {
+        isCleanedUp = true;
+        try {
+          canvas.parentNode?.removeChild(canvas);
+        } catch {
+          // Ignore errors if canvas was already removed or parent is gone
+        }
+      }
+    };
 
     // For snowfall and leaves, we need continuous emission from the top
     if (variant === 'snowfall' || variant === 'leaves') {
@@ -148,9 +163,7 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas);
-      }
+      safeRemoveCanvas();
       confettiRef.current = null;
     }, duration + 500);
 
@@ -159,9 +172,7 @@ export const CanvasConfettiEffect: React.FC<CanvasConfettiEffectProps> = ({
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
-      if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas);
-      }
+      safeRemoveCanvas();
     };
   }, [variant, duration, buttonRect]);
 

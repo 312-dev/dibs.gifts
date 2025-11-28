@@ -17,6 +17,7 @@ export { FloatingSaveIndicator } from './floating-save-indicator';
 export { FormField } from './form-field';
 export { Group } from './group';
 export { Image } from './image';
+export { ImageLightbox, type ImageLightboxProps } from './image-lightbox';
 export { Input } from './input';
 export { Label } from './label';
 export { Loader } from './loader';

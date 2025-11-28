@@ -16,7 +16,6 @@ import { WishlistCollaboratorSchema } from './entities/wishlist/WishlistCollabor
 import { WishlistInviteSchema } from './entities/wishlist/WishlistInvite.entity';
 import { ItemSchema } from './entities/item/Item.entity';
 import { DibSchema } from './entities/dib/Dib.entity';
-import { GiftIdeaSchema } from './entities/gift-idea/GiftIdea.entity';
 import { CommentSchema } from './entities/comment/Comment.entity';
 import { CommentReadSchema } from './entities/comment_read/CommentRead.entity';
 import { ReactionSchema } from './entities/reaction/Reaction.entity';
@@ -30,6 +29,14 @@ import { VerificationTokenSchema } from './entities/auth/VerificationToken.entit
 import { MagicLinkSessionSchema } from './entities/auth/MagicLinkSession.entity';
 import { PushSubscriptionSchema } from './entities/push-subscription/PushSubscription.entity';
 import { PinnedPageSchema } from './entities/pinned-page/PinnedPage.entity';
+import { ArticleFeedbackSchema } from './entities/article-feedback/ArticleFeedback.entity';
+// Admin entities
+import { SupportCodeSchema } from './entities/admin/SupportCode.entity';
+import { AuditLogSchema } from './entities/admin/AuditLog.entity';
+import { AdminSessionSchema } from './entities/admin/AdminSession.entity';
+import { AdminElevationRequestSchema } from './entities/admin/AdminElevationRequest.entity';
+import { LoginHistorySchema } from './entities/user/LoginHistory.entity';
+import { RateLimitSchema } from './entities/rate-limit/RateLimit.entity';
 
 // Enable SSL for production (D.O. managed databases require it)
 // Check both NODE_ENV and if DATABASE_URL contains sslmode
@@ -62,7 +69,6 @@ export default defineConfig({
     WishlistInviteSchema,
     ItemSchema,
     DibSchema,
-    GiftIdeaSchema,
     CommentSchema,
     CommentReadSchema,
     ReactionSchema,
@@ -76,6 +82,14 @@ export default defineConfig({
     MagicLinkSessionSchema,
     PushSubscriptionSchema,
     PinnedPageSchema,
+    ArticleFeedbackSchema,
+    // Admin entities
+    SupportCodeSchema,
+    AuditLogSchema,
+    AdminSessionSchema,
+    AdminElevationRequestSchema,
+    LoginHistorySchema,
+    RateLimitSchema,
   ],
   migrations: {
     path: './migrations',

@@ -10,7 +10,7 @@ export interface EmptyProps extends React.HTMLAttributes<HTMLDivElement> {
   action?: {
     label: string;
     onClick: () => void;
-    variant?: 'default' | 'outline' | 'secondary' | 'ghost' | 'link' | 'destructive';
+    variant?: 'default' | 'outline' | 'secondary' | 'ghost' | 'link' | 'destructive' | 'success';
   };
 }
 

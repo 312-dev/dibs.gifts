@@ -38,13 +38,21 @@ const GiftBow = () => (
   </svg>
 );
 
-export const LogoWithCursor = () => {
+interface LogoWithCursorProps {
+  href?: string;
+  /** Use light text color for .gifts (for dark backgrounds) */
+  lightText?: boolean;
+}
+
+export const LogoWithCursor = ({ href, lightText = false }: LogoWithCursorProps = {}) => {
   const [isHovering, setIsHovering] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
   const buttonRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
-  const homePageUrl = useHomePageUrl();
+  const userHomePageUrl = useHomePageUrl();
+  // Use provided href, or fall back to user preference (for authenticated users)
+  const homePageUrl = href || userHomePageUrl;
 
   const handleMouseEnter = () => {
     setIsHovering(true);
@@ -119,9 +127,8 @@ export const LogoWithCursor = () => {
         </div>
 
         {/* Gifts text */}
-        <span className="text-2xl font-black">
-          <span className="text-primary-content">.</span>
-          <span className="text-primary-content">gifts</span>
+        <span className={`text-2xl font-black ${lightText ? 'text-primary-content' : 'text-base-content'}`}>
+          .gifts
         </span>
       </div>
     </Link>

@@ -10,6 +10,8 @@ import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
+import { SupportCode, SupportPermission } from '../../../entities/admin/SupportCode.entity';
+import { AuditLog, AuditAction } from '../../../entities/admin/AuditLog.entity';
 import { TRPCError } from '@trpc/server';
 import {
   generateJoinCode,
@@ -26,6 +28,7 @@ import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
 import { parseBase64Image } from '../../utils/image';
 import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
 import { getPossessive } from '../../utils/wishlist-name';
+import { generateSupportCode } from '../../utils/privacy';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -292,27 +295,36 @@ export const groupRouter = router({
 
       // Create or reactivate wishlists for all active events
       const wishlists: Wishlist[] = [];
-      for (const event of activeEvents) {
-        // Check if user already has a wishlist for this event (archived or active)
-        const existingWishlist = await ctx.em.findOne(Wishlist, {
+
+      if (activeEvents.length > 0) {
+        // Batch fetch all existing wishlists for this user and these events (fixes N+1)
+        const eventIds = activeEvents.map(e => e.id);
+        const existingWishlists = await ctx.em.find(Wishlist, {
           owner: newUser,
-          event,
+          event: { id: { $in: eventIds } },
           type: WishlistType.EVENT,
         });
+        const wishlistByEventId = new Map(
+          existingWishlists.map(w => [w.event!.id, w])
+        );
 
-        if (existingWishlist) {
-          // Reactivate the archived wishlist
-          if (existingWishlist.status === WishlistStatus.ARCHIVED) {
-            existingWishlist.status = WishlistStatus.ACTIVE;
-            existingWishlist.archivedAt = undefined;
-            wishlists.push(existingWishlist);
+        for (const event of activeEvents) {
+          const existingWishlist = wishlistByEventId.get(event.id);
+
+          if (existingWishlist) {
+            // Reactivate the archived wishlist
+            if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+              existingWishlist.status = WishlistStatus.ACTIVE;
+              existingWishlist.archivedAt = undefined;
+              wishlists.push(existingWishlist);
+            }
+            // If it's already active, don't add to wishlists array (no change needed)
+          } else {
+            // Create new wishlist only if one doesn't exist
+            const wishlist = new Wishlist(newUser, WishlistType.EVENT, event.name);
+            wishlist.event = event;
+            wishlists.push(wishlist);
           }
-          // If it's already active, don't add to wishlists array (no change needed)
-        } else {
-          // Create new wishlist only if one doesn't exist
-          const wishlist = new Wishlist(newUser, WishlistType.EVENT, event.name);
-          wishlist.event = event;
-          wishlists.push(wishlist);
         }
       }
 
@@ -789,8 +801,19 @@ export const groupRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can send email invites' });
       }
 
-      // Check if the invited email is already a member
-      const existingUser = await ctx.em.findOne(User, { email: input.email });
+      // Batch check: existing user, their membership, and existing invite (fixes 3 sequential queries)
+      const [existingUser, existingInvite] = await Promise.all([
+        ctx.em.findOne(User, { email: input.email }),
+        ctx.em.findOne(GroupInvite, {
+          group,
+          type: InviteType.EMAIL,
+          emailInvitedUser: input.email,
+          isActive: true,
+          expiresAt: { $gt: new Date() },
+        }),
+      ]);
+
+      // Check if user exists and is already a member
       if (existingUser) {
         const existingMembership = await ctx.em.findOne(GroupMembership, {
           user: existingUser,
@@ -805,15 +828,7 @@ export const groupRouter = router({
         }
       }
 
-      // Check if there's already an active email invite for this email
-      const existingInvite = await ctx.em.findOne(GroupInvite, {
-        group,
-        type: InviteType.EMAIL,
-        emailInvitedUser: input.email,
-        isActive: true,
-        expiresAt: { $gt: new Date() },
-      });
-
+      // Check for existing active invite
       if (existingInvite) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
@@ -1071,23 +1086,33 @@ export const groupRouter = router({
       });
 
       const wishlists: Wishlist[] = [];
-      for (const event of activeEvents) {
-        const existingWishlist = await ctx.em.findOne(Wishlist, {
+
+      if (activeEvents.length > 0) {
+        // Batch fetch all existing wishlists for this user and these events (fixes N+1)
+        const eventIds = activeEvents.map(e => e.id);
+        const existingWishlists = await ctx.em.find(Wishlist, {
           owner: user,
-          event,
+          event: { id: { $in: eventIds } },
           type: WishlistType.EVENT,
         });
+        const wishlistByEventId = new Map(
+          existingWishlists.map(w => [w.event!.id, w])
+        );
 
-        if (existingWishlist) {
-          if (existingWishlist.status === WishlistStatus.ARCHIVED) {
-            existingWishlist.status = WishlistStatus.ACTIVE;
-            existingWishlist.archivedAt = undefined;
-            wishlists.push(existingWishlist);
+        for (const event of activeEvents) {
+          const existingWishlist = wishlistByEventId.get(event.id);
+
+          if (existingWishlist) {
+            if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+              existingWishlist.status = WishlistStatus.ACTIVE;
+              existingWishlist.archivedAt = undefined;
+              wishlists.push(existingWishlist);
+            }
+          } else {
+            const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+            wishlist.event = event;
+            wishlists.push(wishlist);
           }
-        } else {
-          const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
-          wishlist.event = event;
-          wishlists.push(wishlist);
         }
       }
 
@@ -1182,7 +1207,7 @@ export const groupRouter = router({
       }
 
       let tokenValue: string;
-      let expectedType: InviteType;
+      let expectedTypes: InviteType[];
 
       if (input.code) {
         if (!isValidJoinCode(input.code)) {
@@ -1190,7 +1215,7 @@ export const groupRouter = router({
         }
         // For CODE type, token is stored as plaintext
         tokenValue = input.code;
-        expectedType = InviteType.CODE;
+        expectedTypes = [InviteType.CODE];
       } else {
         if (!input.token) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Token is required' });
@@ -1198,9 +1223,10 @@ export const groupRouter = router({
         if (!isValidInviteToken(input.token)) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid invite token format' });
         }
-        // For LINK type, token is also stored as plaintext
+        // For token-based invites, accept both LINK and EMAIL types
+        // EMAIL types will be verified against the user's email below
         tokenValue = input.token;
-        expectedType = InviteType.LINK;
+        expectedTypes = [InviteType.LINK, InviteType.EMAIL];
       }
 
       // Find matching active invite (not expired)
@@ -1208,7 +1234,7 @@ export const groupRouter = router({
         GroupInvite,
         {
           token: tokenValue,
-          type: expectedType,
+          type: { $in: expectedTypes },
           isActive: true,
           expiresAt: { $gt: new Date() },
         },
@@ -1220,6 +1246,22 @@ export const groupRouter = router({
           code: 'NOT_FOUND',
           message: 'Invalid or expired invite',
         });
+      }
+
+      // For EMAIL-type invites, verify the user's email matches the invited email
+      if (invite.type === InviteType.EMAIL) {
+        if (!invite.emailInvitedUser) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Invalid invite configuration',
+          });
+        }
+        if (invite.emailInvitedUser.toLowerCase() !== user.email.toLowerCase()) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'This invite was sent to a different email address',
+          });
+        }
       }
 
       // Check if maxUses reached
@@ -1294,27 +1336,36 @@ export const groupRouter = router({
 
       // Create or reactivate wishlists for all active events with ALL_MEMBERS mode
       const wishlists: Wishlist[] = [];
-      for (const event of activeEvents) {
-        // Check if user already has a wishlist for this event (archived or active)
-        const existingWishlist = await ctx.em.findOne(Wishlist, {
+
+      if (activeEvents.length > 0) {
+        // Batch fetch all existing wishlists for this user and these events (fixes N+1)
+        const eventIds = activeEvents.map(e => e.id);
+        const existingWishlists = await ctx.em.find(Wishlist, {
           owner: user,
-          event,
+          event: { id: { $in: eventIds } },
           type: WishlistType.EVENT,
         });
+        const wishlistByEventId = new Map(
+          existingWishlists.map(w => [w.event!.id, w])
+        );
 
-        if (existingWishlist) {
-          // Reactivate the archived wishlist
-          if (existingWishlist.status === WishlistStatus.ARCHIVED) {
-            existingWishlist.status = WishlistStatus.ACTIVE;
-            existingWishlist.archivedAt = undefined;
-            wishlists.push(existingWishlist);
+        for (const event of activeEvents) {
+          const existingWishlist = wishlistByEventId.get(event.id);
+
+          if (existingWishlist) {
+            // Reactivate the archived wishlist
+            if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+              existingWishlist.status = WishlistStatus.ACTIVE;
+              existingWishlist.archivedAt = undefined;
+              wishlists.push(existingWishlist);
+            }
+            // If it's already active, don't add to wishlists array (no change needed)
+          } else {
+            // Create new wishlist only if one doesn't exist
+            const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+            wishlist.event = event;
+            wishlists.push(wishlist);
           }
-          // If it's already active, don't add to wishlists array (no change needed)
-        } else {
-          // Create new wishlist only if one doesn't exist
-          const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
-          wishlist.event = event;
-          wishlists.push(wishlist);
         }
       }
 
@@ -1324,12 +1375,18 @@ export const groupRouter = router({
       // Update lastUsedAt
       invite.lastUsedAt = new Date();
 
+      // EMAIL-type invites are single-use, mark as inactive
+      if (invite.type === InviteType.EMAIL) {
+        invite.isActive = false;
+      }
+
       // Clear all active invites for this user related to this group
       // This includes any pending email invites they may have received
       const pendingInvites = await ctx.em.find(GroupInvite, {
         group: invite.group,
         emailInvitedUser: user.email.toLowerCase(),
         isActive: true,
+        id: { $ne: invite.id }, // Exclude the current invite (already handled above)
       });
       for (const pendingInvite of pendingInvites) {
         pendingInvite.isActive = false;
@@ -2097,7 +2154,7 @@ export const groupRouter = router({
             wishlistUrl: `/wishlists/${item.wishlist.id}?groupId=${input.groupId}`,
           });
         } else if (item.addedByUser) {
-          // Off-list suggestion by another user
+          // Offlist suggestion by another user
           rawActivities.push({
             id: `item-suggestion-${item.id}`,
             type: 'item_added',
@@ -2285,5 +2342,182 @@ export const groupRouter = router({
         nextCursor,
         hasMore,
       };
+    }),
+
+  /**
+   * Generate a support code for the group (Super Admin only)
+   * Allows site admins to temporarily access group data with permissions
+   */
+  generateSupportCode: protectedProcedure
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        permissions: z.array(z.nativeEnum(SupportPermission)),
+        expiresInHours: z.number().min(1).max(168).default(24), // Max 7 days
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const group = await ctx.em.findOne(Group, { id: input.groupId }, { populate: ['superAdmin'] });
+      if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'Group not found' });
+
+      // Only super admin can generate support codes
+      if (group.superAdmin.id !== user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the group owner can generate support codes',
+        });
+      }
+
+      // Check if there's already an active support code
+      const existingCode = await ctx.em.findOne(SupportCode, {
+        group: group.id,
+        expiresAt: { $gt: new Date() },
+        revokedAt: null,
+        usedAt: null,
+      });
+
+      if (existingCode) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'An active support code already exists. Revoke it first to generate a new one.',
+        });
+      }
+
+      // Generate code
+      const code = generateSupportCode();
+      const expiresAt = new Date(Date.now() + input.expiresInHours * 60 * 60 * 1000);
+
+      const supportCode = new SupportCode(code, group, user, expiresAt, input.permissions);
+
+      // Log the action
+      const auditLog = new AuditLog(
+        user,
+        AuditAction.SUPPORT_CODE_GENERATED,
+        'group',
+        group.id,
+        {
+          permissions: input.permissions,
+          expiresAt: expiresAt.toISOString(),
+        }
+      );
+      auditLog.supportCode = supportCode;
+
+      await ctx.em.persistAndFlush([supportCode, auditLog]);
+
+      return {
+        code: supportCode.code,
+        expiresAt: supportCode.expiresAt,
+        permissions: supportCode.permissions,
+      };
+    }),
+
+  /**
+   * Get active support codes for a group (Super Admin only)
+   */
+  getSupportCodes: protectedProcedure
+    .input(z.object({ groupId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const group = await ctx.em.findOne(Group, { id: input.groupId }, { populate: ['superAdmin'] });
+      if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'Group not found' });
+
+      // Only super admin can view support codes
+      if (group.superAdmin.id !== user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the group owner can view support codes',
+        });
+      }
+
+      const codes = await ctx.em.find(
+        SupportCode,
+        { group: group.id },
+        { orderBy: { createdAt: 'desc' }, limit: 10, populate: ['usedBy'] }
+      );
+
+      const now = new Date();
+
+      return codes.map((code) => ({
+        id: code.id,
+        code: code.code,
+        permissions: code.permissions,
+        expiresAt: code.expiresAt,
+        revokedAt: code.revokedAt,
+        usedAt: code.usedAt,
+        usedBy: code.usedBy
+          ? {
+              id: code.usedBy.id,
+              displayName: code.usedBy.displayName,
+            }
+          : null,
+        createdAt: code.createdAt,
+        status: code.revokedAt
+          ? 'revoked'
+          : code.usedAt
+            ? 'used'
+            : code.expiresAt < now
+              ? 'expired'
+              : 'active',
+      }));
+    }),
+
+  /**
+   * Revoke a support code (Super Admin only)
+   */
+  revokeSupportCode: protectedProcedure
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        codeId: z.string().uuid(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const group = await ctx.em.findOne(Group, { id: input.groupId }, { populate: ['superAdmin'] });
+      if (!group) throw new TRPCError({ code: 'NOT_FOUND', message: 'Group not found' });
+
+      // Only super admin can revoke support codes
+      if (group.superAdmin.id !== user.id) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the group owner can revoke support codes',
+        });
+      }
+
+      const supportCode = await ctx.em.findOne(SupportCode, {
+        id: input.codeId,
+        group: group.id,
+      });
+
+      if (!supportCode) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Support code not found' });
+      }
+
+      if (supportCode.revokedAt) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Support code already revoked' });
+      }
+
+      supportCode.revokedAt = new Date();
+
+      // Log the action
+      const auditLog = new AuditLog(
+        user,
+        AuditAction.SUPPORT_CODE_REVOKED,
+        'support_code',
+        supportCode.id,
+        { groupId: group.id }
+      );
+      auditLog.supportCode = supportCode;
+
+      await ctx.em.persistAndFlush([supportCode, auditLog]);
+
+      return { success: true };
     }),
 });

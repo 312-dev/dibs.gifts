@@ -6,6 +6,7 @@ import { Item } from '@/entities/item/Item.entity';
 import { Dib } from '@/entities/dib/Dib.entity';
 import { Comment } from '@/entities/comment/Comment.entity';
 import { Reaction } from '@/entities/reaction/Reaction.entity';
+import { sanitizeErrorForClient, sanitizeErrorForLog } from '@/lib/utils/error-sanitizer';
 
 const GRACE_PERIOD_DAYS = 7;
 
@@ -204,9 +205,8 @@ export async function POST(request: NextRequest) {
           await em.flush();
         }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        errors.push(`Wishlist ${wishlist.id}: ${errorMessage}`);
-        console.error(`[CRON] Error cleaning up wishlist ${wishlist.id}:`, error);
+        errors.push(`Failed to clean up wishlist`);
+        console.error(`[CRON] Error cleaning up wishlist:`, sanitizeErrorForLog(error));
       }
     }
 
@@ -222,11 +222,11 @@ export async function POST(request: NextRequest) {
       errors: errors.length > 0 ? errors : undefined,
     });
   } catch (error) {
-    console.error('[CRON] Error in birthday cleanup job:', error);
+    console.error('[CRON] Error in birthday cleanup job:', sanitizeErrorForLog(error));
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: sanitizeErrorForClient(error),
       },
       { status: 500 }
     );
@@ -295,8 +295,9 @@ export async function GET(request: NextRequest) {
       needsCleanup,
     });
   } catch (error) {
+    console.error('[CRON] Error in birthday status check:', sanitizeErrorForLog(error));
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Unknown error' },
+      { error: sanitizeErrorForClient(error) },
       { status: 500 }
     );
   }

@@ -25,6 +25,20 @@ function InviteAcceptPageContent() {
   const [displayName, setDisplayName] = useState('');
   const [redirectTo, setRedirectTo] = useState<string>('');
 
+  // Check if user has completed onboarding (only when authenticated)
+  const { data: onboardingStatus, isLoading: isCheckingOnboarding } = trpc.onboarding.checkOnboardingStatus.useQuery(
+    undefined,
+    { enabled: sessionStatus === 'authenticated' }
+  );
+
+  // Redirect to onboarding if not completed, preserving the accept URL as the next destination
+  useEffect(() => {
+    if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) {
+      const currentUrl = `/invite/accept?token=${token}&type=${type}`;
+      router.replace(`/onboarding?next=${encodeURIComponent(currentUrl)}`);
+    }
+  }, [sessionStatus, onboardingStatus, token, type, router]);
+
   // Validate the invite token
   const { data: inviteData, error: validateError, isLoading: isValidating } = trpc.invite.validateInvite.useQuery(
     { token: token!, type: type! },
@@ -85,6 +99,12 @@ function InviteAcceptPageContent() {
 
   // Handle validation result
   useEffect(() => {
+    // For authenticated users, wait for onboarding status to load
+    if (sessionStatus === 'authenticated' && isCheckingOnboarding) return;
+
+    // Don't proceed if user needs to complete onboarding (they'll be redirected by the other effect)
+    if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) return;
+
     if (isValidating) {
       setAcceptStatus('validating');
       return;
@@ -131,7 +151,7 @@ function InviteAcceptPageContent() {
         setAcceptStatus('show-consent');
       }
     }
-  }, [inviteData, validateError, isValidating, sessionStatus, session, token, type, router]);
+  }, [inviteData, validateError, isValidating, sessionStatus, session, token, type, router, isCheckingOnboarding, onboardingStatus]);
 
   // Handle accepting invite with new account
   const handleAcceptWithNewAccount = () => {
@@ -149,8 +169,13 @@ function InviteAcceptPageContent() {
     });
   };
 
-  // Loading state
-  if (acceptStatus === 'loading' || acceptStatus === 'validating' || sessionStatus === 'loading') {
+  // Loading state - include onboarding status check for authenticated users
+  if (
+    acceptStatus === 'loading' ||
+    acceptStatus === 'validating' ||
+    sessionStatus === 'loading' ||
+    (sessionStatus === 'authenticated' && isCheckingOnboarding)
+  ) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-100 p-4">
         <Card className="w-full max-w-md">
@@ -158,6 +183,21 @@ function InviteAcceptPageContent() {
             <Loader2 className="h-16 w-16 animate-spin mx-auto text-primary mb-4" />
             <Text className="text-xl font-semibold mb-2">Validating Invite...</Text>
             <Text className="text-base-content/60">Please wait while we verify your invitation.</Text>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Don't render the main UI if user needs onboarding (they'll be redirected)
+  if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-base-100 p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="p-8 text-center">
+            <Loader2 className="h-16 w-16 animate-spin mx-auto text-primary mb-4" />
+            <Text className="text-xl font-semibold mb-2">Redirecting to setup...</Text>
+            <Text className="text-base-content/60">Please complete your account setup first.</Text>
           </CardContent>
         </Card>
       </div>

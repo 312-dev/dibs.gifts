@@ -35,8 +35,9 @@ import { notifications } from '@/shared/lib/toast';
 import { useConfirmModal } from '@/shared/hooks/useConfirmModal';
 import { useAutoSave } from '@/lib/hooks/useAutoSave';
 import { useScrollSpy } from '@/lib/hooks/useScrollSpy';
-import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut, ArrowLeft, Eye, RefreshCw } from 'lucide-react';
+import { UserPlus, Shield, User as UserIcon, Upload, Trash2, Mail, X, Clock, Info, Palette, Settings, Users, AlertTriangle, LogOut, ArrowLeft, Eye, RefreshCw, TicketCheck, Copy, Check } from 'lucide-react';
 import { getAvatarUrl } from '@/lib/utils/avatar';
+import { SupportPermission } from '@/shared/types/support-permission';
 
 export default function GroupSettingsPage() {
   const params = useParams();
@@ -83,6 +84,30 @@ export default function GroupSettingsPage() {
     },
     onError: (error) => {
       notifications.error('Failed to remove member', error);
+    },
+  });
+
+  // Support code queries/mutations (for super admin only)
+  const { data: supportCodes, refetch: refetchSupportCodes } = trpc.group.getSupportCodes.useQuery(
+    { groupId },
+    { enabled: !!membership && membership.role === 'ADMIN' }
+  );
+  const generateSupportCode = trpc.group.generateSupportCode.useMutation({
+    onSuccess: () => {
+      notifications.success('Support code generated');
+      refetchSupportCodes();
+    },
+    onError: (error) => {
+      notifications.error('Failed to generate support code', error);
+    },
+  });
+  const revokeSupportCode = trpc.group.revokeSupportCode.useMutation({
+    onSuccess: () => {
+      notifications.success('Support code revoked');
+      refetchSupportCodes();
+    },
+    onError: (error) => {
+      notifications.error('Failed to revoke support code', error);
     },
   });
 
@@ -148,6 +173,10 @@ export default function GroupSettingsPage() {
   const [showLeaveGroupDialog, setShowLeaveGroupDialog] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [leaveConfirmText, setLeaveConfirmText] = useState('');
+
+  // Support code state
+  const [showSupportCodeDialog, setShowSupportCodeDialog] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Initialize form with group data
   useEffect(() => {
@@ -327,6 +356,7 @@ export default function GroupSettingsPage() {
       { id: 'pending-invites', label: 'Pending Invites', icon: Mail },
     ] : []),
     ...(isSuperAdmin ? [
+      { id: 'support-codes', label: 'Support Codes', icon: TicketCheck },
       { id: 'danger-zone', label: 'Danger Zone', icon: AlertTriangle },
     ] : [
       { id: 'leave-group', label: 'Leave Group', icon: LogOut },
@@ -376,6 +406,16 @@ export default function GroupSettingsPage() {
       } else {
         notifications.error('Failed to delete group', error);
       }
+    }
+  };
+
+  const handleCopySupportCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      notifications.error('Failed to copy code');
     }
   };
 
@@ -986,6 +1026,130 @@ export default function GroupSettingsPage() {
             </Card>
           )}
 
+          {/* Support Codes - Super Admin Only */}
+          {isSuperAdmin && (
+            <Card id="support-codes" className="scroll-mt-24">
+              <SectionHeader
+                icon={TicketCheck}
+                title="Support Codes"
+                description="Generate codes to grant platform support access to this group"
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowSupportCodeDialog(true)}
+                    disabled={generateSupportCode.isPending}
+                  >
+                    <TicketCheck className="mr-2 h-4 w-4" />
+                    Generate Code
+                  </Button>
+                }
+              />
+              <CardContent>
+                <div className="bg-base-200/50 border-base-300 mb-4 rounded-lg border p-4">
+                  <p className="text-muted text-sm">
+                    Support codes allow platform administrators to temporarily access your group
+                    for troubleshooting. Codes expire after 24 hours and grant read-only access
+                    by default. Share these only with official support staff.
+                  </p>
+                </div>
+
+                {supportCodes && supportCodes.length > 0 ? (
+                  <div className="space-y-3">
+                    {supportCodes.map((code) => {
+                      const isExpired = new Date(code.expiresAt) < new Date();
+                      const isCopied = copiedCode === code.code;
+
+                      return (
+                        <div
+                          key={code.id}
+                          className={`flex items-center gap-3 rounded-lg border p-3 ${
+                            isExpired || code.revokedAt
+                              ? 'bg-base-200/30 border-base-300 opacity-60'
+                              : 'border-primary/20 bg-primary/5'
+                          }`}
+                        >
+                          <div className="icon-box-md bg-primary/10 rounded-lg">
+                            <TicketCheck className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <code className="font-mono text-sm font-semibold">
+                                {code.code}
+                              </code>
+                              {!isExpired && !code.revokedAt && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleCopySupportCode(code.code)}
+                                  className="h-6 w-6 p-0"
+                                >
+                                  {isCopied ? (
+                                    <Check className="h-3 w-3 text-success" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                </Button>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 text-muted text-xs mt-1">
+                              <span className="capitalize">{code.permissions.map(p => p.toLowerCase().replace('_', ' ')).join(', ')}</span>
+                              <span>•</span>
+                              {code.revokedAt ? (
+                                <span className="text-error">Revoked</span>
+                              ) : isExpired ? (
+                                <span className="text-warning">Expired</span>
+                              ) : (
+                                <span>Expires {new Date(code.expiresAt).toLocaleString()}</span>
+                              )}
+                              {code.usedAt && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-success">Redeemed</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          {!isExpired && !code.revokedAt && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                openConfirmModal({
+                                  title: 'Revoke Support Code',
+                                  message: 'Are you sure you want to revoke this support code? Any active support sessions using this code will be terminated.',
+                                  confirmLabel: 'Revoke',
+                                  confirmVariant: 'destructive',
+                                  onConfirm: async () => {
+                                    await revokeSupportCode.mutateAsync({
+                                      groupId,
+                                      codeId: code.id,
+                                    });
+                                  },
+                                });
+                              }}
+                              className="text-error hover:bg-error/10 hover:text-error"
+                              disabled={revokeSupportCode.isPending}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <TicketCheck className="h-12 w-12 mx-auto mb-4 text-base-content/20" />
+                    <p className="text-muted text-sm">No support codes generated</p>
+                    <p className="text-muted text-xs mt-1">
+                      Generate a code when you need help from platform support
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
             <Card id="danger-zone" className="scroll-mt-24 border-error">
@@ -1049,6 +1213,78 @@ export default function GroupSettingsPage() {
           groupId={groupId}
           groupName={group?.name || ''}
         />
+
+        {/* Generate Support Code Modal */}
+        <Modal
+          opened={showSupportCodeDialog}
+          onClose={() => setShowSupportCodeDialog(false)}
+          title="Generate Support Code"
+        >
+          <Stack>
+            <Text size="sm" variant="muted">
+              Generate a support code to share with platform administrators. The code will grant
+              temporary access to view this group for troubleshooting purposes.
+            </Text>
+            <div className="alert alert-warning">
+              <Info className="h-4 w-4" />
+              <span className="text-sm">
+                Only share support codes with verified dib.gifts support staff.
+              </span>
+            </div>
+            <div>
+              <Label>Permission Level</Label>
+              <div className="mt-2 space-y-2">
+                <label className="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-base-200/50 transition-colors">
+                  <input
+                    type="radio"
+                    name="permission"
+                    value="VIEW_ONLY"
+                    defaultChecked
+                    className="radio radio-sm mt-0.5"
+                  />
+                  <div>
+                    <p className="font-medium text-sm">View Only</p>
+                    <p className="text-xs text-muted">Support can view members and wishlists</p>
+                  </div>
+                </label>
+                <label className="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-base-200/50 transition-colors">
+                  <input
+                    type="radio"
+                    name="permission"
+                    value="FULL_ACCESS"
+                    className="radio radio-sm mt-0.5"
+                  />
+                  <div>
+                    <p className="font-medium text-sm">Full Access</p>
+                    <p className="text-xs text-muted">Support can moderate content and manage invites</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <Group justify="end" className="mt-4">
+              <Button variant="outline" onClick={() => setShowSupportCodeDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  const permissionLevel = (document.querySelector('input[name="permission"]:checked') as HTMLInputElement)?.value;
+                  // Map permission level to actual permission array
+                  const permissions: SupportPermission[] = permissionLevel === 'FULL_ACCESS'
+                    ? [SupportPermission.VIEW_MEMBERS, SupportPermission.VIEW_WISHLISTS, SupportPermission.MODERATE_CONTENT, SupportPermission.MANAGE_INVITES]
+                    : [SupportPermission.VIEW_MEMBERS, SupportPermission.VIEW_WISHLISTS];
+                  generateSupportCode.mutate({
+                    groupId,
+                    permissions,
+                  });
+                  setShowSupportCodeDialog(false);
+                }}
+                disabled={generateSupportCode.isPending}
+              >
+                {generateSupportCode.isPending ? 'Generating...' : 'Generate Code'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
 
         {/* Clear Identity Confirmation */}
         <Modal

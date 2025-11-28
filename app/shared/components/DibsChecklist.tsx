@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { ChevronDown, Download, Eye, EyeOff, ExternalLink, Gift, ShoppingCart, Undo2, Users } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Eye, EyeOff, ExternalLink, Gift, Package, ShoppingCart, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -22,6 +22,18 @@ interface PendingPurchase {
   dibId: string;
   itemName: string;
   isGroupDib: boolean;
+}
+
+interface PendingShopLink {
+  url: string;
+  recipientName: string;
+  shippingAddress: {
+    street: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    country: string;
+  };
 }
 
 // Helper to check if a dib is a group dib
@@ -49,10 +61,11 @@ const getDibPrice = (dib: {
 export function DibsChecklist() {
   const [showPurchased, setShowPurchased] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState('all');
-  const [isDark, setIsDark] = useState<boolean | null>(null); // null until mounted
   const [isPriceHovered, setIsPriceHovered] = useState(false);
   const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<PendingPurchase | null>(null);
+  const [pendingShopLink, setPendingShopLink] = useState<PendingShopLink | null>(null);
+  const [copiedLine, setCopiedLine] = useState<string | null>(null);
   const [groupDibSettingsOpen, setGroupDibSettingsOpen] = useState(false);
   const [selectedGroupDibItemId, setSelectedGroupDibItemId] = useState<string | null>(null);
   const [selectedGroupDibItemName, setSelectedGroupDibItemName] = useState<string>('');
@@ -71,26 +84,6 @@ export function DibsChecklist() {
     },
   });
 
-  useEffect(() => {
-    const checkTheme = () => {
-      const dataTheme = document.documentElement.getAttribute('data-theme');
-      const hasClass = document.documentElement.classList.contains('dark');
-      return dataTheme === 'dark' || hasClass;
-    };
-
-    setIsDark(checkTheme());
-
-    const observer = new MutationObserver(() => {
-      setIsDark(checkTheme());
-    });
-
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class', 'data-theme'],
-    });
-
-    return () => observer.disconnect();
-  }, []);
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -234,6 +227,44 @@ export function DibsChecklist() {
     utils.dib.getGroupDibDetails.invalidate();
   }, [utils]);
 
+  const handleShopClick = useCallback((
+    e: React.MouseEvent,
+    url: string,
+    shipDirectlyToOwner: boolean,
+    recipientName: string,
+    shippingAddress: PendingShopLink['shippingAddress'] | null
+  ) => {
+    e.stopPropagation();
+    if (shipDirectlyToOwner && shippingAddress) {
+      // Show modal with shipping address before opening link
+      setPendingShopLink({ url, recipientName, shippingAddress });
+      setCopiedLine(null);
+    } else {
+      // Open link directly
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }, []);
+
+  const handleCopyAddressLine = useCallback((line: string) => {
+    navigator.clipboard.writeText(line);
+    setCopiedLine(line);
+    // Reset after 2 seconds
+    setTimeout(() => setCopiedLine(null), 2000);
+  }, []);
+
+  const handleConfirmShopLink = useCallback(() => {
+    if (pendingShopLink) {
+      window.open(pendingShopLink.url, '_blank', 'noopener,noreferrer');
+      setPendingShopLink(null);
+      setCopiedLine(null);
+    }
+  }, [pendingShopLink]);
+
+  const handleCancelShopLink = useCallback(() => {
+    setPendingShopLink(null);
+    setCopiedLine(null);
+  }, []);
+
   const handleUndo = useCallback(async () => {
     if (!undoToast) return;
 
@@ -314,20 +345,10 @@ export function DibsChecklist() {
   // Don't blur if total is $0 or if hovered
   const shouldBlurPrice = !isPriceHovered && grandTotal > 0;
 
-  // Helper for background gradient - returns undefined before client hydration to avoid mismatch
-  const getBackgroundStyle = () => {
-    if (isDark === null) return undefined; // SSR/pre-hydration - no inline style
-    return isDark
-      ? 'linear-gradient(135deg, #1a3a52 0%, #2d4563 50%, #1e3f57 100%)'
-      : 'linear-gradient(135deg, #fafbfc 0%, #f5f7fa 50%, #fafbfc 100%)';
-  };
 
   if (isLoading) {
     return (
-      <div
-        className="card shadow-sm bg-base-200"
-        style={{ background: getBackgroundStyle() }}
-      >
+      <div className="card shadow-sm bg-base-200">
         {/* Header skeleton */}
         <div className="card-body pb-6">
           <div className="flex justify-between items-start">
@@ -374,10 +395,7 @@ export function DibsChecklist() {
   }
 
   return (
-    <div
-      className="card shadow-sm relative bg-base-200"
-      style={{ background: getBackgroundStyle() }}
-    >
+    <div className="card shadow-sm relative bg-base-200">
       {/* Purchase Confirmation Dialog */}
       {pendingPurchase && (
         <div className="modal modal-open px-4">
@@ -415,6 +433,94 @@ export function DibsChecklist() {
             </div>
           </div>
           <div className="modal-backdrop" onClick={handleCancelPurchase}>
+            <button>close</button>
+          </div>
+        </div>
+      )}
+
+      {/* Shipping Address Confirmation Dialog */}
+      {pendingShopLink && (
+        <div className="modal modal-open px-4">
+          <div className="modal-box max-w-sm w-full">
+            <h3 className="font-bold text-lg flex items-center gap-2">
+              <Package className="h-5 w-5 text-warning" />
+              Ship to {pendingShopLink.recipientName}
+            </h3>
+            <p className="text-sm text-base-content/70 mt-2">
+              This item should be shipped directly to the recipient. Copy their address below:
+            </p>
+            {(() => {
+              // Build full address for copy all
+              const addressLines = [
+                pendingShopLink.recipientName,
+                pendingShopLink.shippingAddress.street,
+                [
+                  pendingShopLink.shippingAddress.city,
+                  pendingShopLink.shippingAddress.state,
+                  pendingShopLink.shippingAddress.zipCode,
+                ].filter(Boolean).join(', '),
+                pendingShopLink.shippingAddress.country &&
+                  pendingShopLink.shippingAddress.country !== 'US' &&
+                  pendingShopLink.shippingAddress.country !== 'USA'
+                  ? pendingShopLink.shippingAddress.country
+                  : null,
+              ].filter(Boolean) as string[];
+              const fullAddress = addressLines.join('\n');
+
+              return (
+                <>
+                  <div className="mt-3 bg-base-200 rounded-lg p-2">
+                    {addressLines.map((line, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleCopyAddressLine(line)}
+                        className="w-full text-left px-2 py-1 rounded hover:bg-base-content/10 transition-colors flex items-center justify-between group text-sm"
+                      >
+                        <span className={idx === 0 ? 'font-medium' : ''}>{line}</span>
+                        {copiedLine === line ? (
+                          <Check className="h-3.5 w-3.5 text-success" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-60 transition-opacity" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => handleCopyAddressLine(fullAddress)}
+                    className="btn btn-ghost btn-sm w-full mt-2 text-xs"
+                  >
+                    {copiedLine === fullAddress ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-success" />
+                        Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy full address
+                      </>
+                    )}
+                  </button>
+                </>
+              );
+            })()}
+            <div className="modal-action mt-3">
+              <button
+                onClick={handleCancelShopLink}
+                className="btn btn-ghost btn-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmShopLink}
+                className="btn btn-warning btn-sm"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Open Store
+              </button>
+            </div>
+          </div>
+          <div className="modal-backdrop" onClick={handleCancelShopLink}>
             <button>close</button>
           </div>
         </div>
@@ -529,6 +635,9 @@ export function DibsChecklist() {
               const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? null;
               const itemUrl = dib.item?.url || dib.giftIdea?.url;
               const itemId = dib.item?.id || dib.giftIdea?.id;
+              const shipDirectlyToOwner = dib.item?.shipDirectlyToOwner ?? false;
+              const shippingAddress = dib.shippingAddress;
+              const recipientName = dib.wishlist.owner.displayName;
 
               return (
                 <div
@@ -576,7 +685,7 @@ export function DibsChecklist() {
                         <Link
                           href={`/wishlists/${dib.wishlist.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-xs text-info hover:text-info/80 hover:underline inline-flex items-center gap-1"
+                          className="text-xs text-base-content/80 hover:text-base-content hover:underline inline-flex items-center gap-1"
                         >
                           {dib.wishlist.owner.displayName}&apos;s list
                           <ExternalLink className="h-3 w-3" />
@@ -584,7 +693,13 @@ export function DibsChecklist() {
                         {dib.event && (
                           <>
                             <span className="text-base-content/60">·</span>
-                            <span className="text-xs text-base-content/80">{dib.event.name}</span>
+                            <Link
+                              href={`/events/${dib.event.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-xs text-base-content/80 hover:text-base-content hover:underline"
+                            >
+                              {dib.event.name}
+                            </Link>
                           </>
                         )}
                         <span className="text-base-content/60 hidden sm:inline">·</span>
@@ -625,16 +740,21 @@ export function DibsChecklist() {
                         </Tooltip>
                       )}
                       {itemUrl && (
-                        <Tooltip label="Open product link" position="top">
-                          <a
-                            href={itemUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="btn btn-outline btn-sm text-base-content"
+                        <Tooltip
+                          label={shipDirectlyToOwner && shippingAddress ? "Shop (special shipping)" : "Open product link"}
+                          position="top"
+                        >
+                          <button
+                            onClick={(e) => handleShopClick(e, itemUrl, shipDirectlyToOwner, recipientName, shippingAddress)}
+                            className={cn(
+                              "btn btn-outline btn-sm",
+                              shipDirectlyToOwner && shippingAddress
+                                ? "border-warning text-warning hover:border-warning hover:bg-base-content/10"
+                                : "text-base-content"
+                            )}
                           >
                             <ShoppingCart className="h-4 w-4" />
-                          </a>
+                          </button>
                         </Tooltip>
                       )}
                     </div>

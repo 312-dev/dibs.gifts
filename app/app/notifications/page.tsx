@@ -355,7 +355,7 @@ export default function NotificationsPage() {
         <div role="tablist" className="tabs tabs-box mb-6">
           <button
             role="tab"
-            className={`tab gap-2 ${activeTab === 'notifications' ? 'tab-active' : ''}`}
+            className={`tab gap-2 cursor-pointer ${activeTab === 'notifications' ? 'tab-active' : ''}`}
             onClick={() => handleTabChange('notifications')}
           >
             <Bell className="h-4 w-4" />
@@ -363,7 +363,7 @@ export default function NotificationsPage() {
           </button>
           <button
             role="tab"
-            className={`tab gap-2 ${activeTab === 'my-activity' ? 'tab-active' : ''}`}
+            className={`tab gap-2 cursor-pointer ${activeTab === 'my-activity' ? 'tab-active' : ''}`}
             onClick={() => handleTabChange('my-activity')}
           >
             <Activity className="h-4 w-4" />

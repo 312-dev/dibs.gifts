@@ -4,7 +4,8 @@ import { AppLayout } from '@/shared/components/AppLayout';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { SpendingRatioBar } from '@/shared/components/SpendingRatioBar';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
-import { WishlistRow } from '@/shared/components/WishlistRow';
+import { WishlistGridCard } from '@/shared/components/WishlistGridCard';
+import { useWishlistVisits } from '@/lib/hooks/useWishlistVisits';
 import { WishlistItemCard, type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
 import { GiftInfoSection } from '@/shared/components/GiftInfoSection';
 import { ItemListControls, type SortBy } from '@/shared/components/ItemListControls';
@@ -95,7 +96,7 @@ import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 import { NotFound } from '@/shared/components/NotFound';
 import { PagePinButton } from '@/shared/components/PagePinButton';
 import { getPossessive } from '@/lib/utils/wishlist-name';
@@ -120,6 +121,9 @@ export default function EventDetailPage() {
     eventId,
   });
   const { data: myMemberships } = trpc.group.list.useQuery();
+
+  // Track wishlist visits for "new items" indicator
+  const { hasNewItemsSince, recordVisit } = useWishlistVisits();
   const utils = trpc.useUtils();
 
   // Fetch spending data for the spending ratio bar
@@ -968,16 +972,16 @@ export default function EventDetailPage() {
 
           {/* Wishlists Skeleton */}
           <Skeleton className="mb-4 h-8 w-[150px]" />
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[...Array(3)].map((_, i) => (
-              <Card key={i} className="p-6">
-                <div className="flex flex-col items-center space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {[...Array(4)].map((_, i) => (
+              <Card key={i} className="p-4">
+                <div className="flex flex-col items-center gap-3">
                   <Skeleton className="h-16 w-16 rounded-full" />
                   <Skeleton className="h-5 w-24" />
-                  <div className="w-full space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-2 w-full mt-2" />
+                  <div className="w-full grid grid-cols-3 gap-2">
+                    <Skeleton className="h-12 rounded-lg" />
+                    <Skeleton className="h-12 rounded-lg" />
+                    <Skeleton className="h-12 rounded-lg" />
                   </div>
                 </div>
               </Card>
@@ -1074,7 +1078,7 @@ export default function EventDetailPage() {
                         {copiedShareLink ? (
                           <Check className="h-4 w-4 text-success" />
                         ) : (
-                          <LinkIcon className="h-4 w-4 text-base-content opacity-50" />
+                          <LinkIcon className="h-4 w-4 text-base-content/50" />
                         )}
                         <span className="text-sm font-medium">
                           {copiedShareLink ? 'Link copied!' : 'Share this list'}
@@ -1145,11 +1149,11 @@ export default function EventDetailPage() {
               return (
                 <div className="relative mb-4 pb-4 border-b border-accent/20 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
                   {/* Mobile: Date text */}
-                  <span className="text-lg font-bold text-accent sm:hidden">
+                  <span className="text-lg font-bold text-teal-700 dark:text-accent sm:hidden">
                     {month} {day}{!isCurrentYear && ` '${year}`}
                   </span>
                   <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-accent shrink-0" />
+                    <Calendar className="h-4 w-4 text-teal-700 dark:text-accent shrink-0" />
                     <span className="text-sm font-semibold text-base-content">
                       <AnimatedCountdown targetDate={eventDate} />
                     </span>
@@ -1170,7 +1174,7 @@ export default function EventDetailPage() {
               <div className="flex-1 min-w-0">
                 <Link
                   href={`/groups/${event.group.id}`}
-                  className="text-sm sm:text-base md:text-lg font-semibold text-accent hover:text-accent/80 transition-colors mb-1 inline-block"
+                  className="text-sm sm:text-base md:text-lg font-semibold text-teal-700 dark:text-accent hover:opacity-80 transition-colors mb-1 inline-block"
                 >
                   {event.group.name}
                 </Link>
@@ -1183,7 +1187,7 @@ export default function EventDetailPage() {
                   />
                 </h2>
                 {event.description && (
-                  <CardDescription className="text-base-content/70 text-sm sm:text-base max-w-2xl line-clamp-2">
+                  <CardDescription className="text-base-content/80 dark:text-base-content/70 text-sm sm:text-base max-w-2xl line-clamp-2">
                     {event.description}
                   </CardDescription>
                 )}
@@ -1210,7 +1214,7 @@ export default function EventDetailPage() {
 
                   return recipients.length >= 1 ? (
                     <div className="flex items-center gap-2 mt-3 pt-3 border-t border-accent/20">
-                      <span className="text-xs font-medium text-base-content/60 uppercase tracking-wide">For</span>
+                      <span className="text-xs font-medium text-base-content/70 dark:text-base-content/60 uppercase tracking-wide">For</span>
                       <AvatarStack
                         members={recipients}
                         maxVisible={6}
@@ -1231,10 +1235,10 @@ export default function EventDetailPage() {
 
                 return (
                   <div className="hidden sm:block shrink-0 rounded-xl bg-accent/5 border border-accent/15 px-4 py-3 text-center min-w-16">
-                    <div className="text-3xl font-black leading-none text-accent">
+                    <div className="text-3xl font-black leading-none text-teal-700 dark:text-accent">
                       {day}
                     </div>
-                    <div className="text-xs font-semibold text-accent/60 leading-tight mt-0.5">
+                    <div className="text-xs font-semibold text-teal-600 dark:text-accent/60 leading-tight mt-0.5">
                       {month}{!isCurrentYear && ` '${year}`}
                     </div>
                   </div>
@@ -1243,7 +1247,7 @@ export default function EventDetailPage() {
             </div>
           </CardHeader>
 
-          {/* Single Shared List: Gift Ideas & Shipping - above spending */}
+          {/* Single Shared List: Offlist Ideas & Shipping - above spending */}
           {isSingleSharedList && (
             <div className="px-6 pt-3">
               <GiftInfoSection
@@ -1553,52 +1557,45 @@ export default function EventDetailPage() {
               </div>
 
               {wishlistsLoading ? (
-                <div className="flex flex-col gap-2">
-                  {[...Array(3)].map((_, i) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {[...Array(4)].map((_, i) => (
                     <Card key={i} className="p-4">
-                      <div className="flex items-center gap-3">
-                        <Skeleton className="h-10 w-10 rounded-full" />
-                        <div className="flex-1 space-y-2">
-                          <Skeleton className="h-4 w-[140px]" />
-                          <Skeleton className="h-3 w-[80px]" />
+                      <div className="flex flex-col items-center gap-3">
+                        <Skeleton className="h-16 w-16 rounded-full" />
+                        <Skeleton className="h-5 w-24" />
+                        <div className="w-full grid grid-cols-3 gap-2">
+                          <Skeleton className="h-12 rounded-lg" />
+                          <Skeleton className="h-12 rounded-lg" />
+                          <Skeleton className="h-12 rounded-lg" />
                         </div>
-                        <Skeleton className="h-4 w-[60px]" />
                       </div>
                     </Card>
                   ))}
                 </div>
               ) : sortedWishlists && sortedWishlists.length > 0 ? (
-                <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {sortedWishlists.map((wishlist) => {
                     const isOwner = session?.user?.email === wishlist.owner.email;
+                    const lastItemDate = wishlist.lastItemDate ? new Date(wishlist.lastItemDate) : null;
 
                     return (
-                      <WishlistRow
+                      <WishlistGridCard
                         key={wishlist.id}
                         wishlist={{
                           id: wishlist.id,
                           name: wishlist.name,
                           type: wishlist.type as 'BIRTHDAY' | 'EVENT' | 'CUSTOM',
-                          event: wishlist.event ? {
-                            id: wishlist.event.id,
-                            name: wishlist.event.name,
-                            startDate: wishlist.event.startDate,
-                          } : undefined,
-                          owner: {
-                            id: wishlist.owner.id,
-                            email: wishlist.owner.email,
-                            displayName: wishlist.owner.displayName,
-                          },
+                          updatedAt: wishlist.updatedAt ? new Date(wishlist.updatedAt) : undefined,
                         }}
                         totalItems={wishlist.totalItems}
                         claimedItems={wishlist.claimedItems}
                         remainingItems={wishlist.remainingItems}
+                        lastItemDate={lastItemDate}
                         ownerEffectiveAvatarUrl={wishlist.ownerEffectiveAvatarUrl}
                         ownerEffectiveDisplayName={wishlist.ownerEffectiveDisplayName}
                         isCurrentUser={isOwner}
-                        showEventInfo={false}
-                        showClaimProgress={true}
-                        variant="compact"
+                        hasNewItems={!isOwner && hasNewItemsSince(wishlist.id, lastItemDate)}
+                        onNavigate={() => recordVisit(wishlist.id)}
                       />
                     );
                   })}
@@ -1750,10 +1747,10 @@ export default function EventDetailPage() {
               <div className="border-t border-base-300 pt-4 mt-4">
                 <Label className="font-medium text-base-content mb-3 block">Shared List Settings</Label>
 
-                {/* Off-list toggle */}
+                {/* Offlist toggle */}
                 <div className="flex items-start justify-between gap-4 py-2">
                   <div className="flex-1">
-                    <p className="text-sm font-medium">Accept off-list gifts</p>
+                    <p className="text-sm font-medium">Accept offlist gifts</p>
                     <p className="text-xs text-base-content/60">
                       Allow others to get gifts not on the list
                     </p>
@@ -1776,14 +1773,14 @@ export default function EventDetailPage() {
                   />
                 </div>
 
-                {/* Gift Ideas/Preferences Section */}
+                {/* Offlist Ideas/Preferences Section */}
                 <div id="event-gift-preferences" className="border-t border-base-300 pt-4 mt-4 scroll-mt-4">
                   <div className="flex items-center gap-2 mb-3">
                     <Lightbulb className="h-4 w-4 text-accent" />
-                    <p className="text-sm font-medium">Gift Ideas</p>
+                    <p className="text-sm font-medium">Offlist Ideas</p>
                   </div>
                   <p className="text-xs text-base-content/60 mb-3">
-                    Share general gift preferences to help gift givers with off-list ideas
+                    Share general gift preferences to help gift givers with offlist ideas
                   </p>
                   <Textarea
                     placeholder="e.g., Loves cooking gadgets, prefers experiences over things, enjoys board games..."

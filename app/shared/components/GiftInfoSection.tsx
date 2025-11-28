@@ -78,7 +78,7 @@ export const GiftInfoSection = forwardRef<HTMLDivElement, GiftInfoSectionProps>(
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <div className="flex items-center gap-2">
                 <Lightbulb className="h-4 w-4 text-accent shrink-0" />
-                <span className="text-xs font-semibold text-accent uppercase tracking-wide">Gift Ideas</span>
+                <span className="text-xs font-semibold text-accent uppercase tracking-wide">Offlist Ideas</span>
               </div>
               {isOwner && (
                 onEditGiftPreferences ? (

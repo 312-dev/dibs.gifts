@@ -2,6 +2,10 @@ import { EntitySchema } from '@mikro-orm/core';
 import { randomUUID } from 'crypto';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
+// Re-export SystemRole from shared types to maintain backwards compatibility
+export { SystemRole } from '@/shared/types/system-role';
+import { SystemRole } from '@/shared/types/system-role';
+
 // Type definitions for JSON fields
 export interface ShippingAddress {
   encrypted: string;
@@ -64,6 +68,7 @@ export class User {
   spendLimits?: SpendLimits;
   homePagePreference?: HomePagePreference;
   paymentMethods?: PaymentMethods;
+  paymentMethodsEncrypted: boolean = false;
   emailPreferences?: EmailPreferences;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
@@ -76,6 +81,14 @@ export class User {
   emailConsentTimestamp?: Date;
   deletedAt?: Date;
   deletionScheduledFor?: Date;
+
+  // Admin system fields
+  systemRole: SystemRole = SystemRole.USER;
+  systemRoleAssignedAt?: Date;
+  systemRoleAssignedBy?: string;
+  suspendedAt?: Date;
+  suspendedReason?: string;
+  suspendedBy?: string;
 
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
@@ -110,6 +123,7 @@ export const UserSchema = new EntitySchema<User>({
     spendLimits: { type: 'jsonb', nullable: true },
     homePagePreference: { type: 'jsonb', nullable: true },
     paymentMethods: { type: 'jsonb', nullable: true },
+    paymentMethodsEncrypted: { type: 'boolean', default: false },
     emailPreferences: { type: 'jsonb', nullable: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },
@@ -122,5 +136,12 @@ export const UserSchema = new EntitySchema<User>({
     emailConsentTimestamp: { type: 'timestamp', nullable: true },
     deletedAt: { type: 'timestamp', nullable: true },
     deletionScheduledFor: { type: 'timestamp', nullable: true },
+    // Admin system fields
+    systemRole: { enum: true, items: () => SystemRole, default: SystemRole.USER },
+    systemRoleAssignedAt: { type: 'timestamp', nullable: true },
+    systemRoleAssignedBy: { type: 'string', nullable: true },
+    suspendedAt: { type: 'timestamp', nullable: true },
+    suspendedReason: { type: 'text', nullable: true },
+    suspendedBy: { type: 'string', nullable: true },
   },
 });

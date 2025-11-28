@@ -49,7 +49,7 @@ export interface RadioGroupProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(
-  ({ className, orientation = 'vertical', children, ...props }, ref) => {
+  ({ className, orientation = 'vertical', children, value, onValueChange, ...props }, ref) => {
     return (
       <div
         ref={ref}

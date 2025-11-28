@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/core';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@/shared/lib/toast';
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 
 // Generic item interface - just needs id, priority, and sortOrder for drag logic
 export interface DraggableItem {

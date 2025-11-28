@@ -15,6 +15,10 @@ import {
   X,
   Image as ImageIcon,
   AlertTriangle,
+  Eye,
+  EyeOff,
+  Users,
+  Info,
 } from 'lucide-react';
 
 export interface ItemFormData {
@@ -29,6 +33,9 @@ export interface ItemFormData {
   color: string;
   colorHex: string;
   shipDirectlyToOwner: boolean;
+  // Idea-specific fields
+  visibility?: 'visible' | 'chip-in' | 'hidden';
+  targetParticipants?: string;
 }
 
 export const EMPTY_ITEM_FORM_DATA: ItemFormData = {
@@ -43,6 +50,24 @@ export const EMPTY_ITEM_FORM_DATA: ItemFormData = {
   color: '',
   colorHex: '',
   shipDirectlyToOwner: false,
+  visibility: 'visible',
+  targetParticipants: '2',
+};
+
+export const EMPTY_IDEA_FORM_DATA: ItemFormData = {
+  name: '',
+  url: '',
+  price: '',
+  quantity: '1',
+  priority: 'MEDIUM',
+  notes: '',
+  thumbnailUrl: '',
+  size: '',
+  color: '',
+  colorHex: '',
+  shipDirectlyToOwner: false,
+  visibility: 'visible',
+  targetParticipants: '2',
 };
 
 interface ItemFormProps {
@@ -56,6 +81,8 @@ interface ItemFormProps {
   imageInputId: string;
   /** Called when the URL field loses focus - used to cancel in-flight fetch */
   onCancelFetch?: () => void;
+  /** Mode: 'item' (default) shows all fields, 'idea' hides priority/size/color/ship-to-me and shows visibility options */
+  mode?: 'item' | 'idea';
 }
 
 export function ItemForm({
@@ -68,6 +95,7 @@ export function ItemForm({
   hasShippingAddress,
   imageInputId,
   onCancelFetch,
+  mode = 'item',
 }: ItemFormProps) {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -249,23 +277,26 @@ export function ItemForm({
           />
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <div>
-          <Label htmlFor="itemPriority">Priority</Label>
-          <Select
-            id="itemPriority"
-            size="sm"
-            value={data.priority}
-            onChange={(e) =>
-              onChange({ ...data, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
-            }
-            data={[
-              { value: 'LOW', label: 'Low' },
-              { value: 'MEDIUM', label: 'Medium' },
-              { value: 'HIGH', label: 'High' },
-            ]}
-          />
-        </div>
+      {/* Priority (item mode only) + Size/Color (both modes) */}
+      <div className={`grid gap-2 ${mode === 'item' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {mode === 'item' && (
+          <div>
+            <Label htmlFor="itemPriority">Priority</Label>
+            <Select
+              id="itemPriority"
+              size="sm"
+              value={data.priority}
+              onChange={(e) =>
+                onChange({ ...data, priority: e.target.value as 'LOW' | 'MEDIUM' | 'HIGH' })
+              }
+              data={[
+                { value: 'LOW', label: 'Low' },
+                { value: 'MEDIUM', label: 'Medium' },
+                { value: 'HIGH', label: 'High' },
+              ]}
+            />
+          </div>
+        )}
         <div>
           <Label htmlFor="itemSize">Size</Label>
           <Input
@@ -296,41 +327,125 @@ export function ItemForm({
           size="sm"
           value={data.notes}
           onChange={(e) => onChange({ ...data, notes: e.target.value })}
-          placeholder="Any additional details..."
+          placeholder={mode === 'idea' ? "Why this would be a great gift..." : "Any additional details..."}
           rows={2}
         />
       </div>
-      {/* Ship Directly To Me */}
-      <div className="space-y-2">
-        <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
-          <input
-            type="checkbox"
-            checked={data.shipDirectlyToOwner}
-            onChange={(e) => onChange({ ...data, shipDirectlyToOwner: e.target.checked })}
-            className="checkbox checkbox-sm checkbox-primary"
-          />
-          <div className="flex-1">
-            <span className="text-sm font-medium">Ship directly to me</span>
-            <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+
+      {/* Visibility Options - only shown in idea mode */}
+      {mode === 'idea' && (
+        <div className="space-y-2">
+          <Label>Who can see this item?</Label>
+          <div className="space-y-2">
+            <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
+              data.visibility === 'visible' ? 'border-info bg-info/10' : 'border-base-300 hover:border-info/50'
+            }`}>
+              <input
+                type="radio"
+                name="ideaVisibility"
+                checked={data.visibility === 'visible'}
+                onChange={() => onChange({ ...data, visibility: 'visible' })}
+                className="radio radio-info radio-sm"
+              />
+              <div className="flex-1">
+                <span className="text-sm font-medium">Group members can see</span>
+                <p className="text-xs text-base-content/60">Others will see this as dibbed by you</p>
+              </div>
+              <Eye className="h-5 w-5 text-info shrink-0" />
+            </label>
+
+            <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
+              data.visibility === 'chip-in' ? 'border-success bg-success/10' : 'border-base-300 hover:border-success/50'
+            }`}>
+              <input
+                type="radio"
+                name="ideaVisibility"
+                checked={data.visibility === 'chip-in'}
+                onChange={() => onChange({ ...data, visibility: 'chip-in' })}
+                className="radio radio-success radio-sm"
+              />
+              <div className="flex-1">
+                <span className="text-sm font-medium">Group members can chip in</span>
+                <p className="text-xs text-base-content/60">Start a group gift others can join</p>
+              </div>
+              <Users className="h-5 w-5 text-success shrink-0" />
+            </label>
+
+            <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
+              data.visibility === 'hidden' ? 'border-warning bg-warning/10' : 'border-base-300 hover:border-warning/50'
+            }`}>
+              <input
+                type="radio"
+                name="ideaVisibility"
+                checked={data.visibility === 'hidden'}
+                onChange={() => onChange({ ...data, visibility: 'hidden' })}
+                className="radio radio-warning radio-sm"
+              />
+              <div className="flex-1">
+                <span className="text-sm font-medium">Hide from group members</span>
+                <p className="text-xs text-base-content/60">Only you can see this item</p>
+              </div>
+              <EyeOff className="h-5 w-5 text-warning shrink-0" />
+            </label>
           </div>
-        </label>
-        {data.shipDirectlyToOwner && !hasShippingAddress && (
-          <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="flex-1 text-xs">
-              <p className="text-amber-700 dark:text-amber-500 font-medium">
-                No shipping address set
-              </p>
-              <p className="text-base-content/60 mt-0.5">
-                <Link href="/account#shipping-address" className="link link-primary font-medium">
-                  Add a shipping address
-                </Link>
-                {' '}so gift givers know where to ship items.
-              </p>
+
+          {/* Group dib settings when chip-in selected */}
+          {data.visibility === 'chip-in' && (
+            <div className="p-3 bg-base-200 rounded-lg space-y-3">
+              <div>
+                <Label htmlFor="ideaTargetParticipants">Target participants</Label>
+                <Input
+                  id="ideaTargetParticipants"
+                  size="sm"
+                  type="number"
+                  min="2"
+                  max="20"
+                  value={data.targetParticipants || '2'}
+                  onChange={(e) => onChange({ ...data, targetParticipants: e.target.value })}
+                />
+              </div>
+              <div className="flex items-start gap-2 text-xs text-info">
+                <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>Price is optional for group gifts. Others can join to split the cost.</span>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+
+      {/* Ship Directly To Me - only shown in item mode */}
+      {mode === 'item' && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+            <input
+              type="checkbox"
+              checked={data.shipDirectlyToOwner}
+              onChange={(e) => onChange({ ...data, shipDirectlyToOwner: e.target.checked })}
+              className="checkbox checkbox-sm checkbox-primary"
+            />
+            <div className="flex-1">
+              <span className="text-sm font-medium">Ship directly to me</span>
+              <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
+            </div>
+          </label>
+          {data.shipDirectlyToOwner && !hasShippingAddress && (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1 text-xs">
+                <p className="text-amber-700 dark:text-amber-500 font-medium">
+                  No shipping address set
+                </p>
+                <p className="text-base-content/60 mt-0.5">
+                  <Link href="/account#shipping-address" className="link link-primary font-medium">
+                    Add a shipping address
+                  </Link>
+                  {' '}so gift givers know where to ship items.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

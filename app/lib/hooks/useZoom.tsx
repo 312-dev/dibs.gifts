@@ -136,10 +136,26 @@ export function ZoomProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// Default no-op values for when ZoomProvider is not available
+const defaultZoomValue: ZoomContextValue = {
+  zoom: DEFAULT_ZOOM,
+  pendingZoom: DEFAULT_ZOOM,
+  setZoom: () => {},
+  setPendingZoom: () => {},
+  commitZoom: () => {},
+  increaseZoom: () => {},
+  decreaseZoom: () => {},
+  resetZoom: () => {},
+  canIncrease: false,
+  canDecrease: false,
+};
+
 export function useZoom(): ZoomContextValue {
   const context = useContext(ZoomContext);
+  // Return default values if context is not available (e.g., during SSR or outside provider)
+  // This allows components that use useZoom to work gracefully even when provider is missing
   if (!context) {
-    throw new Error('useZoom must be used within a ZoomProvider');
+    return defaultZoomValue;
   }
   return context;
 }

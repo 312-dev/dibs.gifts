@@ -9,6 +9,7 @@ import {
   getEmailIconSection,
   getActionButtonWithFallback,
 } from './branding';
+import { devLog, devError, sanitizeErrorForLog } from '@/lib/utils/error-sanitizer';
 
 let resend: Resend | null = null;
 
@@ -28,11 +29,12 @@ export interface EmailOptions {
 export async function sendEmail(options: EmailOptions) {
   const client = getResendClient();
 
-  console.log('[EMAIL] Attempting to send email to:', options.to, 'subject:', options.subject);
+  // Only log email addresses in development
+  devLog('[EMAIL] Attempting to send email to:', options.to, 'subject:', options.subject);
 
   if (!process.env.RESEND_API_KEY) {
-    console.error('[EMAIL] RESEND_API_KEY is not configured');
-    return { success: false, error: new Error('RESEND_API_KEY is not configured') };
+    console.error('[EMAIL] Email service not configured');
+    return { success: false, error: new Error('Email service not configured') };
   }
 
   try {
@@ -45,22 +47,31 @@ export async function sendEmail(options: EmailOptions) {
     });
 
     if (error) {
-      console.error('[EMAIL] Failed to send email:', {
+      // Only log email addresses in development
+      devError('[EMAIL] Failed to send email:', {
         message: error.message,
         name: error.name,
         to: options.to,
       });
+      // Production-safe error log without PII
+      if (process.env.NODE_ENV !== 'development') {
+        console.error('[EMAIL] Failed to send email:', sanitizeErrorForLog(error));
+      }
       return { success: false, error };
     }
 
-    console.log('[EMAIL] Email sent successfully, messageId:', data?.id);
+    devLog('[EMAIL] Email sent successfully, messageId:', data?.id);
     return { success: true, messageId: data?.id };
   } catch (error) {
-    console.error('[EMAIL] Exception while sending email:', {
+    // Only log email addresses in development
+    devError('[EMAIL] Exception while sending email:', {
       error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
       to: options.to,
     });
+    // Production-safe error log without PII or stack traces
+    if (process.env.NODE_ENV !== 'development') {
+      console.error('[EMAIL] Exception while sending email:', sanitizeErrorForLog(error));
+    }
     return { success: false, error };
   }
 }
@@ -88,22 +99,24 @@ This email was sent from dib.gifts`;
     <div class="container">
       ${getEmailHeader()}
 
-      ${getEmailIconSection('🔑', 'Sign in to dib.gifts', 'there')}
+      <div class="email-body">
+        ${getEmailIconSection('🔑', 'Sign in to dib.gifts', 'there')}
 
-      <div class="message-box">
-        <p class="message">
-          Click the button below to securely sign in to your account. No password needed!
-        </p>
-      </div>
+        <div class="message-box">
+          <p class="message">
+            Click the button below to securely sign in to your account. No password needed!
+          </p>
+        </div>
 
-      ${getActionButtonWithFallback(magicLink, 'Sign In', accentColor)}
+        ${getActionButtonWithFallback(magicLink, 'Sign In', accentColor)}
 
-      <p class="expiry-notice">
-        This link will expire in 24 hours.
-      </p>
+        <div class="expiry-wrapper">
+          <span class="expiry-notice">This link will expire in 24 hours.</span>
+        </div>
 
-      <div class="warning-box">
-        If you didn't request this email, you can safely ignore it.
+        <div class="warning-box">
+          If you didn't request this email, you can safely ignore it.
+        </div>
       </div>
 
       ${getEmailFooter()}

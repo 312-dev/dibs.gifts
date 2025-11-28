@@ -10,11 +10,16 @@ import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembers
 import { Notification, NotificationType } from '../../../entities/notification/Notification.entity';
 import { EmailChangeRequest } from '../../../entities/email-change-request/EmailChangeRequest.entity';
 import { PasswordResetRequest } from '../../../entities/password-reset-request/PasswordResetRequest.entity';
-import { GiftIdea } from '../../../entities/gift-idea/GiftIdea.entity';
 import { CommentRead } from '../../../entities/comment_read/CommentRead.entity';
 import { GroupInvite } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
-import { encryptAddress, decryptAddress } from '../../utils/encryption';
+import {
+  encryptAddress,
+  decryptAddress,
+  encryptPaymentMethods,
+  decryptPaymentMethods,
+  PaymentMethods,
+} from '../../utils/encryption';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage';
 import { parseBase64Image } from '../../utils/image';
@@ -30,12 +35,56 @@ import {
 import { TRPCError } from '@trpc/server';
 import { randomUUID, randomBytes } from 'crypto';
 import bcrypt from 'bcrypt';
+import { enforceRateLimit, rateLimitConfigs } from '../middleware/rate-limit';
 
 const EMAIL_CHANGE_EXPIRY_HOURS = 24;
 const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
 const MIN_PASSWORD_LENGTH = 12; // SECURITY: Increased from 8 to meet modern standards
 const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
+
+/**
+ * Get decrypted payment methods from user, handling gradual migration.
+ * If payment methods are not encrypted, returns them as-is.
+ * If encrypted, decrypts them.
+ */
+function getDecryptedPaymentMethods(user: User): PaymentMethods {
+  if (!user.paymentMethods) {
+    return {};
+  }
+
+  if (user.paymentMethodsEncrypted) {
+    // Data is encrypted, decrypt it
+    return decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
+  }
+
+  // Legacy plaintext data
+  return user.paymentMethods;
+}
+
+/**
+ * Set encrypted payment methods on user, migrating from plaintext if needed.
+ * Always stores encrypted data.
+ */
+function setEncryptedPaymentMethods(user: User, methods: PaymentMethods): void {
+  const encrypted = encryptPaymentMethods(methods);
+  user.paymentMethods = encrypted as unknown as PaymentMethods;
+  user.paymentMethodsEncrypted = true;
+}
+
+/**
+ * Perform gradual migration: encrypt payment methods if they exist but aren't encrypted.
+ * Returns true if migration was performed and user needs to be flushed.
+ */
+function migratePaymentMethodsIfNeeded(user: User): boolean {
+  if (user.paymentMethods && !user.paymentMethodsEncrypted) {
+    // Migrate legacy plaintext data to encrypted
+    const plaintext = user.paymentMethods;
+    setEncryptedPaymentMethods(user, plaintext);
+    return true;
+  }
+  return false;
+}
 
 /**
  * Validate password complexity.
@@ -324,10 +373,13 @@ export const userRouter = router({
       }
 
       if (input.paymentMethods !== undefined) {
-        user.paymentMethods = {
-          ...user.paymentMethods,
+        // Get existing decrypted payment methods, merge with new values, and encrypt
+        const existingMethods = getDecryptedPaymentMethods(user);
+        const mergedMethods = {
+          ...existingMethods,
           ...input.paymentMethods,
         };
+        setEncryptedPaymentMethods(user, mergedMethods);
       }
 
       if (input.emailPreferences !== undefined) {
@@ -347,12 +399,21 @@ export const userRouter = router({
       throw new TRPCError({ code: 'NOT_FOUND' });
     }
 
+    // Gradual migration: encrypt payment methods if they exist but aren't encrypted
+    const needsMigration = migratePaymentMethodsIfNeeded(user);
+    if (needsMigration) {
+      await ctx.em.persistAndFlush(user);
+    }
+
+    // Get decrypted payment methods
+    const paymentMethods = getDecryptedPaymentMethods(user);
+
     return {
-      paymentMethods: user.paymentMethods ?? {
-        venmo: undefined,
-        paypal: undefined,
-        zelle: undefined,
-        cashapp: undefined,
+      paymentMethods: {
+        venmo: paymentMethods.venmo,
+        paypal: paymentMethods.paypal,
+        zelle: paymentMethods.zelle,
+        cashapp: paymentMethods.cashapp,
       },
       emailPreferences: user.emailPreferences ?? {
         groupDibJoined: true,
@@ -1456,6 +1517,14 @@ export const userRouter = router({
   initiatePasswordReset: publicProcedure
     .input(z.object({ email: z.string().email() }))
     .mutation(async ({ ctx, input }) => {
+      // Rate limit: 5 requests per 15 minutes per IP
+      await enforceRateLimit(
+        ctx.em,
+        ctx.clientIp,
+        'passwordReset',
+        rateLimitConfigs.passwordReset
+      );
+
       const email = input.email.toLowerCase().trim();
       const user = await ctx.em.findOne(User, { email });
 
@@ -1640,6 +1709,14 @@ export const userRouter = router({
   validateBookmarkletToken: publicProcedure
     .input(z.object({ token: z.string() }))
     .query(async ({ ctx, input }) => {
+      // Rate limit: 10 requests per minute per IP
+      await enforceRateLimit(
+        ctx.em,
+        ctx.clientIp,
+        'bookmarkletValidation',
+        rateLimitConfigs.bookmarkletValidation
+      );
+
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
       if (!user) {
         return { valid: false, expired: false, user: null };

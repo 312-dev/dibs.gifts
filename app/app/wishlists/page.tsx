@@ -27,7 +27,7 @@ import { redirect, useRouter } from 'next/navigation';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle } from 'lucide-react';
+import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle, Users } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 import { PendingWishlistInvites } from '@/shared/components/PendingWishlistInvites';
 import { getDaysUntil, getNextBirthdayDate } from '@/shared/lib/date-utils';
@@ -166,6 +166,22 @@ export default function WishlistsPage() {
           icon={ListChecks}
           homePageToggle={{ pageType: 'wishlists' }}
           pinnable={{ path: '/wishlists', title: 'My Wishlists' }}
+          titleSwitch={{
+            options: [
+              {
+                title: 'My Wishlists',
+                description: 'Create and manage your wishlists',
+                href: '/wishlists',
+                icon: ListChecks,
+              },
+              {
+                title: 'Shared Wishlists',
+                description: 'Wishlists from people in your groups',
+                href: '/wishlists/shared',
+                icon: Users,
+              },
+            ],
+          }}
           action={
             <Button onClick={() => setShowCreateDialog(true)}>+ Create</Button>
           }
@@ -184,10 +200,10 @@ export default function WishlistsPage() {
               onClick={() => setActiveTab('upcoming')}
               className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                 currentTab === 'upcoming'
-                  ? 'text-primary'
+                  ? 'text-primary cursor-pointer'
                   : upcomingWishlists.length === 0
                   ? 'text-base-content/60/50 cursor-not-allowed'
-                  : 'text-base-content/60 hover:text-base-content'
+                  : 'text-base-content/60 hover:text-base-content cursor-pointer'
               }`}
               role="tab"
               aria-selected={currentTab === 'upcoming'}
@@ -207,10 +223,10 @@ export default function WishlistsPage() {
               onClick={() => setActiveTab('past')}
               className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                 currentTab === 'past'
-                  ? 'text-primary'
+                  ? 'text-primary cursor-pointer'
                   : pastWishlists.length === 0
                   ? 'text-base-content/60/50 cursor-not-allowed'
-                  : 'text-base-content/60 hover:text-base-content'
+                  : 'text-base-content/60 hover:text-base-content cursor-pointer'
               }`}
               role="tab"
               aria-selected={currentTab === 'past'}

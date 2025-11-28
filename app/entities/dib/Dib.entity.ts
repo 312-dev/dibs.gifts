@@ -3,7 +3,6 @@ import { randomUUID } from 'crypto';
 import { Item } from '../item/Item.entity';
 import { User } from '../user/User.entity';
 import { Group } from '../group/Group.entity';
-import type { GiftIdea } from '../gift-idea/GiftIdea.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 export enum DibType {
@@ -15,7 +14,6 @@ export enum DibType {
 export class Dib {
   id: string = randomUUID();
   item?: Item;
-  giftIdea?: GiftIdea;
   user!: User;
   group?: Group;
   type: DibType = DibType.INDIVIDUAL;
@@ -38,14 +36,12 @@ export class Dib {
     user: User,
     type: DibType = DibType.INDIVIDUAL,
     quantity: number = 1,
-    item?: Item,
-    giftIdea?: GiftIdea
+    item?: Item
   ) {
     this.user = user;
     this.type = type;
     this.quantity = quantity;
     this.item = item;
-    this.giftIdea = giftIdea;
   }
 }
 
@@ -59,9 +55,8 @@ export const DibSchema = new EntitySchema<Dib>({
   properties: {
     id: { type: 'uuid', primary: true },
     item: { kind: 'm:1', entity: () => Item, nullable: true, index: true },
-    giftIdea: { kind: 'm:1', entity: 'GiftIdea', nullable: true },
     user: { kind: 'm:1', entity: () => User, index: true },
-    group: { kind: 'm:1', entity: () => Group, nullable: true },
+    group: { kind: 'm:1', entity: () => Group, nullable: true, index: true },
     type: { enum: true, items: () => DibType, default: DibType.INDIVIDUAL },
     groupDibId: { type: 'string', nullable: true },
     targetParticipants: { type: 'integer', nullable: true },
@@ -71,11 +66,11 @@ export const DibSchema = new EntitySchema<Dib>({
     participantSettled: { type: 'boolean', default: false },
     participantSettledAt: { type: 'timestamp', nullable: true },
     allowFlexibleContributions: { type: 'boolean', default: false },
-    deadline: { type: 'timestamp', nullable: true },
+    deadline: { type: 'timestamp', nullable: true, index: true },
     isAnonymousToOutsiders: { type: 'boolean', default: true },
     quantity: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
-    purchased: { type: 'boolean', default: false },
+    purchased: { type: 'boolean', default: false, index: true },
     purchasedAt: { type: 'datetime', nullable: true },
   },
 });

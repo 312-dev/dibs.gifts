@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { signIn, useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -20,10 +20,14 @@ function generateUUID(): string {
   return crypto.randomUUID();
 }
 
-export default function SignInPage() {
+function SignInPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { update: updateSession } = useSession();
   const isStandalone = useIsStandalone();
+
+  // Get the callback URL from query params (e.g., from invite flow)
+  const callbackUrlParam = searchParams.get('callbackUrl');
   const [authMode, setAuthMode] = useState<AuthMode>('magic-link');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -117,7 +121,8 @@ export default function SignInPage() {
     setPollExpired(false);
 
     try {
-      let callbackUrl = '/dashboard';
+      // Use callback URL from query params if available, otherwise default to /dashboard
+      let callbackUrl = callbackUrlParam || '/dashboard';
       let newAuthSessionId: string | null = null;
 
       // If in PWA standalone mode, create a magic link session for polling
@@ -136,8 +141,10 @@ export default function SignInPage() {
           throw new Error(data.error || 'Failed to register session');
         }
 
-        // Include authSessionId in the callback URL
-        callbackUrl = `/dashboard?authSessionId=${newAuthSessionId}`;
+        // Include authSessionId in the callback URL (preserve original callback if present)
+        const baseCallbackUrl = callbackUrlParam || '/dashboard';
+        const separator = baseCallbackUrl.includes('?') ? '&' : '?';
+        callbackUrl = `${baseCallbackUrl}${separator}authSessionId=${newAuthSessionId}`;
         setAuthSessionId(newAuthSessionId);
       }
 
@@ -179,17 +186,25 @@ export default function SignInPage() {
     setError(null);
 
     try {
+      // Use callback URL from query params if available
+      const callbackUrl = callbackUrlParam || '/dashboard';
+
       const result = await signIn('credentials', {
         email,
         password,
         redirect: false,
-        callbackUrl: '/dashboard',
+        callbackUrl,
       });
 
       if (result?.error) {
         setError('Invalid email or password. Make sure you have set up a password for your account.');
       } else if (result?.ok) {
-        router.push('/auth/redirect');
+        // If we have a callback URL, redirect there; otherwise use auth/redirect for home page preference
+        if (callbackUrlParam) {
+          router.push(callbackUrlParam);
+        } else {
+          router.push('/auth/redirect');
+        }
       } else {
         setError('Sign in failed. Please try again.');
       }
@@ -389,4 +404,27 @@ export default function SignInPage() {
   );
 
   return <AuthShell>{formCard}</AuthShell>;
+}
+
+function LoadingFallback() {
+  return (
+    <AuthShell>
+      <Card className="w-full max-w-md lg:max-w-none border-base-200/60 shadow-xl">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-base-200">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+          <CardTitle className="justify-center">Loading...</CardTitle>
+        </CardHeader>
+      </Card>
+    </AuthShell>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<LoadingFallback />}>
+      <SignInPageContent />
+    </Suspense>
+  );
 }

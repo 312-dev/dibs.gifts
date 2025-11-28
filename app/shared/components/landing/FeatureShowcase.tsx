@@ -633,7 +633,7 @@ export const FeatureShowcase = () => {
                   setIsAutoPlaying(false); // Stop auto-play when user manually selects
                 }}
                 className={cn(
-                  'tab h-8 sm:h-10 px-3 sm:px-6 rounded-lg sm:rounded-xl transition-all duration-300 gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm',
+                  'tab h-8 sm:h-10 px-3 sm:px-6 rounded-lg sm:rounded-xl transition-all duration-300 gap-1.5 sm:gap-2 font-bold text-xs sm:text-sm cursor-pointer',
                   activeTab === tab.id
                     ? 'bg-primary text-primary-content shadow-md'
                     : 'hover:bg-base-200 text-base-content/60'

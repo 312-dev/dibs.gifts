@@ -26,10 +26,10 @@ export const PasswordResetRequestSchema = new EntitySchema<PasswordResetRequest>
   tableName: 'password_reset_request',
   properties: {
     id: { type: 'uuid', primary: true },
-    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
-    token: { type: 'string' },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade', index: true },
+    token: { type: 'string', unique: true },
     expiresAt: { type: 'datetime' },
-    isUsed: { type: 'boolean', default: false },
+    isUsed: { type: 'boolean', default: false, index: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
   },
 });

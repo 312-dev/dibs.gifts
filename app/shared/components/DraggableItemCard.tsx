@@ -7,7 +7,7 @@ import { GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/shared/ui';
 import { priorityConfig } from './PriorityRegion';
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 
 interface ReorderableItem {
   id: string;

@@ -4,15 +4,10 @@ import { useState, useEffect, useCallback } from 'react';
 
 // Define all available dashboard modules
 export const DASHBOARD_MODULES = {
-  pinnedPages: {
-    id: 'pinnedPages',
-    name: 'Pinned Pages',
-    description: 'Quick access to your pinned pages',
-  },
   recentPages: {
     id: 'recentPages',
     name: 'Recent Pages',
-    description: 'Recently visited pages',
+    description: 'Recently visited and pinned pages',
   },
   quickLinks: {
     id: 'quickLinks',
@@ -35,7 +30,6 @@ export type DashboardModuleId = keyof typeof DASHBOARD_MODULES;
 
 // Default order and visibility
 export const DEFAULT_MODULE_ORDER: DashboardModuleId[] = [
-  'pinnedPages',
   'recentPages',
   'quickLinks',
   'activityCarousel',
@@ -53,7 +47,7 @@ export interface DashboardModulesPreference {
 }
 
 export const DASHBOARD_MODULES_STORAGE_KEY = 'dashboard-modules';
-export const CURRENT_MODULES_VERSION = 1;
+export const CURRENT_MODULES_VERSION = 2; // v2: merged pinnedPages into recentPages
 
 /**
  * Get the default configuration with all modules visible in default order

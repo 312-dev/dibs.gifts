@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
-import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings } from 'lucide-react';
+import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -211,8 +211,17 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
-    { href: '/wishlists', label: 'Wishlists', icon: WishlistIcon },
     { href: '/groups', label: 'Groups', icon: GroupIcon, alsoMatchPaths: ['/events'] },
+    {
+      href: '/wishlists',
+      label: 'Wishlists',
+      icon: WishlistIcon,
+      alsoMatchPaths: ['/wishlists/shared'],
+      dropdown: [
+        { href: '/wishlists', label: 'My Wishlists', icon: WishlistIcon },
+        { href: '/wishlists/shared', label: 'Shared Wishlists', icon: Users },
+      ],
+    },
   ];
 
   // Helper to check if a nav item is active
@@ -305,6 +314,35 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     {navItems.map((item) => {
                       const IconComponent = item.icon;
                       const isActive = isNavItemActive(item);
+
+                      // Handle items with dropdown - show sub-items on mobile
+                      if (item.dropdown) {
+                        return (
+                          <div key={item.href}>
+                            {item.dropdown.map((dropdownItem, index) => {
+                              const DropdownIcon = dropdownItem.icon;
+                              const isDropdownActive = pathname === dropdownItem.href;
+                              return (
+                                <Link
+                                  key={dropdownItem.href}
+                                  href={dropdownItem.href}
+                                  className={cn(
+                                    'flex items-center gap-3 px-5 py-3.5 text-sm font-medium transition-colors active:bg-base-200',
+                                    isDropdownActive
+                                      ? 'text-primary bg-primary/10 border-l-4 border-primary'
+                                      : 'text-base-content hover:bg-base-200'
+                                  )}
+                                  onClick={() => setMobileMenuOpen(false)}
+                                >
+                                  <DropdownIcon className={cn('h-5 w-5', isDropdownActive ? 'text-primary' : 'text-base-content/70')} />
+                                  <span>{dropdownItem.label}</span>
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        );
+                      }
+
                       return (
                         <Link
                           key={item.href}
@@ -343,13 +381,66 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
             </div>
 
             {/* Logo - centered on mobile */}
-            <LogoWithCursor />
+            <LogoWithCursor lightText />
 
             {/* Desktop Navigation */}
             <div className="hidden gap-8 md:flex md:items-center">
               {navItems.map((item) => {
                 const IconComponent = item.icon;
                 const isActive = isNavItemActive(item);
+
+                // Handle items with dropdown
+                if (item.dropdown) {
+                  return (
+                    <div key={item.href} className="dropdown dropdown-hover dropdown-bottom">
+                      <Link
+                        href={item.href}
+                        className={cn(
+                          'text-sm font-bold transition-colors relative group font-sans flex items-center gap-2',
+                          isActive
+                            ? 'text-primary-content'
+                            : 'text-primary-content/70 hover:text-primary-content'
+                        )}
+                      >
+                        <IconComponent className="h-4 w-4" />
+                        {item.label}
+                        <ChevronDown className="h-3 w-3 opacity-60" />
+                        <span
+                          className={cn(
+                            'absolute -bottom-2 left-0 h-0.5 bg-primary-content transition-[width] duration-300',
+                            isActive
+                              ? 'w-full'
+                              : 'w-0 group-hover:w-full'
+                          )}
+                          style={{
+                            animation: isActive ? 'underline-draw 300ms ease-out forwards' : 'none'
+                          }}
+                        />
+                      </Link>
+                      <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow-lg border border-base-200 before:absolute before:-top-4 before:left-0 before:right-0 before:h-4 before:content-['']" style={{ marginTop: '1rem' }}>
+                        {item.dropdown.map((dropdownItem) => {
+                          const DropdownIcon = dropdownItem.icon;
+                          const isDropdownItemActive = pathname === dropdownItem.href;
+                          return (
+                            <li key={dropdownItem.href}>
+                              <Link
+                                href={dropdownItem.href}
+                                className={cn(
+                                  'flex items-center gap-2',
+                                  isDropdownItemActive && 'menu-active'
+                                )}
+                              >
+                                <DropdownIcon className="h-4 w-4" />
+                                {dropdownItem.label}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  );
+                }
+
                 return (
                   <Link
                     key={item.href}
@@ -442,7 +533,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   className="relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full"
                   aria-label={`My Dibs${activeDibsCount > 0 ? ` - ${activeDibsCount} items` : ''}`}
                 >
-                  <Gift className="h-5 w-5 opacity-70 hover:opacity-100 transition-opacity" />
+                  <Gift className="h-5 w-5" />
                   {activeDibsCount > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
                       {activeDibsCount > 99 ? '99+' : activeDibsCount}
@@ -469,7 +560,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   aria-haspopup="true"
                   aria-expanded={notificationsOpen}
                 >
-                  <Bell className={cn('h-5 w-5 transition-opacity', notificationsOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100')} />
+                  <Bell className="h-5 w-5" />
                   {/* Notification badge - show when there are unread notifications or pending invites */}
                   {totalBadgeCount > 0 && (
                     <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
@@ -548,7 +639,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 className="hidden sm:flex text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 transition-colors rounded-full"
                 aria-label="Sign Out"
               >
-                <LogOut className="h-5 w-5 opacity-70 hover:opacity-100 transition-opacity" />
+                <LogOut className="h-5 w-5" />
               </ActionIcon>
             </Tooltip>
 

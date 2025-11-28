@@ -74,7 +74,7 @@ export const GroupSchema = new EntitySchema<Group>({
     bannerHeightPercent: { type: 'integer', nullable: true },
     shippingAddress: { type: 'jsonb', nullable: true },
     settings: { type: 'jsonb' },
-    superAdmin: { kind: 'm:1', entity: () => User },
+    superAdmin: { kind: 'm:1', entity: () => User, index: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },
   },

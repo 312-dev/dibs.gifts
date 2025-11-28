@@ -11,6 +11,7 @@ const buttonVariants = cva(
         destructive: 'btn-error btn-3d btn-3d-destructive',
         outline: 'btn-outline',
         secondary: 'btn-secondary',
+        success: 'btn-success btn-3d btn-3d-success',
         ghost: 'btn-ghost',
         link: 'btn-link',
       },

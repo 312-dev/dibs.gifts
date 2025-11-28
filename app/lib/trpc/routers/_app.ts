@@ -7,7 +7,6 @@ import { wishlistLinkRouter } from './wishlistLink';
 import { wishlistCollaboratorRouter } from './wishlistCollaborator';
 import { itemRouter } from './item';
 import { dibRouter } from './dib';
-import { giftIdeaRouter } from './giftIdea';
 import { commentRouter } from './comment';
 import { reactionRouter } from './reaction';
 import { notificationRouter } from './notification';
@@ -16,6 +15,7 @@ import { spendRouter } from './spend';
 import { pushRouter } from './push';
 import { inviteRouter } from './invite';
 import { pinRouter } from './pin';
+import { adminRouter } from './admin';
 
 export const appRouter = router({
   user: userRouter,
@@ -26,7 +26,6 @@ export const appRouter = router({
   wishlistCollaborator: wishlistCollaboratorRouter,
   item: itemRouter,
   dib: dibRouter,
-  giftIdea: giftIdeaRouter,
   comment: commentRouter,
   reaction: reactionRouter,
   notification: notificationRouter,
@@ -35,6 +34,7 @@ export const appRouter = router({
   push: pushRouter,
   invite: inviteRouter,
   pin: pinRouter,
+  admin: adminRouter,
 });
 
 export type AppRouter = typeof appRouter;

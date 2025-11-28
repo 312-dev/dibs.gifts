@@ -2,6 +2,7 @@
   "name": "app",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -17,14 +18,14 @@
     "setup:env": "test -f .env || cp .env.local.example .env && echo '✅ .env file ready'",
     "setup:db": "docker-compose up -d && sleep 3 && npm run migration:up",
     "db:reset": "docker-compose down -v && npm run setup:db",
-    "mikro-orm": "mikro-orm",
-    "migration:create": "mikro-orm migration:create",
-    "migration:up": "mikro-orm migration:up",
-    "migration:up:direct": "DATABASE_URL=$DATABASE_URL_DIRECT mikro-orm migration:up",
-    "migration:down": "mikro-orm migration:down",
-    "migration:list": "mikro-orm migration:list",
-    "schema:update": "mikro-orm schema:update --run",
-    "schema:drop": "mikro-orm schema:drop --run"
+    "mikro-orm": "tsx ./node_modules/@mikro-orm/cli/esm.js",
+    "migration:create": "npm run mikro-orm -- migration:create",
+    "migration:up": "npm run mikro-orm -- migration:up",
+    "migration:up:direct": "DATABASE_URL=$DATABASE_URL_DIRECT npm run mikro-orm -- migration:up",
+    "migration:down": "npm run mikro-orm -- migration:down",
+    "migration:list": "npm run mikro-orm -- migration:list",
+    "schema:update": "npm run mikro-orm -- schema:update --run",
+    "schema:drop": "npm run mikro-orm -- schema:drop --run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.937.0",
@@ -68,6 +69,7 @@
     "dotenv": "^17.2.3",
     "emoji-picker-react": "^4.15.1",
     "framer-motion": "^12.23.24",
+    "fuse.js": "^7.1.0",
     "lucide-react": "^0.553.0",
     "next": "16.0.1",
     "next-auth": "^5.0.0-beta.30",

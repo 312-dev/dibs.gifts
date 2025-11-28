@@ -1,0 +1,44 @@
+import Link from 'next/link';
+import { ChevronRight, Home } from 'lucide-react';
+
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface HelpBreadcrumbsProps {
+  items: BreadcrumbItem[];
+}
+
+export function HelpBreadcrumbs({ items }: HelpBreadcrumbsProps) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-6">
+      <ol className="flex items-center gap-1 text-sm flex-wrap">
+        <li>
+          <Link
+            href="/help"
+            className="flex items-center gap-1 text-base-content/60 hover:text-primary transition-colors"
+          >
+            <Home className="h-4 w-4" />
+            <span className="sr-only sm:not-sr-only">Help</span>
+          </Link>
+        </li>
+        {items.map((item, index) => (
+          <li key={index} className="flex items-center gap-1">
+            <ChevronRight className="h-4 w-4 text-base-content/30" />
+            {item.href ? (
+              <Link
+                href={item.href}
+                className="text-base-content/60 hover:text-primary transition-colors"
+              >
+                {item.label}
+              </Link>
+            ) : (
+              <span className="text-base-content font-medium">{item.label}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}

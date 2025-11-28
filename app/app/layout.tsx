@@ -30,6 +30,10 @@ const caveat = Caveat({
 
 export const viewport: Viewport = {
   viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#422AD5' },
+    { media: '(prefers-color-scheme: dark)', color: '#605DFF' },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -97,10 +101,6 @@ export const metadata: Metadata = {
     apple: '/apple-touch-icon.png',
   },
   manifest: '/manifest.json',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#422AD5' },
-    { media: '(prefers-color-scheme: dark)', color: '#605DFF' },
-  ],
   alternates: {
     canonical: 'https://dib.gifts',
   },

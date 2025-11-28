@@ -509,6 +509,7 @@ export default function GroupDetailPage() {
                 </div>
               </div>
             </div>
+
           </div>
 
           {/* Banner Selector Dialog */}
@@ -526,7 +527,34 @@ export default function GroupDetailPage() {
         <div className="relative w-full bg-base-100 pt-20">
           <div className="mx-auto max-w-5xl">
             {/* Header Bar */}
-            <div className="px-4 sm:px-6 lg:px-8">
+            <div className="px-4 sm:px-6 lg:px-8 relative">
+              {/* Action buttons - absolute positioned top right */}
+              <div className="absolute top-0 right-4 sm:right-6 lg:right-8 -mt-16 flex gap-2 z-20">
+                {canInvite ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowInviteDialog(true)}
+                  >
+                    <UserPlus className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Tooltip label="Only admins can invite members to this group">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled
+                    >
+                      <UserPlus className="h-4 w-4" />
+                    </Button>
+                  </Tooltip>
+                )}
+                <Link href={`/groups/${groupId}/settings`}>
+                  <Button variant="ghost" size="sm">
+                    <Settings className="h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
               <div className="flex flex-col items-center justify-between gap-4 pb-6">
                 <div className="flex-1 text-center">
                   <div className="flex items-center justify-center gap-2 mb-2">
@@ -549,32 +577,6 @@ export default function GroupDetailPage() {
                     </h1>
                   </div>
                 </div>
-                <div className="flex gap-2 justify-center">
-                  {canInvite ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowInviteDialog(true)}
-                    >
-                      <UserPlus className="h-4 w-4" />
-                    </Button>
-                  ) : (
-                    <Tooltip label="Only admins can invite members to this group">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled
-                      >
-                        <UserPlus className="h-4 w-4" />
-                      </Button>
-                    </Tooltip>
-                  )}
-                  <Link href={`/groups/${groupId}/settings`}>
-                    <Button variant="ghost" size="sm">
-                      <Settings className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                </div>
               </div>
             </div>
           </div>
@@ -587,7 +589,7 @@ export default function GroupDetailPage() {
               <div className="flex gap-1 whitespace-nowrap">
                 <button
                   onClick={() => setActiveMainTab('overview')}
-                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
                     activeMainTab === 'overview'
                       ? 'border-primary text-primary'
                       : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
@@ -601,7 +603,7 @@ export default function GroupDetailPage() {
                 </button>
                 <button
                   onClick={() => setActiveMainTab('events')}
-                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
                     activeMainTab === 'events'
                       ? 'border-primary text-primary'
                       : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
@@ -621,7 +623,7 @@ export default function GroupDetailPage() {
                 </button>
                 <button
                   onClick={() => setActiveMainTab('members')}
-                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+                  className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
                     activeMainTab === 'members'
                       ? 'border-primary text-primary'
                       : 'border-transparent text-base-content/70 hover:text-base-content hover:border-base-300'
@@ -636,14 +638,6 @@ export default function GroupDetailPage() {
                     <Badge className={`badge-sm ${activeMainTab === 'members' ? 'badge-primary' : 'badge-ghost'}`} aria-label={`${members.length} members`}>{members.length}</Badge>
                   )}
                 </button>
-                <Link
-                  href={`/groups/${groupId}/settings`}
-                  className="px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-base-content/70 hover:text-base-content hover:border-base-300 transition-colors flex items-center gap-2"
-                  aria-label="Group settings"
-                >
-                  <Settings className="h-4 w-4" />
-                  Settings
-                </Link>
               </div>
             </ScrollFade>
           </div>
@@ -657,25 +651,38 @@ export default function GroupDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Column - Feed */}
               <div className="lg:col-span-2 space-y-12">
-                {/* Next Up Hero Card - shows first upcoming item (event or birthday) */}
+                {/* Upcoming Events - shows up to 3 upcoming items within 30 days of the first */}
                 {(() => {
-                  const nextItem = upcomingCalendarItems[0];
-                  if (!nextItem) {
+                  // Filter to only show items within 30 days of the first upcoming item
+                  const firstItem = upcomingCalendarItems[0];
+                  const displayItems = firstItem
+                    ? upcomingCalendarItems
+                        .filter((item) => {
+                          const daysDiff = Math.ceil(
+                            (item.date.getTime() - firstItem.date.getTime()) / (1000 * 60 * 60 * 24)
+                          );
+                          return daysDiff <= 30;
+                        })
+                        .slice(0, 3)
+                    : [];
+                  const itemCount = displayItems.length;
+
+                  if (itemCount === 0) {
                     return (
                       <Card className="border-2 border-dashed border-base-300">
-                        <CardContent className="flex flex-col items-center justify-center py-16">
-                          <div className="icon-circle-lg mb-4">
-                            <Calendar className="h-10 w-10 text-base-content/30" strokeWidth={2.5} />
+                        <CardContent className="flex flex-col items-center justify-center py-12">
+                          <div className="icon-circle-lg mb-3">
+                            <Calendar className="h-8 w-8 text-base-content/30" strokeWidth={2.5} />
                           </div>
-                          <h3 className="text-xl font-bold text-muted mb-2">No upcoming events</h3>
-                          <p className="text-sm text-hint mb-6 max-w-md text-center">
+                          <h3 className="text-lg font-bold text-muted mb-1">No upcoming events</h3>
+                          <p className="text-sm text-hint mb-4 max-w-md text-center">
                             {canCreateEvents
                               ? 'Create your first event to start organizing group wishlists.'
                               : 'No events have been created for this group yet.'}
                           </p>
                           {canCreateEvents && (
-                            <Button onClick={() => setShowCreateEventDialog(true)} className="gap-2">
-                              <Plus className="h-5 w-5" />
+                            <Button onClick={() => setShowCreateEventDialog(true)} size="sm" className="gap-2">
+                              <Plus className="h-4 w-4" />
                               Create Event
                             </Button>
                           )}
@@ -684,132 +691,158 @@ export default function GroupDetailPage() {
                     );
                   }
 
-                  if (nextItem.type === 'event') {
-                    const event = nextItem.data;
-                    return (
-                      <Link href={`/events/${event.id}`}>
-                        <Card className="overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border-2 border-accent/30 hover:shadow-2xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
-                          <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b-2 border-accent/30">
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex-1">
-                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-accent/20 border border-accent/30 mb-2">
-                                  <Sparkles className="h-3 w-3 text-accent" />
-                                  <span className="text-xs font-bold text-accent uppercase tracking-wide">Coming Up Next</span>
-                                </div>
-                                <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-accent transition-colors">
-                                  {event.icon && <span className="text-3xl md:text-4xl">{event.icon}</span>}
-                                  {event.name}
-                                  {event.listMode === 'SINGLE_SHARED_LIST' && (
-                                    <Tooltip label="Collaborative list" position="bottom">
-                                      <Users className="h-5 w-5 text-base-content/40" />
-                                    </Tooltip>
-                                  )}
-                                </CardTitle>
-                                <CardDescription className="text-accent font-bold mt-3 text-base">
-                                  <AnimatedCountdown targetDate={new Date(event.startDate)} />
-                                </CardDescription>
-                              </div>
-                              <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-accent/30 group-hover:border-accent group-hover:scale-105 transition-all duration-300 min-w-16">
-                                <div className="text-4xl font-black leading-none text-accent">
-                                  {new Date(event.startDate).getUTCDate()}
-                                </div>
-                                <div className="text-xs font-bold text-accent/80 leading-tight mt-1 uppercase">
-                                  {new Date(event.startDate).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
-                                </div>
-                              </div>
-                            </div>
-                          </CardHeader>
-                          <CardContent className="pt-6 pb-6">
-                            <div className="flex items-center gap-4 px-2">
-                              {event.members && event.members.length > 0 && (
-                                <AvatarStack members={event.members} maxVisible={5} size="sm" />
-                              )}
-                              <div className="flex items-center gap-2 text-base-content/70">
-                                <Gift className="h-5 w-5 text-accent" />
-                                <span className="text-lg font-bold text-accent">{event.wishCount || 0}</span>
-                                <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
-                                {(event.wishCount || 0) > 0 && (
-                                  <span className="text-base-content/50">
-                                    · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </Link>
-                    );
-                  } else {
-                    // Birthday hero card
-                    const birthday = nextItem.data;
-                    const birthdayDate = birthday.nextBirthday;
-                    const birthdayHref = birthday.member.user.birthdayWishlistId
-                      ? `/wishlists/${birthday.member.user.birthdayWishlistId}`
-                      : null;
+                  return (
+                    <div className="flex flex-col gap-4">
+                      {displayItems.map((item, index) => {
+                        // Determine the tag label based on position and date
+                        const getTagLabel = () => {
+                          if (index === 0) return 'Next Up';
+                          const prevItem = displayItems[index - 1];
+                          const currentDate = item.date;
+                          const prevDate = prevItem.date;
+                          // Check if same day (compare year, month, day in UTC)
+                          const isSameDay =
+                            currentDate.getUTCFullYear() === prevDate.getUTCFullYear() &&
+                            currentDate.getUTCMonth() === prevDate.getUTCMonth() &&
+                            currentDate.getUTCDate() === prevDate.getUTCDate();
+                          return isSameDay ? '...Also...' : '...Then';
+                        };
+                        const tagLabel = getTagLabel();
 
-                    const heroCard = (
-                      <Card className="overflow-hidden bg-gradient-to-br from-info/10 via-info/5 to-base-200 border-2 border-info/30 hover:shadow-2xl hover:shadow-info/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
-                        <CardHeader className="bg-gradient-to-r from-info/20 to-info/10 border-b-2 border-info/30">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-info/20 border border-info/30 mb-2">
-                                <Cake className="h-3 w-3 text-info" />
-                                <span className="text-xs font-bold text-info uppercase tracking-wide">Coming Up Next</span>
-                              </div>
-                              <CardTitle className="flex items-center gap-2 text-2xl md:text-3xl font-bold group-hover:text-info transition-colors">
-                                <Cake className="h-8 w-8 text-info" />
-                                {getPossessive(birthday.member.user.displayName || 'User')} Birthday
-                              </CardTitle>
-                              <CardDescription className="text-info font-bold mt-3 text-base">
-                                <AnimatedCountdown targetDate={birthdayDate} />
-                              </CardDescription>
-                            </div>
-                            <div className="shrink-0 rounded-xl bg-base-100 shadow-lg px-4 py-3 text-center border-2 border-info/30 group-hover:border-info group-hover:scale-105 transition-all duration-300 min-w-16">
-                              <div className="text-4xl font-black leading-none text-info">
-                                {birthdayDate.getUTCDate()}
-                              </div>
-                              <div className="text-xs font-bold text-info/80 leading-tight mt-1 uppercase">
-                                {birthdayDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
-                              </div>
-                            </div>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="pt-6 pb-6">
-                          <div className="flex items-center gap-4 px-2">
-                            <Avatar
-                              src={birthday.member.user.avatarUrl || undefined}
-                              alt={birthday.member.user.displayName}
-                              fallback={birthday.member.user.displayName?.charAt(0) || '?'}
-                              size="md"
-                              className="h-12 w-12 ring-2 ring-info/20"
-                            />
-                            <div className="flex items-center gap-2 text-base-content/70">
-                              {birthday.member.user.showAge && (
-                                <>
-                                  <span className="text-lg font-bold text-info">Turning {birthday.turningAge}</span>
-                                  <span className="text-base-content/50">•</span>
-                                </>
-                              )}
-                              <span className="text-sm">
-                                {birthday.daysUntil === 0 ? (
-                                  <span className="flex items-center gap-1">
-                                    <PartyPopper className="h-4 w-4 text-info" />
-                                    Today!
-                                  </span>
-                                ) : birthday.daysUntil === 1 ? 'Tomorrow' : `In ${birthday.daysUntil} days`}
-                              </span>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
+                        if (item.type === 'event') {
+                          const event = item.data;
+                          const isFirst = index === 0;
+                          return (
+                            <Link key={`event-${event.id}`} href={`/events/${event.id}`}>
+                              <Card className={`overflow-hidden bg-gradient-to-br from-accent/10 via-accent/5 to-base-200 border ${isFirst ? 'border-2 border-accent/40' : 'border-accent/30'} hover:shadow-xl hover:shadow-accent/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group h-full`}>
+                                <CardHeader className="bg-gradient-to-r from-accent/20 to-accent/10 border-b border-accent/30 py-3 px-4">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent/20 border border-accent/30 mb-1.5">
+                                        <Sparkles className="h-2.5 w-2.5 text-accent" />
+                                        <span className="text-[10px] font-bold text-accent uppercase tracking-wide">{tagLabel}</span>
+                                      </div>
+                                      <CardTitle className="flex items-center gap-1.5 text-base font-bold group-hover:text-accent transition-colors leading-tight">
+                                        {event.icon && <span className="text-lg">{event.icon}</span>}
+                                        <span className="truncate">{event.name}</span>
+                                        {event.members && event.members.length === 1 && event.members[0].id === session?.user?.id && (
+                                          <Badge className="badge-xs badge-accent shrink-0">You</Badge>
+                                        )}
+                                        {event.listMode === 'SINGLE_SHARED_LIST' && (
+                                          <Tooltip label="Collaborative list" position="bottom">
+                                            <Users className="h-3.5 w-3.5 text-base-content/40 shrink-0" />
+                                          </Tooltip>
+                                        )}
+                                      </CardTitle>
+                                      <CardDescription className="text-accent font-semibold mt-1 text-xs">
+                                        <AnimatedCountdown targetDate={new Date(event.startDate)} />
+                                      </CardDescription>
+                                    </div>
+                                    <div className="shrink-0 rounded-lg bg-base-100 shadow py-1.5 text-center border border-accent/30 group-hover:border-accent transition-all duration-300 w-14">
+                                      <div className="text-2xl font-black leading-none text-accent">
+                                        {new Date(event.startDate).getUTCDate()}
+                                      </div>
+                                      <div className="text-[10px] font-bold text-accent/80 leading-tight uppercase">
+                                        {new Date(event.startDate).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </CardHeader>
+                                <CardContent className="py-3 px-4">
+                                  <div className="flex items-center gap-3">
+                                    {event.members && event.members.length > 0 && (
+                                      <AvatarStack members={event.members} maxVisible={4} size="xs" />
+                                    )}
+                                    <div className="flex items-center gap-1.5 text-base-content/70 text-xs">
+                                      <Gift className="h-3.5 w-3.5 text-accent" />
+                                      <span className="font-bold text-accent">{event.wishCount || 0}</span>
+                                      <span>{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
+                                      {(event.wishCount || 0) > 0 && (
+                                        <span className="text-base-content/50">
+                                          · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}%
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            </Link>
+                          );
+                        } else {
+                          // Birthday card
+                          const birthday = item.data;
+                          const birthdayDate = birthday.nextBirthday;
+                          const birthdayHref = birthday.member.user.birthdayWishlistId
+                            ? `/wishlists/${birthday.member.user.birthdayWishlistId}`
+                            : null;
+                          const isFirst = index === 0;
 
-                    return birthdayHref ? (
-                      <Link href={birthdayHref}>{heroCard}</Link>
-                    ) : (
-                      heroCard
-                    );
-                  }
+                          const birthdayCard = (
+                            <Card className={`overflow-hidden bg-gradient-to-br from-info/10 via-info/5 to-base-200 border ${isFirst ? 'border-2 border-info/40' : 'border-info/30'} hover:shadow-xl hover:shadow-info/20 hover:-translate-y-1 transition-all duration-300 cursor-pointer group h-full`}>
+                              <CardHeader className="bg-gradient-to-r from-info/20 to-info/10 border-b border-info/30 py-3 px-4">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-info/20 border border-info/30 mb-1.5">
+                                      <Cake className="h-2.5 w-2.5 text-info" />
+                                      <span className="text-[10px] font-bold text-info uppercase tracking-wide">{tagLabel}</span>
+                                    </div>
+                                    <CardTitle className="flex items-center gap-1.5 text-base font-bold group-hover:text-info transition-colors leading-tight">
+                                      <Cake className="h-5 w-5 text-info shrink-0" />
+                                      <span className="truncate">{getPossessive(birthday.member.user.displayName || 'User')} Birthday</span>
+                                    </CardTitle>
+                                    <CardDescription className="text-info font-semibold mt-1 text-xs">
+                                      <AnimatedCountdown targetDate={birthdayDate} />
+                                    </CardDescription>
+                                  </div>
+                                  <div className="shrink-0 rounded-lg bg-base-100 shadow py-1.5 text-center border border-info/30 group-hover:border-info transition-all duration-300 w-14">
+                                    <div className="text-2xl font-black leading-none text-info">
+                                      {birthdayDate.getUTCDate()}
+                                    </div>
+                                    <div className="text-[10px] font-bold text-info/80 leading-tight uppercase">
+                                      {birthdayDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}
+                                    </div>
+                                  </div>
+                                </div>
+                              </CardHeader>
+                              <CardContent className="py-3 px-4">
+                                <div className="flex items-center gap-3">
+                                  <Avatar
+                                    src={birthday.member.user.avatarUrl || undefined}
+                                    alt={birthday.member.user.displayName}
+                                    fallback={birthday.member.user.displayName?.charAt(0) || '?'}
+                                    size="sm"
+                                    className="h-8 w-8 ring-2 ring-info/20"
+                                  />
+                                  <div className="flex items-center gap-1.5 text-base-content/70 text-xs">
+                                    {birthday.member.user.showAge && (
+                                      <>
+                                        <span className="font-bold text-info">Turning {birthday.turningAge}</span>
+                                        <span className="text-base-content/50">•</span>
+                                      </>
+                                    )}
+                                    <span>
+                                      {birthday.daysUntil === 0 ? (
+                                        <span className="flex items-center gap-1">
+                                          <PartyPopper className="h-3.5 w-3.5 text-info" />
+                                          Today!
+                                        </span>
+                                      ) : birthday.daysUntil === 1 ? 'Tomorrow' : `${birthday.daysUntil} days`}
+                                    </span>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+
+                          return birthdayHref ? (
+                            <Link key={`birthday-${birthday.member.user.id}`} href={birthdayHref}>{birthdayCard}</Link>
+                          ) : (
+                            <div key={`birthday-${birthday.member.user.id}`}>{birthdayCard}</div>
+                          );
+                        }
+                      })}
+                    </div>
+                  );
                 })()}
 
                 {/* Activity Timeline */}
@@ -1053,10 +1086,10 @@ export default function GroupDetailPage() {
                     }}
                     className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                       activeEventTab === 'upcoming'
-                        ? 'text-primary'
+                        ? 'text-primary cursor-pointer'
                         : upcomingCalendarItems.length === 0
                         ? 'text-base-content/60/50 cursor-not-allowed'
-                        : 'text-base-content/60 hover:text-base-content'
+                        : 'text-base-content/60 hover:text-base-content cursor-pointer'
                     }`}
                     role="tab"
                     aria-selected={activeEventTab === 'upcoming'}
@@ -1080,10 +1113,10 @@ export default function GroupDetailPage() {
                     }}
                     className={`relative px-4 py-3 text-sm font-semibold tracking-wide transition-colors ${
                       activeEventTab === 'past'
-                        ? 'text-primary'
+                        ? 'text-primary cursor-pointer'
                         : pastEvents.length === 0
                         ? 'text-base-content/60/50 cursor-not-allowed'
-                        : 'text-base-content/60 hover:text-base-content'
+                        : 'text-base-content/60 hover:text-base-content cursor-pointer'
                     }`}
                     role="tab"
                     aria-selected={activeEventTab === 'past'}

@@ -51,6 +51,17 @@ export const LandingFooter = () => {
             Made with <Heart className="w-3 h-3 text-error fill-error" /> for groups who love giving
           </p>
 
+          {/* Links */}
+          <div className="text-base-content/50 text-sm flex flex-wrap justify-center gap-x-4 gap-y-1">
+            <a href="/help" className="hover:underline hover:text-base-content/70">
+              Help Center
+            </a>
+            <span>·</span>
+            <a href="/help/contact" className="hover:underline hover:text-base-content/70">
+              Contact Us
+            </a>
+          </div>
+
           {/* Copyright and photo credits */}
           <div className="text-base-content/30 text-xs flex flex-wrap justify-center gap-x-3 gap-y-1">
             <span>© {currentYear} dib.gifts</span>

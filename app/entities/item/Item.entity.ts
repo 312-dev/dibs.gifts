@@ -5,10 +5,13 @@ import { User } from '../user/User.entity';
 import type { Dib } from '../dib/Dib.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
-export enum ItemPriority {
-  LOW = 'LOW',
-  MEDIUM = 'MEDIUM',
-  HIGH = 'HIGH',
+// Re-export ItemPriority from shared types to maintain backwards compatibility
+export { ItemPriority } from '@/shared/types/item-priority';
+import { ItemPriority } from '@/shared/types/item-priority';
+
+export enum ItemType {
+  ITEM = 'ITEM',
+  GIFT_IDEA = 'GIFT_IDEA',
 }
 
 export class Item {
@@ -16,6 +19,7 @@ export class Item {
   wishlist!: Wishlist;
   addedByUser?: User;
   assignedTo?: User;
+  type: ItemType = ItemType.ITEM;
   name!: string;
   notes?: string;
   url?: string;
@@ -29,6 +33,7 @@ export class Item {
   sortOrder: number = 0;
   allowGroupDibs: boolean = false;
   shipDirectlyToOwner: boolean = false;
+  visibleToGroup: boolean = true;
   viewCount: number = 0;
   version: number = 1;
   createdAt: Date = new Date();
@@ -47,12 +52,16 @@ export const ItemSchema = new EntitySchema<Item>({
   class: Item,
   name: 'Item',
   tableName: 'item',
-  indexes: [{ properties: ['wishlist', 'priority', 'sortOrder'] }],
+  indexes: [
+    { properties: ['wishlist', 'priority', 'sortOrder'] },
+    { properties: ['wishlist', 'type'] },
+  ],
   properties: {
     id: { type: 'uuid', primary: true },
     wishlist: { kind: 'm:1', entity: () => Wishlist, index: true },
     addedByUser: { kind: 'm:1', entity: () => User, nullable: true, index: true },
     assignedTo: { kind: 'm:1', entity: () => User, nullable: true },
+    type: { enum: true, items: () => ItemType, default: ItemType.ITEM, index: true },
     name: { type: 'string' },
     notes: { type: 'text', nullable: true },
     url: { type: 'text', nullable: true },
@@ -66,6 +75,7 @@ export const ItemSchema = new EntitySchema<Item>({
     sortOrder: { type: 'integer', default: 0 },
     allowGroupDibs: { type: 'boolean', default: false },
     shipDirectlyToOwner: { type: 'boolean', default: false },
+    visibleToGroup: { type: 'boolean', default: true },
     viewCount: { type: 'integer', default: 0 },
     version: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },

@@ -32,6 +32,9 @@ export interface WishlistItemWithDibs {
   url?: string | null;
   size?: string | null;
   color?: string | null;
+  // Item type fields for offlist ideas
+  type?: 'ITEM' | 'GIFT_IDEA';
+  visibleToGroup?: boolean;
 }
 
 export interface UseDibActionsOptions {
