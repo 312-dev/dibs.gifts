@@ -5,6 +5,9 @@ import { WishlistLink } from '@/entities/wishlist/WishlistLink.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '@/entities/wishlist/Wishlist.entity';
 import { WishlistCollaborator } from '@/entities/wishlist/WishlistCollaborator.entity';
 import { Item } from '@/entities/item/Item.entity';
+import { GroupMembership } from '@/entities/group/GroupMembership.entity';
+import { Group } from '@/entities/group/Group.entity';
+import { Event } from '@/entities/event/Event.entity';
 
 export const wishlistLinkRouter = router({
   /**
@@ -150,12 +153,15 @@ export const wishlistLinkRouter = router({
       // 1. Are not archived
       // 2. Are PERSONAL type (BIRTHDAY or CUSTOM, not EVENT)
       // 3. Are not the parent wishlist itself
-      // 4. Are not already linked as a child somewhere else
+      // 4. Are not already linked as a child somewhere else (only for current user's wishlists)
       // 5. Would not create a circular link
 
+      // Only exclude wishlists owned by the current user that are already linked elsewhere
       const linkedAsChildIds = await em
         .createQueryBuilder(WishlistLink, 'wl')
         .select('wl.linked_wishlist_id')
+        .join('wl.linkedWishlist', 'lw')
+        .where({ 'lw.owner': user?.id })
         .getResultList();
 
       const excludeIds = [
@@ -366,5 +372,185 @@ export const wishlistLinkRouter = router({
       await em.removeAndFlush(link);
 
       return { success: true };
+    }),
+
+  /**
+   * Get birthday-to-event wishlist links for a group
+   * Returns which birthday wishlists are linked to which event wishlists
+   * Used to show nested birthday cards under event cards on the group page
+   */
+  getBirthdayEventLinks: protectedProcedure
+    .input(z.object({ groupId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { em, user } = ctx;
+
+      // Verify user is a group member
+      const membership = await em.findOne(GroupMembership, {
+        user: { email: user?.email },
+        group: { id: input.groupId },
+      });
+
+      if (!membership) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You must be a member of this group',
+        });
+      }
+
+      // Find all WishlistLinks where:
+      // - parentWishlist is an EVENT wishlist for an event in this group
+      // - linkedWishlist is a BIRTHDAY wishlist
+      const links = await em.find(
+        WishlistLink,
+        {
+          parentWishlist: {
+            type: WishlistType.EVENT,
+            event: { group: { id: input.groupId }, isActive: true },
+            status: WishlistStatus.ACTIVE,
+          },
+          linkedWishlist: {
+            type: WishlistType.BIRTHDAY,
+            status: WishlistStatus.ACTIVE,
+          },
+        },
+        {
+          populate: ['parentWishlist.event', 'linkedWishlist.owner'],
+        }
+      );
+
+      // Return mapping: birthdayOwnerId -> eventId
+      return links.map((link) => ({
+        birthdayWishlistId: link.linkedWishlist.id,
+        birthdayOwnerId: link.linkedWishlist.owner.id,
+        eventId: link.parentWishlist.event!.id,
+      }));
+    }),
+
+  /**
+   * Get available event wishlists that a birthday/custom list can be linked to
+   * Returns events grouped by group, with info about whether birthdays are enabled
+   * Used when linking FROM a birthday list TO an event
+   */
+  getAvailableEventsToLinkTo: protectedProcedure
+    .input(z.object({ wishlistId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { em, user } = ctx;
+
+      // Get the wishlist to verify ownership and type
+      const wishlist = await em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Only owner can link their wishlist
+      if (wishlist.owner.id !== user?.id) {
+        return { groups: [] };
+      }
+
+      // Only BIRTHDAY or CUSTOM wishlists can be linked to events
+      if (wishlist.type === WishlistType.EVENT) {
+        return { groups: [] };
+      }
+
+      // Check if wishlist has collaborators (linking not allowed on collaborative lists)
+      const hasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.wishlistId },
+      });
+      if (hasCollaborators > 0) {
+        return { groups: [] };
+      }
+
+      // Check if already linked somewhere
+      const existingLink = await em.findOne(WishlistLink, {
+        linkedWishlist: { id: input.wishlistId },
+      });
+      if (existingLink) {
+        return { groups: [], alreadyLinked: true };
+      }
+
+      // Get all groups the user is a member of
+      const memberships = await em.find(
+        GroupMembership,
+        { user: { id: user?.id } },
+        { populate: ['group'] }
+      );
+
+      const result: {
+        groups: Array<{
+          id: string;
+          name: string;
+          birthdaysEnabled: boolean;
+          events: Array<{
+            id: string;
+            eventId: string;
+            eventName: string;
+            eventIcon: string | null;
+            eventDate: Date;
+            wishlistId: string;
+            wishlistName: string;
+          }>;
+        }>;
+        alreadyLinked?: boolean;
+      } = { groups: [] };
+
+      for (const membership of memberships) {
+        const group = membership.group;
+        const birthdaysEnabled = group.settings?.enableBirthdays === true;
+
+        // Get upcoming events in this group where user has a wishlist
+        const now = new Date();
+        const userEventWishlists = await em.find(
+          Wishlist,
+          {
+            owner: { id: user?.id },
+            type: WishlistType.EVENT,
+            status: WishlistStatus.ACTIVE,
+            event: {
+              group: { id: group.id },
+              isActive: true,
+              startDate: { $gte: now },
+            },
+          },
+          {
+            populate: ['event'],
+            orderBy: { event: { startDate: 'ASC' } },
+          }
+        );
+
+        // Filter out wishlists that already have a linked list
+        const wishlistIds = userEventWishlists.map((w) => w.id);
+        const existingLinks = await em.find(WishlistLink, {
+          parentWishlist: { id: { $in: wishlistIds } },
+        });
+        const linkedWishlistIds = new Set(existingLinks.map((l) => l.parentWishlist.id));
+
+        const availableWishlists = userEventWishlists.filter(
+          (w) => !linkedWishlistIds.has(w.id)
+        );
+
+        if (availableWishlists.length > 0) {
+          result.groups.push({
+            id: group.id,
+            name: group.name,
+            birthdaysEnabled,
+            events: availableWishlists.map((w) => ({
+              id: w.id,
+              eventId: w.event!.id,
+              eventName: w.event!.name,
+              eventIcon: w.event!.icon || null,
+              eventDate: w.event!.startDate,
+              wishlistId: w.id,
+              wishlistName: w.name,
+            })),
+          });
+        }
+      }
+
+      return result;
     }),
 });

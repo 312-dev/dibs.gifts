@@ -95,6 +95,7 @@ import { useItemComments } from '@/shared/hooks/useItemComments';
 import { InlineCommentsSection } from '@/shared/components/comments';
 import { useDibActions, type WishlistItemWithDibs } from '@/shared/hooks/useDibActions';
 import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
+import { useUrlMetadata } from '@/shared/hooks/useUrlMetadata';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
@@ -445,7 +446,7 @@ export default function EventDetailPage() {
     color: '',
     colorHex: '',
   });
-  const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
+  // isFetchingMetadata state is now managed by useUrlMetadata hook (isFetchingNewItemMetadata)
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
   const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
 
@@ -464,17 +465,49 @@ export default function EventDetailPage() {
     color: '',
     colorHex: '',
   });
-  const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
+  // isFetchingEditMetadata state is now managed by useUrlMetadata hook (isFetchingEditItemMetadata)
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
   const [editItemLightboxOpen, setEditItemLightboxOpen] = useState(false);
 
   // Refs for URL auto-fetch on blur
   const newItemUrlOnFocusRef = useRef<string>('');
   const newItemUrlFocusedRef = useRef(false);
-  const newItemFetchAbortRef = useRef<AbortController | null>(null);
   const editItemUrlOnFocusRef = useRef<string>('');
   const editItemUrlFocusedRef = useRef(false);
-  const editItemFetchAbortRef = useRef<AbortController | null>(null);
+
+  // URL metadata hooks for new item and edit item
+  // These handle URL expansion (a.co -> amazon.com) and OpenGraph metadata fetching
+  const {
+    fetchMetadata: fetchNewItemMetadata,
+    cancelFetch: cancelNewItemFetch,
+    isFetching: isFetchingNewItemMetadata,
+  } = useUrlMetadata({
+    onUrlExpanded: (url) => setNewItem((prev) => ({ ...prev, url })),
+    onMetadataFetched: (data) => {
+      setNewItem((prev) => ({
+        ...prev,
+        name: prev.name || data.title || prev.name,
+        thumbnailUrl: data.image || prev.thumbnailUrl,
+        price: prev.price || (data.price !== undefined ? String(data.price) : prev.price),
+      }));
+    },
+  });
+
+  const {
+    fetchMetadata: fetchEditItemMetadata,
+    cancelFetch: cancelEditItemFetch,
+    isFetching: isFetchingEditItemMetadata,
+  } = useUrlMetadata({
+    onUrlExpanded: (url) => setEditItemData((prev) => ({ ...prev, url })),
+    onMetadataFetched: (data) => {
+      setEditItemData((prev) => ({
+        ...prev,
+        name: prev.name || data.title || prev.name,
+        thumbnailUrl: prev.thumbnailUrl || data.image || prev.thumbnailUrl,
+        price: prev.price || (data.price !== undefined ? String(data.price) : prev.price),
+      }));
+    },
+  });
 
   // Delete Item confirmation state
   const [itemToDelete, setItemToDelete] = useState<any | null>(null);
@@ -674,44 +707,14 @@ export default function EventDetailPage() {
   };
 
   // Helper: Fetch metadata from URL for Add Item
+  // Now uses the useUrlMetadata hook which handles URL expansion and metadata fetching
   const handleFetchMetadataForNewItem = async (silent = false) => {
     if (!newItem.url) return;
-
-    // Cancel any existing fetch
-    if (newItemFetchAbortRef.current) {
-      newItemFetchAbortRef.current.abort();
-    }
-    newItemFetchAbortRef.current = new AbortController();
-
-    setIsFetchingMetadata(true);
-    try {
-      const result = await utils.item.fetchMetadata.fetch({ url: newItem.url });
-
-      // Check if aborted
-      if (newItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-
-      if (result.success && result.data) {
-        setNewItem((prev) => ({
-          ...prev,
-          name: result.data?.title || prev.name,
-          thumbnailUrl: result.data?.image || prev.thumbnailUrl,
-          price: result.data?.price?.toString() || prev.price,
-        }));
-      }
-    } catch {
-      // Check if aborted
-      if (newItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-      if (!silent) notifications.error('Failed to fetch URL metadata');
-    } finally {
-      // Only clear loading if not aborted
-      if (!newItemFetchAbortRef.current?.signal.aborted) {
-        setIsFetchingMetadata(false);
-      }
-      newItemFetchAbortRef.current = null;
+    const result = await fetchNewItemMetadata(newItem.url, { silent });
+    if (result && !silent) {
+      notifications.success('Fetched item details from URL!');
+    } else if (!result && !silent) {
+      notifications.error('Could not fetch details from URL');
     }
   };
 
@@ -720,26 +723,25 @@ export default function EventDetailPage() {
     newItemUrlFocusedRef.current = true;
     newItemUrlOnFocusRef.current = newItem.url;
     // Cancel any in-flight fetch if user clicks back into URL field
-    if (isFetchingMetadata && newItemFetchAbortRef.current) {
-      newItemFetchAbortRef.current.abort();
-      setIsFetchingMetadata(false);
+    if (isFetchingNewItemMetadata) {
+      cancelNewItemFetch();
     }
-  }, [newItem.url, isFetchingMetadata]);
+  }, [newItem.url, isFetchingNewItemMetadata, cancelNewItemFetch]);
 
   const handleNewItemUrlBlur = useCallback(() => {
     newItemUrlFocusedRef.current = false;
     const urlChanged = newItem.url !== newItemUrlOnFocusRef.current;
     const hasValidUrl = newItem.url && newItem.url.trim().length > 0;
 
-    if (urlChanged && hasValidUrl && !isFetchingMetadata) {
+    if (urlChanged && hasValidUrl && !isFetchingNewItemMetadata) {
       // Small delay to allow click on manual fetch button to take precedence
       setTimeout(() => {
         if (!newItemUrlFocusedRef.current) {
-          handleFetchMetadataForNewItem(true);
+          fetchNewItemMetadata(newItem.url, { silent: true });
         }
       }, 100);
     }
-  }, [newItem.url, isFetchingMetadata]);
+  }, [newItem.url, isFetchingNewItemMetadata, fetchNewItemMetadata]);
 
   // Helper: Handle image upload for Add Item
   const handleImageUploadForNewItem = async (file: File) => {
@@ -838,43 +840,14 @@ export default function EventDetailPage() {
   };
 
   // Helper: Fetch metadata from URL for Edit Item
+  // Now uses the useUrlMetadata hook which handles URL expansion and metadata fetching
   const handleFetchMetadataForEditItem = async (silent = false) => {
     if (!editItemData.url) return;
-
-    // Cancel any existing fetch
-    if (editItemFetchAbortRef.current) {
-      editItemFetchAbortRef.current.abort();
-    }
-    editItemFetchAbortRef.current = new AbortController();
-
-    setIsFetchingEditMetadata(true);
-    try {
-      const result = await utils.item.fetchMetadata.fetch({ url: editItemData.url });
-
-      // Check if aborted
-      if (editItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-
-      if (result.data) {
-        const updates: Partial<typeof editItemData> = {};
-        if (!editItemData.name && result.data.title) updates.name = result.data.title;
-        if (!editItemData.thumbnailUrl && result.data.image) updates.thumbnailUrl = result.data.image;
-        if (!editItemData.price && result.data.price !== undefined) updates.price = String(result.data.price);
-        setEditItemData((prev) => ({ ...prev, ...updates }));
-      }
-    } catch {
-      // Check if aborted
-      if (editItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-      if (!silent) notifications.error('Failed to fetch URL metadata');
-    } finally {
-      // Only clear loading if not aborted
-      if (!editItemFetchAbortRef.current?.signal.aborted) {
-        setIsFetchingEditMetadata(false);
-      }
-      editItemFetchAbortRef.current = null;
+    const result = await fetchEditItemMetadata(editItemData.url, { silent });
+    if (result && !silent) {
+      notifications.success('Fetched item details from URL!');
+    } else if (!result && !silent) {
+      notifications.error('Could not fetch details from URL');
     }
   };
 
@@ -883,26 +856,25 @@ export default function EventDetailPage() {
     editItemUrlFocusedRef.current = true;
     editItemUrlOnFocusRef.current = editItemData.url;
     // Cancel any in-flight fetch if user clicks back into URL field
-    if (isFetchingEditMetadata && editItemFetchAbortRef.current) {
-      editItemFetchAbortRef.current.abort();
-      setIsFetchingEditMetadata(false);
+    if (isFetchingEditItemMetadata) {
+      cancelEditItemFetch();
     }
-  }, [editItemData.url, isFetchingEditMetadata]);
+  }, [editItemData.url, isFetchingEditItemMetadata, cancelEditItemFetch]);
 
   const handleEditItemUrlBlur = useCallback(() => {
     editItemUrlFocusedRef.current = false;
     const urlChanged = editItemData.url !== editItemUrlOnFocusRef.current;
     const hasValidUrl = editItemData.url && editItemData.url.trim().length > 0;
 
-    if (urlChanged && hasValidUrl && !isFetchingEditMetadata) {
+    if (urlChanged && hasValidUrl && !isFetchingEditItemMetadata) {
       // Small delay to allow click on manual fetch button to take precedence
       setTimeout(() => {
         if (!editItemUrlFocusedRef.current) {
-          handleFetchMetadataForEditItem(true);
+          fetchEditItemMetadata(editItemData.url, { silent: true });
         }
       }, 100);
     }
-  }, [editItemData.url, isFetchingEditMetadata]);
+  }, [editItemData.url, isFetchingEditItemMetadata, fetchEditItemMetadata]);
 
   // Helper: Handle image upload for Edit Item
   const handleImageUploadForEditItem = async (file: File) => {
@@ -2164,7 +2136,7 @@ export default function EventDetailPage() {
                     className="flex-1"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
-                  {isFetchingMetadata ? (
+                  {isFetchingNewItemMetadata ? (
                     <div className="flex items-center justify-center w-9 h-9">
                       <RefreshCw className="h-4 w-4 animate-spin text-primary" />
                     </div>
@@ -2412,7 +2384,7 @@ export default function EventDetailPage() {
                     className="flex-1"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
-                  {isFetchingEditMetadata ? (
+                  {isFetchingEditItemMetadata ? (
                     <div className="flex items-center justify-center w-9 h-9">
                       <RefreshCw className="h-4 w-4 animate-spin text-primary" />
                     </div>
@@ -2655,21 +2627,26 @@ export default function EventDetailPage() {
           groupDibDetails={
             groupDibDetails
               ? {
-                  targetParticipants: groupDibDetails.targetParticipants,
                   currentParticipants: groupDibDetails.currentParticipants,
-                  allowFlexibleContributions: groupDibDetails.allowFlexibleContributions,
                   deadline: groupDibDetails.deadline ?? null,
                   participants: groupDibDetails.participants.map((p: any) => ({
                     userId: p.userId,
                     displayName: p.displayName,
-                    avatarUrl: p.avatarUrl,
+                    avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
+                    isContributionLocked: p.isContributionLocked,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
                   })),
-                  baseShare: groupDibDetails.baseShare,
-                  unallocated: groupDibDetails.unallocated,
+                  dynamicEqualShare: groupDibDetails.dynamicEqualShare,
+                  lockedTotal: groupDibDetails.lockedTotal,
+                  totalAllocated: groupDibDetails.totalAllocated,
+                  remainingCapacity: groupDibDetails.remainingCapacity,
+                  isGroupFull: groupDibDetails.isGroupFull,
+                  yourContribution: groupDibDetails.yourContribution,
+                  othersTotal: groupDibDetails.othersTotal,
+                  isYourContributionLocked: groupDibDetails.isYourContributionLocked,
                   itemPrice: groupDibDetails.itemPrice,
                 }
               : null

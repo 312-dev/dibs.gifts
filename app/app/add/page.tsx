@@ -191,11 +191,31 @@ function AddItemContent() {
 
       setIsFetchingMetadata(true);
       try {
+        // Step 1: Expand shortened URL if needed
+        let urlToFetch = urlParam;
+        try {
+          let expandResult;
+          if (isTokenMode) {
+            expandResult = await utils.item.expandUrlByToken.fetch({ token: tokenParam, url: urlParam });
+          } else {
+            expandResult = await utils.item.expandUrl.fetch({ url: urlParam });
+          }
+          if (expandResult.expanded) {
+            // Update the URL field with the expanded URL
+            urlToFetch = expandResult.url;
+            setItemFormData((prev) => ({ ...prev, url: expandResult.url }));
+          }
+        } catch {
+          // If expansion fails, continue with the original URL
+          console.warn('[AddItemPage] URL expansion failed, continuing with original URL');
+        }
+
+        // Step 2: Fetch OpenGraph metadata using the (potentially expanded) URL
         let result;
         if (isTokenMode) {
-          result = await utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url: urlParam });
+          result = await utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url: urlToFetch });
         } else {
-          result = await utils.item.fetchMetadata.fetch({ url: urlParam });
+          result = await utils.item.fetchMetadata.fetch({ url: urlToFetch });
         }
         if (result.success && result.data) {
           // Auto-fill empty fields from metadata
@@ -215,7 +235,7 @@ function AddItemContent() {
     };
 
     enrichMetadata();
-  }, [urlParam, hasEnrichedMetadata, sessionStatus, isTokenMode, isTokenValid, tokenParam, utils.item.fetchMetadata, utils.item.fetchMetadataByToken]);
+  }, [urlParam, hasEnrichedMetadata, sessionStatus, isTokenMode, isTokenValid, tokenParam, utils.item.fetchMetadata, utils.item.fetchMetadataByToken, utils.item.expandUrl, utils.item.expandUrlByToken]);
 
   // Auto-select first wishlist
   useEffect(() => {
@@ -279,10 +299,9 @@ function AddItemContent() {
             token: tokenParam,
             type: 'GIFT_IDEA' as const,
             visibleToGroup,
-            // Add group dib settings if chip-in visibility is selected
+            // Enable group dibs if chip-in visibility is selected
             ...(itemFormData.visibility === 'chip-in' && {
               allowGroupDibs: true,
-              targetParticipants: parseInt(itemFormData.targetParticipants || '2') || 2,
             }),
           }
         : { ...itemData, token: tokenParam };
@@ -354,6 +373,31 @@ function AddItemContent() {
     const timeoutMs = 6000;
     let lastError: Error | null = null;
 
+    // Step 1: Expand shortened URL if needed
+    let urlToFetch = itemFormData.url;
+    try {
+      let expandResult;
+      if (isTokenMode) {
+        expandResult = await utils.item.expandUrlByToken.fetch({ token: tokenParam, url: itemFormData.url });
+      } else {
+        expandResult = await utils.item.expandUrl.fetch({ url: itemFormData.url });
+      }
+      if (expandResult.expanded) {
+        // Update the URL field with the expanded URL so user can see what's being fetched
+        urlToFetch = expandResult.url;
+        setItemFormData((prev) => ({ ...prev, url: expandResult.url }));
+      }
+    } catch {
+      // If expansion fails, continue with the original URL
+      console.warn('[AddItemPage] URL expansion failed, continuing with original URL');
+    }
+
+    // Check if aborted after expansion
+    if (abortController.signal.aborted) {
+      return;
+    }
+
+    // Step 2: Fetch metadata with retries
     for (let attempt = 0; attempt < maxRetries; attempt++) {
       // Check if aborted before starting attempt
       if (abortController.signal.aborted) {
@@ -371,10 +415,10 @@ function AddItemContent() {
           });
         });
 
-        // Race between fetch and timeout
+        // Race between fetch and timeout - use the expanded URL
         const fetchPromise = isTokenMode
-          ? utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url: itemFormData.url })
-          : utils.item.fetchMetadata.fetch({ url: itemFormData.url });
+          ? utils.item.fetchMetadataByToken.fetch({ token: tokenParam, url: urlToFetch })
+          : utils.item.fetchMetadata.fetch({ url: urlToFetch });
 
         const result = await Promise.race([fetchPromise, timeoutPromise]);
 
@@ -412,7 +456,7 @@ function AddItemContent() {
       notifications.error('Failed to fetch URL metadata');
       console.error('Metadata fetch failed after retries:', lastError);
     }
-  }, [itemFormData.url, isTokenMode, tokenParam, utils.item.fetchMetadata, utils.item.fetchMetadataByToken, handleCancelFetch, processMetadata]);
+  }, [itemFormData.url, isTokenMode, tokenParam, utils.item.fetchMetadata, utils.item.fetchMetadataByToken, utils.item.expandUrl, utils.item.expandUrlByToken, handleCancelFetch, processMetadata]);
 
   // Image upload mutations
   const uploadItemImage = trpc.item.uploadItemImage.useMutation();
@@ -778,7 +822,7 @@ function AddItemContent() {
                     : 'text-info/80'
                 }`}>
                   {itemFormData.visibility === 'chip-in'
-                    ? `This will start a group gift for ${itemFormData.targetParticipants || 2} people to chip in on together.`
+                    ? "This will start a group gift that others can join. Cost splits dynamically as people chip in."
                     : itemFormData.visibility === 'hidden'
                     ? "This will be hidden from other group members. Only you can see it."
                     : "This will be added as an offlist idea. You'll automatically dib it when created."}

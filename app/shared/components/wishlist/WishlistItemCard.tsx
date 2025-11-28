@@ -17,6 +17,7 @@ import {
   MessageCircle,
   ExternalLink,
   Expand,
+  Infinity,
 } from 'lucide-react';
 import { Badge, Tooltip, Card, CardContent, Button, Menu, ImageLightbox } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
@@ -322,10 +323,10 @@ export function WishlistItemCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="hover:text-primary transition-colors inline-flex items-baseline gap-1.5"
+                  className="hover:text-primary transition-colors"
                 >
-                  <span>{item.name}</span>
-                  <ExternalLink className="h-4 w-4 md:h-[18px] md:w-[18px] self-center translate-y-px" />
+                  {item.name}
+                  <ExternalLink className="inline-block ml-1.5 h-[1em] w-[1em] align-baseline relative -top-[0.05em]" />
                 </a>
               ) : (
                 item.name
@@ -458,8 +459,8 @@ export function WishlistItemCard({
             >
               <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary" />
               <span className="text-xs md:text-sm font-medium text-secondary">group dibbed!</span>
-              <span className="text-[10px] md:text-xs text-base-content/60">
-                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || '?'}
+              <span className="text-[10px] md:text-xs text-base-content/60 flex items-center gap-0.5">
+                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || <Infinity className="h-3 w-3 inline" />}
               </span>
               <div data-group-dib-settings className="absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/30 transition-colors">
                 <Settings className="h-3 w-3 md:h-3.5 md:w-3.5 text-secondary" />
@@ -493,8 +494,8 @@ export function WishlistItemCard({
                 <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary-content transition-transform group-hover:scale-110" />
                 <span className="text-xs md:text-sm font-semibold text-secondary-content">join group</span>
               </button>
-              <div className="h-4 md:h-5 flex items-center justify-center text-[10px] md:text-xs text-base-content/60">
-                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || '?'} joined
+              <div className="h-4 md:h-5 flex items-center justify-center gap-0.5 text-[10px] md:text-xs text-base-content/60">
+                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || <Infinity className="h-3 w-3" />} joined
               </div>
             </div>
           ) : !isItemDibbed ? (

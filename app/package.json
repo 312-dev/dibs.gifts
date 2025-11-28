@@ -83,6 +83,7 @@
     "react-hot-toast": "^2.6.0",
     "react-icons": "^5.5.0",
     "react-rough-notation": "^1.0.8",
+    "recharts": "^3.5.1",
     "reflect-metadata": "^0.2.2",
     "resend": "^6.5.2",
     "sharp": "^0.34.5",
@@ -91,11 +92,11 @@
     "tailwindcss": "^4",
     "tailwindcss-animate": "^1.0.7",
     "ts-node": "^10.9.2",
+    "tsx": "^4.20.6",
     "typescript": "^5",
     "unsplash-js": "^7.0.20",
     "web-push": "^3.6.7",
-    "zod": "^4.1.12",
-    "tsx": "^4.20.6"
+    "zod": "^4.1.12"
   },
   "devDependencies": {
     "@fontsource/nunito": "^5.2.7",

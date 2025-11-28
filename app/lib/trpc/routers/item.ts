@@ -23,6 +23,58 @@ const thumbnailUrlSchema = z
   );
 
 export const itemRouter = router({
+  /**
+   * Expand a shortened URL (a.co, bit.ly, etc.) by following redirects.
+   * Returns the expanded URL if it was shortened, or the original URL otherwise.
+   * This is done in a separate endpoint so the frontend can show the expanded URL
+   * before fetching OpenGraph metadata.
+   */
+  expandUrl: protectedProcedure
+    .input(z.object({ url: z.string().url() }))
+    .query(async ({ input }) => {
+      const { expandShortenedUrl, isShortenerUrl } = await import('../../utils/opengraph-client');
+
+      if (!isShortenerUrl(input.url)) {
+        return {
+          expanded: false,
+          url: input.url,
+        };
+      }
+
+      const expandedUrl = await expandShortenedUrl(input.url);
+      return {
+        expanded: expandedUrl !== input.url,
+        url: expandedUrl,
+      };
+    }),
+
+  /**
+   * Expand a shortened URL via bookmarklet token (public).
+   */
+  expandUrlByToken: publicProcedure
+    .input(z.object({ token: z.string().max(64), url: z.string().url().max(2000) }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
+      if (!user) {
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
+      }
+
+      const { expandShortenedUrl, isShortenerUrl } = await import('../../utils/opengraph-client');
+
+      if (!isShortenerUrl(input.url)) {
+        return {
+          expanded: false,
+          url: input.url,
+        };
+      }
+
+      const expandedUrl = await expandShortenedUrl(input.url);
+      return {
+        expanded: expandedUrl !== input.url,
+        url: expandedUrl,
+      };
+    }),
+
   fetchMetadata: protectedProcedure
     .input(z.object({ url: z.string().url() }))
     .query(async ({ input }) => {

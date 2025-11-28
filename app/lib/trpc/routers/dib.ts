@@ -12,6 +12,75 @@ import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
 import { decryptAddress, decryptPaymentMethods, PaymentMethods } from '../../utils/encryption';
 
+// Minimum contribution amount in dollars
+const MIN_CONTRIBUTION = 1.0;
+
+/**
+ * Calculate the equal share for participants not on a fixed contribution.
+ * Returns 0 if there are no equal-split participants.
+ */
+function calculateDynamicEqualShare(price: number, dibs: Dib[]): number {
+  if (price <= 0) return 0;
+
+  // Sum all locked (fixed) contributions
+  const lockedTotal = dibs
+    .filter((d) => d.isContributionLocked)
+    .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+
+  // Count participants with dynamic (unlocked) contributions
+  const dynamicCount = dibs.filter((d) => !d.isContributionLocked).length;
+
+  if (dynamicCount === 0) return 0;
+
+  const pool = Math.max(0, price - lockedTotal);
+  return pool / dynamicCount;
+}
+
+/**
+ * Check if a group dib is "full" (no room for more participants).
+ * Returns true if the price is fully covered by locked contributions.
+ */
+function isGroupDibFull(price: number, dibs: Dib[]): boolean {
+  if (price <= 0) return false; // Unpriced items are never full
+
+  const lockedTotal = dibs
+    .filter((d) => d.isContributionLocked)
+    .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+
+  // Full if locked contributions cover the price, or if adding another person
+  // would make the equal share less than MIN_CONTRIBUTION
+  const dynamicCount = dibs.filter((d) => !d.isContributionLocked).length;
+  const pool = price - lockedTotal;
+
+  if (lockedTotal >= price) return true;
+  if (dynamicCount > 0 && pool / (dynamicCount + 1) < MIN_CONTRIBUTION) return true;
+
+  return false;
+}
+
+/**
+ * Recalculate contribution amounts for all equal-split participants.
+ * This should be called when someone joins, leaves, or changes from equal to fixed.
+ */
+async function recalculateEqualSplitContributions(
+  em: import('@mikro-orm/core').EntityManager,
+  groupDibId: string,
+  price: number
+): Promise<void> {
+  if (price <= 0) return;
+
+  const allDibs = await em.find(Dib, { groupDibId });
+  const equalShare = calculateDynamicEqualShare(price, allDibs);
+
+  // Update all equal-split participants
+  for (const dib of allDibs) {
+    if (!dib.isContributionLocked) {
+      dib.contributionAmount = equalShare;
+    }
+  }
+  // Caller should flush
+}
+
 /**
  * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
  */
@@ -409,19 +478,32 @@ export const dibRouter = router({
       }
 
       // Get participant count for the group dib
-      const participantCount = groupDib
-        ? existingDibs.filter((d) => d.groupDibId === groupDib.groupDibId).length
-        : 0;
+      const groupDibs = groupDib
+        ? existingDibs.filter((d) => d.groupDibId === groupDib.groupDibId)
+        : [];
+      const participantCount = groupDibs.length;
+
+      // Check if group is full (for priced items)
+      const isFull = groupDib ? isGroupDibFull(price, groupDibs) : false;
+
+      // Calculate estimated share if user were to join
+      let estimatedShare: number | null = null;
+      if (groupDib && price > 0 && !isFull) {
+        // Simulate adding the user as an equal-split participant
+        const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
+        estimatedShare = calculateDynamicEqualShare(price, [...groupDibs, mockDib]);
+      }
 
       return {
         eligible: priceEligible,
         hasExistingGroupDib: !!groupDib,
         canStartGroupDib: priceEligible && existingDibs.length === 0,
-        canJoin,
+        canJoin: canJoin && !isFull,
         userHasDib,
         isLockedToOtherGroup: !!groupDib && !isInGroup,
         participantCount,
-        targetParticipants: groupDib?.targetParticipants,
+        isGroupFull: isFull,
+        estimatedShare,
       };
     }),
 
@@ -548,10 +630,8 @@ export const dibRouter = router({
   startGroupDib: protectedProcedure
     .input(z.object({
       itemId: z.string(),
-      targetParticipants: z.number().min(2).max(20),
-      allowFlexibleContributions: z.boolean().optional(),
+      fixedContribution: z.number().min(MIN_CONTRIBUTION).optional(),
       deadline: z.string().datetime().optional(),
-      preset: z.enum(['even', 'cover_more']).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       // SECURITY: Use transaction to prevent race conditions
@@ -589,23 +669,32 @@ export const dibRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item already has a dib' });
         }
 
-        // Calculate contribution amount based on preset
-        const baseShare = price > 0 ? price / input.targetParticipants : undefined;
-        let initiatorContribution = baseShare;
-        if (input.preset === 'cover_more' && baseShare) {
-          // Initiator covers 1.5x the base share
-          initiatorContribution = baseShare * 1.5;
+        // Validate fixed contribution if provided
+        if (input.fixedContribution !== undefined && price > 0) {
+          if (input.fixedContribution > price) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: `Fixed contribution cannot exceed item price ($${price.toFixed(2)})`,
+            });
+          }
         }
 
         // Create group dib as initiator
         const groupDibId = `group_${Date.now()}_${user.id}`;
         const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item);
         dib.groupDibId = groupDibId;
-        dib.targetParticipants = input.targetParticipants;
         dib.group = item.wishlist.event?.group;
-        dib.contributionAmount = initiatorContribution;
-        dib.allowFlexibleContributions = input.allowFlexibleContributions ?? false;
         dib.deadline = input.deadline ? new Date(input.deadline) : undefined;
+
+        // Set contribution based on whether user chose fixed or equal split
+        if (input.fixedContribution !== undefined) {
+          dib.contributionAmount = input.fixedContribution;
+          dib.isContributionLocked = true;
+        } else {
+          // Equal split - when alone, they're responsible for full price
+          dib.contributionAmount = price > 0 ? price : undefined;
+          dib.isContributionLocked = false;
+        }
 
         em.persist(dib);
         await em.flush();
@@ -642,16 +731,18 @@ export const dibRouter = router({
         return {
           id: dib.id,
           groupDibId: dib.groupDibId,
-          targetParticipants: dib.targetParticipants,
           contributionAmount: dib.contributionAmount,
-          allowFlexibleContributions: dib.allowFlexibleContributions,
+          isContributionLocked: dib.isContributionLocked,
           deadline: dib.deadline,
         };
       }); // End of transaction
     }),
 
   joinGroupDib: protectedProcedure
-    .input(z.object({ itemId: z.string() }))
+    .input(z.object({
+      itemId: z.string(),
+      fixedContribution: z.number().min(MIN_CONTRIBUTION).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const item = await ctx.em.findOne(
         Item,
@@ -662,6 +753,8 @@ export const dibRouter = router({
 
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      const price = item.price ? Number(item.price) : 0;
 
       // Find existing group dib initiator
       const existingDibs = await ctx.em.find(Dib, { item }, { populate: ['user', 'group'] });
@@ -674,12 +767,22 @@ export const dibRouter = router({
         });
       }
 
+      const groupDibs = existingDibs.filter((d) => d.groupDibId === initiatorDib.groupDibId);
+
       // Check if user already joined this group dib
-      const alreadyJoined = existingDibs.some((d) => d.user.id === user.id);
+      const alreadyJoined = groupDibs.some((d) => d.user.id === user.id);
       if (alreadyJoined) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'You have already joined this group dib',
+        });
+      }
+
+      // Check if group dib is full
+      if (isGroupDibFull(price, groupDibs)) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This group dib is full - the item price is fully covered',
         });
       }
 
@@ -696,19 +799,56 @@ export const dibRouter = router({
         }
       }
 
-      // Calculate base share for the joiner
-      const price = item.price ? Number(item.price) : 0;
-      const baseShare = price > 0 && initiatorDib.targetParticipants
-        ? price / initiatorDib.targetParticipants
-        : undefined;
+      // Validate fixed contribution if provided
+      if (input.fixedContribution !== undefined && price > 0) {
+        // Calculate what the equal share would be after joining
+        const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
+        const expectedEqualShare = calculateDynamicEqualShare(price, [...groupDibs, mockDib]);
+
+        if (input.fixedContribution < expectedEqualShare) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Fixed contribution must be at least $${expectedEqualShare.toFixed(2)} (current equal share)`,
+          });
+        }
+
+        // Check max allowed
+        const lockedTotal = groupDibs
+          .filter((d) => d.isContributionLocked)
+          .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+        const maxAllowed = price - lockedTotal;
+
+        if (input.fixedContribution > maxAllowed) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Fixed contribution cannot exceed $${maxAllowed.toFixed(2)} (remaining capacity)`,
+          });
+        }
+      }
 
       // Create participant dib linked to the group dib
       const dib = new Dib(user, DibType.GROUP_PARTICIPANT, 1, item);
       dib.groupDibId = initiatorDib.groupDibId;
       dib.group = group;
-      dib.contributionAmount = baseShare;
 
-      await ctx.em.persistAndFlush(dib);
+      // Set contribution based on whether user chose fixed or equal split
+      if (input.fixedContribution !== undefined) {
+        dib.contributionAmount = input.fixedContribution;
+        dib.isContributionLocked = true;
+      } else {
+        dib.isContributionLocked = false;
+        // Will be set by recalculation
+      }
+
+      ctx.em.persist(dib);
+
+      // Recalculate all equal-split contributions (including the new joiner if on equal split)
+      if (price > 0) {
+        await ctx.em.flush(); // Need to flush first so the new dib is included
+        await recalculateEqualSplitContributions(ctx.em, initiatorDib.groupDibId!, price);
+      }
+
+      await ctx.em.flush();
 
       // Notify the initiator that someone joined (use effective display name)
       const effectiveUserName = getEffectiveDisplayName(user, userMembership);
@@ -728,6 +868,7 @@ export const dibRouter = router({
       return {
         id: dib.id,
         contributionAmount: dib.contributionAmount,
+        isContributionLocked: dib.isContributionLocked,
         groupDibId: dib.groupDibId,
       };
     }),
@@ -845,6 +986,9 @@ export const dibRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'You have not dibbed this item' });
       }
 
+      const price = item.price ? Number(item.price) : 0;
+      const groupDibId = userDib.groupDibId;
+
       // If user is the initiator, handle differently
       if (userDib.type === DibType.GROUP_INITIATOR) {
         // Find all participants in this group dib
@@ -860,9 +1004,8 @@ export const dibRouter = router({
           // Promote the oldest participant to initiator
           const newInitiator = participants[0];
           newInitiator.type = DibType.GROUP_INITIATOR;
-          newInitiator.targetParticipants = userDib.targetParticipants;
-          newInitiator.allowFlexibleContributions = userDib.allowFlexibleContributions;
           newInitiator.deadline = userDib.deadline;
+          // Keep the new initiator's own contribution settings (isContributionLocked, contributionAmount)
 
           // Notify the new initiator
           await NotificationService.notifyGroupDibPromoted(
@@ -874,7 +1017,14 @@ export const dibRouter = router({
           );
 
           // Remove the old initiator's dib
-          await ctx.em.removeAndFlush(userDib);
+          ctx.em.remove(userDib);
+          await ctx.em.flush();
+
+          // Recalculate contributions for remaining participants
+          if (price > 0 && groupDibId) {
+            await recalculateEqualSplitContributions(ctx.em, groupDibId, price);
+            await ctx.em.flush();
+          }
 
           return { success: true, promoted: newInitiator.user.id };
         } else {
@@ -915,17 +1065,27 @@ export const dibRouter = router({
         // TODO: Send email if initiator has email preferences enabled
       }
 
-      await ctx.em.removeAndFlush(userDib);
+      ctx.em.remove(userDib);
+      await ctx.em.flush();
+
+      // Recalculate contributions for remaining participants (their shares will increase)
+      if (price > 0 && groupDibId) {
+        await recalculateEqualSplitContributions(ctx.em, groupDibId, price);
+        await ctx.em.flush();
+      }
+
       return { success: true };
     }),
 
   /**
-   * Update contribution amount for a group dib participant
+   * Set contribution for a group dib participant.
+   * Can switch between fixed amount (locked) and equal split (unlocked).
    */
-  updateContributionAmount: protectedProcedure
+  setContribution: protectedProcedure
     .input(z.object({
       itemId: z.string(),
-      amount: z.number().min(0),
+      amount: z.number().min(MIN_CONTRIBUTION).optional(),
+      isLocked: z.boolean(),
     }))
     .mutation(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
@@ -955,32 +1115,59 @@ export const dibRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Group dib initiator not found' });
       }
 
-      // Check if flexible contributions are allowed
-      if (!initiatorDib.allowFlexibleContributions) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Flexible contributions are not enabled for this group dib' });
-      }
-
-      // Calculate base share and current allocations
-      const baseShare = initiatorDib.targetParticipants ? price / initiatorDib.targetParticipants : 0;
       const allDibs = await ctx.em.find(Dib, { groupDibId: userDib.groupDibId });
-      const totalAllocated = allDibs.reduce((sum, d) => {
-        if (d.id === userDib.id) return sum; // Exclude current user's amount
-        return sum + (d.contributionAmount ? Number(d.contributionAmount) : 0);
-      }, 0);
+      const previousAmount = userDib.contributionAmount ? Number(userDib.contributionAmount) : 0;
+      const wasLocked = userDib.isContributionLocked;
 
-      const maxAllowedAmount = price - totalAllocated;
-      if (input.amount > maxAllowedAmount) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: `Maximum contribution allowed is $${maxAllowedAmount.toFixed(2)}`,
-        });
+      if (input.isLocked) {
+        // Switching to or updating a fixed (locked) contribution
+        if (input.amount === undefined) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Amount is required when locking contribution' });
+        }
+
+        // Calculate current equal share (excluding this user if they're switching from equal)
+        const otherDibs = allDibs.filter((d) => d.id !== userDib.id);
+        const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
+        const currentEqualShare = calculateDynamicEqualShare(price, [...otherDibs, mockDib]);
+
+        // Minimum is the current equal share
+        if (input.amount < currentEqualShare) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Fixed contribution must be at least $${currentEqualShare.toFixed(2)} (current equal share)`,
+          });
+        }
+
+        // Maximum is the remaining capacity (price minus other locked contributions)
+        const otherLockedTotal = otherDibs
+          .filter((d) => d.isContributionLocked)
+          .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+        const otherEqualSplitCount = otherDibs.filter((d) => !d.isContributionLocked).length;
+        const maxAllowed = price - otherLockedTotal - (otherEqualSplitCount * MIN_CONTRIBUTION);
+
+        if (input.amount > maxAllowed) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Fixed contribution cannot exceed $${maxAllowed.toFixed(2)} (remaining capacity)`,
+          });
+        }
+
+        userDib.contributionAmount = input.amount;
+        userDib.isContributionLocked = true;
+      } else {
+        // Switching to equal split (unlocked)
+        userDib.isContributionLocked = false;
+        // Amount will be set by recalculation
       }
 
-      const previousAmount = userDib.contributionAmount ? Number(userDib.contributionAmount) : baseShare;
-      const isReducingBelowBase = input.amount < baseShare;
-
-      userDib.contributionAmount = input.amount;
       await ctx.em.flush();
+
+      // Recalculate all equal-split contributions
+      await recalculateEqualSplitContributions(ctx.em, userDib.groupDibId!, price);
+      await ctx.em.flush();
+
+      // Reload the user's dib to get the updated amount
+      await ctx.em.refresh(userDib);
 
       // Notify initiator of the change (use effective display name)
       if (initiatorDib.user.id !== user.id) {
@@ -991,34 +1178,35 @@ export const dibRouter = router({
         }
         const effectiveUserName = getEffectiveDisplayName(user, userMembership);
 
+        const newAmount = userDib.contributionAmount ? Number(userDib.contributionAmount) : 0;
         await NotificationService.notifyContributionChanged(
           ctx.em,
           [initiatorDib.user.id],
           effectiveUserName,
           item.name,
           previousAmount,
-          input.amount,
+          newAmount,
           item.wishlist.id,
           item.id
         );
-        // TODO: Send email if initiator has email preferences enabled
       }
 
       return {
         success: true,
-        contributionAmount: userDib.contributionAmount,
-        isReducingBelowBase,
+        contributionAmount: userDib.contributionAmount ? Number(userDib.contributionAmount) : 0,
+        isContributionLocked: userDib.isContributionLocked,
+        switchedFromLocked: wasLocked && !input.isLocked,
+        switchedToLocked: !wasLocked && input.isLocked,
       };
     }),
 
   /**
    * Update group dib settings (initiator only)
+   * Now only allows updating the deadline - headcount and flexible contributions are removed.
    */
   updateGroupDibSettings: protectedProcedure
     .input(z.object({
       itemId: z.string(),
-      targetParticipants: z.number().min(2).max(20).optional(),
-      allowFlexibleContributions: z.boolean().optional(),
       deadline: z.string().datetime().nullable().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -1038,44 +1226,6 @@ export const dibRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the group dib initiator can update settings' });
       }
 
-      // Get current participants count
-      const allDibs = await ctx.em.find(Dib, { groupDibId: initiatorDib.groupDibId });
-      const currentParticipantCount = allDibs.length;
-
-      // Validate target participants change
-      if (input.targetParticipants !== undefined) {
-        if (input.targetParticipants < currentParticipantCount) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: `Cannot reduce target below current participant count (${currentParticipantCount})`,
-          });
-        }
-        initiatorDib.targetParticipants = input.targetParticipants;
-      }
-
-      // Handle flexible contributions toggle
-      if (input.allowFlexibleContributions !== undefined) {
-        // Check if any participant has customized their contribution
-        if (initiatorDib.allowFlexibleContributions && !input.allowFlexibleContributions) {
-          const price = item.price ? Number(item.price) : 0;
-          const baseShare = initiatorDib.targetParticipants ? price / initiatorDib.targetParticipants : 0;
-
-          const hasCustomContributions = allDibs.some((d) => {
-            if (d.type === DibType.GROUP_INITIATOR) return false;
-            const contribution = d.contributionAmount ? Number(d.contributionAmount) : 0;
-            return Math.abs(contribution - baseShare) > 0.01; // Allow small floating point differences
-          });
-
-          if (hasCustomContributions) {
-            throw new TRPCError({
-              code: 'BAD_REQUEST',
-              message: 'Cannot disable flexible contributions when participants have customized amounts',
-            });
-          }
-        }
-        initiatorDib.allowFlexibleContributions = input.allowFlexibleContributions;
-      }
-
       // Update deadline
       if (input.deadline !== undefined) {
         initiatorDib.deadline = input.deadline ? new Date(input.deadline) : undefined;
@@ -1085,14 +1235,13 @@ export const dibRouter = router({
 
       return {
         success: true,
-        targetParticipants: initiatorDib.targetParticipants,
-        allowFlexibleContributions: initiatorDib.allowFlexibleContributions,
         deadline: initiatorDib.deadline,
       };
     }),
 
   /**
    * Get detailed information about a group dib
+   * Returns dynamic split calculations instead of fixed headcount-based shares.
    */
   getGroupDibDetails: protectedProcedure
     .input(z.object({ itemId: z.string() }))
@@ -1118,41 +1267,67 @@ export const dibRouter = router({
       }
 
       const groupDibs = allDibs.filter((d) => d.groupDibId === initiatorDib.groupDibId);
-      const baseShare = initiatorDib.targetParticipants && price > 0
-        ? price / initiatorDib.targetParticipants
+
+      // Calculate dynamic values
+      const dynamicEqualShare = calculateDynamicEqualShare(price, groupDibs);
+      const isFull = isGroupDibFull(price, groupDibs);
+
+      // Calculate totals
+      const lockedTotal = groupDibs
+        .filter((d) => d.isContributionLocked)
+        .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+      const equalSplitCount = groupDibs.filter((d) => !d.isContributionLocked).length;
+      const totalAllocated = lockedTotal + (equalSplitCount * dynamicEqualShare);
+      const remainingCapacity = Math.max(0, price - totalAllocated);
+
+      // Build participant list with effective contribution amounts
+      const participants = groupDibs.map((d) => {
+        const effectiveContribution = d.isContributionLocked
+          ? (d.contributionAmount ? Number(d.contributionAmount) : 0)
+          : dynamicEqualShare;
+
+        return {
+          id: d.id,
+          visibleToUser: true,
+          userId: d.user.id,
+          displayName: d.user.displayName,
+          avatarUrl: d.user.customAvatarUrl || d.user.generatedAvatarUrl,
+          type: d.type,
+          contributionAmount: effectiveContribution,
+          isContributionLocked: d.isContributionLocked,
+          participantPurchased: d.participantPurchased,
+          participantSettled: d.participantSettled,
+          paymentMethods: getDecryptedPaymentMethods(d.user),
+          isCurrentUser: d.user.id === user.id,
+        };
+      });
+
+      // Find current user's contribution info
+      const currentUserDib = groupDibs.find((d) => d.user.id === user.id);
+      const yourContribution = currentUserDib
+        ? (currentUserDib.isContributionLocked
+            ? (currentUserDib.contributionAmount ? Number(currentUserDib.contributionAmount) : 0)
+            : dynamicEqualShare)
         : 0;
-
-      const totalAllocated = groupDibs.reduce(
-        (sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0),
-        0
-      );
-      const unallocated = price - totalAllocated;
-
-      const participants = groupDibs.map((d) => ({
-        id: d.id,
-        visibleToUser: true,
-        userId: d.user.id,
-        displayName: d.user.displayName,
-        avatarUrl: d.user.customAvatarUrl || d.user.generatedAvatarUrl,
-        type: d.type,
-        contributionAmount: d.contributionAmount ? Number(d.contributionAmount) : baseShare,
-        participantPurchased: d.participantPurchased,
-        participantSettled: d.participantSettled,
-        paymentMethods: getDecryptedPaymentMethods(d.user),
-        isCurrentUser: d.user.id === user.id,
-      }));
+      const othersTotal = totalAllocated - yourContribution;
 
       return {
         groupDibId: initiatorDib.groupDibId,
         itemId: item.id,
         itemName: item.name,
         itemPrice: price,
-        targetParticipants: initiatorDib.targetParticipants,
         currentParticipants: groupDibs.length,
-        baseShare,
+        // Dynamic split values (replacing fixed headcount model)
+        dynamicEqualShare,
+        lockedTotal,
         totalAllocated,
-        unallocated,
-        allowFlexibleContributions: initiatorDib.allowFlexibleContributions,
+        remainingCapacity,
+        isGroupFull: isFull,
+        // For pie chart visualization
+        yourContribution,
+        othersTotal,
+        isYourContributionLocked: currentUserDib?.isContributionLocked ?? false,
+        // Settings
         deadline: initiatorDib.deadline,
         participants,
         isInitiator: initiatorDib.user.id === user.id,

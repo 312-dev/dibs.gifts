@@ -362,6 +362,8 @@ export function useItemManagement({
   }, [editingItem, revealDibbers]);
 
   // Consolidated metadata fetching handler
+  // Step 1: Expand shortened URLs (a.co, bit.ly, etc.) and update the input field
+  // Step 2: Fetch OpenGraph metadata using the expanded URL
   const fetchMetadata = useCallback(
     async (mode: 'new' | 'edit') => {
       const data = mode === 'new' ? newItemData : editItemData;
@@ -374,7 +376,22 @@ export function useItemManagement({
 
       setIsFetchingMetadata(true);
       try {
-        const result = await utils.item.fetchMetadata.fetch({ url: data.url });
+        // Step 1: Expand shortened URL if needed
+        let urlToFetch = data.url;
+        try {
+          const expandResult = await utils.item.expandUrl.fetch({ url: data.url });
+          if (expandResult.expanded) {
+            // Update the URL field with the expanded URL so user can see what's being fetched
+            urlToFetch = expandResult.url;
+            setData({ url: expandResult.url });
+          }
+        } catch {
+          // If expansion fails, continue with the original URL
+          console.warn('[useItemManagement] URL expansion failed, continuing with original URL');
+        }
+
+        // Step 2: Fetch OpenGraph metadata using the (potentially expanded) URL
+        const result = await utils.item.fetchMetadata.fetch({ url: urlToFetch });
         if (result.success && result.data) {
           const updates: Partial<ItemFormData> = {};
           if (!data.name && result.data.title) updates.name = result.data.title;

@@ -95,7 +95,7 @@ const SHORTENER_DOMAINS = [
 /**
  * Check if a URL is from a known shortener domain.
  */
-function isShortenerUrl(url: string): boolean {
+export function isShortenerUrl(url: string): boolean {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
     return SHORTENER_DOMAINS.some(domain =>
@@ -111,7 +111,7 @@ function isShortenerUrl(url: string): boolean {
  * Returns the final URL after all redirects, or the original URL if expansion fails.
  * Includes SSRF protection by validating final URL doesn't resolve to private IPs.
  */
-async function expandShortenedUrl(url: string): Promise<string> {
+export async function expandShortenedUrl(url: string): Promise<string> {
   try {
     // Security: Validate the initial URL doesn't point to private IP
     if (!(await isUrlSafe(url))) {
@@ -122,24 +122,50 @@ async function expandShortenedUrl(url: string): Promise<string> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    // Use HEAD request to follow redirects without downloading the full page
-    // Using 'manual' redirect to control redirect count and validate each hop
+    // Use GET request with 'manual' redirect to follow redirects one at a time.
+    // We use GET because some shorteners (especially Amazon's a.co) return 404 for HEAD requests.
+    // Using a browser-like User-Agent because some shorteners block bot UAs.
     let currentUrl = url;
     let redirectCount = 0;
     const MAX_REDIRECTS = 5;
+    let hadSuccessfulRedirect = false;
 
     while (redirectCount < MAX_REDIRECTS) {
       const response = await fetch(currentUrl, {
-        method: 'HEAD',
+        method: 'GET',
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; LinkPreviewBot/1.0)',
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         },
       });
 
-      // If not a redirect, we're done
-      if (response.status < 300 || response.status >= 400) {
+      // 3xx redirect - follow it
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (!location) {
+          // No location header, can't follow redirect
+          clearTimeout(timeoutId);
+          return hadSuccessfulRedirect ? currentUrl : url;
+        }
+
+        // Resolve relative URLs
+        currentUrl = new URL(location, currentUrl).toString();
+        hadSuccessfulRedirect = true;
+
+        // Security: Validate each redirect hop
+        if (!(await isUrlSafe(currentUrl))) {
+          console.warn(`[OpenGraph] Blocked redirect to private IP: ${currentUrl}`);
+          clearTimeout(timeoutId);
+          return url; // Return original URL
+        }
+
+        redirectCount++;
+        continue;
+      }
+
+      // 2xx success - expansion complete
+      if (response.status >= 200 && response.status < 300) {
         clearTimeout(timeoutId);
 
         // Validate final URL doesn't point to private IP
@@ -154,23 +180,10 @@ async function expandShortenedUrl(url: string): Promise<string> {
         return currentUrl;
       }
 
-      // Get redirect location
-      const location = response.headers.get('location');
-      if (!location) {
-        break;
-      }
-
-      // Resolve relative URLs
-      currentUrl = new URL(location, currentUrl).toString();
-
-      // Security: Validate each redirect hop
-      if (!(await isUrlSafe(currentUrl))) {
-        console.warn(`[OpenGraph] Blocked redirect to private IP: ${currentUrl}`);
-        clearTimeout(timeoutId);
-        return url; // Return original URL
-      }
-
-      redirectCount++;
+      // 4xx/5xx error - return original URL, let OpenGraph service handle it
+      clearTimeout(timeoutId);
+      console.warn(`[OpenGraph] URL expansion got ${response.status} for: ${currentUrl}, using original URL`);
+      return url;
     }
 
     clearTimeout(timeoutId);
@@ -180,7 +193,7 @@ async function expandShortenedUrl(url: string): Promise<string> {
       return url;
     }
 
-    return currentUrl;
+    return hadSuccessfulRedirect ? currentUrl : url;
   } catch (error) {
     console.error('[OpenGraph] Failed to expand shortened URL:', error);
     return url;

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Users, AlertTriangle, Info, Settings } from 'lucide-react';
+import { X, Users, AlertTriangle, Info, Settings, Lock, Unlock } from 'lucide-react';
 import { trpc } from '../../lib/trpc/client';
+import { ContributionPieChart } from './group-dib';
 
 // Custom scrollbar hook for modals
 function useModalScrollbar(isOpen: boolean) {
@@ -98,21 +99,18 @@ export function StartGroupDibDialog({
   itemId,
   itemName,
   itemPrice,
-  groupMemberCount,
   onSuccess,
 }: StartGroupDibDialogProps) {
-  const [targetParticipants, setTargetParticipants] = useState(2);
-  const [preset, setPreset] = useState<'even' | 'cover_more'>('even');
-  const [allowFlexibleContributions, setAllowFlexibleContributions] = useState(false);
+  const [useFixedContribution, setUseFixedContribution] = useState(false);
+  const [fixedAmount, setFixedAmount] = useState('');
   const [hasDeadline, setHasDeadline] = useState(false);
   const [deadline, setDeadline] = useState('');
 
   // Reset form when dialog opens
   useEffect(() => {
     if (isOpen) {
-      setTargetParticipants(2);
-      setPreset('even');
-      setAllowFlexibleContributions(false);
+      setUseFixedContribution(false);
+      setFixedAmount('');
       setHasDeadline(false);
       setDeadline('');
     }
@@ -122,17 +120,15 @@ export function StartGroupDibDialog({
   const startGroupDib = trpc.dib.startGroupDib.useMutation();
 
   const price = Number(itemPrice) || 0;
-  const baseShare = price > 0 ? price / targetParticipants : 0;
-  const initiatorShare = preset === 'cover_more' ? baseShare * 1.5 : baseShare;
-  const showMemberWarning = targetParticipants > groupMemberCount;
+  const parsedFixedAmount = parseFloat(fixedAmount) || 0;
+  const yourContribution = useFixedContribution ? parsedFixedAmount : price;
+  const available = price - yourContribution;
 
   const handleSubmit = async () => {
     try {
       await startGroupDib.mutateAsync({
         itemId,
-        targetParticipants,
-        preset,
-        allowFlexibleContributions,
+        fixedContribution: useFixedContribution && parsedFixedAmount > 0 ? parsedFixedAmount : undefined,
         deadline: hasDeadline && deadline ? new Date(deadline).toISOString() : undefined,
       });
       onSuccess();
@@ -182,91 +178,64 @@ export function StartGroupDibDialog({
               )}
             </div>
 
-            {/* Participant count */}
-            <div>
-              <label className="label">
-                <span className="label-text font-medium">How many people will split this?</span>
-              </label>
-              <input
-                type="range"
-                min="2"
-                max="20"
-                value={targetParticipants}
-                onChange={(e) => setTargetParticipants(Number(e.target.value))}
-                className="range range-primary w-full"
-              />
-              <div className="flex justify-between text-sm mt-1">
-                <span>2</span>
-                <span className="font-bold text-primary">{targetParticipants} people</span>
-                <span>20</span>
-              </div>
-              {showMemberWarning && (
-                <div className="alert alert-warning mt-2 py-2">
-                  <AlertTriangle className="h-4 w-4" />
-                  <span className="text-sm">
-                    Your group only has {groupMemberCount} members
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Split preset */}
-            <div>
-              <label className="label">
-                <span className="label-text font-medium">How should we split it?</span>
-              </label>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPreset('even')}
-                  className={`flex-1 btn btn-sm ${preset === 'even' ? 'btn-primary' : 'btn-ghost border border-base-300'}`}
-                >
-                  Split evenly
-                </button>
-                <button
-                  onClick={() => setPreset('cover_more')}
-                  className={`flex-1 btn btn-sm ${preset === 'cover_more' ? 'btn-primary' : 'btn-ghost border border-base-300'}`}
-                >
-                  I'll cover more
-                </button>
-              </div>
-            </div>
-
-            {/* Cost breakdown */}
+            {/* Pie chart preview (only for priced items) */}
             {price > 0 && (
-              <div className="bg-base-200 rounded-lg p-4 space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm">Your share:</span>
-                  <span className="font-bold text-lg">${initiatorShare.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-sm text-base-content/70">
-                  <span>Others each pay:</span>
-                  <span>${(preset === 'cover_more' ? (price - initiatorShare) / (targetParticipants - 1) : baseShare).toFixed(2)}</span>
-                </div>
-                <div className="divider my-1"></div>
-                <div className="flex items-start gap-2 text-xs text-warning">
-                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>
-                    If others don't join, you could pay up to ${price.toFixed(2)}
-                  </span>
-                </div>
+              <div className="flex justify-center">
+                <ContributionPieChart
+                  totalPrice={price}
+                  yourContribution={yourContribution}
+                  othersTotal={0}
+                  isYourContributionLocked={useFixedContribution}
+                  isInteractive={false}
+                  size="sm"
+                />
               </div>
             )}
 
-            {/* Options */}
-            <div className="space-y-3">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={allowFlexibleContributions}
-                  onChange={(e) => setAllowFlexibleContributions(e.target.checked)}
-                  className="checkbox checkbox-sm"
-                />
-                <div>
-                  <span className="text-sm font-medium">Allow flexible contributions</span>
-                  <p className="text-xs text-base-content/60">Let participants adjust their share</p>
-                </div>
-              </label>
+            {/* Fixed contribution option (only for priced items) */}
+            {price > 0 && (
+              <div className="space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useFixedContribution}
+                    onChange={(e) => {
+                      setUseFixedContribution(e.target.checked);
+                      if (!e.target.checked) {
+                        setFixedAmount('');
+                      }
+                    }}
+                    className="checkbox checkbox-sm"
+                  />
+                  <div>
+                    <span className="text-sm font-medium flex items-center gap-1">
+                      <Lock className="h-3.5 w-3.5" />
+                      Lock my contribution
+                    </span>
+                    <p className="text-xs text-base-content/60">Set a fixed amount instead of equal split</p>
+                  </div>
+                </label>
 
+                {useFixedContribution && (
+                  <div className="join w-full">
+                    <span className="join-item btn btn-disabled">$</span>
+                    <input
+                      type="number"
+                      placeholder="Enter amount"
+                      value={fixedAmount}
+                      onChange={(e) => setFixedAmount(e.target.value)}
+                      className="join-item input input-bordered flex-1"
+                      min="1"
+                      max={price}
+                      step="0.01"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Deadline option */}
+            <div className="space-y-3">
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -274,7 +243,7 @@ export function StartGroupDibDialog({
                   onChange={(e) => setHasDeadline(e.target.checked)}
                   className="checkbox checkbox-sm"
                 />
-                <div className="flex-1">
+                <div>
                   <span className="text-sm font-medium">Set a deadline</span>
                   <p className="text-xs text-base-content/60">Get notified when deadline is reached</p>
                 </div>
@@ -291,12 +260,23 @@ export function StartGroupDibDialog({
               )}
             </div>
 
-            {/* Info about spending distribution */}
-            <div className="flex items-start gap-2 text-xs text-info bg-info/10 rounded-lg p-3">
-              <Info className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                Your spending distribution will only show your intended portion, not the full price.
-              </span>
+            {/* Info boxes */}
+            <div className="space-y-2">
+              <div className="flex items-start gap-2 text-xs text-info bg-info/10 rounded-lg p-3">
+                <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  Others can join and the cost will be split dynamically. As more people join, each share decreases.
+                </span>
+              </div>
+
+              {price > 0 && (
+                <div className="flex items-start gap-2 text-xs text-warning bg-warning/10 rounded-lg p-3">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    If no one else joins, you'll be responsible for the full ${price.toFixed(2)}.
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -307,7 +287,7 @@ export function StartGroupDibDialog({
             </button>
             <button
               onClick={handleSubmit}
-              disabled={startGroupDib.isPending}
+              disabled={startGroupDib.isPending || (useFixedContribution && (!parsedFixedAmount || parsedFixedAmount <= 0))}
               className="btn btn-primary"
             >
               {startGroupDib.isPending ? (
@@ -331,7 +311,12 @@ interface JoinGroupDibDialogProps {
   onClose: () => void;
   itemId: string;
   itemName: string;
+  /** Estimated share amount if joining with equal split */
   shareAmount: number | null;
+  /** Item price */
+  itemPrice?: number | null;
+  /** Current total of other participants */
+  othersTotal?: number;
   onSuccess: () => void;
 }
 
@@ -341,14 +326,41 @@ export function JoinGroupDibDialog({
   itemId,
   itemName,
   shareAmount,
+  itemPrice,
+  othersTotal = 0,
   onSuccess,
 }: JoinGroupDibDialogProps) {
+  const [useFixedContribution, setUseFixedContribution] = useState(false);
+  const [fixedAmount, setFixedAmount] = useState('');
+
+  // Reset form when dialog opens
+  useEffect(() => {
+    if (isOpen) {
+      setUseFixedContribution(false);
+      setFixedAmount('');
+    }
+  }, [isOpen]);
+
   const { contentRef, thumbRef, trackRef, hasOverflow } = useModalScrollbar(isOpen);
   const joinGroupDib = trpc.dib.joinGroupDib.useMutation();
 
+  const price = Number(itemPrice) || 0;
+  const estimatedShare = Number(shareAmount) || 0;
+  const parsedFixedAmount = parseFloat(fixedAmount) || 0;
+  const yourContribution = useFixedContribution ? parsedFixedAmount : estimatedShare;
+  const available = Math.max(0, price - yourContribution - othersTotal);
+
+  // Minimum is the equal share
+  const minContribution = estimatedShare;
+  // Maximum is remaining capacity
+  const maxContribution = price - othersTotal;
+
   const handleJoin = async () => {
     try {
-      await joinGroupDib.mutateAsync({ itemId });
+      await joinGroupDib.mutateAsync({
+        itemId,
+        fixedContribution: useFixedContribution && parsedFixedAmount > 0 ? parsedFixedAmount : undefined,
+      });
       onSuccess();
       onClose();
     } catch (error) {
@@ -360,7 +372,7 @@ export function JoinGroupDibDialog({
 
   return (
     <div className="modal modal-open px-4">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-sm w-full">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -390,12 +402,74 @@ export function JoinGroupDibDialog({
           <div className="space-y-4">
             <div className="bg-base-200 rounded-lg p-3">
               <p className="font-medium truncate">{itemName}</p>
+              {price > 0 && (
+                <p className="text-sm text-base-content/70">${price.toFixed(2)} total</p>
+              )}
             </div>
 
-            {shareAmount != null && Number(shareAmount) > 0 && (
-              <div className="text-center py-4">
-                <p className="text-sm text-base-content/70">Your share will be</p>
-                <p className="text-3xl font-bold text-primary">${Number(shareAmount).toFixed(2)}</p>
+            {/* Pie chart showing breakdown */}
+            {price > 0 && (
+              <div className="flex justify-center">
+                <ContributionPieChart
+                  totalPrice={price}
+                  yourContribution={yourContribution}
+                  othersTotal={othersTotal}
+                  isYourContributionLocked={useFixedContribution}
+                  isInteractive={false}
+                  size="sm"
+                />
+              </div>
+            )}
+
+            {/* Equal share info */}
+            {estimatedShare > 0 && !useFixedContribution && (
+              <div className="text-center py-2">
+                <p className="text-sm text-base-content/70">Your equal share will be</p>
+                <p className="text-2xl font-bold text-primary">${estimatedShare.toFixed(2)}</p>
+              </div>
+            )}
+
+            {/* Fixed contribution option (only for priced items) */}
+            {price > 0 && (
+              <div className="space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useFixedContribution}
+                    onChange={(e) => {
+                      setUseFixedContribution(e.target.checked);
+                      if (e.target.checked) {
+                        setFixedAmount(estimatedShare.toFixed(2));
+                      }
+                    }}
+                    className="checkbox checkbox-sm"
+                  />
+                  <div>
+                    <span className="text-sm font-medium flex items-center gap-1">
+                      <Lock className="h-3.5 w-3.5" />
+                      Lock my contribution
+                    </span>
+                    <p className="text-xs text-base-content/60">
+                      Set a fixed amount (min ${minContribution.toFixed(2)})
+                    </p>
+                  </div>
+                </label>
+
+                {useFixedContribution && (
+                  <div className="join w-full">
+                    <span className="join-item btn btn-disabled">$</span>
+                    <input
+                      type="number"
+                      placeholder="Enter amount"
+                      value={fixedAmount}
+                      onChange={(e) => setFixedAmount(e.target.value)}
+                      className="join-item input input-bordered flex-1"
+                      min={minContribution}
+                      max={maxContribution}
+                      step="0.01"
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -410,7 +484,10 @@ export function JoinGroupDibDialog({
             </button>
             <button
               onClick={handleJoin}
-              disabled={joinGroupDib.isPending}
+              disabled={
+                joinGroupDib.isPending ||
+                (useFixedContribution && (parsedFixedAmount < minContribution || parsedFixedAmount > maxContribution))
+              }
               className="btn btn-primary"
             >
               {joinGroupDib.isPending ? (
@@ -493,7 +570,7 @@ export function LeaveGroupDibDialog({
             <div className="flex items-start gap-2 text-sm text-warning bg-warning/10 rounded-lg p-3">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                The group dib initiator will be notified that you left.
+                The remaining participants' shares will increase to cover your portion.
               </span>
             </div>
           </div>
@@ -529,21 +606,26 @@ interface GroupDibSettingsDialogProps {
   itemId: string;
   itemName: string;
   groupDibDetails: {
-    targetParticipants?: number;
     currentParticipants: number;
-    allowFlexibleContributions: boolean;
     deadline?: Date | null;
     participants: Array<{
       userId: string;
       displayName: string | null;
       avatarUrl: string | null;
       contributionAmount: number;
+      isContributionLocked: boolean;
       participantSettled: boolean;
       isCurrentUser: boolean;
       type: string;
     }>;
-    baseShare: number;
-    unallocated: number;
+    dynamicEqualShare: number;
+    lockedTotal: number;
+    totalAllocated: number;
+    remainingCapacity: number;
+    isGroupFull: boolean;
+    yourContribution: number;
+    othersTotal: number;
+    isYourContributionLocked: boolean;
     itemPrice: number;
   } | null;
   isInitiator: boolean;
@@ -559,30 +641,31 @@ export function GroupDibSettingsDialog({
   isInitiator,
   onSuccess,
 }: GroupDibSettingsDialogProps) {
-  const [targetParticipants, setTargetParticipants] = useState(
-    groupDibDetails?.targetParticipants ?? 2
-  );
-  const [allowFlexible, setAllowFlexible] = useState(
-    groupDibDetails?.allowFlexibleContributions ?? false
-  );
   const [showDisbandConfirm, setShowDisbandConfirm] = useState(false);
+  const [pendingContribution, setPendingContribution] = useState<{ amount: number; isLocked: boolean } | null>(null);
 
   const { contentRef, thumbRef, trackRef, hasOverflow } = useModalScrollbar(isOpen);
-  const updateSettings = trpc.dib.updateGroupDibSettings.useMutation();
+  const setContribution = trpc.dib.setContribution.useMutation();
   const markSettled = trpc.dib.markParticipantSettled.useMutation();
   const disbandGroupDib = trpc.dib.disbandGroupDib.useMutation();
 
-  const handleSave = async () => {
+  const handleContributionChange = (amount: number, isLocked: boolean) => {
+    setPendingContribution({ amount, isLocked });
+  };
+
+  const handleSaveContribution = async () => {
+    if (!pendingContribution) return;
+
     try {
-      await updateSettings.mutateAsync({
+      await setContribution.mutateAsync({
         itemId,
-        targetParticipants,
-        allowFlexibleContributions: allowFlexible,
+        amount: pendingContribution.isLocked ? pendingContribution.amount : undefined,
+        isLocked: pendingContribution.isLocked,
       });
+      setPendingContribution(null);
       onSuccess();
-      onClose();
     } catch (error) {
-      console.error('Failed to update settings:', error);
+      console.error('Failed to update contribution:', error);
     }
   };
 
@@ -611,13 +694,14 @@ export function GroupDibSettingsDialog({
 
   if (!isOpen || !groupDibDetails) return null;
 
-  const hasCustomContributions = groupDibDetails.participants.some(
-    (p) => p.type !== 'GROUP_INITIATOR' && Math.abs(Number(p.contributionAmount) - Number(groupDibDetails.baseShare)) > 0.01
-  );
+  const price = groupDibDetails.itemPrice;
+  const yourContribution = pendingContribution?.amount ?? groupDibDetails.yourContribution;
+  const isYourContributionLocked = pendingContribution?.isLocked ?? groupDibDetails.isYourContributionLocked;
+  const hasPendingChanges = pendingContribution !== null;
 
   return (
     <div className="modal modal-open px-4">
-      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-md w-full">
+      <div className="modal-box relative max-h-[80vh] overflow-hidden p-0 max-w-lg w-full">
         {/* Custom scrollbar track */}
         {hasOverflow && (
           <div
@@ -637,7 +721,7 @@ export function GroupDibSettingsDialog({
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Group Dib Settings
+              Group Dib Details
             </h2>
             <button onClick={onClose} className="btn btn-ghost btn-sm btn-circle">
               <X className="h-4 w-4" />
@@ -649,9 +733,43 @@ export function GroupDibSettingsDialog({
             <div className="bg-base-200 rounded-lg p-3">
               <p className="font-medium truncate">{itemName}</p>
               <p className="text-sm text-base-content/70">
-                {groupDibDetails.currentParticipants}/{groupDibDetails.targetParticipants ?? '∞'} participants
+                {groupDibDetails.currentParticipants} participant{groupDibDetails.currentParticipants !== 1 ? 's' : ''}
+                {groupDibDetails.isGroupFull && <span className="text-success ml-2">(Full)</span>}
               </p>
             </div>
+
+            {/* Interactive pie chart */}
+            {price > 0 && (
+              <div className="flex justify-center">
+                <ContributionPieChart
+                  totalPrice={price}
+                  yourContribution={yourContribution}
+                  othersTotal={groupDibDetails.othersTotal}
+                  isYourContributionLocked={isYourContributionLocked}
+                  onContributionChange={handleContributionChange}
+                  isInteractive={true}
+                  size="md"
+                  minContribution={Math.max(1, groupDibDetails.dynamicEqualShare * 0.5)}
+                />
+              </div>
+            )}
+
+            {/* Save button for contribution changes */}
+            {hasPendingChanges && (
+              <div className="flex justify-center">
+                <button
+                  onClick={handleSaveContribution}
+                  disabled={setContribution.isPending}
+                  className="btn btn-primary btn-sm"
+                >
+                  {setContribution.isPending ? (
+                    <span className="loading loading-spinner loading-xs"></span>
+                  ) : (
+                    'Save Contribution'
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* Participants list */}
             <div>
@@ -663,23 +781,28 @@ export function GroupDibSettingsDialog({
                     className="flex items-center justify-between bg-base-200 rounded-lg p-2"
                   >
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-full bg-base-300 flex items-center justify-center text-sm">
+                      <div className="w-8 h-8 rounded-full bg-base-300 flex items-center justify-center text-sm overflow-hidden">
                         {p.avatarUrl ? (
-                          <img src={p.avatarUrl} alt="" className="w-full h-full rounded-full" />
+                          <img src={p.avatarUrl} alt="" className="w-full h-full object-cover" />
                         ) : (
                           (p.displayName || '?').charAt(0).toUpperCase()
                         )}
                       </div>
                       <div>
-                        <p className="font-medium text-sm">
+                        <p className="font-medium text-sm flex items-center gap-1">
                           {p.displayName || 'Unknown'}
-                          {p.isCurrentUser && <span className="text-xs text-primary ml-1">(you)</span>}
+                          {p.isCurrentUser && <span className="text-xs text-primary">(you)</span>}
                           {p.type === 'GROUP_INITIATOR' && (
-                            <span className="text-xs text-secondary ml-1">(organizer)</span>
+                            <span className="text-xs text-secondary">(organizer)</span>
                           )}
                         </p>
-                        <p className="text-xs text-base-content/60">
+                        <p className="text-xs text-base-content/60 flex items-center gap-1">
                           ${Number(p.contributionAmount).toFixed(2)}
+                          {p.isContributionLocked ? (
+                            <span title="Fixed amount"><Lock className="h-3 w-3 text-primary" /></span>
+                          ) : (
+                            <span title="Equal split"><Unlock className="h-3 w-3 text-base-content/40" /></span>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -695,70 +818,45 @@ export function GroupDibSettingsDialog({
                         />
                       </label>
                     )}
+                    {!isInitiator && p.participantSettled && (
+                      <span className="badge badge-success badge-xs">Settled</span>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Settings - only for initiator */}
-            {isInitiator && (
-              <>
-                <div className="divider">Settings</div>
-
-                {/* Target participants */}
-                <div>
-                  <label className="label">
-                    <span className="label-text font-medium">Target participants</span>
-                  </label>
-                  <input
-                    type="number"
-                    min={groupDibDetails.currentParticipants}
-                    max={20}
-                    value={targetParticipants}
-                    onChange={(e) => setTargetParticipants(Number(e.target.value))}
-                    className="input input-bordered w-full"
-                  />
-                  <p className="text-xs text-base-content/60 mt-1">
-                    Cannot be less than current participants ({groupDibDetails.currentParticipants})
-                  </p>
-                </div>
-
-                {/* Flexible contributions */}
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={allowFlexible}
-                    onChange={(e) => setAllowFlexible(e.target.checked)}
-                    className="checkbox"
-                    disabled={hasCustomContributions && allowFlexible}
-                  />
-                  <div>
-                    <span className="font-medium">Allow flexible contributions</span>
-                    {hasCustomContributions && allowFlexible && (
-                      <p className="text-xs text-warning">
-                        Cannot disable - participants have customized amounts
-                      </p>
-                    )}
-                  </div>
-                </label>
-              </>
-            )}
-
             {/* Summary */}
             <div className="bg-base-200 rounded-lg p-3 space-y-1">
               <div className="flex justify-between text-sm">
                 <span>Total price:</span>
-                <span>${Number(groupDibDetails.itemPrice).toFixed(2)}</span>
+                <span>${price.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span>Allocated:</span>
-                <span>${(Number(groupDibDetails.itemPrice) - Number(groupDibDetails.unallocated)).toFixed(2)}</span>
+                <span>${groupDibDetails.totalAllocated.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-sm text-warning">
-                <span>Unallocated:</span>
-                <span>${Number(groupDibDetails.unallocated).toFixed(2)}</span>
-              </div>
+              {groupDibDetails.remainingCapacity > 0 && (
+                <div className="flex justify-between text-sm text-base-content/60">
+                  <span>Remaining (for new joiners):</span>
+                  <span>${groupDibDetails.remainingCapacity.toFixed(2)}</span>
+                </div>
+              )}
+              {groupDibDetails.dynamicEqualShare > 0 && (
+                <div className="flex justify-between text-sm text-info">
+                  <span>Current equal share:</span>
+                  <span>${groupDibDetails.dynamicEqualShare.toFixed(2)}</span>
+                </div>
+              )}
             </div>
+
+            {/* Deadline info */}
+            {groupDibDetails.deadline && (
+              <div className="flex items-center gap-2 text-sm text-base-content/70">
+                <span>Deadline:</span>
+                <span>{new Date(groupDibDetails.deadline).toLocaleDateString()}</span>
+              </div>
+            )}
           </div>
 
           {/* Actions */}
@@ -773,24 +871,9 @@ export function GroupDibSettingsDialog({
                 </button>
               )}
             </div>
-            <div className="flex gap-2">
-              <button onClick={onClose} className="btn btn-ghost">
-                Close
-              </button>
-              {isInitiator && (
-                <button
-                  onClick={handleSave}
-                  disabled={updateSettings.isPending}
-                  className="btn btn-primary"
-                >
-                  {updateSettings.isPending ? (
-                    <span className="loading loading-spinner loading-sm"></span>
-                  ) : (
-                    'Save Settings'
-                  )}
-                </button>
-              )}
-            </div>
+            <button onClick={onClose} className="btn btn-ghost">
+              Close
+            </button>
           </div>
         </div>
       </div>
