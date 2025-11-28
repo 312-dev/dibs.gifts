@@ -1,6 +1,4 @@
-import { Users, DollarSign, Target, PartyPopper } from 'lucide-react';
-import { Button } from '@/shared/ui/button';
-import { Badge } from '@/shared/ui/badge';
+import { Users, DollarSign, Target } from 'lucide-react';
 import { type ArticleMetadata } from '../../types';
 import { GroupDibDemo } from '../../../_components/demos';
 
@@ -107,32 +105,20 @@ export default function GroupDibsArticle() {
 
       <h2>Joining a group dib</h2>
       <p>
-        When someone starts a group dib, you'll see it on the item. Here's what
-        a group dib in progress looks like:
+        When someone starts a group dib, you'll see a join button on the item:
       </p>
 
-      <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg border border-base-300/50">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-secondary" />
-            <span className="text-sm font-semibold text-base-content">Group Dib</span>
-          </div>
-          <Badge variant="info" size="sm">3 of 5 joined</Badge>
-        </div>
-
-        <div className="mb-3">
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-base-content/50">Progress</span>
-            <span className="text-base-content/70 font-medium">$150 / $250</span>
-          </div>
-          <div className="w-full h-2 bg-base-300 rounded-full overflow-hidden">
-            <div className="h-full bg-success rounded-full" style={{ width: '60%' }} />
+      <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
+        <p className="text-xs text-base-content/50 mb-2">Click to join an existing group dib:</p>
+        <div className="flex flex-col gap-1">
+          <button className="rounded bg-secondary px-4 py-2 flex flex-col items-center justify-center gap-0.5">
+            <Users className="h-6 w-6 text-secondary-content" />
+            <span className="text-sm font-semibold text-secondary-content">join group</span>
+          </button>
+          <div className="flex items-center justify-center text-xs text-base-content/60">
+            3/5 joined
           </div>
         </div>
-
-        <Button size="sm" className="w-full">
-          Join this group dib
-        </Button>
       </div>
 
       <h2>Flexible vs. equal contributions</h2>
