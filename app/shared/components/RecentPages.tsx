@@ -196,7 +196,7 @@ export function RecentPages() {
       {/* Label */}
       <div className="flex items-center gap-1.5 text-base-content shrink-0 opacity-50">
         <History className="h-4 w-4" />
-        <span className="text-xs font-medium uppercase tracking-wide">Recent</span>
+        <span className="text-xs font-medium uppercase tracking-wide hidden sm:inline">Recent</span>
       </div>
 
       {/* Divider */}

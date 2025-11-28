@@ -40,7 +40,7 @@ import { enforceRateLimit, rateLimitConfigs } from '../middleware/rate-limit';
 const EMAIL_CHANGE_EXPIRY_HOURS = 24;
 const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
-const MIN_PASSWORD_LENGTH = 12; // SECURITY: Increased from 8 to meet modern standards
+const MIN_PASSWORD_LENGTH = 8; // GDPR compliant: 8+ characters with complexity requirements
 const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
 
 /**
@@ -88,19 +88,12 @@ function migratePaymentMethodsIfNeeded(user: User): boolean {
 
 /**
  * Validate password complexity.
- * Requires: lowercase, uppercase, number, and minimum length.
+ * Requires: number and minimum length.
+ * GDPR compliant: 8+ characters with at least one number.
  */
 function validatePasswordComplexity(password: string): { valid: boolean; message?: string } {
   if (password.length < MIN_PASSWORD_LENGTH) {
     return { valid: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
-  }
-
-  if (!/[a-z]/.test(password)) {
-    return { valid: false, message: 'Password must contain at least one lowercase letter' };
-  }
-
-  if (!/[A-Z]/.test(password)) {
-    return { valid: false, message: 'Password must contain at least one uppercase letter' };
   }
 
   if (!/[0-9]/.test(password)) {

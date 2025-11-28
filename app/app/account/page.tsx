@@ -1272,9 +1272,7 @@ export default function AccountPage() {
           <div className="rounded-lg bg-base-200 p-3 text-xs text-base-content/70">
             <p className="font-medium text-base-content/80 mb-1">Password requirements:</p>
             <ul className="list-disc list-inside space-y-0.5">
-              <li>At least 12 characters</li>
-              <li>One uppercase letter</li>
-              <li>One lowercase letter</li>
+              <li>At least 8 characters</li>
               <li>One number</li>
             </ul>
           </div>
@@ -1396,9 +1394,7 @@ export default function AccountPage() {
           <div className="rounded-lg bg-base-200 p-3 text-xs text-base-content/70">
             <p className="font-medium text-base-content/80 mb-1">Password requirements:</p>
             <ul className="list-disc list-inside space-y-0.5">
-              <li>At least 12 characters</li>
-              <li>One uppercase letter</li>
-              <li>One lowercase letter</li>
+              <li>At least 8 characters</li>
               <li>One number</li>
             </ul>
           </div>

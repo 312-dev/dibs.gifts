@@ -283,44 +283,25 @@ export function WishlistItemCard({
       {/* Thumbnail - hidden on mobile, shown on desktop (mobile uses full-width image above card) */}
       <div className="hidden md:flex bg-base-200 relative h-24 w-24 shrink-0 items-center justify-center rounded group/thumb">
         {item.thumbnailUrl ? (
-          <>
-            {item.url ? (
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="block h-full w-full relative"
-              >
-                <img
-                  src={item.thumbnailUrl}
-                  alt={item.name}
-                  className="h-full w-full rounded object-cover"
-                />
-                <div className="absolute bottom-1.5 right-1.5 p-1 rounded bg-base-100/80 text-primary group-hover/thumb:bg-base-100 transition-colors">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </div>
-              </a>
-            ) : (
-              <img
-                src={item.thumbnailUrl}
-                alt={item.name}
-                className="h-full w-full rounded object-cover"
-              />
-            )}
-            {/* Expand button - top left corner */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                setLightboxOpen(true);
-              }}
-              className="absolute top-1.5 left-1.5 p-1 rounded bg-base-100/80 text-base-content/70 hover:bg-base-100 hover:text-base-content transition-colors opacity-0 group-hover/thumb:opacity-100"
-              aria-label="View full image"
-            >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              setLightboxOpen(true);
+            }}
+            className="block h-full w-full relative cursor-zoom-in"
+            aria-label="View full image"
+          >
+            <img
+              src={item.thumbnailUrl}
+              alt={item.name}
+              className="h-full w-full rounded object-cover"
+            />
+            {/* Expand icon - bottom right corner */}
+            <div className="absolute bottom-1.5 right-1.5 p-1 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
               <Expand className="h-3.5 w-3.5" />
-            </button>
-          </>
+            </div>
+          </button>
         ) : (
           <span className="text-base-content/60 text-sm">No image</span>
         )}
@@ -399,8 +380,12 @@ export function WishlistItemCard({
 
         {/* Notes */}
         {item.notes && (
-          <p className="text-base-content/60 mt-1.5 text-base line-clamp-2 md:line-clamp-none">
-            {item.notes}
+          <p className="text-base-content/60 mt-1.5 text-base whitespace-pre-line">
+            {item.notes
+              .split('\n')
+              .map(line => line.trim())
+              .filter(line => line.length > 0)
+              .join('\n')}
           </p>
         )}
 

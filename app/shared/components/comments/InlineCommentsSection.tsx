@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Avatar } from '@/shared/ui';
 import { handleCommentEnter } from '@/lib/utils/formKeyHandler';
 import { formatRelativeTime } from '@/shared/lib/date-utils';
+import { cn } from '@/lib/utils';
 import { UserCheck, Reply, EyeOff, Eye, Send, MessageCircle } from 'lucide-react';
 import type { ReplyTarget } from '@/shared/hooks/useItemComments';
 
@@ -50,6 +52,10 @@ export interface InlineCommentsSectionProps {
   currentUserAvatar: string | null;
   isWishlistOwner: boolean;
   showShareWithOwnerToggle: boolean;
+
+  // Highlight (for notification navigation)
+  highlightedCommentId?: string | null;
+  onClearHighlight?: () => void;
 }
 
 export function InlineCommentsSection({
@@ -82,7 +88,32 @@ export function InlineCommentsSection({
   currentUserAvatar,
   isWishlistOwner,
   showShareWithOwnerToggle,
+  highlightedCommentId,
+  onClearHighlight,
 }: InlineCommentsSectionProps) {
+  // Handle auto-scroll and highlight clearing for highlighted comments
+  useEffect(() => {
+    if (!isExpanded || !highlightedCommentId) return;
+
+    // Small delay to ensure DOM is ready
+    const scrollTimer = setTimeout(() => {
+      const commentElement = document.getElementById(`comment-${highlightedCommentId}`);
+      if (commentElement) {
+        commentElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 300);
+
+    // Clear highlight after animation
+    const clearTimer = setTimeout(() => {
+      onClearHighlight?.();
+    }, 3000);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(clearTimer);
+    };
+  }, [isExpanded, highlightedCommentId, onClearHighlight]);
+
   if (!isExpanded) return null;
 
   const visibleComments = comments.slice(0, displayLimit);
@@ -98,8 +129,17 @@ export function InlineCommentsSection({
       <div className="space-y-3 mb-3">
         {visibleComments.length > 0 ? (
           <>
-            {visibleComments.map((comment) => (
-              <div key={comment.id} className="flex gap-2.5 group/comment">
+            {visibleComments.map((comment) => {
+              const isHighlighted = highlightedCommentId === comment.id;
+              return (
+              <div
+                key={comment.id}
+                id={`comment-${comment.id}`}
+                className={cn(
+                  'flex gap-2.5 group/comment rounded-lg transition-all duration-500',
+                  isHighlighted && 'bg-primary/10 ring-2 ring-primary ring-offset-1 ring-offset-base-100 p-2 -m-2'
+                )}
+              >
                 <Avatar
                   src={comment.userEffectiveAvatarUrl}
                   alt={comment.userEffectiveDisplayName}
@@ -206,8 +246,17 @@ export function InlineCommentsSection({
                       {/* Nested replies */}
                       {comment.replies && comment.replies.length > 0 && (
                         <div className="mt-2.5 ml-4 pl-2.5 border-l-2 border-base-300 space-y-2.5">
-                          {comment.replies.map((reply: typeof comment & { replyToDisplayName?: string | null }) => (
-                            <div key={reply.id} className="flex gap-2 group/reply">
+                          {comment.replies.map((reply: typeof comment & { replyToDisplayName?: string | null }) => {
+                            const isReplyHighlighted = highlightedCommentId === reply.id;
+                            return (
+                            <div
+                              key={reply.id}
+                              id={`comment-${reply.id}`}
+                              className={cn(
+                                'flex gap-2 group/reply rounded-lg transition-all duration-500',
+                                isReplyHighlighted && 'bg-primary/10 ring-2 ring-primary ring-offset-1 ring-offset-base-100 p-2 -m-2'
+                              )}
+                            >
                               <Avatar
                                 src={reply.userEffectiveAvatarUrl}
                                 alt={reply.userEffectiveDisplayName}
@@ -281,7 +330,8 @@ export function InlineCommentsSection({
                                 </div>
                               </div>
                             </div>
-                          ))}
+                          );
+                          })}
                         </div>
                       )}
 
@@ -305,7 +355,8 @@ export function InlineCommentsSection({
                   )}
                 </div>
               </div>
-            ))}
+            );
+            })}
 
             {/* Load more button */}
             {remainingCount > 0 && (

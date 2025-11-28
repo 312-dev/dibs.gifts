@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { type LucideIcon } from 'lucide-react';
+import { trpc } from '@/lib/trpc/client';
 
 interface EventDetail {
+  id?: string;
   title: string;
   description: string;
   date?: string;
@@ -18,12 +20,14 @@ interface EventData {
   icon: LucideIcon;
   count: number;
   details: EventDetail[];
+  notificationIds?: string[];
 }
 
 interface EventQuickLookPopoverProps {
   event: EventData;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  onNotificationsRead?: () => void;
   children: React.ReactElement;
 }
 
@@ -31,9 +35,70 @@ export function EventQuickLookPopover({
   event,
   isOpen,
   onOpenChange,
+  onNotificationsRead,
   children,
 }: EventQuickLookPopoverProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [markedAsRead, setMarkedAsRead] = useState<Set<string>>(new Set());
+
+  const utils = trpc.useUtils();
+  const markManyAsRead = trpc.notification.markManyAsRead.useMutation({
+    onSuccess: () => {
+      utils.notification.getRecentActivity.invalidate();
+      utils.notification.getUnreadCount.invalidate();
+      onNotificationsRead?.();
+    },
+  });
+
+  // Mark visible notifications as read when they scroll into view
+  const markVisibleAsRead = useCallback(() => {
+    if (!scrollContainerRef.current || !event.notificationIds?.length) return;
+
+    const container = scrollContainerRef.current;
+    const items = container.querySelectorAll('[data-notification-id]');
+    const containerRect = container.getBoundingClientRect();
+    const idsToMark: string[] = [];
+
+    items.forEach((item) => {
+      const id = item.getAttribute('data-notification-id');
+      if (!id || markedAsRead.has(id)) return;
+
+      const itemRect = item.getBoundingClientRect();
+      // Check if item is at least partially visible in the scroll container
+      const isVisible =
+        itemRect.top < containerRect.bottom && itemRect.bottom > containerRect.top;
+
+      if (isVisible) {
+        idsToMark.push(id);
+      }
+    });
+
+    if (idsToMark.length > 0) {
+      setMarkedAsRead((prev) => {
+        const newSet = new Set(prev);
+        idsToMark.forEach((id) => newSet.add(id));
+        return newSet;
+      });
+      markManyAsRead.mutate({ ids: idsToMark });
+    }
+  }, [event.notificationIds, markedAsRead, markManyAsRead]);
+
+  // Mark initial visible items when popover opens
+  useEffect(() => {
+    if (isOpen && event.notificationIds?.length) {
+      // Small delay to ensure DOM is ready
+      const timer = setTimeout(markVisibleAsRead, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, event.notificationIds, markVisibleAsRead]);
+
+  // Reset marked state when popover closes
+  useEffect(() => {
+    if (!isOpen) {
+      setMarkedAsRead(new Set());
+    }
+  }, [isOpen]);
 
   const getTypeStyles = (type: EventData['type']) => {
     switch (type) {
@@ -89,11 +154,16 @@ export function EventQuickLookPopover({
           </div>
 
           {/* Content - Scrollable list */}
-          <div className="max-h-64 overflow-y-auto">
+          <div
+            ref={scrollContainerRef}
+            className="max-h-64 overflow-y-auto"
+            onScroll={markVisibleAsRead}
+          >
             <div className="divide-y divide-base-300/30">
               {event.details.map((detail, idx) => (
                 <div
-                  key={idx}
+                  key={detail.id || idx}
+                  data-notification-id={detail.id}
                   className="px-6 py-4 hover:bg-base-100/70 transition-colors cursor-default"
                 >
                   <div className="flex items-start gap-3">

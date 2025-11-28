@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo, useEffect, useCallback } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { ActivityItem } from './ActivityItem';
 import { GroupedActivityItem, groupActivitiesByUser } from './GroupedActivityItem';
 import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
+import { trpc } from '@/lib/trpc/client';
 
 // Style mappings by feed type - moved outside component to avoid recreation on each render
 const TYPE_STYLES = {
@@ -38,9 +39,12 @@ interface ActivityFeedProps {
   activities: ActivityItemData[];
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  onNotificationsRead?: () => void;
   children: React.ReactElement;
   /** Maximum number of parent activities to show per page (default: 5) */
   pageSize?: number;
+  /** Notification IDs to mark as read when viewed */
+  notificationIds?: string[];
 }
 
 export function ActivityFeed({
@@ -51,11 +55,73 @@ export function ActivityFeed({
   activities,
   isOpen,
   onOpenChange,
+  onNotificationsRead,
   children,
   pageSize = 5,
+  notificationIds,
 }: ActivityFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [currentPage, setCurrentPage] = useState(0);
+  const [markedAsRead, setMarkedAsRead] = useState<Set<string>>(new Set());
+
+  const utils = trpc.useUtils();
+  const markManyAsRead = trpc.notification.markManyAsRead.useMutation({
+    onSuccess: () => {
+      utils.notification.getRecentActivity.invalidate();
+      utils.notification.getUnreadCount.invalidate();
+      onNotificationsRead?.();
+    },
+  });
+
+  // Mark visible notifications as read when they scroll into view
+  const markVisibleAsRead = useCallback(() => {
+    if (!scrollContainerRef.current || !notificationIds?.length) return;
+
+    const container = scrollContainerRef.current;
+    const items = container.querySelectorAll('[data-notification-id]');
+    const containerRect = container.getBoundingClientRect();
+    const idsToMark: string[] = [];
+
+    items.forEach((item) => {
+      const id = item.getAttribute('data-notification-id');
+      if (!id || markedAsRead.has(id)) return;
+
+      const itemRect = item.getBoundingClientRect();
+      // Check if item is at least partially visible in the scroll container
+      const isVisible =
+        itemRect.top < containerRect.bottom && itemRect.bottom > containerRect.top;
+
+      if (isVisible) {
+        idsToMark.push(id);
+      }
+    });
+
+    if (idsToMark.length > 0) {
+      setMarkedAsRead((prev) => {
+        const newSet = new Set(prev);
+        idsToMark.forEach((id) => newSet.add(id));
+        return newSet;
+      });
+      markManyAsRead.mutate({ ids: idsToMark });
+    }
+  }, [notificationIds, markedAsRead, markManyAsRead]);
+
+  // Mark initial visible items when popover opens
+  useEffect(() => {
+    if (isOpen && notificationIds?.length) {
+      // Small delay to ensure DOM is ready
+      const timer = setTimeout(markVisibleAsRead, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, notificationIds, markVisibleAsRead]);
+
+  // Reset marked state when popover closes
+  useEffect(() => {
+    if (!isOpen) {
+      setMarkedAsRead(new Set());
+    }
+  }, [isOpen]);
 
   // Group activities by user
   const groupedActivities = useMemo(
@@ -136,7 +202,11 @@ export function ActivityFeed({
           </div>
 
           {/* Activity List */}
-          <div className="max-h-80 overflow-y-auto">
+          <div
+            ref={scrollContainerRef}
+            className="max-h-80 overflow-y-auto"
+            onScroll={markVisibleAsRead}
+          >
             <div className="divide-y divide-base-300/30">
               {paginatedGroups.map((group) => (
                 <GroupedActivityItem
@@ -144,6 +214,7 @@ export function ActivityFeed({
                   mainActivity={group.main}
                   nestedActivities={group.nested}
                   renderActivity={renderActivityItem}
+                  notificationId={group.main.id}
                 />
               ))}
             </div>

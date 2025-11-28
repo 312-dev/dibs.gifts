@@ -355,7 +355,8 @@ export const commentRouter = router({
           group.id,
           user.id,
           item.wishlist.id,
-          ownerDisplay?.effectiveDisplayName
+          ownerDisplay?.effectiveDisplayName,
+          comment.id
         ).catch((err) => console.error('Failed to send comment notifications:', err));
       }
 

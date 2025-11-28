@@ -43,6 +43,12 @@ export interface UseItemCommentsOptions {
   groupId: string | undefined;
   wishlistOwnerId?: string;
   enabled?: boolean;
+  /** Item ID to auto-expand comments for (from URL param) */
+  initialExpandedItemId?: string;
+  /** Comment ID to highlight (from URL param) */
+  highlightedCommentId?: string;
+  /** Callback when highlight should be cleared */
+  onClearHighlight?: () => void;
 }
 
 export interface UseItemCommentsReturn {
@@ -104,6 +110,9 @@ export function useItemComments({
   groupId,
   wishlistOwnerId,
   enabled = true,
+  initialExpandedItemId,
+  highlightedCommentId,
+  onClearHighlight,
 }: UseItemCommentsOptions): UseItemCommentsReturn {
   const utils = trpc.useUtils();
 
@@ -118,6 +127,8 @@ export function useItemComments({
   const [editCommentText, setEditCommentText] = useState('');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [inlineCommentsCache, setInlineCommentsCache] = useState<Record<string, any[]>>({});
+  // Track if we've handled the initial expansion
+  const [hasHandledInitialExpansion, setHasHandledInitialExpansion] = useState(false);
 
   // Computed: currently expanded item
   const expandedItemIds = Object.entries(expandedComments)
@@ -195,6 +206,29 @@ export function useItemComments({
   const markAsReadMutation = trpc.comment.markAsRead.useMutation({
     onSuccess: invalidateCommentQueries,
   });
+
+  // Handle initial expansion from URL params (e.g., from notification click)
+  useEffect(() => {
+    if (
+      !hasHandledInitialExpansion &&
+      initialExpandedItemId &&
+      itemIds.includes(initialExpandedItemId) &&
+      groupId
+    ) {
+      // Expand the comments section for this item
+      setExpandedComments({ [initialExpandedItemId]: true });
+      setCommentsDisplayLimit((limits) => ({
+        ...limits,
+        [initialExpandedItemId]: COMMENTS_PER_PAGE,
+      }));
+      setHasHandledInitialExpansion(true);
+
+      // Mark as read after short delay
+      setTimeout(() => {
+        markAsReadMutation.mutate({ itemId: initialExpandedItemId, groupId });
+      }, 500);
+    }
+  }, [hasHandledInitialExpansion, initialExpandedItemId, itemIds, groupId, markAsReadMutation]);
 
   // Handlers
   const toggleExpandComments = useCallback((itemId: string) => {
