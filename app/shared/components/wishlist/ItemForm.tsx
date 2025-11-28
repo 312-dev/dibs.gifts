@@ -19,7 +19,9 @@ import {
   EyeOff,
   Users,
   Info,
+  Expand,
 } from 'lucide-react';
+import { ImageLightbox } from '@/shared/ui';
 
 export interface ItemFormData {
   name: string;
@@ -113,6 +115,7 @@ export function ItemForm({
   onAcceptSuggestedImage,
 }: ItemFormProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // Track URL at time of focus to detect changes on blur
   const urlOnFocusRef = useRef<string>('');
@@ -177,35 +180,65 @@ export function ItemForm({
     <div className="space-y-3">
       {/* Thumbnail - horizontal rectangle */}
       <div
-        className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+        className={`relative flex h-40 w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
           isDragging
             ? 'border-primary bg-primary/10'
-            : 'border-base-content/25 hover:border-primary/50'
+            : data.thumbnailUrl
+              ? 'border-transparent'
+              : 'border-base-content/25 hover:border-primary/50 cursor-pointer'
         }`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={handleImageClick}
+        onClick={data.thumbnailUrl ? undefined : handleImageClick}
       >
         {data.thumbnailUrl ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={data.thumbnailUrl}
-              alt="Thumbnail"
-              className="h-full w-full rounded-lg object-cover"
-              onError={() => onChange({ ...data, thumbnailUrl: '' })}
-            />
+          <div className="relative h-full w-full group/thumb">
+            {/* Clickable image area for lightbox */}
             <button
-              className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange({ ...data, thumbnailUrl: '' });
-              }}
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className="block h-full w-full cursor-zoom-in"
+              aria-label="View full image"
             >
-              <X className="h-3 w-3" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={data.thumbnailUrl}
+                alt="Thumbnail"
+                className="h-full w-full rounded-lg object-cover"
+                onError={() => onChange({ ...data, thumbnailUrl: '' })}
+              />
+              {/* Expand icon - bottom right corner */}
+              <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
+                <Expand className="h-4 w-4" />
+              </div>
             </button>
-          </>
+            {/* Action buttons - top right */}
+            <div className="absolute top-1 right-1 flex gap-1">
+              <button
+                type="button"
+                className="bg-base-100/80 hover:bg-base-100 text-base-content/70 hover:text-base-content rounded-full p-1.5 transition-colors"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleImageClick();
+                }}
+                title="Change image"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                className="bg-error text-error-content hover:bg-error/90 rounded-full p-1.5 transition-colors"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange({ ...data, thumbnailUrl: '' });
+                }}
+                title="Remove image"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="flex items-center gap-2 text-base-content/60">
             <ImageIcon className="h-6 w-6" />
@@ -479,6 +512,16 @@ export function ItemForm({
             </div>
           )}
         </div>
+      )}
+
+      {/* Lightbox for viewing full image */}
+      {data.thumbnailUrl && (
+        <ImageLightbox
+          src={data.thumbnailUrl}
+          alt={data.name || 'Item image'}
+          opened={lightboxOpen}
+          onClose={() => setLightboxOpen(false)}
+        />
       )}
     </div>
   );

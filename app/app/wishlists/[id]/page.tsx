@@ -14,6 +14,7 @@ import { LinkedListSection } from '@/shared/components/wishlist/LinkedListSectio
 import { GiftInfoSection } from '@/shared/components/GiftInfoSection';
 import { ItemListControls, type SortBy } from '@/shared/components/ItemListControls';
 import { WishlistItemCard, type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
+import { MobileItemImage } from '@/shared/components/wishlist/MobileItemImage';
 import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
 import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
 import {
@@ -44,6 +45,7 @@ import {
   Switch,
   Tabs,
   Tooltip,
+  ImageLightbox,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { handleCommentEnter } from '@/lib/utils/formKeyHandler';
@@ -97,6 +99,7 @@ import {
   Lightbulb,
   Info,
   Plus,
+  Expand,
 } from 'lucide-react';
 import { useItemReactions } from '@/shared/hooks/useItemReactions';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -147,6 +150,10 @@ export default function WishlistDetailPage() {
   const searchParams = useSearchParams();
   const wishlistId = params.id as string;
   const shareToken = searchParams.get('token') || undefined;
+
+  // URL params for comment expansion from notifications
+  const expandCommentsItemId = searchParams.get('expandComments') || undefined;
+  const highlightCommentId = searchParams.get('highlightComment') || undefined;
 
   const { data: session } = useSession({
     required: true,
@@ -335,6 +342,7 @@ export default function WishlistDetailPage() {
   });
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
+  const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
 
   const [showEditItemDialog, setShowEditItemDialog] = useState(false);
   const [editingItem, setEditingItem] = useState<WishlistItem | null>(null);
@@ -353,6 +361,7 @@ export default function WishlistDetailPage() {
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
+  const [editItemLightboxOpen, setEditItemLightboxOpen] = useState(false);
 
   // Refs for URL auto-fetch on blur
   const newItemUrlOnFocusRef = useRef<string>('');
@@ -446,6 +455,23 @@ export default function WishlistDetailPage() {
   // Highlighted item state (for anchor link navigation from notifications)
   const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
 
+  // Highlighted comment state (for comment notification clicks)
+  const [activeHighlightedCommentId, setActiveHighlightedCommentId] = useState<string | null>(
+    highlightCommentId || null
+  );
+
+  // Clear highlighted comment callback
+  const handleClearCommentHighlight = useCallback(() => {
+    setActiveHighlightedCommentId(null);
+    // Clear the URL params without triggering navigation
+    if (typeof window !== 'undefined' && (expandCommentsItemId || highlightCommentId)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('expandComments');
+      url.searchParams.delete('highlightComment');
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+  }, [expandCommentsItemId, highlightCommentId]);
+
   // Handle anchor link navigation to specific items (e.g., from notification links)
   useEffect(() => {
     if (typeof window === 'undefined' || itemsLoading || !items?.length) return;
@@ -471,6 +497,19 @@ export default function WishlistDetailPage() {
       }, 100);
     }
   }, [itemsLoading, items?.length]);
+
+  // Handle scrolling to item when expanding comments from notification
+  useEffect(() => {
+    if (typeof window === 'undefined' || itemsLoading || !items?.length || !expandCommentsItemId) return;
+
+    const element = document.getElementById(`item-${expandCommentsItemId}`);
+    if (element) {
+      // Delay to let the comments section expand first
+      setTimeout(() => {
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 200);
+    }
+  }, [itemsLoading, items?.length, expandCommentsItemId]);
 
   // Gift preferences ref and shake state
   const giftPreferencesRef = useRef<HTMLDivElement>(null);
@@ -667,6 +706,9 @@ export default function WishlistDetailPage() {
     groupId,
     wishlistOwnerId,
     enabled: itemIds.length > 0 && !!groupId,
+    initialExpandedItemId: expandCommentsItemId,
+    highlightedCommentId: activeHighlightedCommentId || undefined,
+    onClearHighlight: handleClearCommentHighlight,
   });
 
   // Alias hook values for backward compatibility
@@ -1604,6 +1646,8 @@ export default function WishlistDetailPage() {
               currentUserAvatar={session?.user?.image || null}
               isWishlistOwner={isOwnWishlistCheck}
               showShareWithOwnerToggle={!isOwnWishlistCheck}
+              highlightedCommentId={expandCommentsItemId === item.id ? activeHighlightedCommentId : null}
+              onClearHighlight={handleClearCommentHighlight}
             />
           )}
         </CardContent>
@@ -2565,32 +2609,10 @@ export default function WishlistDetailPage() {
                         isHighlighted={highlightedItemId === item.id}
                         mobileImage={
                           item.thumbnailUrl ? (
-                            item.url ? (
-                              <a
-                                href={item.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="relative block w-full h-40 bg-base-200 group"
-                              >
-                                <img
-                                  src={item.thumbnailUrl}
-                                  alt={item.name}
-                                  className="w-full h-full object-cover"
-                                />
-                                <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-primary group-hover:bg-base-100 transition-colors">
-                                  <ExternalLink className="h-4 w-4" />
-                                </div>
-                              </a>
-                            ) : (
-                              <div className="relative w-full h-40 bg-base-200">
-                                <img
-                                  src={item.thumbnailUrl}
-                                  alt={item.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                            )
+                            <MobileItemImage
+                              thumbnailUrl={item.thumbnailUrl}
+                              name={item.name}
+                            />
                           ) : null
                         }
                       >
@@ -2712,6 +2734,8 @@ export default function WishlistDetailPage() {
                               currentUserAvatar={session?.user?.image || null}
                               isWishlistOwner={isOwnWishlistCheck}
                               showShareWithOwnerToggle={!isOwnWishlistCheck}
+                              highlightedCommentId={expandCommentsItemId === item.id ? activeHighlightedCommentId : null}
+                              onClearHighlight={handleClearCommentHighlight}
                             />
                           )}
                         </div>
@@ -2896,7 +2920,7 @@ export default function WishlistDetailPage() {
                 <Lightbulb className="h-8 w-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm">No offlist ideas yet</p>
                 <p className="text-xs mt-1">Have a gift idea that&apos;s not on their list? Add it here!</p>
-                <p className="text-xs mt-1 inline-flex items-center gap-1">
+                <p className="text-xs mt-1 flex items-center justify-center gap-1">
                   <EyeOff className="h-3 w-3 shrink-0" />
                   <span>{wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'They'} won&apos;t see these suggestions</span>
                 </p>
@@ -2987,10 +3011,12 @@ export default function WishlistDetailPage() {
             <div className="space-y-3">
               {/* Thumbnail - horizontal rectangle */}
               <div
-                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                className={`relative flex h-40 w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                   isDraggingNewItem
                     ? 'border-primary bg-primary/10'
-                    : 'border-base-content/25 hover:border-primary/50'
+                    : newItem.thumbnailUrl
+                      ? 'border-transparent'
+                      : 'border-base-content/25 hover:border-primary/50 cursor-pointer'
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -3005,26 +3031,54 @@ export default function WishlistDetailPage() {
                     handleImageUploadForNewItem(file);
                   }
                 }}
-                onClick={() => document.getElementById('newItemImageUpload')?.click()}
+                onClick={newItem.thumbnailUrl ? undefined : () => document.getElementById('newItemImageUpload')?.click()}
               >
                 {newItem.thumbnailUrl ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={newItem.thumbnailUrl}
-                      alt="Thumbnail"
-                      className="h-full w-full rounded-lg object-cover"
-                    />
+                  <div className="relative h-full w-full group/thumb">
+                    {/* Clickable image area for lightbox */}
                     <button
-                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setNewItem({ ...newItem, thumbnailUrl: '' });
-                      }}
+                      type="button"
+                      onClick={() => setNewItemLightboxOpen(true)}
+                      className="block h-full w-full cursor-zoom-in"
+                      aria-label="View full image"
                     >
-                      <X className="h-3 w-3" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={newItem.thumbnailUrl}
+                        alt="Thumbnail"
+                        className="h-full w-full rounded-lg object-cover"
+                      />
+                      {/* Expand icon - bottom right corner */}
+                      <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
+                        <Expand className="h-4 w-4" />
+                      </div>
                     </button>
-                  </>
+                    {/* Action buttons - top right */}
+                    <div className="absolute top-1 right-1 flex gap-1">
+                      <button
+                        type="button"
+                        className="bg-base-100/80 hover:bg-base-100 text-base-content/70 hover:text-base-content rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          document.getElementById('newItemImageUpload')?.click();
+                        }}
+                        title="Change image"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="bg-error text-error-content hover:bg-error/90 rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setNewItem({ ...newItem, thumbnailUrl: '' });
+                        }}
+                        title="Remove image"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 text-base-content/60">
                     <ImageIcon className="h-6 w-6" />
@@ -3032,6 +3086,15 @@ export default function WishlistDetailPage() {
                   </div>
                 )}
               </div>
+              {/* Lightbox for viewing full image */}
+              {newItem.thumbnailUrl && (
+                <ImageLightbox
+                  src={newItem.thumbnailUrl}
+                  alt={newItem.name || 'Item image'}
+                  opened={newItemLightboxOpen}
+                  onClose={() => setNewItemLightboxOpen(false)}
+                />
+              )}
               <input
                 id="newItemImageUpload"
                 type="file"
@@ -3839,10 +3902,12 @@ export default function WishlistDetailPage() {
               >
               {/* Thumbnail - horizontal rectangle */}
               <div
-                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                className={`relative flex h-40 w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                   isDraggingEditItem
                     ? 'border-primary bg-primary/10'
-                    : 'border-base-content/25 hover:border-primary/50'
+                    : editItemData.thumbnailUrl
+                      ? 'border-transparent'
+                      : 'border-base-content/25 hover:border-primary/50 cursor-pointer'
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -3857,30 +3922,58 @@ export default function WishlistDetailPage() {
                     handleImageUploadForEditItem(file);
                   }
                 }}
-                onClick={() => document.getElementById('editItemImageUpload')?.click()}
+                onClick={editItemData.thumbnailUrl ? undefined : () => document.getElementById('editItemImageUpload')?.click()}
               >
                 {editItemData.thumbnailUrl ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={editItemData.thumbnailUrl}
-                      alt="Thumbnail"
-                      className="h-full w-full rounded-lg object-cover"
-                      onError={(e) => {
-                        e.currentTarget.src = '';
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
+                  <div className="relative h-full w-full group/thumb">
+                    {/* Clickable image area for lightbox */}
                     <button
-                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditItemData({ ...editItemData, thumbnailUrl: '' });
-                      }}
+                      type="button"
+                      onClick={() => setEditItemLightboxOpen(true)}
+                      className="block h-full w-full cursor-zoom-in"
+                      aria-label="View full image"
                     >
-                      <X className="h-3 w-3" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={editItemData.thumbnailUrl}
+                        alt="Thumbnail"
+                        className="h-full w-full rounded-lg object-cover"
+                        onError={(e) => {
+                          e.currentTarget.src = '';
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                      {/* Expand icon - bottom right corner */}
+                      <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
+                        <Expand className="h-4 w-4" />
+                      </div>
                     </button>
-                  </>
+                    {/* Action buttons - top right */}
+                    <div className="absolute top-1 right-1 flex gap-1">
+                      <button
+                        type="button"
+                        className="bg-base-100/80 hover:bg-base-100 text-base-content/70 hover:text-base-content rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          document.getElementById('editItemImageUpload')?.click();
+                        }}
+                        title="Change image"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="bg-error text-error-content hover:bg-error/90 rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditItemData({ ...editItemData, thumbnailUrl: '' });
+                        }}
+                        title="Remove image"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 text-base-content/60">
                     <ImageIcon className="h-6 w-6" />
@@ -3888,6 +3981,15 @@ export default function WishlistDetailPage() {
                   </div>
                 )}
               </div>
+              {/* Lightbox for viewing full image */}
+              {editItemData.thumbnailUrl && (
+                <ImageLightbox
+                  src={editItemData.thumbnailUrl}
+                  alt={editItemData.name || 'Item image'}
+                  opened={editItemLightboxOpen}
+                  onClose={() => setEditItemLightboxOpen(false)}
+                />
+              )}
               <input
                 id="editItemImageUpload"
                 type="file"

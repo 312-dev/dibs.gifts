@@ -139,7 +139,7 @@ export function HomePageIconToggle({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-primary/10 shrink-0">
+      <div className="hidden sm:flex items-center justify-center h-10 w-10 sm:h-12 sm:w-12 rounded-xl bg-primary/10 shrink-0">
         <DefaultIcon className={`${iconClassName} text-primary`} />
       </div>
     );

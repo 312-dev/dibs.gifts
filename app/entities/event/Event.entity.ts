@@ -44,6 +44,8 @@ export class Event {
   isActive: boolean = true;
   showSpendingRatioBar: boolean = false;
   confettiStyle: ConfettiStyle = ConfettiStyle.CONFETTI_MULTI;
+  reminderSent7Days: boolean = false;
+  reminderSent1Day: boolean = false;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
   deletedAt?: Date;
@@ -91,6 +93,8 @@ export const EventSchema = new EntitySchema<Event>({
       items: () => ConfettiStyle,
       default: ConfettiStyle.CONFETTI_MULTI,
     },
+    reminderSent7Days: { type: 'boolean', default: false },
+    reminderSent1Day: { type: 'boolean', default: false },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },
     deletedAt: { type: 'timestamp', nullable: true },

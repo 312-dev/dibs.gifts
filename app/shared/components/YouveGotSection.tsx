@@ -15,18 +15,22 @@ import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
 // Default greeting for SSR to avoid hydration mismatch
 const DEFAULT_GREETING = 'Welcome back';
 
+interface EventDetail {
+  id?: string;
+  title: string;
+  description: string;
+  date?: string;
+  recipient?: string;
+}
+
 interface EventData {
   id: string;
   name: string;
   type: 'wishlist' | 'dib' | 'invitation';
   icon: LucideIcon;
   count: number;
-  details: Array<{
-    title: string;
-    description: string;
-    date?: string;
-    recipient?: string;
-  }>;
+  details: EventDetail[];
+  notificationIds?: string[];
 }
 
 // Transform notification to activity item
@@ -140,10 +144,12 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         icon: Gift,
         count: activityData.wishlistItems.count,
         details: activityData.wishlistItems.items.map((item) => ({
+          id: item.id,
           title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
           description: item.message,
           date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
         })),
+        notificationIds: activityData.wishlistItems.items.map((item) => item.id),
       });
     }
 
@@ -151,15 +157,17 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
     if (activityData.dibsClaimed.count > 0) {
       result.push({
         id: 'dib',
-        name: activityData.dibsClaimed.count === 1 ? 'item dibbed' : 'items dibbed',
+        name: activityData.dibsClaimed.count === 1 ? 'dib' : 'dibs',
         type: 'dib',
         icon: Check,
         count: activityData.dibsClaimed.count,
         details: activityData.dibsClaimed.items.map((item) => ({
+          id: item.id,
           title: (item.metadata as Record<string, unknown>)?.itemName as string || item.title,
           description: item.message,
           date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
         })),
+        notificationIds: activityData.dibsClaimed.items.map((item) => item.id),
       });
     }
 
@@ -172,10 +180,12 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         icon: Users,
         count: activityData.groupInvites.count,
         details: activityData.groupInvites.items.map((item) => ({
+          id: item.id,
           title: (item.metadata as Record<string, unknown>)?.groupName as string || item.title,
           description: item.message,
           date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
         })),
+        notificationIds: activityData.groupInvites.items.map((item) => item.id),
       });
     }
 
@@ -216,7 +226,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
         </h1>
       </div>
       <div className="text-lg text-base-content/60 ml-13 sm:ml-16">
-        <span>You&apos;ve got{' '}</span>
+        <span>There&apos;s been{' '}</span>
         {events.map((event, idx) => (
           <React.Fragment key={event.id}>
             {idx > 0 && (
@@ -235,6 +245,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
                 onOpenChange={(isOpen) =>
                   setOpenPopoverId(isOpen ? event.id : null)
                 }
+                notificationIds={event.notificationIds}
               >
                 <button
                   className={cn(

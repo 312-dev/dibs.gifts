@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Activity, Hand, MessageSquare, Gift, ChevronRight, Lightbulb, Users } from 'lucide-react';
@@ -9,6 +9,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
+
+// Minimum swipe distance (in pixels) to trigger slide change
+const SWIPE_THRESHOLD = 50;
 
 type ActivityType = 'dib' | 'comment' | 'item_added' | 'gift_idea' | 'gift_idea_chip_in';
 
@@ -69,6 +72,10 @@ export function ActivityCarousel() {
   const [isPaused, setIsPaused] = useState(false);
   const isPageVisible = usePageVisibility();
 
+  // Touch/swipe handling
+  const touchStartX = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
+
   const handleItemClick = useCallback(
     (wishlistId: string, itemId: string) => {
       // Navigate to the wishlist with the item anchor
@@ -92,6 +99,45 @@ export function ActivityCarousel() {
     if (activities.length === 0) return;
     setCurrentIndex((prev) => (prev + 1) % activities.length);
   }, [activities.length]);
+
+  const goToPrev = useCallback(() => {
+    if (activities.length === 0) return;
+    setCurrentIndex((prev) => (prev - 1 + activities.length) % activities.length);
+  }, [activities.length]);
+
+  // Touch handlers for swipe gestures
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchEndX.current = null;
+    setIsPaused(true);
+  }, []);
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    touchEndX.current = e.touches[0].clientX;
+  }, []);
+
+  const handleTouchEnd = useCallback(() => {
+    if (touchStartX.current === null || touchEndX.current === null) {
+      setIsPaused(false);
+      return;
+    }
+
+    const diff = touchStartX.current - touchEndX.current;
+
+    if (Math.abs(diff) > SWIPE_THRESHOLD) {
+      if (diff > 0) {
+        // Swiped left - go to next
+        goToNext();
+      } else {
+        // Swiped right - go to previous
+        goToPrev();
+      }
+    }
+
+    touchStartX.current = null;
+    touchEndX.current = null;
+    setIsPaused(false);
+  }, [goToNext, goToPrev]);
 
   // Auto-rotate every 8 seconds
   useEffect(() => {
@@ -204,8 +250,11 @@ export function ActivityCarousel() {
 
           {/* Sliding container for all activities */}
           <div
-            className="flex w-full transition-transform duration-500 ease-in-out"
+            className="flex w-full transition-transform duration-500 ease-in-out touch-pan-y"
             style={{ transform: `translateX(-${currentIndex * 100}%)` }}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
           >
             {activities.map((activity) => {
               const Icon = getActivityIcon(activity.type as ActivityType);

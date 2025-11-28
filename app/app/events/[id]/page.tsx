@@ -7,6 +7,7 @@ import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { WishlistGridCard } from '@/shared/components/WishlistGridCard';
 import { useWishlistVisits } from '@/lib/hooks/useWishlistVisits';
 import { WishlistItemCard, type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
+import { MobileItemImage } from '@/shared/components/wishlist/MobileItemImage';
 import { GiftInfoSection } from '@/shared/components/GiftInfoSection';
 import { ItemListControls, type SortBy } from '@/shared/components/ItemListControls';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
@@ -42,6 +43,7 @@ import {
   Switch,
   Tooltip,
   Menu,
+  ImageLightbox,
 } from '@/shared/ui';
 import { ConfettiStyle, CONFETTI_OPTIONS, ConfettiStyleType } from '@/shared/types/confetti';
 import { trpc } from '@/lib/trpc/client';
@@ -85,6 +87,7 @@ import {
   Paintbrush,
   Package,
   ExternalLink,
+  Expand,
 } from 'lucide-react';
 import { useItemReactions } from '@/shared/hooks/useItemReactions';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -444,6 +447,7 @@ export default function EventDetailPage() {
   });
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
+  const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
 
   // Edit Item dialog state for single shared lists
   const [showEditItemDialog, setShowEditItemDialog] = useState(false);
@@ -462,6 +466,7 @@ export default function EventDetailPage() {
   });
   const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
+  const [editItemLightboxOpen, setEditItemLightboxOpen] = useState(false);
 
   // Refs for URL auto-fetch on blur
   const newItemUrlOnFocusRef = useRef<string>('');
@@ -1402,32 +1407,10 @@ export default function EventDetailPage() {
                               isDragDisabled={sortBy !== 'priority'}
                               hasMixedPriorities={hasMixedPriorities}
                               mobileImage={item.thumbnailUrl ? (
-                                item.url ? (
-                                  <a
-                                    href={item.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="relative block w-full h-40 bg-base-200 overflow-hidden group"
-                                  >
-                                    <img
-                                      src={item.thumbnailUrl}
-                                      alt={item.name}
-                                      className="w-full h-full object-cover"
-                                    />
-                                    <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-primary group-hover:bg-base-100 transition-colors">
-                                      <ExternalLink className="h-4 w-4" />
-                                    </div>
-                                  </a>
-                                ) : (
-                                  <div className="relative w-full h-40 bg-base-200 overflow-hidden">
-                                    <img
-                                      src={item.thumbnailUrl}
-                                      alt={item.name}
-                                      className="w-full h-full object-cover"
-                                    />
-                                  </div>
-                                )
+                                <MobileItemImage
+                                  thumbnailUrl={item.thumbnailUrl}
+                                  name={item.name}
+                                />
                               ) : undefined}
                             >
                               <div className="flex flex-col">
@@ -2060,10 +2043,12 @@ export default function EventDetailPage() {
             <div className="space-y-3">
               {/* Thumbnail - horizontal rectangle */}
               <div
-                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                className={`relative flex h-40 w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                   isDraggingNewItem
                     ? 'border-primary bg-primary/10'
-                    : 'border-base-content/25 hover:border-primary/50'
+                    : newItem.thumbnailUrl
+                      ? 'border-transparent'
+                      : 'border-base-content/25 hover:border-primary/50 cursor-pointer'
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -2078,26 +2063,54 @@ export default function EventDetailPage() {
                     handleImageUploadForNewItem(file);
                   }
                 }}
-                onClick={() => document.getElementById('newItemImageUpload')?.click()}
+                onClick={newItem.thumbnailUrl ? undefined : () => document.getElementById('newItemImageUpload')?.click()}
               >
                 {newItem.thumbnailUrl ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={newItem.thumbnailUrl}
-                      alt="Thumbnail"
-                      className="h-full w-full rounded-lg object-cover"
-                    />
+                  <div className="relative h-full w-full group/thumb">
+                    {/* Clickable image area for lightbox */}
                     <button
-                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setNewItem({ ...newItem, thumbnailUrl: '' });
-                      }}
+                      type="button"
+                      onClick={() => setNewItemLightboxOpen(true)}
+                      className="block h-full w-full cursor-zoom-in"
+                      aria-label="View full image"
                     >
-                      <X className="h-3 w-3" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={newItem.thumbnailUrl}
+                        alt="Thumbnail"
+                        className="h-full w-full rounded-lg object-cover"
+                      />
+                      {/* Expand icon - bottom right corner */}
+                      <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
+                        <Expand className="h-4 w-4" />
+                      </div>
                     </button>
-                  </>
+                    {/* Action buttons - top right */}
+                    <div className="absolute top-1 right-1 flex gap-1">
+                      <button
+                        type="button"
+                        className="bg-base-100/80 hover:bg-base-100 text-base-content/70 hover:text-base-content rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          document.getElementById('newItemImageUpload')?.click();
+                        }}
+                        title="Change image"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="bg-error text-error-content hover:bg-error/90 rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setNewItem({ ...newItem, thumbnailUrl: '' });
+                        }}
+                        title="Remove image"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 text-base-content/60">
                     <ImageIcon className="h-6 w-6" />
@@ -2105,6 +2118,15 @@ export default function EventDetailPage() {
                   </div>
                 )}
               </div>
+              {/* Lightbox for viewing full image */}
+              {newItem.thumbnailUrl && (
+                <ImageLightbox
+                  src={newItem.thumbnailUrl}
+                  alt={newItem.name || 'Item image'}
+                  opened={newItemLightboxOpen}
+                  onClose={() => setNewItemLightboxOpen(false)}
+                />
+              )}
               <input
                 id="newItemImageUpload"
                 type="file"
@@ -2269,10 +2291,12 @@ export default function EventDetailPage() {
             <div className="space-y-3">
               {/* Thumbnail - horizontal rectangle */}
               <div
-                className={`relative flex h-40 w-full cursor-pointer items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                className={`relative flex h-40 w-full items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
                   isDraggingEditItem
                     ? 'border-primary bg-primary/10'
-                    : 'border-base-content/25 hover:border-primary/50'
+                    : editItemData.thumbnailUrl
+                      ? 'border-transparent'
+                      : 'border-base-content/25 hover:border-primary/50 cursor-pointer'
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -2287,26 +2311,54 @@ export default function EventDetailPage() {
                     handleImageUploadForEditItem(file);
                   }
                 }}
-                onClick={() => document.getElementById('editItemImageUpload')?.click()}
+                onClick={editItemData.thumbnailUrl ? undefined : () => document.getElementById('editItemImageUpload')?.click()}
               >
                 {editItemData.thumbnailUrl ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={editItemData.thumbnailUrl}
-                      alt="Thumbnail"
-                      className="h-full w-full rounded-lg object-cover"
-                    />
+                  <div className="relative h-full w-full group/thumb">
+                    {/* Clickable image area for lightbox */}
                     <button
-                      className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditItemData({ ...editItemData, thumbnailUrl: '' });
-                      }}
+                      type="button"
+                      onClick={() => setEditItemLightboxOpen(true)}
+                      className="block h-full w-full cursor-zoom-in"
+                      aria-label="View full image"
                     >
-                      <X className="h-3 w-3" />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={editItemData.thumbnailUrl}
+                        alt="Thumbnail"
+                        className="h-full w-full rounded-lg object-cover"
+                      />
+                      {/* Expand icon - bottom right corner */}
+                      <div className="absolute bottom-2 right-2 p-1.5 rounded bg-base-100/80 text-base-content/70 group-hover/thumb:bg-base-100 group-hover/thumb:text-base-content transition-colors">
+                        <Expand className="h-4 w-4" />
+                      </div>
                     </button>
-                  </>
+                    {/* Action buttons - top right */}
+                    <div className="absolute top-1 right-1 flex gap-1">
+                      <button
+                        type="button"
+                        className="bg-base-100/80 hover:bg-base-100 text-base-content/70 hover:text-base-content rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          document.getElementById('editItemImageUpload')?.click();
+                        }}
+                        title="Change image"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="bg-error text-error-content hover:bg-error/90 rounded-full p-1.5 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditItemData({ ...editItemData, thumbnailUrl: '' });
+                        }}
+                        title="Remove image"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2 text-base-content/60">
                     <ImageIcon className="h-6 w-6" />
@@ -2314,6 +2366,15 @@ export default function EventDetailPage() {
                   </div>
                 )}
               </div>
+              {/* Lightbox for viewing full image */}
+              {editItemData.thumbnailUrl && (
+                <ImageLightbox
+                  src={editItemData.thumbnailUrl}
+                  alt={editItemData.name || 'Item image'}
+                  opened={editItemLightboxOpen}
+                  onClose={() => setEditItemLightboxOpen(false)}
+                />
+              )}
               <input
                 id="editItemImageUpload"
                 type="file"

@@ -12,6 +12,8 @@ interface GroupedActivityItemProps {
   nestedActivities: ActivityItemData[];
   /** Render function for individual activity items */
   renderActivity: (activity: ActivityItemData, isNested?: boolean) => React.ReactNode;
+  /** Notification ID for mark-as-read tracking */
+  notificationId?: string;
 }
 
 const getAvatarBgColor = (type: ActivityItemData['type']) => {
@@ -54,12 +56,13 @@ export function GroupedActivityItem({
   mainActivity,
   nestedActivities,
   renderActivity,
+  notificationId,
 }: GroupedActivityItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const hasNested = nestedActivities.length > 0;
 
   return (
-    <div className="relative">
+    <div className="relative" data-notification-id={notificationId}>
       {/* Main Activity */}
       {renderActivity(mainActivity, false)}
 

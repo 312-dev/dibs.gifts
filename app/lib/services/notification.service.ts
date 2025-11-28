@@ -458,11 +458,16 @@ export class NotificationService {
     groupId?: string,
     commenterId?: string,
     wishlistId?: string,
-    wishlistOwnerName?: string
+    wishlistOwnerName?: string,
+    commentId?: string
   ): Promise<Notification[]> {
     const truncatedComment = comment.length > 50 ? comment.slice(0, 50) + '...' : comment;
     const title = 'New Comment';
     const message = `${commenterName} commented on "${itemName}": "${truncatedComment}"`;
+    // Build actionUrl with comment expansion and optional highlight
+    const actionUrl = wishlistId
+      ? `/wishlists/${wishlistId}?expandComments=${itemId}${commentId ? `&highlightComment=${commentId}` : ''}`
+      : undefined;
     const metadata = {
       groupId,
       itemId,
@@ -471,6 +476,8 @@ export class NotificationService {
       actorName: commenterName,
       wishlistId,
       wishlistOwnerName,
+      commentId,
+      actionUrl,
     };
 
     const notifications = await this.createBulk(
@@ -573,6 +580,7 @@ export class NotificationService {
   /**
    * Notify users about an upcoming event
    * Note: This is a system-triggered event (cron job), no actor to log
+   * @param reminderType - '7day' for 1 week reminder, '1day' for tomorrow reminder
    */
   static async notifyEventStarting(
     em: EntityManager,
@@ -580,20 +588,27 @@ export class NotificationService {
     eventName: string,
     eventDate: string,
     groupName: string,
-    eventId: string
+    eventId: string,
+    reminderType: '7day' | '1day' = '7day'
   ): Promise<Notification[]> {
+    const title = reminderType === '1day' ? 'Event Tomorrow!' : 'Event Reminder';
+    const message = reminderType === '1day'
+      ? `"${eventName}" in ${groupName} is tomorrow!`
+      : `"${eventName}" in ${groupName} is coming up in 1 week (${eventDate})`;
+
     return this.createBulk(
       em,
       memberUserIds,
       NotificationType.EVENT_STARTING,
-      'Event Reminder',
-      `"${eventName}" in ${groupName} is coming up on ${eventDate}`,
+      title,
+      message,
       NotificationPriority.MEDIUM,
       {
         eventId,
         eventName,
         groupName,
         actionUrl: `/events/${eventId}`,
+        reminderType,
       }
     );
   }

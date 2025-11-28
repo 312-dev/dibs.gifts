@@ -43,7 +43,7 @@ grep -r "default-key" . --include="*.ts" --include="*.js"
 
 - [ ] **NEXTAUTH_SECRET** is a cryptographically random 32+ character string
 - [ ] **Session duration** is appropriate (currently 24 hours recommended)
-- [ ] **Password requirements** enforce 12+ characters with complexity
+- [ ] **Password requirements** enforce 8+ characters with at least one number (GDPR compliant)
 - [ ] **Rate limiting** configured in Cloudflare for auth endpoints
 
 ### 3. Encryption

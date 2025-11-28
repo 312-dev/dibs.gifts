@@ -50,7 +50,7 @@ export const notificationRouter = router({
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-    // Get counts by type for the "You've got" section
+    // Get counts by type for the "There's been" section
     const notifications = await ctx.em.find(
       Notification,
       { user, isRead: false },
@@ -118,6 +118,32 @@ export const notificationRouter = router({
 
       await ctx.em.persistAndFlush(notification);
       return notification;
+    }),
+
+  markManyAsRead: protectedProcedure
+    .input(z.object({ ids: z.array(z.string()) }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      if (input.ids.length === 0) {
+        return { success: true, count: 0 };
+      }
+
+      const notifications = await ctx.em.find(Notification, {
+        id: { $in: input.ids },
+        user,
+        isRead: false,
+      });
+
+      const now = new Date();
+      for (const notification of notifications) {
+        notification.isRead = true;
+        notification.readAt = now;
+      }
+
+      await ctx.em.flush();
+      return { success: true, count: notifications.length };
     }),
 
   markAllAsRead: protectedProcedure.mutation(async ({ ctx }) => {
