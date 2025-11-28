@@ -50,7 +50,7 @@ export const CommentSchema = new EntitySchema<Comment>({
     group: { kind: 'm:1', entity: () => Group, index: true },
     content: { type: 'text' },
     visibleToOwner: { type: 'boolean', default: false },
-    parentComment: { kind: 'm:1', entity: () => Comment, nullable: true },
+    parentComment: { kind: 'm:1', entity: () => Comment, nullable: true, index: true },
     replyToUser: { kind: 'm:1', entity: () => User, nullable: true },
     replies: { kind: '1:m', entity: () => Comment, mappedBy: 'parentComment' },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },

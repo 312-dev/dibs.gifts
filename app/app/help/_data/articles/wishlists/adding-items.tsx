@@ -1,4 +1,4 @@
-import { Plus, Link as LinkIcon, Image, DollarSign, StickyNote, Bookmark } from 'lucide-react';
+import { Link as LinkIcon, Image, DollarSign, StickyNote, Bookmark } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
 import { type ArticleMetadata } from '../../types';
@@ -28,15 +28,15 @@ export default function AddingItemsArticle() {
       </p>
       <ol>
         <li>Open your wishlist</li>
-        <li>Click "Add Item"</li>
+        <li>Click the add button</li>
         <li>Type the name of what you want</li>
         <li>Add details like price and notes (optional)</li>
-        <li>Click Save</li>
+        <li>Click Add Item</li>
       </ol>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
-        <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
-          Add Item
+        <Button size="sm">
+          + Add Item
         </Button>
       </div>
 

@@ -1,4 +1,4 @@
-import { User, Camera, Mail, Bell, Shield } from 'lucide-react';
+import { User, Key, Gift, MapPin, Bell, DollarSign, Palette, Home, Shield } from 'lucide-react';
 import { type ArticleMetadata } from '../../types';
 
 export const metadata: ArticleMetadata = {
@@ -20,120 +20,127 @@ export default function ManagingProfileArticle() {
         Here's how to keep it up to date!
       </p>
 
-      <h2>Finding your profile settings</h2>
+      <h2>Finding your account settings</h2>
       <ol>
         <li>Click on your profile picture in the top-right corner</li>
         <li>Select "Account" from the menu</li>
-        <li>You'll see all your profile options</li>
+        <li>You'll see all your account sections in a sidebar</li>
       </ol>
 
-      <h2>Changing your name</h2>
+      <h2>Account sections</h2>
+      <p>
+        Your account page is organized into several sections. Click any section in the sidebar to jump directly to it:
+      </p>
+
+      <div className="not-prose space-y-2 my-4">
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <User className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Identity</span>
+            <p className="text-xs text-base-content/60">Display name, birthday, and profile photo</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Key className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Email & Security</span>
+            <p className="text-xs text-base-content/60">Email address and password settings</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Gift className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Gift Preferences</span>
+            <p className="text-xs text-base-content/60">Tell others what you like or don't like</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <MapPin className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Shipping Address</span>
+            <p className="text-xs text-base-content/60">Address for items marked "ship directly to me"</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Bell className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Notifications</span>
+            <p className="text-xs text-base-content/60">Control email notifications and reminders</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <DollarSign className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Group Dibs</span>
+            <p className="text-xs text-base-content/60">Settings for group gift purchases</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Palette className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Appearance</span>
+            <p className="text-xs text-base-content/60">Theme (light/dark) and zoom settings</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Home className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Landing Page</span>
+            <p className="text-xs text-base-content/60">Choose what you see when you sign in</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 p-3 bg-base-200/60 rounded-lg">
+          <Shield className="h-5 w-5 text-primary" />
+          <div>
+            <span className="font-medium text-base-content">Privacy & Data</span>
+            <p className="text-xs text-base-content/60">Export data or delete your account</p>
+          </div>
+        </div>
+      </div>
+
+      <h2>Changing your display name</h2>
       <p>
         Your display name is how others see you in groups and wishlists.
-        To change it:
+        Changes save automatically as you type.
       </p>
-      <ol>
-        <li>Go to Account settings</li>
-        <li>Find the "Display Name" field</li>
-        <li>Type your new name</li>
-        <li>Click "Save Changes"</li>
-      </ol>
 
-      <div className="not-prose my-6 p-4 bg-base-200 rounded-lg">
-        <div className="flex items-center gap-3">
-          <User className="h-5 w-5 text-primary" />
-          <p className="text-sm text-base-content/70">
-            Use your real name or nickname so family and friends can find you!
-          </p>
-        </div>
+      <div className="alert alert-info my-4">
+        <span>
+          <strong>Tip:</strong> Use your real name or nickname so family and friends can recognize you!
+        </span>
       </div>
 
       <h2>Updating your profile photo</h2>
       <p>
-        Adding a photo helps others recognize you. Here's how:
+        Click on your avatar in the Identity section to upload a new photo.
+        You can also choose from auto-generated avatar styles if you prefer not to use a photo.
       </p>
-      <ol>
-        <li>Go to Account settings</li>
-        <li>Click on your current photo (or the placeholder)</li>
-        <li>Choose a new photo from your device</li>
-        <li>Crop and adjust if needed</li>
-        <li>Click "Save"</li>
-      </ol>
-
-      <div className="not-prose my-6 p-4 bg-base-200 rounded-lg">
-        <div className="flex items-center gap-3">
-          <Camera className="h-5 w-5 text-success" />
-          <div>
-            <p className="font-medium text-base-content">Good photo tips:</p>
-            <ul className="text-sm text-base-content/70 mt-1">
-              <li>• Use a clear photo of your face</li>
-              <li>• Square images work best</li>
-              <li>• File size under 5MB</li>
-            </ul>
-          </div>
-        </div>
-      </div>
 
       <h2>Changing your email</h2>
       <p>
-        Your email is used for signing in and notifications. To change it:
+        In the Email & Security section, click "Change" next to your email address.
+        You'll receive a verification link at your new address to confirm the change.
       </p>
-      <ol>
-        <li>Go to Account settings</li>
-        <li>Find "Email Address"</li>
-        <li>Click "Change Email"</li>
-        <li>Enter your new email address</li>
-        <li>We'll send a verification link to confirm it's yours</li>
-      </ol>
 
-      <div className="alert alert-warning my-6">
+      <div className="alert alert-warning my-4">
         <span>
-          <strong>Important:</strong> You'll need access to your new email
-          to complete the change. Check your inbox (and spam folder)!
+          <strong>Important:</strong> Check your spam folder if you don't see the verification email!
         </span>
       </div>
 
-      <h2>Notification preferences</h2>
+      <h2>Setting a password</h2>
       <p>
-        Control how dib.gifts contacts you:
+        You can sign in with either a magic link (sent to your email) or a password.
+        In the Email & Security section, you can set, change, or remove your password.
       </p>
-
-      <div className="not-prose space-y-3 my-6">
-        <div className="flex items-center justify-between p-3 bg-base-200 rounded-lg">
-          <div className="flex items-center gap-3">
-            <Bell className="h-5 w-5 text-info" />
-            <span className="text-sm">Email notifications</span>
-          </div>
-          <span className="text-xs text-base-content/60">Dibs, comments, invites</span>
-        </div>
-
-        <div className="flex items-center justify-between p-3 bg-base-200 rounded-lg">
-          <div className="flex items-center gap-3">
-            <Bell className="h-5 w-5 text-warning" />
-            <span className="text-sm">Event reminders</span>
-          </div>
-          <span className="text-xs text-base-content/60">Upcoming events</span>
-        </div>
-      </div>
-
-      <h2>Privacy and security</h2>
-      <p>
-        Your account security matters. You can:
-      </p>
-      <ul>
-        <li>Change your password (if using email/password login)</li>
-        <li>See your active sessions</li>
-        <li>Delete your account if needed</li>
-      </ul>
-
-      <div className="not-prose my-6 p-4 bg-base-200 rounded-lg">
-        <div className="flex items-center gap-3">
-          <Shield className="h-5 w-5 text-success" />
-          <p className="text-sm text-base-content/70">
-            We never share your email with anyone outside dib.gifts.
-          </p>
-        </div>
-      </div>
     </>
   );
 }

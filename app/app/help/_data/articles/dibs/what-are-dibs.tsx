@@ -1,6 +1,4 @@
 import { Gift, Users, Eye, EyeOff } from 'lucide-react';
-import { Button } from '@/shared/ui/button';
-import { Badge } from '@/shared/ui/badge';
 import { type ArticleMetadata } from '../../types';
 import { DibFlowDemo } from '../../../_components/demos';
 
@@ -45,18 +43,25 @@ export default function WhatAreDibsArticle() {
       </p>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
-        <Button size="sm" leftIcon={<Gift className="h-3.5 w-3.5" />}>
-          Dib this gift
-        </Button>
+        <p className="text-xs text-base-content/50 mb-2">Click this button to claim an item:</p>
+        <button className="rounded bg-primary px-4 py-2 flex flex-col items-center justify-center gap-1">
+          <Gift className="h-6 w-6 text-primary-content" />
+          <span className="text-sm font-semibold text-primary-content">dib gift</span>
+        </button>
       </div>
 
       <p>
-        Once you dib something, you'll see badges showing who claimed what:
+        Once you dib something, the button changes to show you claimed it:
       </p>
 
-      <div className="not-prose my-4 flex flex-wrap gap-2">
-        <Badge variant="success" size="sm">You dibbed this</Badge>
-        <Badge variant="info" size="sm">Someone dibbed this</Badge>
+      <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
+        <p className="text-xs text-base-content/50 mb-2">After dibbing:</p>
+        <button className="rounded bg-success/20 border-2 border-success px-4 py-2 flex flex-col items-center justify-center gap-1">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span className="text-sm font-medium text-success">dibbed!</span>
+        </button>
       </div>
 
       <h2>What the wishlist owner sees</h2>

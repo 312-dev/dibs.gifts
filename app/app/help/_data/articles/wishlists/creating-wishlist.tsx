@@ -1,4 +1,4 @@
-import { Plus, Heart, Cake, Calendar, Settings } from 'lucide-react';
+import { Heart, Cake, Calendar, Settings } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { type ArticleMetadata } from '../../types';
 
@@ -88,8 +88,8 @@ export default function CreatingWishlistArticle() {
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
         <p className="text-xs text-base-content/50 mb-2">Click this button to get started:</p>
-        <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
-          Create Wishlist
+        <Button size="sm">
+          + Create
         </Button>
       </div>
 

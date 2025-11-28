@@ -27,11 +27,12 @@ export const CommentReadSchema = new EntitySchema<CommentRead>({
   name: 'CommentRead',
   tableName: 'comment_read',
   uniques: [{ properties: ['item', 'user', 'group'] }],
+  indexes: [{ properties: ['item', 'user'] }],
   properties: {
     id: { type: 'uuid', primary: true },
-    item: { kind: 'm:1', entity: () => Item, deleteRule: 'cascade' },
-    user: { kind: 'm:1', entity: () => User },
-    group: { kind: 'm:1', entity: () => Group },
+    item: { kind: 'm:1', entity: () => Item, deleteRule: 'cascade', index: true },
+    user: { kind: 'm:1', entity: () => User, index: true },
+    group: { kind: 'm:1', entity: () => Group, index: true },
     lastReadAt: { type: 'datetime' },
   },
 });

@@ -5,6 +5,7 @@ import { ArticleFeedback } from '../../_components/ArticleFeedback';
 import { RelatedArticles } from '../../_components/RelatedArticles';
 import { getArticleBySlug, articles } from '../../_data/articles';
 import { getCategoryById } from '../../_data/categories';
+import { getArticleLastModified, formatArticleDate } from '../../_data/git-dates';
 import { Clock, Calendar } from 'lucide-react';
 import Link from 'next/link';
 
@@ -40,6 +41,8 @@ export default async function ArticlePage({ params }: Props) {
 
   const { metadata, Content } = article;
   const category = getCategoryById(metadata.category);
+  const lastModifiedDate = getArticleLastModified(metadata.slug, metadata.category, metadata.lastUpdated);
+  const formattedDate = formatArticleDate(lastModifiedDate);
 
   return (
     <div className="py-8 px-4 sm:px-6">
@@ -66,7 +69,7 @@ export default async function ArticlePage({ params }: Props) {
             </span>
             <span className="flex items-center gap-1">
               <Calendar className="h-3.5 w-3.5" />
-              Updated {metadata.lastUpdated}
+              Updated {formattedDate}
             </span>
           </div>
         </header>

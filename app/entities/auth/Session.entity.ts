@@ -27,8 +27,8 @@ export const SessionSchema = new EntitySchema<Session>({
   properties: {
     id: { type: 'integer', primary: true },
     sessionToken: { type: 'string', unique: true },
-    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
-    expires: { type: 'timestamp' },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade', index: true },
+    expires: { type: 'timestamp', index: true },
     // Device tracking fields
     ipAddress: { type: 'string', length: 45, nullable: true },
     userAgent: { type: 'text', nullable: true },

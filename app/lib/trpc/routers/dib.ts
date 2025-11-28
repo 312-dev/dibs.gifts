@@ -37,7 +37,8 @@ export const dibRouter = router({
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-    // Fetch all unpurchased dibs with wishlist/event info to filter by access
+    // Fetch all unpurchased dibs with wishlist/event/group info to filter by access
+    // Include event.group in populate chain to avoid separate query
     const dibs = await ctx.em.find(
       Dib,
       { user, purchased: false },
@@ -46,24 +47,19 @@ export const dibRouter = router({
           'item.wishlist',
           'item.wishlist.owner',
           'item.wishlist.event',
+          'item.wishlist.event.group',
         ],
       }
     );
 
-    // Get all events to fetch group info
-    const eventIds = dibs
-      .map((dib) => {
-        if (dib.item) {
-          return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
-        }
-        return undefined;
-      })
-      .filter((id): id is string => !!id);
-
-    const events = eventIds.length > 0
-      ? await ctx.em.find(Event, { id: { $in: eventIds } }, { populate: ['group'] })
-      : [];
-    const eventMap = new Map(events.map((e) => [e.id, e]));
+    // Build event map from already-populated data (no separate query needed)
+    const eventMap = new Map<string, Event>();
+    for (const dib of dibs) {
+      const event = (dib.item?.wishlist as { event?: Event } | undefined)?.event;
+      if (event?.id) {
+        eventMap.set(event.id, event);
+      }
+    }
 
     // Collect all wishlist owner IDs for visibility checks
     const allWishlistOwnerIds = new Set<string>();
@@ -167,6 +163,7 @@ export const dibRouter = router({
     const user = await ctx.em.findOne(User, { email: ctx.user.email });
     if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
+    // Include event.group in populate chain to avoid separate query
     const dibs = await ctx.em.find(
       Dib,
       { user },
@@ -176,26 +173,21 @@ export const dibRouter = router({
           'item.wishlist',
           'item.wishlist.owner',
           'item.wishlist.event',
+          'item.wishlist.event.group',
           'item.addedByUser',
         ],
         orderBy: { createdAt: 'DESC' },
       }
     );
 
-    // Get all events for these dibs to fetch group info
-    const eventIds = dibs
-      .map((dib) => {
-        if (dib.item) {
-          return (dib.item.wishlist as { event?: { id: string } } | undefined)?.event?.id;
-        }
-        return undefined;
-      })
-      .filter((id): id is string => !!id);
-
-    const events = eventIds.length > 0
-      ? await ctx.em.find(Event, { id: { $in: eventIds } }, { populate: ['group'] })
-      : [];
-    const eventMap = new Map(events.map((e) => [e.id, e]));
+    // Build event map from already-populated data (no separate query needed)
+    const eventMap = new Map<string, Event>();
+    for (const dib of dibs) {
+      const event = (dib.item?.wishlist as { event?: Event } | undefined)?.event;
+      if (event?.id) {
+        eventMap.set(event.id, event);
+      }
+    }
 
     // Collect all wishlist owner IDs for visibility checks
     const allWishlistOwnerIds = new Set<string>();

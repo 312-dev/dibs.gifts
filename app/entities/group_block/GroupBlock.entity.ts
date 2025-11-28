@@ -24,10 +24,11 @@ export const GroupBlockSchema = new EntitySchema<GroupBlock>({
   class: GroupBlock,
   name: 'GroupBlock',
   tableName: 'group_block',
+  indexes: [{ properties: ['group', 'blockedUser'] }],
   properties: {
     id: { type: 'uuid', primary: true },
-    group: { kind: 'm:1', entity: () => Group, deleteRule: 'cascade' },
-    blockedUser: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    group: { kind: 'm:1', entity: () => Group, deleteRule: 'cascade', index: true },
+    blockedUser: { kind: 'm:1', entity: () => User, deleteRule: 'cascade', index: true },
     blockedBy: { kind: 'm:1', entity: () => User },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
   },

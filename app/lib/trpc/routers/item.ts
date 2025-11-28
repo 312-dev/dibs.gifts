@@ -665,12 +665,16 @@ export const itemRouter = router({
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
       }
 
-      // Get user's own wishlists (for adding regular items)
-      const ownWishlists = await ctx.em.find(
-        Wishlist,
-        { owner: user },
-        { populate: ['event'], orderBy: { name: 'ASC' } }
-      );
+      // Import Event entity for querying
+      const { Event } = await import('../../../entities/event/Event.entity');
+
+      // Run independent queries in parallel for better performance
+      const [ownWishlists, memberships] = await Promise.all([
+        // Get user's own wishlists (for adding regular items)
+        ctx.em.find(Wishlist, { owner: user }, { populate: ['event'], orderBy: { name: 'ASC' } }),
+        // Get groups the user is a member of
+        ctx.em.find(GroupMembership, { user }, { populate: ['group'] }),
+      ]);
 
       const ownWishlistResults = ownWishlists.map((w) => ({
         id: w.id,
@@ -681,14 +685,6 @@ export const itemRouter = router({
         ownerName: null as string | null,
         allowsGiftIdeas: false, // Not relevant for own wishlists
       }));
-
-      // Get wishlists from groups where user is a member (for adding gift ideas)
-      // First get the groups the user is in
-      const memberships = await ctx.em.find(
-        GroupMembership,
-        { user },
-        { populate: ['group'] }
-      );
 
       const groupIds = memberships.map((m) => m.group.id);
       const giftIdeaWishlists: Array<{
@@ -702,14 +698,10 @@ export const itemRouter = router({
       }> = [];
 
       if (groupIds.length > 0) {
-        // Import Event entity to query wishlists by group
-        const { Event } = await import('../../../entities/event/Event.entity');
-
-        // Get all events from these groups
+        // Get all active events from user's groups
         const events = await ctx.em.find(
           Event,
-          { group: { id: { $in: groupIds } }, isActive: true },
-          { populate: ['group'] }
+          { group: { id: { $in: groupIds } }, isActive: true }
         );
 
         const eventIds = events.map((e) => e.id);

@@ -8,6 +8,7 @@ import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow } from 'date-fns';
 import { Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
+import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
 
 type ActivityType = 'dib' | 'comment' | 'item_added' | 'gift_idea' | 'gift_idea_chip_in';
 
@@ -66,6 +67,7 @@ export function ActivityCarousel() {
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const isPageVisible = usePageVisibility();
 
   const handleItemClick = useCallback(
     (wishlistId: string, itemId: string) => {
@@ -79,7 +81,8 @@ export function ActivityCarousel() {
   const { data, isLoading } = trpc.notification.getCrossGroupActivity.useQuery(
     { limit: 8 },
     {
-      refetchInterval: 60000, // Refetch every minute
+      // Only poll when page is visible to reduce unnecessary API calls
+      refetchInterval: isPageVisible ? 60000 : false,
     }
   );
 

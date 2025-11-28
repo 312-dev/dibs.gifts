@@ -1,4 +1,4 @@
-import { Plus, Users, Image, Settings } from 'lucide-react';
+import { Users, Image, Settings } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { type ArticleMetadata } from '../../types';
 
@@ -57,10 +57,15 @@ export default function CreatingGroupArticle() {
       </ol>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
-        <p className="text-xs text-base-content/50 mb-2">Click this button to start:</p>
-        <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
-          Create Group
-        </Button>
+        <p className="text-xs text-base-content/50 mb-2">Click one of these buttons to start:</p>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" leftIcon={<Users className="h-4 w-4" />}>
+            Join
+          </Button>
+          <Button size="sm">
+            + Create
+          </Button>
+        </div>
       </div>
 
       <h2>After creating your group</h2>
