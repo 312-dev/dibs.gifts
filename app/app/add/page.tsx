@@ -15,6 +15,9 @@ import {
   X,
   RefreshCw,
   AlertTriangle,
+  Lightbulb,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { PageContainer } from '@/shared/components/PageContainer';
@@ -57,6 +60,9 @@ function AddItemContent() {
   const [colorHex, setColorHex] = useState('');
   const [shipDirectlyToOwner, setShipDirectlyToOwner] = useState(false);
 
+  // Gift idea state
+  const [giftIdeaVisibility, setGiftIdeaVisibility] = useState<'group' | 'private'>('group');
+
   // State
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [hasEnrichedMetadata, setHasEnrichedMetadata] = useState(false);
@@ -96,10 +102,16 @@ function AddItemContent() {
     { enabled: !isTokenMode && sessionStatus === 'authenticated' }
   );
 
-  const { data: tokenWishlists, isLoading: isLoadingTokenWishlists } = trpc.item.listWishlistsByToken.useQuery(
+  const { data: tokenWishlistsData, isLoading: isLoadingTokenWishlists } = trpc.item.listWishlistsByToken.useQuery(
     { token: tokenParam },
     { enabled: isTokenMode && isTokenValid === true }
   );
+
+  // Combine own wishlists and gift idea wishlists from token-based query
+  // Own wishlists come first, then other people's wishlists for gift ideas
+  const tokenWishlists = tokenWishlistsData
+    ? [...tokenWishlistsData.ownWishlists, ...tokenWishlistsData.giftIdeaWishlists]
+    : undefined;
 
   const wishlists = isTokenMode ? tokenWishlists : sessionWishlists;
   const isLoadingWishlists = isTokenMode ? isLoadingTokenWishlists : isLoadingSessionWishlists;
@@ -234,6 +246,13 @@ function AddItemContent() {
     setSuggestedImage(null);
   }, [url]);
 
+  // Determine if the selected wishlist is someone else's (i.e., a gift idea target)
+  const isGiftIdeaTarget = (() => {
+    if (!selectedWishlistId || !tokenWishlistsData) return false;
+    // Check if the selected wishlist is in giftIdeaWishlists (not user's own)
+    return tokenWishlistsData.giftIdeaWishlists.some((w) => w.id === selectedWishlistId);
+  })();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -259,11 +278,20 @@ function AddItemContent() {
       size: size || undefined,
       color: color || undefined,
       colorHex: colorHex || undefined,
-      shipDirectlyToOwner,
+      shipDirectlyToOwner: isGiftIdeaTarget ? undefined : shipDirectlyToOwner,
     };
 
     if (isTokenMode) {
-      await createItemByToken.mutateAsync({ ...itemData, token: tokenParam });
+      // For gift ideas on someone else's wishlist, add type and visibility
+      const tokenItemData = isGiftIdeaTarget
+        ? {
+            ...itemData,
+            token: tokenParam,
+            type: 'GIFT_IDEA' as const,
+            visibleToGroup: giftIdeaVisibility === 'group',
+          }
+        : { ...itemData, token: tokenParam };
+      await createItemByToken.mutateAsync(tokenItemData);
     } else {
       await createItem.mutateAsync(itemData);
     }
@@ -620,27 +648,63 @@ function AddItemContent() {
                   value={selectedWishlistId}
                   onChange={(e) => setSelectedWishlistId(e.target.value)}
                 >
-                  {wishlists.map((wishlist) => {
-                    // Match display logic from My Wishlists page
+                  {/* Own wishlists first */}
+                  {tokenWishlistsData && tokenWishlistsData.ownWishlists.length > 0 && (
+                    <optgroup label="My Wishlists">
+                      {tokenWishlistsData.ownWishlists.map((wishlist) => {
+                        let displayName: string;
+                        if (wishlist.eventName) {
+                          displayName = wishlist.eventName;
+                        } else if (wishlist.type === 'BIRTHDAY') {
+                          displayName = 'My Birthday';
+                        } else {
+                          displayName = wishlist.name;
+                        }
+                        const typeBadge = wishlist.type === 'BIRTHDAY' ? ' 🎂' : wishlist.type === 'EVENT' ? ' 🎉' : '';
+                        return (
+                          <option key={wishlist.id} value={wishlist.id}>
+                            {displayName}{typeBadge}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                  {/* Gift idea wishlists (other people's) */}
+                  {tokenWishlistsData && tokenWishlistsData.giftIdeaWishlists.length > 0 && (
+                    <optgroup label="Suggest Gift For...">
+                      {tokenWishlistsData.giftIdeaWishlists.map((wishlist) => {
+                        let displayName: string;
+                        if (wishlist.eventName) {
+                          displayName = wishlist.eventName;
+                        } else if (wishlist.type === 'BIRTHDAY') {
+                          displayName = `${wishlist.ownerName}'s Birthday`;
+                        } else {
+                          displayName = wishlist.name;
+                        }
+                        const ownerSuffix = wishlist.ownerName && !displayName.includes(wishlist.ownerName)
+                          ? ` (${wishlist.ownerName})`
+                          : '';
+                        return (
+                          <option key={wishlist.id} value={wishlist.id}>
+                            💡 {displayName}{ownerSuffix}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                  {/* Fallback for session mode (no token) */}
+                  {!tokenWishlistsData && wishlists.map((wishlist) => {
                     let displayName: string;
                     if ('event' in wishlist && wishlist.event) {
-                      // Event wishlist - show event name
                       displayName = wishlist.event.name;
                     } else if ('eventName' in wishlist && wishlist.eventName) {
-                      // Token-based event wishlist - show event name
                       displayName = wishlist.eventName;
                     } else if (wishlist.type === 'BIRTHDAY') {
-                      // Birthday wishlist without event - show "My Birthday"
                       displayName = 'My Birthday';
                     } else {
-                      // Custom wishlist - show name
                       displayName = wishlist.name;
                     }
-
-                    // Add type badge for clarity
-                    const typeBadge = wishlist.type === 'BIRTHDAY' ? ' 🎂' :
-                                      wishlist.type === 'EVENT' ? ' 🎉' : '';
-
+                    const typeBadge = wishlist.type === 'BIRTHDAY' ? ' 🎂' : wishlist.type === 'EVENT' ? ' 🎉' : '';
                     return (
                       <option key={wishlist.id} value={wishlist.id}>
                         {displayName}{typeBadge}
@@ -659,6 +723,63 @@ function AddItemContent() {
               )}
             </div>
           </div>
+
+          {/* Offlist Idea Options - shown when selecting someone else's wishlist */}
+          {isGiftIdeaTarget && (
+            <div className="card bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
+              <div className="card-body py-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Lightbulb className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  <span className="font-medium text-amber-800 dark:text-amber-200">
+                    Offlist Suggestion
+                  </span>
+                </div>
+                <p className="text-sm text-amber-700 dark:text-amber-300 mb-3">
+                  This will be added as an offlist idea for someone else. You&apos;ll automatically dib it when it&apos;s created.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <label className={`flex items-center gap-2 flex-1 cursor-pointer rounded-lg border px-3 py-2 transition-colors ${
+                    giftIdeaVisibility === 'group'
+                      ? 'border-primary bg-primary/10'
+                      : 'border-base-300 bg-base-100 hover:border-base-content/30'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="giftIdeaVisibility"
+                      value="group"
+                      checked={giftIdeaVisibility === 'group'}
+                      onChange={() => setGiftIdeaVisibility('group')}
+                      className="radio radio-sm radio-primary"
+                    />
+                    <Eye className="w-4 h-4 text-base-content/70" />
+                    <div className="flex-1">
+                      <span className="text-sm font-medium">Visible to group</span>
+                      <p className="text-xs text-base-content/60">Others in the group can see and chip in</p>
+                    </div>
+                  </label>
+                  <label className={`flex items-center gap-2 flex-1 cursor-pointer rounded-lg border px-3 py-2 transition-colors ${
+                    giftIdeaVisibility === 'private'
+                      ? 'border-primary bg-primary/10'
+                      : 'border-base-300 bg-base-100 hover:border-base-content/30'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="giftIdeaVisibility"
+                      value="private"
+                      checked={giftIdeaVisibility === 'private'}
+                      onChange={() => setGiftIdeaVisibility('private')}
+                      className="radio radio-sm radio-primary"
+                    />
+                    <EyeOff className="w-4 h-4 text-base-content/70" />
+                    <div className="flex-1">
+                      <span className="text-sm font-medium">Private</span>
+                      <p className="text-xs text-base-content/60">Only you can see this suggestion</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Item Details */}
           <div className="space-y-3">
@@ -815,24 +936,26 @@ function AddItemContent() {
               </div>
             </div>
 
-            {/* Priority, Size & Color */}
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <Label htmlFor="itemPriority">Priority</Label>
-                <Select
-                  id="itemPriority"
-                  size="sm"
-                  value={priority}
-                  onChange={(e) =>
-                    setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')
-                  }
-                  data={[
-                    { value: 'LOW', label: 'Low' },
-                    { value: 'MEDIUM', label: 'Medium' },
-                    { value: 'HIGH', label: 'High' },
-                  ]}
-                />
-              </div>
+            {/* Priority (own wishlist only), Size & Color */}
+            <div className={`grid gap-2 ${isGiftIdeaTarget ? 'grid-cols-2' : 'grid-cols-3'}`}>
+              {!isGiftIdeaTarget && (
+                <div>
+                  <Label htmlFor="itemPriority">Priority</Label>
+                  <Select
+                    id="itemPriority"
+                    size="sm"
+                    value={priority}
+                    onChange={(e) =>
+                      setPriority(e.target.value as 'LOW' | 'MEDIUM' | 'HIGH')
+                    }
+                    data={[
+                      { value: 'LOW', label: 'Low' },
+                      { value: 'MEDIUM', label: 'Medium' },
+                      { value: 'HIGH', label: 'High' },
+                    ]}
+                  />
+                </div>
+              )}
               <div>
                 <Label htmlFor="itemSize">Size</Label>
                 <Input
@@ -869,37 +992,39 @@ function AddItemContent() {
               />
             </div>
 
-            {/* Ship Directly To Me */}
-            <div className="space-y-2">
-              <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
-                <input
-                  type="checkbox"
-                  checked={shipDirectlyToOwner}
-                  onChange={(e) => setShipDirectlyToOwner(e.target.checked)}
-                  className="checkbox checkbox-sm checkbox-primary"
-                />
-                <div className="flex-1">
-                  <span className="text-sm font-medium">Ship directly to me</span>
-                  <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
-                </div>
-              </label>
-              {shipDirectlyToOwner && !hasShippingAddress && (
-                <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="flex-1 text-xs">
-                    <p className="text-amber-700 dark:text-amber-500 font-medium">
-                      No shipping address set
-                    </p>
-                    <p className="text-base-content/60 mt-0.5">
-                      <Link href="/account#shipping-address" className="link link-primary font-medium">
-                        Add a shipping address
-                      </Link>
-                      {' '}so gift givers know where to ship items.
-                    </p>
+            {/* Ship Directly To Me - only shown for own wishlists */}
+            {!isGiftIdeaTarget && (
+              <div className="space-y-2">
+                <label className="flex items-center gap-3 cursor-pointer rounded-lg border border-base-300 bg-base-200/30 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    checked={shipDirectlyToOwner}
+                    onChange={(e) => setShipDirectlyToOwner(e.target.checked)}
+                    className="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Ship directly to me</span>
+                    <p className="text-xs text-base-content/60">Show your shipping address to gift givers for this item</p>
                   </div>
-                </div>
-              )}
-            </div>
+                </label>
+                {shipDirectlyToOwner && !hasShippingAddress && (
+                  <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1 text-xs">
+                      <p className="text-amber-700 dark:text-amber-500 font-medium">
+                        No shipping address set
+                      </p>
+                      <p className="text-base-content/60 mt-0.5">
+                        <Link href="/account#shipping-address" className="link link-primary font-medium">
+                          Add a shipping address
+                        </Link>
+                        {' '}so gift givers know where to ship items.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Actions */}
@@ -927,6 +1052,11 @@ function AddItemContent() {
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Adding...
+                </>
+              ) : isGiftIdeaTarget ? (
+                <>
+                  <Lightbulb className="w-4 h-4" />
+                  Add Gift Suggestion
                 </>
               ) : (
                 <>

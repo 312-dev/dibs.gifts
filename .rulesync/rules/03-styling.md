@@ -52,3 +52,29 @@ The project uses icons from the [Lucide React](https://lucide.dev/guide/packages
     <UserPlus className="mr-2 h-4 w-4" />
     ```
 *   **Consistency:** Use a consistent size and stroke width for icons within the same context.
+
+### 5.1 Icon Transparency (IMPORTANT)
+
+**Never apply opacity to SVG icons directly.** Many Lucide icons have overlapping strokes (e.g., `Gift`, `Package`, `Bell`, `Copy`, `Link`, etc.), and applying transparency causes the overlapping points to appear darker due to alpha blending.
+
+**❌ DON'T:**
+```tsx
+// Direct opacity on icon - causes dark overlap artifacts
+<Gift className="h-5 w-5 opacity-70" />
+<Bell className="h-5 w-5 opacity-50 hover:opacity-100" />
+```
+
+**✅ DO:**
+```tsx
+// Use fully opaque icons for interactive elements
+<Gift className="h-5 w-5" />
+
+// For decorative/empty-state icons where slight artifacts are acceptable,
+// use Tailwind color opacity modifiers instead of CSS opacity
+<Gift className="h-8 w-8 text-base-content/40" />
+```
+
+**Guidelines:**
+1.  **Interactive icons (buttons, nav items):** Use fully opaque colors. No opacity.
+2.  **Decorative/empty-state icons:** If transparency is needed, prefer `text-{color}/{opacity}` (Tailwind's color opacity modifier) over `opacity-*`. This is acceptable for larger, non-interactive placeholder icons where overlap artifacts are less noticeable.
+3.  **Hover effects:** Instead of `opacity-70 hover:opacity-100`, use background color changes or scale transforms for visual feedback.

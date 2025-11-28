@@ -57,8 +57,10 @@ import { getContrastColor } from '@/lib/utils/colors';
 import { getPossessive, getWishlistDisplayName } from '@/lib/utils/wishlist-name';
 import { ShippingAddressTooltip, type ShippingAddress } from '@/shared/components/ShippingAddressTooltip';
 import { useTrackPageVisit } from '@/lib/hooks/useRecentPages';
+import { useWishlistVisits } from '@/lib/hooks/useWishlistVisits';
 import {
   MoreVertical,
+  MoreHorizontal,
   Pencil,
   Trash2,
   RefreshCw,
@@ -92,6 +94,9 @@ import {
   Ruler,
   Paintbrush,
   ExternalLink,
+  Lightbulb,
+  Info,
+  Plus,
 } from 'lucide-react';
 import { useItemReactions } from '@/shared/hooks/useItemReactions';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -99,9 +104,10 @@ import { useItemComments } from '@/shared/hooks/useItemComments';
 import { InlineCommentsSection } from '@/shared/components/comments';
 import { useDibActions, type WishlistItemWithDibs } from '@/shared/hooks/useDibActions';
 import { DeleteItemDialog } from '@/shared/components/DeleteItemDialog';
+import { ItemForm, type ItemFormData, EMPTY_IDEA_FORM_DATA } from '@/shared/components/wishlist/ItemForm';
 import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 
 // Type for items returned from trpc queries with populated relations
 // Note: dibs is typed as unknown because it comes from MikroORM as a Collection
@@ -118,8 +124,11 @@ type WishlistItem = {
   thumbnailUrl?: string | null;
   size?: string | null;
   color?: string | null;
+  colorHex?: string | null;
   dibs?: unknown;
   shipDirectlyToOwner?: boolean;
+  type?: 'ITEM' | 'GIFT_IDEA';
+  visibleToGroup?: boolean;
 };
 
 // Type for reaction data returned from API (used in View Reactions dialog)
@@ -147,6 +156,15 @@ export default function WishlistDetailPage() {
   });
 
   const utils = trpc.useUtils();
+
+  // Record visit for "new items" indicator on event pages
+  const { recordVisit } = useWishlistVisits();
+  useEffect(() => {
+    if (wishlistId) {
+      recordVisit(wishlistId);
+    }
+  }, [wishlistId, recordVisit]);
+
   const { data: wishlist, isLoading: wishlistLoading } = trpc.wishlist.getById.useQuery({
     id: wishlistId,
     shareToken,
@@ -160,6 +178,10 @@ export default function WishlistDetailPage() {
     { wishlistId },
     { enabled: !!wishlistId }
   );
+
+  // Gift ideas are now unified with items - they're returned by listByWishlist
+  // with type = 'GIFT_IDEA' and filtered based on visibility rules
+  const isOwnerCheck = wishlist?.owner?.email === session?.user?.email;
 
   // Extract group info for group dib dialogs
   const eventGroup = wishlist?.event as { group?: { id: string; name: string } } | undefined;
@@ -232,6 +254,10 @@ export default function WishlistDetailPage() {
     onSuccess: () => utils.wishlist.getById.invalidate({ id: wishlistId }),
   });
 
+  // Gift ideas are now unified with items - use item mutations with type: 'GIFT_IDEA'
+  // Creating/updating gift ideas now uses createItem/updateItem with type='GIFT_IDEA'
+  // Dib mutations for gift ideas now use the same dib mutations as regular items
+
   // Collaborator queries and mutations
   // Note: using inline check for owner since isOwnWishlist is defined later
   const pendingInvitesQuery = trpc.wishlistCollaborator.listInvites.useQuery(
@@ -283,6 +309,17 @@ export default function WishlistDetailPage() {
   const [showShareDropdown, setShowShareDropdown] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
+
+  // Gift idea state
+  const [showAddIdeaDialog, setShowAddIdeaDialog] = useState(false);
+  const [newIdea, setNewIdea] = useState<ItemFormData>({ ...EMPTY_IDEA_FORM_DATA });
+  const [isFetchingIdeaMetadata, setIsFetchingIdeaMetadata] = useState(false);
+
+  // Edit idea state
+  const [showEditIdeaDialog, setShowEditIdeaDialog] = useState(false);
+  const [editingIdeaId, setEditingIdeaId] = useState<string | null>(null);
+  const [editIdea, setEditIdea] = useState<ItemFormData>({ ...EMPTY_IDEA_FORM_DATA });
+  const [isFetchingEditIdeaMetadata, setIsFetchingEditIdeaMetadata] = useState(false);
   const [newItem, setNewItem] = useState({
     name: '',
     notes: '',
@@ -775,9 +812,13 @@ export default function WishlistDetailPage() {
   }, [hookOpenUndoConfirm, hookCancelUndoDibs]);
 
 
-  // Filter function for hiding claimed items
+  // Filter function for hiding claimed items and excluding gift ideas from main list
   const filterItem = useCallback(
     (item: WishlistItem) => {
+      // Gift ideas should only appear in the Offlist Ideas section, not in the main items list
+      if (item.type === 'GIFT_IDEA') {
+        return false;
+      }
       if (hideClaimedItems && isItemFullyClaimed(item)) {
         return false;
       }
@@ -855,6 +896,50 @@ export default function WishlistDetailPage() {
       dib.purchased || dib.participantPurchased
     );
   }, [itemToDelete]);
+
+  // Sort gift ideas - by date added (most recent first) for priority sort, or by price when price sorting
+  // Gift ideas are now unified with items (type='GIFT_IDEA'), filtered from the items list
+  const sortedGiftIdeas = useMemo(() => {
+    if (!items) return [];
+
+    // Filter items to only gift ideas (type='GIFT_IDEA')
+    const giftIdeas = items.filter((item) => item.type === 'GIFT_IDEA');
+    if (giftIdeas.length === 0) return [];
+
+    return [...giftIdeas].sort((a, b) => {
+      if (sortBy === 'price-low') {
+        return (Number(a.price) || 0) - (Number(b.price) || 0);
+      } else if (sortBy === 'price-high') {
+        return (Number(b.price) || 0) - (Number(a.price) || 0);
+      }
+      // Default: sort by date added (most recent first)
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [items, sortBy]);
+
+  // Populate edit idea form when editingIdeaId changes
+  useEffect(() => {
+    if (editingIdeaId && sortedGiftIdeas) {
+      const idea = sortedGiftIdeas.find((i) => i.id === editingIdeaId);
+      if (idea) {
+        setEditIdea({
+          name: idea.name || '',
+          notes: idea.notes || '',
+          url: idea.url || '',
+          price: idea.price ? String(idea.price) : '',
+          quantity: idea.quantity ? String(idea.quantity) : '1',
+          thumbnailUrl: idea.thumbnailUrl || '',
+          priority: 'MEDIUM',
+          size: idea.size || '',
+          color: idea.color || '',
+          colorHex: idea.colorHex || '',
+          shipDirectlyToOwner: false,
+          visibility: 'visible',
+          targetParticipants: '2',
+        });
+      }
+    }
+  }, [editingIdeaId, sortedGiftIdeas]);
 
   // Store fetch metadata callbacks in refs so they can be used inside useCallback hooks
   // These refs will be set after the early return when the actual functions are defined
@@ -1101,6 +1186,152 @@ export default function WishlistDetailPage() {
     }
   };
 
+  // Gift Idea Handlers
+  const handleImageUploadForIdea = async (file: File) => {
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const result = await uploadItemImage.mutateAsync({
+        imageData: dataUrl,
+        filename: file.name,
+      });
+      setNewIdea({ ...newIdea, thumbnailUrl: result.url });
+      notifications.success('Image uploaded!');
+    } catch {
+      notifications.error('Failed to upload image');
+    }
+  };
+
+  const handleFetchMetadataForIdea = async () => {
+    if (!newIdea.url) {
+      notifications.error('Please enter a URL first');
+      return;
+    }
+
+    setIsFetchingIdeaMetadata(true);
+    try {
+      const result = await utils.item.fetchMetadata.fetch({ url: newIdea.url });
+
+      if (result.success && result.data) {
+        const updates: Partial<typeof newIdea> = {};
+        if (!newIdea.name && result.data.title) updates.name = result.data.title;
+        if (result.data.image) updates.thumbnailUrl = result.data.image;
+        if (!newIdea.price && result.data.price !== undefined) updates.price = String(result.data.price);
+        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
+
+        setNewIdea((prev) => ({ ...prev, ...updates }));
+        notifications.success('Fetched item details from URL!');
+      } else {
+        notifications.error('Could not fetch details from URL');
+      }
+    } catch {
+      notifications.error('Failed to fetch URL metadata');
+    } finally {
+      setIsFetchingIdeaMetadata(false);
+    }
+  };
+
+  const handleAddIdea = async () => {
+    try {
+      // Gift ideas are now created as items with type: 'GIFT_IDEA'
+      await createItem.mutateAsync({
+        wishlistId,
+        name: newIdea.name.trim(),
+        notes: newIdea.notes || undefined,
+        url: newIdea.url || undefined,
+        price: newIdea.price ? parseFloat(newIdea.price) : undefined,
+        quantity: parseInt(newIdea.quantity) || 1,
+        thumbnailUrl: newIdea.thumbnailUrl || undefined,
+        size: newIdea.size || undefined,
+        color: newIdea.color || undefined,
+        colorHex: newIdea.colorHex || undefined,
+        type: 'GIFT_IDEA',
+        visibleToGroup: newIdea.visibility !== 'hidden',
+        allowGroupDibs: newIdea.visibility === 'chip-in',
+        targetParticipants: newIdea.visibility === 'chip-in'
+          ? parseInt(newIdea.targetParticipants || '2')
+          : undefined,
+      });
+      setShowAddIdeaDialog(false);
+      setNewIdea({ ...EMPTY_IDEA_FORM_DATA });
+      refetchItems();
+      notifications.success('Gift idea added!');
+    } catch (error) {
+      notifications.error('Failed to add gift idea', error);
+    }
+  };
+
+  // Handler: Edit offlist idea
+  const handleEditIdea = async () => {
+    if (!editingIdeaId) return;
+
+    try {
+      await updateItem.mutateAsync({
+        id: editingIdeaId,
+        name: editIdea.name.trim(),
+        notes: editIdea.notes || null,
+        url: editIdea.url || null,
+        price: editIdea.price ? parseFloat(editIdea.price) : null,
+        quantity: editIdea.quantity ? parseInt(editIdea.quantity) : 1,
+        thumbnailUrl: editIdea.thumbnailUrl || null,
+        size: editIdea.size || null,
+        color: editIdea.color || null,
+        colorHex: editIdea.colorHex || null,
+      });
+      setShowEditIdeaDialog(false);
+      setEditingIdeaId(null);
+      setEditIdea({ ...EMPTY_IDEA_FORM_DATA });
+      refetchItems();
+      notifications.success('Offlist idea updated!');
+    } catch (error) {
+      notifications.error('Failed to update offlist idea', error);
+    }
+  };
+
+  // Helper: Fetch metadata from URL for Edit Idea
+  const handleFetchMetadataForEditIdea = async () => {
+    if (!editIdea.url) {
+      notifications.error('Please enter a URL first');
+      return;
+    }
+
+    setIsFetchingEditIdeaMetadata(true);
+    try {
+      const result = await utils.item.fetchMetadata.fetch({ url: editIdea.url });
+
+      if (result.success && result.data) {
+        const updates: Partial<typeof editIdea> = {};
+        if (!editIdea.name && result.data.title) updates.name = result.data.title;
+        if (result.data.image) updates.thumbnailUrl = result.data.image;
+        if (!editIdea.price && result.data.price !== undefined) updates.price = String(result.data.price);
+        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
+
+        setEditIdea((prev) => ({ ...prev, ...updates }));
+        notifications.success('Fetched item details from URL!');
+      } else {
+        notifications.error('Could not fetch details from URL');
+      }
+    } catch {
+      notifications.error('Failed to fetch URL metadata');
+    } finally {
+      setIsFetchingEditIdeaMetadata(false);
+    }
+  };
+
+  // Helper: Image upload for Edit Idea
+  const handleImageUploadForEditIdea = async (file: File) => {
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const result = await uploadItemImage.mutateAsync({
+        imageData: dataUrl,
+        filename: file.name,
+      });
+      setEditIdea({ ...editIdea, thumbnailUrl: result.url });
+      notifications.success('Image uploaded!');
+    } catch {
+      notifications.error('Failed to upload image');
+    }
+  };
+
   const handleOpenEditDialog = (item: WishlistItem & { shipDirectlyToOwner?: boolean }) => {
     setEditingItem(item);
     setEditItemData({
@@ -1236,6 +1467,146 @@ export default function WishlistDetailPage() {
       return one === 0 ? tens[ten] : `${tens[ten]}-${ones[one]}`;
     }
     return 'one hundred';
+  };
+
+  // Helper to render item content with WishlistItemCard and InlineCommentsSection
+  // Used by both regular items and offlist ideas for feature parity
+  const renderItemContent = (
+    item: WishlistItem & {
+      colorHex?: string;
+      createdAt?: Date;
+      isOwnIdea?: boolean;
+      addedByUserEffectiveDisplayName?: string | null;
+      addedByUserEffectiveAvatarUrl?: string | null;
+      addedByUser?: { displayName?: string | null } | null;
+      visibleToGroup?: boolean;
+    },
+    options?: {
+      subtitle?: React.ReactNode;
+      canManageItem?: boolean;
+      onEdit?: () => void;
+      onDelete?: () => void;
+    }
+  ) => {
+    // Transform item to WishlistItemData format
+    const itemData: WishlistItemData = {
+      id: item.id,
+      name: item.name,
+      notes: item.notes ?? null,
+      url: item.url ?? null,
+      price: item.price?.toString() ?? null,
+      quantity: item.quantity,
+      priority: item.priority as 'HIGH' | 'MEDIUM' | 'LOW',
+      sortOrder: item.sortOrder,
+      thumbnailUrl: item.thumbnailUrl ?? null,
+      size: item.size ?? null,
+      color: item.color ?? null,
+      colorHex: item.colorHex ?? null,
+      createdAt: item.createdAt ?? new Date(),
+      dibs: Array.isArray(item.dibs)
+        ? item.dibs.map((dib: {
+            id: string;
+            type: string;
+            quantity?: number;
+            purchased: boolean;
+            userId?: string;
+            groupDibId?: string | null;
+            targetParticipants?: number;
+            user?: { id?: string; email: string; displayName?: string | null };
+            userEffectiveDisplayName?: string | null;
+          }) => ({
+            id: dib.id,
+            type: dib.type as 'INDIVIDUAL' | 'GROUP_INITIATOR' | 'GROUP_PARTICIPANT',
+            quantity: dib.quantity || 1,
+            purchased: dib.purchased,
+            userId: dib.userId || dib.user?.id || '',
+            groupId: dib.groupDibId ?? null,
+            targetParticipants: dib.targetParticipants,
+            user: dib.user ? { email: dib.user.email, displayName: dib.user.displayName } : undefined,
+            effectiveDisplayName: dib.userEffectiveDisplayName ?? null,
+          }))
+        : [],
+      hasDibs: Array.isArray(item.dibs) && item.dibs.length > 0,
+      totalClaimed: Array.isArray(item.dibs) ? item.dibs.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0) : 0,
+    };
+
+    // Determine if dibs should be shown (not for owners or collaborators)
+    const showDibs = !isOwnWishlist && !isCollaborator;
+
+    return (
+      <div>
+        <WishlistItemCard
+          item={itemData}
+          renderWithoutCard={false}
+          canDib={showDibs}
+          onCallDibs={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => {
+            handleDibButtonClick(item, buttonRect);
+          } : undefined}
+          onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
+          onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
+          onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
+          onGroupDibSettings={showDibs ? () => {
+            if (isUserGroupDibInitiator(item)) {
+              hookOpenGroupDibSettings(item as WishlistItemWithDibs);
+            } else {
+              hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
+            }
+          } : undefined}
+          onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
+          isDibPending={callDibs.isPending || undoDibs.isPending}
+          shippingAddress={wishlist?.ownerShippingAddress}
+          shipDirectlyToOwner={item.shipDirectlyToOwner}
+          canManageItem={options?.canManageItem ?? canManageItems}
+          onEdit={options?.onEdit ? () => options.onEdit?.() : (cardItem: WishlistItemData) => handleOpenEditDialog(item)}
+          onDelete={options?.onDelete ? () => options.onDelete?.() : (cardItem: WishlistItemData) => handleOpenDeleteDialog(item)}
+          groupId={isGroupContext ? groupId : undefined}
+          reactionSummary={isGroupContext && !isOwnWishlist ? reactionSummaries?.[item.id] : undefined}
+          onToggleReaction={isGroupContext && !isOwnWishlist ? (emoji) => handleToggleReaction(item.id, emoji) : undefined}
+          isTogglingReaction={isTogglingReaction}
+          commentCount={isGroupContext ? (commentPreviews?.[item.id]?.count || 0) : undefined}
+          unreadCount={isGroupContext ? getUnreadCount(item.id) : undefined}
+          isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
+          onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
+          subtitle={options?.subtitle}
+        />
+
+        {/* Expandable inline comments section */}
+        {isGroupContext && (
+          <InlineCommentsSection
+            itemId={item.id}
+            isExpanded={expandedComments[item.id] || false}
+            comments={getCommentsForItem(item.id)}
+            displayLimit={getDisplayLimit(item.id)}
+            totalCount={commentPreviews?.[item.id]?.count || 0}
+            inputText={getInputText(item.id)}
+            onInputChange={(text) => setInputText(item.id, text)}
+            shareWithOwner={getShareWithOwner(item.id)}
+            onShareWithOwnerChange={(share) => setInlineShareWithOwner(item.id, share)}
+            onSubmit={() => handleInlineExpandedCommentSubmit(item.id)}
+            isSubmitting={isSubmittingComment}
+            shakeInput={shakeCommentInput === item.id}
+            onClose={() => handleToggleExpandComments(item.id)}
+            replyTarget={getReplyTarget(item.id)}
+            onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
+            onCancelReply={() => cancelReply(item.id)}
+            editingCommentId={hookEditingCommentId}
+            editCommentText={hookEditCommentText}
+            onStartEdit={hookStartEditComment}
+            onSaveEdit={() => hookSaveEditComment(item.id)}
+            onCancelEdit={hookCancelEditComment}
+            onEditTextChange={hookSetEditCommentText}
+            isUpdating={isUpdatingComment}
+            onDeleteComment={(commentId) => hookDeleteComment(commentId, item.id)}
+            onLoadMore={() => handleLoadMoreComments(item.id)}
+            currentUserEmail={session?.user?.email || ''}
+            currentUserName={session?.user?.name || 'You'}
+            currentUserAvatar={session?.user?.image || null}
+            isWishlistOwner={isOwnWishlistCheck}
+            showShareWithOwnerToggle={!isOwnWishlistCheck}
+          />
+        )}
+      </div>
+    );
   };
 
   const handleCallDibs = async (itemId: string, quantity?: number, buttonRect?: DOMRect) => {
@@ -1698,7 +2069,7 @@ export default function WishlistDetailPage() {
                       {copiedShareLink ? (
                         <Check className="h-4 w-4 text-success" />
                       ) : (
-                        <LinkIcon className="h-4 w-4 text-base-content opacity-50" />
+                        <LinkIcon className="h-4 w-4 text-base-content/50" />
                       )}
                       <span className="text-sm font-medium">
                         {copiedShareLink ? 'Link copied!' : 'Share this list'}
@@ -1799,7 +2170,7 @@ export default function WishlistDetailPage() {
                             />
                             <div className="flex-1">
                               <div className="flex items-center gap-1.5">
-                                <LinkIcon className="h-3.5 w-3.5 text-base-content opacity-70" />
+                                <LinkIcon className="h-3.5 w-3.5 text-base-content/70" />
                                 <span className="text-sm font-medium">My groups + anyone with link</span>
                               </div>
                               <p className="text-xs text-base-content/50">Groups and anyone with the special link</p>
@@ -2080,7 +2451,7 @@ export default function WishlistDetailPage() {
             <p className="mt-3 text-base text-base-content/80 leading-relaxed">{wishlist.description}</p>
           )}
 
-          {/* Gift Ideas + Shipping Address */}
+          {/* Offlist Ideas + Shipping Address */}
           <GiftInfoSection
             ref={giftPreferencesRef}
             giftPreferences={wishlist.ownerGiftPreferences}
@@ -2106,15 +2477,19 @@ export default function WishlistDetailPage() {
         </div>
 
         {/* Items Section Header */}
-        <ItemListControls
-          canManageItems={canManageItems}
-          onAddItem={() => setShowAddItemDialog(true)}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-          hideClaimedItems={hideClaimedItems}
-          onHideClaimedChange={setHideClaimedItems}
-          showHideClaimedToggle={!isOwnWishlist && !isCollaborator}
-        />
+        <div className="flex items-center gap-2">
+          <div className="flex-1">
+            <ItemListControls
+              canManageItems={canManageItems}
+              onAddItem={() => setShowAddItemDialog(true)}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              hideClaimedItems={hideClaimedItems}
+              onHideClaimedChange={setHideClaimedItems}
+              showHideClaimedToggle={!isOwnWishlist && !isCollaborator}
+            />
+          </div>
+        </div>
 
         {/* Items List with Drag-and-Drop */}
         {itemsLoading ? (
@@ -2405,7 +2780,7 @@ export default function WishlistDetailPage() {
                       >
                         Check their gift preferences
                       </button>{' '}
-                      if you&apos;re thinking of going off-list.
+                      if you&apos;re thinking of going offlist.
                     </span>
                   ) : (
                     "All items in this wishlist have been dibbed. Turn off 'Hide dibbed items' to see them."
@@ -2432,7 +2807,7 @@ export default function WishlistDetailPage() {
                       >
                         Check their gift preferences
                       </button>{' '}
-                      if you&apos;re thinking of going off-list.
+                      if you&apos;re thinking of going offlist.
                     </span>
                   ) : (
                     "This wishlist doesn't have any items yet."
@@ -2444,6 +2819,105 @@ export default function WishlistDetailPage() {
                 } : undefined}
               />
             )}
+          </div>
+        )}
+
+        {/* Offlist Ideas Section - only for visitors when enabled */}
+        {!isOwnWishlist && !isCollaborator && (wishlist?.settings?.allowOfflistIdeas ?? true) && (
+          <div className="mt-8">
+            <div className="flex items-center gap-3 mb-4">
+              <Lightbulb className="h-5 w-5 text-warning" />
+              <h3 className="text-lg font-semibold">Offlist Ideas</h3>
+              {sortedGiftIdeas && sortedGiftIdeas.length > 0 && (
+                <span className="badge badge-ghost badge-sm">{sortedGiftIdeas.length}</span>
+              )}
+              <Tooltip label={`Hidden from ${wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'list owner'} – only other gift-givers can see these`}>
+                <span className="inline-flex items-center gap-1 text-xs text-base-content/50 cursor-help">
+                  <EyeOff className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Private</span>
+                </span>
+              </Tooltip>
+              <div className="flex-1" />
+              <Button
+                variant="success"
+                size="sm"
+                onClick={() => setShowAddIdeaDialog(true)}
+                className="gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden sm:inline">Add Idea</span>
+              </Button>
+            </div>
+            {sortedGiftIdeas && sortedGiftIdeas.length > 0 ? (
+              <div className="space-y-3">
+                {sortedGiftIdeas.map((idea) => (
+                  <div key={idea.id} id={`idea-${idea.id}`}>
+                    {renderItemContent(idea as WishlistItem & typeof idea, {
+                      subtitle: (
+                        <span className="inline-flex items-center gap-1.5">
+                          {idea.addedByUserEffectiveAvatarUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={idea.addedByUserEffectiveAvatarUrl}
+                              alt=""
+                              className="w-3.5 h-3.5 rounded-full"
+                            />
+                          )}
+                          <span>
+                            Ideated by {idea.addedByUserEffectiveDisplayName || idea.addedByUser?.displayName || 'Someone'}
+                            {!idea.visibleToGroup && (
+                              <span className="ml-1 text-base-content/40">(Private)</span>
+                            )}
+                          </span>
+                        </span>
+                      ),
+                      canManageItem: idea.isOwnIdea,
+                      onEdit: idea.isOwnIdea ? () => {
+                        setEditingIdeaId(idea.id);
+                        setShowEditIdeaDialog(true);
+                      } : undefined,
+                      onDelete: idea.isOwnIdea ? async () => {
+                        try {
+                          await deleteItem.mutateAsync({ id: idea.id, confirmedContact: true });
+                          refetchItems();
+                          notifications.success('Offlist idea deleted');
+                        } catch {
+                          notifications.error('Failed to delete offlist idea');
+                        }
+                      } : undefined,
+                    })}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-base-content/60">
+                <Lightbulb className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <p className="text-sm">No offlist ideas yet</p>
+                <p className="text-xs mt-1">Have a gift idea that&apos;s not on their list? Add it here!</p>
+                <p className="text-xs mt-1 inline-flex items-center gap-1 whitespace-nowrap">
+                  <EyeOff className="h-3 w-3 shrink-0" />
+                  <span>{wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'They'} won&apos;t see these suggestions</span>
+                  <Button
+                    variant="success"
+                    size="sm"
+                    onClick={() => setShowAddIdeaDialog(true)}
+                    className="ml-2 gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Idea
+                  </Button>
+                </p>
+              </div>
+            )}
+            {/* Bookmarklet link for offlist ideas */}
+            <div className="mt-4 text-center">
+              <Link
+                href="/bookmarklet"
+                className="text-sm text-primary hover:text-primary/80 transition-colors"
+              >
+                <Bookmark className="h-4 w-4 inline-block align-middle mr-1 -mt-0.5" />Suggest items from any website with our bookmarklet
+              </Link>
+            </div>
           </div>
         )}
 
@@ -2734,6 +3208,90 @@ export default function WishlistDetailPage() {
                 </Button>
               </Group>
             </div>
+          </Stack>
+        </Modal>
+
+        {/* Add Offlist Item Dialog */}
+        <Modal
+          opened={showAddIdeaDialog}
+          onClose={() => setShowAddIdeaDialog(false)}
+          title="Add Offlist Item"
+          size="lg"
+        >
+          <Stack gap="md">
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-info/10 border border-info/20">
+              <EyeOff className="h-5 w-5 text-info shrink-0 mt-0.5" />
+              <div className="text-sm">
+                <p className="font-medium text-info">Hidden from {wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'list owner'}</p>
+                <p className="text-base-content/70 mt-0.5">
+                  Your suggestion won&apos;t appear on their wishlist or notifications.{newIdea.visibility !== 'hidden' && ' Only other gift-givers can see it.'}
+                </p>
+              </div>
+            </div>
+
+            <ItemForm
+              data={newIdea}
+              onChange={setNewIdea}
+              onSubmit={handleAddIdea}
+              onFetchMetadata={handleFetchMetadataForIdea}
+              onImageUpload={handleImageUploadForIdea}
+              isFetchingMetadata={isFetchingIdeaMetadata}
+              hasShippingAddress={false}
+              imageInputId="newIdeaImageUpload"
+              mode="idea"
+            />
+
+            <Group justify="end" className="mt-4">
+              <Button variant="outline" onClick={() => setShowAddIdeaDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleAddIdea}
+                disabled={!newIdea.name.trim() || createItem.isPending}
+              >
+                {createItem.isPending ? 'Adding...' : 'Add Idea'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+
+        {/* Edit Offlist Item Dialog */}
+        <Modal
+          opened={showEditIdeaDialog}
+          onClose={() => {
+            setShowEditIdeaDialog(false);
+            setEditingIdeaId(null);
+          }}
+          title="Edit Offlist Item"
+          size="lg"
+        >
+          <Stack gap="md">
+            <ItemForm
+              data={editIdea}
+              onChange={setEditIdea}
+              onSubmit={handleEditIdea}
+              onFetchMetadata={handleFetchMetadataForEditIdea}
+              onImageUpload={handleImageUploadForEditIdea}
+              isFetchingMetadata={isFetchingEditIdeaMetadata}
+              hasShippingAddress={false}
+              imageInputId="editIdeaImageUpload"
+              mode="idea"
+            />
+
+            <Group justify="end" className="mt-4">
+              <Button variant="outline" onClick={() => {
+                setShowEditIdeaDialog(false);
+                setEditingIdeaId(null);
+              }}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleEditIdea}
+                disabled={!editIdea.name.trim() || updateItem.isPending}
+              >
+                {updateItem.isPending ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </Group>
           </Stack>
         </Modal>
 
@@ -3634,10 +4192,10 @@ export default function WishlistDetailPage() {
                 </p>
               </div>
 
-              {/* Off-list toggle */}
+              {/* Offlist toggle */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <p className="font-medium">Accept off-list gifts</p>
+                  <p className="font-medium">Accept offlist gifts</p>
                   <p className="text-sm text-base-content/60">
                     Allow others to get gifts not on your list
                   </p>
@@ -3657,6 +4215,9 @@ export default function WishlistDetailPage() {
                       onSuccess: () => {
                         utils.wishlist.getById.invalidate({ id: wishlistId });
                         notifications.success('Settings updated');
+                      },
+                      onError: (error) => {
+                        notifications.error(error.message);
                       },
                     });
                   }}
@@ -3946,38 +4507,62 @@ export default function WishlistDetailPage() {
         />
 
         {/* Undo Dib Confirmation Dialog */}
-        {showUndoDibConfirm && pendingUndoDibItem && (
-          <div className="modal modal-open">
-            <div className="modal-box max-w-sm">
-              <h3 className="font-bold text-lg">Remove Dibs?</h3>
-              <p className="py-4 text-base-content/80">
-                Are you sure you want to remove your dibs on <strong>{pendingUndoDibItem.name}</strong>?
-              </p>
-              <div className="modal-action">
-                <button
-                  onClick={handleCancelUndoDibs}
-                  className="btn btn-ghost"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleConfirmUndoDibs}
-                  disabled={undoDibs.isPending}
-                  className="btn btn-warning"
-                >
-                  {undoDibs.isPending ? (
-                    <span className="loading loading-spinner loading-sm"></span>
+        {showUndoDibConfirm && pendingUndoDibItem && (() => {
+          const isPrivateOfflistIdea = pendingUndoDibItem.type === 'GIFT_IDEA' && !pendingUndoDibItem.visibleToGroup;
+          const isPublicOfflistIdea = pendingUndoDibItem.type === 'GIFT_IDEA' && pendingUndoDibItem.visibleToGroup;
+
+          return (
+            <div className="modal modal-open">
+              <div className="modal-box max-w-sm">
+                <h3 className="font-bold text-lg">
+                  {isPrivateOfflistIdea ? 'Delete Offlist Idea?' : 'Remove Dibs?'}
+                </h3>
+                <p className="py-4 text-base-content/80">
+                  {isPrivateOfflistIdea ? (
+                    <>
+                      Since this is a <strong>private</strong> offlist idea that only you can see, removing your dibs will <strong>delete it entirely</strong>.
+                    </>
+                  ) : isPublicOfflistIdea ? (
+                    <>
+                      Are you sure you want to remove your dibs on <strong>{pendingUndoDibItem.name}</strong>?
+                      <span className="block mt-2 text-sm text-base-content/60">
+                        This idea is visible to the group, so others will be able to dib it.
+                      </span>
+                    </>
                   ) : (
-                    'Remove Dibs'
+                    <>
+                      Are you sure you want to remove your dibs on <strong>{pendingUndoDibItem.name}</strong>?
+                    </>
                   )}
-                </button>
+                </p>
+                <div className="modal-action">
+                  <button
+                    onClick={handleCancelUndoDibs}
+                    className="btn btn-ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleConfirmUndoDibs}
+                    disabled={undoDibs.isPending}
+                    className={isPrivateOfflistIdea ? 'btn btn-error' : 'btn btn-warning'}
+                  >
+                    {undoDibs.isPending ? (
+                      <span className="loading loading-spinner loading-sm"></span>
+                    ) : isPrivateOfflistIdea ? (
+                      'Delete Idea'
+                    ) : (
+                      'Remove Dibs'
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="modal-backdrop" onClick={handleCancelUndoDibs}>
+                <button>close</button>
               </div>
             </div>
-            <div className="modal-backdrop" onClick={handleCancelUndoDibs}>
-              <button>close</button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Confetti celebration effect for dibs */}

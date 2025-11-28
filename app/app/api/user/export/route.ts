@@ -15,12 +15,12 @@ import { GroupInvite } from '@/entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '@/entities/group_block/GroupBlock.entity';
 import { Event } from '@/entities/event/Event.entity';
 import { Reaction } from '@/entities/reaction/Reaction.entity';
-import { GiftIdea } from '@/entities/gift-idea/GiftIdea.entity';
+import { ItemType } from '@/entities/item/Item.entity';
 import { Notification } from '@/entities/notification/Notification.entity';
 import { SentNotification } from '@/entities/notification/SentNotification.entity';
 import { PushSubscription } from '@/entities/push-subscription/PushSubscription.entity';
 import { Account } from '@/entities/auth/Account.entity';
-import { decryptAddress } from '@/lib/utils/encryption';
+import { decryptAddress, decryptPaymentMethods, PaymentMethods } from '@/lib/utils/encryption';
 
 export async function GET() {
   try {
@@ -61,12 +61,13 @@ export async function GET() {
       eventsCreated,
     ] = await Promise.all([
       em.find(Wishlist, { owner: user }, { populate: ['event'] }),
-      em.find(Dib, { user }, { populate: ['item', 'giftIdea', 'group'] }),
+      em.find(Dib, { user }, { populate: ['item', 'group'] }),
       em.find(Comment, { user }, { populate: ['item', 'group', 'parentComment', 'replyToUser'] }),
       em.find(GroupMembership, { user }, { populate: ['group'] }),
       em.find(Group, { superAdmin: user }),
       em.find(Reaction, { user }, { populate: ['item', 'group'] }),
-      em.find(GiftIdea, { addedByUser: user }, { populate: ['wishlist'] }),
+      // Gift ideas are now Items with type = GIFT_IDEA
+      em.find(Item, { addedByUser: user, type: ItemType.GIFT_IDEA }, { populate: ['wishlist'] }),
       em.find(Notification, { user }),
       em.find(SentNotification, { actor: user }),
       em.find(PushSubscription, { user }),
@@ -99,6 +100,21 @@ export async function GET() {
       }
     }
 
+    // Decrypt payment methods if encrypted
+    let paymentMethods: PaymentMethods | { error: string } | undefined;
+    if (user.paymentMethods) {
+      if (user.paymentMethodsEncrypted) {
+        try {
+          paymentMethods = decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
+        } catch {
+          paymentMethods = { error: 'Could not decrypt payment methods' };
+        }
+      } else {
+        // Legacy plaintext data
+        paymentMethods = user.paymentMethods;
+      }
+    }
+
     // Build export data
     const exportData = {
       exportDate: new Date().toISOString(),
@@ -121,7 +137,7 @@ export async function GET() {
         notificationPreferences: user.notificationPreferences,
         spendLimits: user.spendLimits,
         homePagePreference: user.homePagePreference,
-        paymentMethods: user.paymentMethods,
+        paymentMethods,
         emailPreferences: user.emailPreferences,
         emailVerified: user.emailVerified?.toISOString(),
         createdAt: user.createdAt?.toISOString(),
@@ -180,8 +196,7 @@ export async function GET() {
         id: dib.id,
         itemId: dib.item?.id,
         itemName: dib.item?.name,
-        giftIdeaId: dib.giftIdea?.id,
-        giftIdeaName: dib.giftIdea?.name,
+        itemType: dib.item?.type,
         groupId: dib.group?.id,
         groupName: dib.group?.name,
         type: dib.type,
@@ -218,6 +233,7 @@ export async function GET() {
         emoji: r.emoji,
         createdAt: r.createdAt?.toISOString(),
       })),
+      // Gift ideas are now stored as Items with type = GIFT_IDEA
       giftIdeas: giftIdeas.map((idea) => ({
         id: idea.id,
         wishlistId: idea.wishlist?.id,

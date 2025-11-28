@@ -5,6 +5,7 @@ import { User } from '../../entities/user/User.entity';
 import { sendNotificationEmail } from '../email/templates/notification-email';
 import { getPossessive } from '../utils/wishlist-name';
 import { PushService } from './push.service';
+import { sanitizeErrorForLog, devLog } from '../utils/error-sanitizer';
 
 // Default email preferences for each notification type
 const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
@@ -92,7 +93,7 @@ export class NotificationService {
 
     const user = await em.findOne(User, { id: userId });
     if (!user) {
-      throw new Error(`User not found: ${userId}`);
+      throw new Error('User not found');
     }
 
     // Create the notification
@@ -122,7 +123,7 @@ export class NotificationService {
           await em.flush();
         }
       } catch (error) {
-        console.error('Failed to send notification email:', error);
+        console.error('Failed to send notification email:', sanitizeErrorForLog(error));
         // Don't fail the notification creation if email fails
       }
     }
@@ -146,10 +147,10 @@ export class NotificationService {
         }
 
         if (pushResult.expired > 0) {
-          console.log(`Cleaned up ${pushResult.expired} expired push subscriptions for user ${userId}`);
+          devLog(`Cleaned up ${pushResult.expired} expired push subscriptions`);
         }
       } catch (error) {
-        console.error('Failed to send push notification:', error);
+        console.error('Failed to send push notification:', sanitizeErrorForLog(error));
         // Don't fail the notification creation if push fails
       }
     }
@@ -184,7 +185,7 @@ export class NotificationService {
         });
         notifications.push(notification);
       } catch (error) {
-        console.error(`Failed to create notification for user ${userId}:`, error);
+        console.error(`Failed to create notification:`, sanitizeErrorForLog(error));
       }
     }
 
@@ -214,7 +215,7 @@ export class NotificationService {
     try {
       const actor = await em.findOne(User, { id: actorId });
       if (!actor) {
-        console.error(`Actor not found for audit log: ${actorId}`);
+        console.error('Actor not found for audit log');
         return null;
       }
 
@@ -234,7 +235,7 @@ export class NotificationService {
       await em.persistAndFlush(sentNotification);
       return sentNotification;
     } catch (error) {
-      console.error('Failed to create audit log entry:', error);
+      console.error('Failed to create audit log entry:', sanitizeErrorForLog(error));
       return null;
     }
   }
@@ -405,7 +406,7 @@ export class NotificationService {
     groupId?: string,
     adderId?: string
   ): Promise<Notification> {
-    const title = 'New Gift Idea';
+    const title = 'New Offlist Idea';
     const message = `${adderName} suggested "${itemName}" for your ${wishlistName}`;
     const metadata = {
       groupId,
@@ -704,18 +705,21 @@ export class NotificationService {
     joinerName: string,
     itemName: string,
     wishlistId: string,
-    itemId: string,
+    itemId?: string,
+    giftIdeaId?: string,
     joinerId?: string
   ): Promise<Notification[]> {
     const title = 'Someone Joined Your Group Dib';
     const message = `${joinerName} joined your group dib on "${itemName}"`;
+    const anchorId = itemId ? `item-${itemId}` : giftIdeaId ? `idea-${giftIdeaId}` : '';
     const metadata = {
       wishlistId,
       itemId,
+      giftIdeaId,
       itemName,
       actorId: joinerId,
       actorName: joinerName,
-      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
+      actionUrl: `/wishlists/${wishlistId}${anchorId ? `#${anchorId}` : ''}`,
     };
 
     const notifications = await this.createBulk(
@@ -754,18 +758,21 @@ export class NotificationService {
     leaverName: string,
     itemName: string,
     wishlistId: string,
-    itemId: string,
+    itemId?: string,
+    giftIdeaId?: string,
     leaverId?: string
   ): Promise<Notification[]> {
     const title = 'Someone Left Your Group Dib';
     const message = `${leaverName} left your group dib on "${itemName}"`;
+    const anchorId = itemId ? `item-${itemId}` : giftIdeaId ? `idea-${giftIdeaId}` : '';
     const metadata = {
       wishlistId,
       itemId,
+      giftIdeaId,
       itemName,
       actorId: leaverId,
       actorName: leaverName,
-      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
+      actionUrl: `/wishlists/${wishlistId}${anchorId ? `#${anchorId}` : ''}`,
     };
 
     const notifications = await this.createBulk(

@@ -4,24 +4,9 @@ import { User } from '../user/User.entity';
 import { Event } from '../event/Event.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
-export enum WishlistType {
-  BIRTHDAY = 'BIRTHDAY',
-  CUSTOM = 'CUSTOM',
-  EVENT = 'EVENT',
-}
-
-export enum WishlistStatus {
-  ACTIVE = 'ACTIVE',
-  ARCHIVED = 'ARCHIVED',
-}
-
-export enum WishlistVisibility {
-  PRIVATE = 'PRIVATE',
-  PUBLIC = 'PUBLIC',
-  SPECIFIC_GROUPS = 'SPECIFIC_GROUPS',
-  ALL_MY_GROUPS = 'ALL_MY_GROUPS',
-  GROUPS_AND_LINK = 'GROUPS_AND_LINK',
-}
+// Re-export from shared types to maintain backwards compatibility
+export { WishlistType, WishlistStatus, WishlistVisibility } from '@/shared/types/wishlist-types';
+import { WishlistType, WishlistStatus, WishlistVisibility } from '@/shared/types/wishlist-types';
 
 export interface WishlistSettings {
   allowOfflistIdeas?: boolean;
@@ -82,8 +67,8 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
   tableName: 'wishlist',
   properties: {
     id: { type: 'uuid', primary: true },
-    owner: { kind: 'm:1', entity: () => User },
-    event: { kind: 'm:1', entity: () => Event, nullable: true },
+    owner: { kind: 'm:1', entity: () => User, index: true },
+    event: { kind: 'm:1', entity: () => Event, nullable: true, index: true },
     type: { enum: true, items: () => WishlistType },
     name: { type: 'string' },
     description: { type: 'text', nullable: true },
@@ -98,6 +83,7 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
       enum: true,
       items: () => WishlistStatus,
       default: WishlistStatus.ACTIVE,
+      index: true,
     },
     settings: { type: 'jsonb' },
     giftPreferences: { type: 'text', nullable: true },

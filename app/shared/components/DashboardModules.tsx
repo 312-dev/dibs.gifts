@@ -7,42 +7,41 @@ import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIc
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
 import { ActivityCarousel } from '@/shared/components/ActivityCarousel';
 import { RecentPages } from '@/shared/components/RecentPages';
-import { PinnedPages } from '@/shared/components/PinnedPages';
 import { useDashboardModules, type DashboardModuleId } from '@/lib/hooks/useDashboardModules';
 
 // Quick Links component (extracted for reuse)
 function QuickLinks() {
   return (
     <div className="grid gap-3 grid-cols-3">
-      {/* My Wishlists */}
-      <Link href="/wishlists" className="block">
+      {/* My Groups */}
+      <Link href="/groups" className="block">
         <Card className="h-full border-l-4 border-primary hover:shadow-lg transition-shadow duration-200 cursor-pointer">
           <CardContent className="p-3 md:p-5">
             <div className="flex flex-col items-center text-center md:flex-row md:text-left gap-2 md:gap-3 md:mb-2">
               <div className="p-2 rounded-lg bg-primary/10 shrink-0">
-                <WishlistIcon className="w-5 h-5 text-primary" />
-              </div>
-              <CardTitle className="text-sm md:text-lg font-semibold leading-tight">Wishlists</CardTitle>
-            </div>
-            <CardDescription className="hidden md:block text-sm text-base-content/60">
-              Create and manage your wishlists
-            </CardDescription>
-          </CardContent>
-        </Card>
-      </Link>
-
-      {/* My Groups */}
-      <Link href="/groups" className="block">
-        <Card className="h-full border-l-4 border-secondary hover:shadow-lg transition-shadow duration-200 cursor-pointer">
-          <CardContent className="p-3 md:p-5">
-            <div className="flex flex-col items-center text-center md:flex-row md:text-left gap-2 md:gap-3 md:mb-2">
-              <div className="p-2 rounded-lg bg-secondary/10 shrink-0">
-                <GroupIcon className="w-5 h-5 text-secondary" />
+                <GroupIcon className="w-5 h-5 text-primary" />
               </div>
               <CardTitle className="text-sm md:text-lg font-semibold leading-tight">Groups</CardTitle>
             </div>
             <CardDescription className="hidden md:block text-sm text-base-content/60">
               Manage your family and friend groups
+            </CardDescription>
+          </CardContent>
+        </Card>
+      </Link>
+
+      {/* My Wishlists */}
+      <Link href="/wishlists" className="block">
+        <Card className="h-full border-l-4 border-secondary hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+          <CardContent className="p-3 md:p-5">
+            <div className="flex flex-col items-center text-center md:flex-row md:text-left gap-2 md:gap-3 md:mb-2">
+              <div className="p-2 rounded-lg bg-secondary/10 shrink-0">
+                <WishlistIcon className="w-5 h-5 text-secondary" />
+              </div>
+              <CardTitle className="text-sm md:text-lg font-semibold leading-tight">Wishlists</CardTitle>
+            </div>
+            <CardDescription className="hidden md:block text-sm text-base-content/60">
+              Create and manage your wishlists
             </CardDescription>
           </CardContent>
         </Card>
@@ -70,16 +69,15 @@ function QuickLinks() {
 
 // Module component map
 const MODULE_COMPONENTS: Record<DashboardModuleId, React.ComponentType> = {
-  pinnedPages: PinnedPages,
   recentPages: RecentPages,
   quickLinks: QuickLinks,
   activityCarousel: ActivityCarousel,
   dibsChecklist: DibsChecklist,
 };
 
-// Modules that are "compact" (pinned/recent) vs "content" modules
+// Modules that are "compact" (recent pages) vs "content" modules
 // Compact modules have minimal spacing between them, content modules have more
-const COMPACT_MODULES: DashboardModuleId[] = ['pinnedPages', 'recentPages'];
+const COMPACT_MODULES: DashboardModuleId[] = ['recentPages'];
 
 // Anchor IDs for specific modules (for scroll navigation)
 const MODULE_ANCHORS: Partial<Record<DashboardModuleId, string>> = {

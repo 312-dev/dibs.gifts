@@ -2,7 +2,7 @@
 
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 import { cn } from '@/lib/utils';
 import { priorityTheme } from '@/shared/lib/priorityTheme';
 

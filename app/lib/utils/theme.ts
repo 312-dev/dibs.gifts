@@ -56,21 +56,33 @@ const THEME_COLORS = {
 
 /**
  * Updates the theme-color meta tag for browser toolbar
+ * Uses a data attribute to track our managed meta tag to avoid conflicts with React
  */
 function updateThemeColorMeta(resolvedTheme: 'light' | 'dark'): void {
   if (typeof document === 'undefined') return;
 
   const color = THEME_COLORS[resolvedTheme];
 
-  // Find existing theme-color meta tags and update them
+  // Look for existing meta tags with theme-color
   const existingMetas = document.querySelectorAll('meta[name="theme-color"]');
-  existingMetas.forEach((meta) => meta.remove());
 
-  // Create a single theme-color meta tag with the current color
-  const meta = document.createElement('meta');
-  meta.name = 'theme-color';
-  meta.content = color;
-  document.head.appendChild(meta);
+  if (existingMetas.length > 0) {
+    // Update existing meta tags in place instead of removing them
+    // This prevents conflicts with React's DOM management
+    existingMetas.forEach((meta) => {
+      meta.setAttribute('content', color);
+      // Remove media attribute if present so all metas have same color
+      meta.removeAttribute('media');
+    });
+  } else {
+    // Only create a new meta tag if none exist
+    // Mark it with a data attribute so we know it's ours
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = color;
+    meta.setAttribute('data-dynamic-theme', 'true');
+    document.head.appendChild(meta);
+  }
 }
 
 /**

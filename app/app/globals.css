@@ -509,6 +509,20 @@ p {
   box-shadow: 0 2px 0 0 oklch(from oklch(var(--er)) calc(l - 0.1) c h);
 }
 
+.btn-3d-success {
+  box-shadow: 0 4px 0 0 oklch(from oklch(var(--su)) calc(l - 0.1) c h);
+}
+
+.btn-3d-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 0 oklch(from oklch(var(--su)) calc(l - 0.1) c h);
+}
+
+.btn-3d-success:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 0 oklch(from oklch(var(--su)) calc(l - 0.1) c h);
+}
+
 /* Shake animation for unsaved comment warning */
 @keyframes shake {
   0%, 100% {
@@ -563,4 +577,104 @@ p {
   animation-delay: 1.5s;
 }
 
+/* Help Center Article Typography - Light & Readable */
+.help-article {
+  font-size: 0.9375rem; /* 15px - slightly smaller than body */
+  line-height: 1.7;
+  color: oklch(var(--bc) / 0.85);
+}
+
+.help-article p {
+  margin-bottom: 1rem;
+}
+
+.help-article p.lead {
+  font-size: 1rem;
+  color: oklch(var(--bc) / 0.7);
+  margin-bottom: 1.5rem;
+}
+
+.help-article h2 {
+  font-size: 1.125rem; /* 18px */
+  font-weight: 600;
+  color: oklch(var(--bc));
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.01em;
+}
+
+.help-article h3 {
+  font-size: 1rem; /* 16px */
+  font-weight: 600;
+  color: oklch(var(--bc));
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.help-article ul,
+.help-article ol {
+  margin-bottom: 1rem;
+  padding-left: 1.25rem;
+}
+
+.help-article ul {
+  list-style-type: disc;
+}
+
+.help-article ol {
+  list-style-type: decimal;
+}
+
+.help-article li {
+  margin-bottom: 0.375rem;
+  padding-left: 0.25rem;
+}
+
+.help-article li strong {
+  font-weight: 600;
+  color: oklch(var(--bc));
+}
+
+.help-article a {
+  color: oklch(var(--p));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.help-article a:hover {
+  opacity: 0.8;
+}
+
+.help-article .alert {
+  font-size: 0.875rem;
+  padding: 0.75rem 1rem;
+}
+
+.help-article .alert strong {
+  font-weight: 600;
+}
+
+/* Card sections within help articles - lighter feel */
+.help-article .not-prose .card,
+.help-article .not-prose > div {
+  font-size: 0.875rem;
+}
+
+.help-article .not-prose h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0 0 0.25rem 0;
+}
+
+.help-article .not-prose p {
+  margin-bottom: 0.5rem;
+}
+
+.help-article .not-prose ul {
+  margin-bottom: 0;
+}
+
+.help-article .not-prose li {
+  margin-bottom: 0.125rem;
+}
 

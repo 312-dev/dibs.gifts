@@ -260,24 +260,34 @@ export const inviteRouter = router({
         });
 
         const wishlists: Wishlist[] = [];
-        for (const event of activeEvents) {
-          const existingWishlist = await ctx.em.findOne(Wishlist, {
+
+        if (activeEvents.length > 0) {
+          // Batch fetch all existing wishlists for this user and these events (fixes N+1)
+          const eventIds = activeEvents.map(e => e.id);
+          const existingWishlists = await ctx.em.find(Wishlist, {
             owner: user,
-            event,
+            event: { id: { $in: eventIds } },
             type: WishlistType.EVENT,
           });
+          const wishlistByEventId = new Map(
+            existingWishlists.map(w => [w.event!.id, w])
+          );
 
-          if (existingWishlist) {
-            if (existingWishlist.status === WishlistStatus.ARCHIVED) {
-              existingWishlist.status = WishlistStatus.ACTIVE;
-              existingWishlist.archivedAt = undefined;
-              wishlists.push(existingWishlist);
+          for (const event of activeEvents) {
+            const existingWishlist = wishlistByEventId.get(event.id);
+
+            if (existingWishlist) {
+              if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+                existingWishlist.status = WishlistStatus.ACTIVE;
+                existingWishlist.archivedAt = undefined;
+                wishlists.push(existingWishlist);
+              }
+            } else {
+              const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+              wishlist.event = event;
+              wishlists.push(wishlist);
+              ctx.em.persist(wishlist);
             }
-          } else {
-            const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
-            wishlist.event = event;
-            wishlists.push(wishlist);
-            ctx.em.persist(wishlist);
           }
         }
 

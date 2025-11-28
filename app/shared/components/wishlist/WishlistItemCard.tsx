@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import {
   Gift,
@@ -16,8 +16,9 @@ import {
   Trash2,
   MessageCircle,
   ExternalLink,
+  Expand,
 } from 'lucide-react';
-import { Badge, Tooltip, Card, CardContent, Button, Menu } from '@/shared/ui';
+import { Badge, Tooltip, Card, CardContent, Button, Menu, ImageLightbox } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -116,6 +117,8 @@ interface WishlistItemCardProps {
   /** Called when user wants to toggle comments visibility */
   onToggleComments?: () => void;
   className?: string;
+  /** Optional subtitle shown after the item name (e.g., "Ideated by User") */
+  subtitle?: React.ReactNode;
 }
 
 export function WishlistItemCard({
@@ -143,8 +146,10 @@ export function WishlistItemCard({
   isCommentsExpanded,
   onToggleComments,
   className,
+  subtitle,
 }: WishlistItemCardProps) {
   const { data: session } = useSession();
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // Dib helper functions
   const dibsArray = item.dibs || [];
@@ -276,32 +281,46 @@ export function WishlistItemCard({
   const content = (
     <div className={cn('flex gap-3 md:gap-4', renderWithoutCard && shouldDimCard && 'opacity-60')}>
       {/* Thumbnail - hidden on mobile, shown on desktop (mobile uses full-width image above card) */}
-      <div className="hidden md:flex bg-base-200 relative h-24 w-24 shrink-0 items-center justify-center rounded">
+      <div className="hidden md:flex bg-base-200 relative h-24 w-24 shrink-0 items-center justify-center rounded group/thumb">
         {item.thumbnailUrl ? (
-          item.url ? (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="block h-full w-full relative group"
-            >
+          <>
+            {item.url ? (
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="block h-full w-full relative"
+              >
+                <img
+                  src={item.thumbnailUrl}
+                  alt={item.name}
+                  className="h-full w-full rounded object-cover"
+                />
+                <div className="absolute bottom-1.5 right-1.5 p-1 rounded bg-base-100/80 text-primary group-hover/thumb:bg-base-100 transition-colors">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </div>
+              </a>
+            ) : (
               <img
                 src={item.thumbnailUrl}
                 alt={item.name}
                 className="h-full w-full rounded object-cover"
               />
-              <div className="absolute bottom-1.5 right-1.5 p-1 rounded bg-base-100/80 text-primary group-hover:bg-base-100 transition-colors">
-                <ExternalLink className="h-3.5 w-3.5" />
-              </div>
-            </a>
-          ) : (
-            <img
-              src={item.thumbnailUrl}
-              alt={item.name}
-              className="h-full w-full rounded object-cover"
-            />
-          )
+            )}
+            {/* Expand button - top left corner */}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setLightboxOpen(true);
+              }}
+              className="absolute top-1.5 left-1.5 p-1 rounded bg-base-100/80 text-base-content/70 hover:bg-base-100 hover:text-base-content transition-colors opacity-0 group-hover/thumb:opacity-100"
+              aria-label="View full image"
+            >
+              <Expand className="h-3.5 w-3.5" />
+            </button>
+          </>
         ) : (
           <span className="text-base-content/60 text-sm">No image</span>
         )}
@@ -331,6 +350,11 @@ export function WishlistItemCard({
                 item.name
               )}
             </h3>
+
+            {/* Subtitle (e.g., "Ideated by User") */}
+            {subtitle && (
+              <div className="text-xs text-base-content/50 mt-0.5">{subtitle}</div>
+            )}
 
             {/* Badges */}
             {hasBadges && (
@@ -563,23 +587,41 @@ export function WishlistItemCard({
     </div>
   );
 
+  // Lightbox for viewing full image
+  const lightbox = item.thumbnailUrl && (
+    <ImageLightbox
+      src={item.thumbnailUrl}
+      alt={item.name}
+      opened={lightboxOpen}
+      onClose={() => setLightboxOpen(false)}
+    />
+  );
+
   // If renderWithoutCard is true, return just the content (for use inside DraggableItemCard)
   if (renderWithoutCard) {
-    return content;
+    return (
+      <>
+        {content}
+        {lightbox}
+      </>
+    );
   }
 
   // Otherwise, wrap in Card
   return (
-    <Card
-      className={cn(
-        'border border-base-300',
-        shouldDimCard && 'opacity-60',
-        className
-      )}
-    >
-      <CardContent className="p-4 sm:p-6">
-        {content}
-      </CardContent>
-    </Card>
+    <>
+      <Card
+        className={cn(
+          'border border-base-300',
+          shouldDimCard && 'opacity-60',
+          className
+        )}
+      >
+        <CardContent className="p-4 sm:p-6">
+          {content}
+        </CardContent>
+      </Card>
+      {lightbox}
+    </>
   );
 }

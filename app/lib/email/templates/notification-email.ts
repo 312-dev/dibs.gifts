@@ -48,27 +48,38 @@ const TYPE_ICONS: Record<NotificationType, string> = {
 
 // Map notification types to colors using branding constants
 const TYPE_COLORS: Record<NotificationType, string> = {
-  [NotificationType.GROUP_INVITE]: emailColors.invite, // Purple
-  [NotificationType.NEW_MEMBER_JOINED]: emailColors.success, // Green
-  [NotificationType.ITEM_CLAIMED]: '#3B82F6', // Blue
-  [NotificationType.OFFLIST_IDEA_ADDED]: emailColors.warning, // Amber
-  [NotificationType.ITEM_COMMENT]: '#6366F1', // Indigo
-  [NotificationType.GROUP_DISBANDED]: emailColors.error, // Red
-  [NotificationType.GROUP_DIB_FILLED]: emailColors.success, // Green
-  [NotificationType.GROUP_DIB_JOINED]: emailColors.success, // Green
-  [NotificationType.GROUP_DIB_LEFT]: emailColors.warning, // Amber
-  [NotificationType.GROUP_DIB_PROMOTED]: emailColors.primary, // Primary
-  [NotificationType.GROUP_DIB_PURCHASED]: emailColors.success, // Green
-  [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: '#6366F1', // Indigo
-  [NotificationType.GROUP_DIB_DEADLINE]: emailColors.warning, // Amber
-  [NotificationType.ITEM_PRICE_CHANGED]: emailColors.warning, // Amber
-  [NotificationType.EVENT_STARTING]: emailColors.primary, // Primary
-  [NotificationType.MAGIC_LINK]: emailColors.primary, // Primary
-  [NotificationType.SUPER_ADMIN_ASSIGNED]: emailColors.warning, // Amber
-  [NotificationType.DIB_REVEALED]: emailColors.invite, // Purple
-  [NotificationType.WISHLIST_INVITE]: emailColors.invite, // Purple
-  [NotificationType.WISHLIST_INVITE_ACCEPTED]: emailColors.success, // Green
-  [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success, // Green
+  [NotificationType.GROUP_INVITE]: emailColors.invite,
+  [NotificationType.NEW_MEMBER_JOINED]: emailColors.success,
+  [NotificationType.ITEM_CLAIMED]: '#3B82F6',
+  [NotificationType.OFFLIST_IDEA_ADDED]: emailColors.warning,
+  [NotificationType.ITEM_COMMENT]: '#6366F1',
+  [NotificationType.GROUP_DISBANDED]: emailColors.error,
+  [NotificationType.GROUP_DIB_FILLED]: emailColors.success,
+  [NotificationType.GROUP_DIB_JOINED]: emailColors.success,
+  [NotificationType.GROUP_DIB_LEFT]: emailColors.warning,
+  [NotificationType.GROUP_DIB_PROMOTED]: emailColors.primary,
+  [NotificationType.GROUP_DIB_PURCHASED]: emailColors.success,
+  [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: '#6366F1',
+  [NotificationType.GROUP_DIB_DEADLINE]: emailColors.warning,
+  [NotificationType.ITEM_PRICE_CHANGED]: emailColors.warning,
+  [NotificationType.EVENT_STARTING]: emailColors.primary,
+  [NotificationType.MAGIC_LINK]: emailColors.primary,
+  [NotificationType.SUPER_ADMIN_ASSIGNED]: emailColors.warning,
+  [NotificationType.DIB_REVEALED]: emailColors.invite,
+  [NotificationType.WISHLIST_INVITE]: emailColors.invite,
+  [NotificationType.WISHLIST_INVITE_ACCEPTED]: emailColors.success,
+  [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success,
+};
+
+// Friendly descriptions for notification types
+const TYPE_DESCRIPTIONS: Partial<Record<NotificationType, string>> = {
+  [NotificationType.GROUP_INVITE]: 'Group Invitation',
+  [NotificationType.NEW_MEMBER_JOINED]: 'New Member',
+  [NotificationType.ITEM_CLAIMED]: 'Item Dibbed',
+  [NotificationType.GROUP_DIB_FILLED]: 'Group Dib Complete',
+  [NotificationType.GROUP_DIB_JOINED]: 'Someone Joined Your Dib',
+  [NotificationType.GROUP_DIB_PURCHASED]: 'Gift Purchased',
+  [NotificationType.EVENT_STARTING]: 'Event Reminder',
 };
 
 function generateNotificationEmailHtml(params: NotificationEmailParams): string {
@@ -76,24 +87,50 @@ function generateNotificationEmailHtml(params: NotificationEmailParams): string 
   const icon = TYPE_ICONS[type];
   const accentColor = TYPE_COLORS[type];
   const baseUrl = getBaseUrl();
+  const typeDescription = TYPE_DESCRIPTIONS[type];
 
-  const styles = getBaseEmailStyles(accentColor);
+  const styles = getBaseEmailStyles(accentColor) + `
+    .notification-type-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, ${accentColor}15 0%, ${accentColor}25 100%);
+      color: ${accentColor};
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+    @media (prefers-color-scheme: dark) {
+      .notification-type-badge {
+        background: linear-gradient(135deg, ${accentColor}20 0%, ${accentColor}30 100%) !important;
+      }
+    }
+  `;
 
   const actionButtonHtml = actionUrl
     ? getActionButton(`${baseUrl}${actionUrl}`, 'View Details', accentColor)
+    : '';
+
+  const typeBadgeHtml = typeDescription
+    ? `<div style="text-align: center;"><span class="notification-type-badge">${typeDescription}</span></div>`
     : '';
 
   const bodyContent = `
     <div class="container">
       ${getEmailHeader()}
 
-      ${getEmailIconSection(icon, title, userName)}
+      <div class="email-body">
+        ${typeBadgeHtml}
+        ${getEmailIconSection(icon, title, userName)}
 
-      <div class="message-box">
-        <p class="message">${message}</p>
+        <div class="message-box">
+          <p class="message">${message}</p>
+        </div>
+
+        ${actionButtonHtml}
       </div>
-
-      ${actionButtonHtml}
 
       ${getEmailFooter({ showManagePreferences: true, customMessage: `This notification was sent from <a href="${baseUrl}">dib.gifts</a>` })}
     </div>
@@ -112,13 +149,13 @@ function generateNotificationEmailText(params: NotificationEmailParams): string 
     text += `\n\nView details: ${baseUrl}${actionUrl}`;
   }
 
-  text += `\n\n---\nThis notification was sent from dib.gifts\nManage your notification preferences: ${baseUrl}/account`;
+  text += `\n\n---\nSent with care from dib.gifts\nManage your notification preferences: ${baseUrl}/account`;
 
   return text;
 }
 
 export async function sendNotificationEmail(params: NotificationEmailParams) {
-  const subject = `${TYPE_ICONS[params.type]} ${params.title} - dib.gifts`;
+  const subject = `${TYPE_ICONS[params.type]} ${params.title}`;
   const html = generateNotificationEmailHtml(params);
   const text = generateNotificationEmailText(params);
 

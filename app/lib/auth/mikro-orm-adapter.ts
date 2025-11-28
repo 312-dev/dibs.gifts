@@ -4,11 +4,18 @@
  */
 import type { Adapter, AdapterUser, AdapterAccount, AdapterSession } from 'next-auth/adapters';
 import type { EntityManager } from '@mikro-orm/core';
-import { User } from '../../entities/user/User.entity';
+import { User, SystemRole } from '../../entities/user/User.entity';
 import { Account } from '../../entities/auth/Account.entity';
 import { Session } from '../../entities/auth/Session.entity';
 import { VerificationToken } from '../../entities/auth/VerificationToken.entity';
 import { generateAvatar } from '../utils/avatar';
+
+/**
+ * Check if email matches the configured SUPER_ADMIN_EMAIL environment variable
+ */
+function getSuperAdminEmail(): string | undefined {
+  return process.env.SUPER_ADMIN_EMAIL?.toLowerCase().trim();
+}
 
 function userToAdapterUser(user: User): AdapterUser {
   return {
@@ -31,6 +38,13 @@ export function MikroOrmAdapter(getEM: () => Promise<EntityManager>): Adapter {
       user.emailVerified = data.emailVerified ?? undefined;
       user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
       user.shippingAddress = { encrypted: '' };
+
+      // Check if this user should be the initial SUPER_ADMIN
+      const superAdminEmail = getSuperAdminEmail();
+      if (superAdminEmail && data.email.toLowerCase().trim() === superAdminEmail) {
+        user.systemRole = SystemRole.SUPER_ADMIN;
+        console.log(`[Auth] Granted SUPER_ADMIN role to initial admin: ${data.email}`);
+      }
 
       await em.persistAndFlush(user);
       return userToAdapterUser(user);

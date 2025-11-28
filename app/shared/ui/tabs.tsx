@@ -67,7 +67,7 @@ export const TabsTab = React.forwardRef<HTMLButtonElement, TabsTabProps>(
       <button
         ref={ref}
         role="tab"
-        className={cn('tab', isActive && 'tab-active', className)}
+        className={cn('tab cursor-pointer', isActive && 'tab-active', className)}
         onClick={() => context.onValueChange(value)}
         {...props}
       >

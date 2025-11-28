@@ -3,13 +3,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Activity, Hand, MessageSquare, Gift, ChevronRight } from 'lucide-react';
+import { Activity, Hand, MessageSquare, Gift, ChevronRight, Lightbulb, Users } from 'lucide-react';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow } from 'date-fns';
 import { Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 
-type ActivityType = 'dib' | 'comment' | 'item_added';
+type ActivityType = 'dib' | 'comment' | 'item_added' | 'gift_idea' | 'gift_idea_chip_in';
 
 const getActivityIcon = (type: ActivityType) => {
   switch (type) {
@@ -19,6 +19,10 @@ const getActivityIcon = (type: ActivityType) => {
       return MessageSquare;
     case 'item_added':
       return Gift;
+    case 'gift_idea':
+      return Lightbulb;
+    case 'gift_idea_chip_in':
+      return Users;
     default:
       return Activity;
   }
@@ -32,6 +36,10 @@ const getActionVerb = (type: ActivityType, action: string) => {
       return 'chatted about';
     case 'item_added':
       return 'is wishing for';
+    case 'gift_idea':
+      return 'is going offlist with';
+    case 'gift_idea_chip_in':
+      return null; // Special handling in render
     default:
       return action;
   }
@@ -45,6 +53,10 @@ const getActivityColor = (type: ActivityType) => {
       return 'text-secondary';
     case 'item_added':
       return 'text-accent';
+    case 'gift_idea':
+      return 'text-warning';
+    case 'gift_idea_chip_in':
+      return 'text-info';
     default:
       return 'text-base-content';
   }
@@ -65,7 +77,7 @@ export function ActivityCarousel() {
   );
 
   const { data, isLoading } = trpc.notification.getCrossGroupActivity.useQuery(
-    { limit: 10 },
+    { limit: 8 },
     {
       refetchInterval: 60000, // Refetch every minute
     }
@@ -213,37 +225,93 @@ export function ActivityCarousel() {
                   {/* Content */}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm line-clamp-3">
-                      <Link
-                        href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleItemClick(activity.wishlistId, activity.itemId);
-                        }}
-                        className="font-semibold text-base-content hover:text-primary hover:underline"
-                      >
-                        {activity.actor.displayName || 'Someone'}
-                      </Link>
-                      {' '}
-                      <span className="text-base-content/70">
-                        {getActionVerb(activity.type as ActivityType, activity.action)}
-                      </span>
-                      {' '}
-                      <Link
-                        href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleItemClick(activity.wishlistId, activity.itemId);
-                        }}
-                        className="font-medium text-base-content hover:text-primary hover:underline"
-                      >
-                        {activity.type === 'item_added'
-                          ? activity.target.replace(' to their wishlist', '')
-                          : activity.target}
-                      </Link>
-                      {activity.type === 'comment' && activity.wishlistOwnerName && (
+                      {activity.type === 'gift_idea_chip_in' ? (
+                        // Special format: "Help out X with Y for Z"
                         <>
+                          <span className="text-base-content/70">Help out</span>
                           {' '}
-                          <span className="text-base-content/70">on</span>
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}`);
+                            }}
+                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                          >
+                            {activity.actor.displayName || 'Someone'}
+                          </Link>
+                          {' '}
+                          <span className="text-base-content/70">with</span>
+                          {' '}
+                          <span className="font-medium text-base-content">
+                            {activity.target}
+                          </span>
+                          {' '}
+                          <span className="text-base-content/70">for</span>
+                          {' '}
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}`);
+                            }}
+                            className="text-primary hover:underline"
+                          >
+                            {activity.wishlistOwnerName}
+                          </Link>
+                        </>
+                      ) : (activity.type === 'gift_idea') ? (
+                        // Format: "X is going offlist with Y for Z"
+                        <>
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}`);
+                            }}
+                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                          >
+                            {activity.actor.displayName || 'Someone'}
+                          </Link>
+                          {' '}
+                          <span className="text-base-content/70">
+                            {getActionVerb(activity.type as ActivityType, activity.action)}
+                          </span>
+                          {' '}
+                          <span className="font-medium text-base-content">
+                            {activity.target}
+                          </span>
+                          {' '}
+                          <span className="text-base-content/70">for</span>
+                          {' '}
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}`);
+                            }}
+                            className="text-primary hover:underline"
+                          >
+                            {activity.wishlistOwnerName}
+                          </Link>
+                        </>
+                      ) : (
+                        // Default format for other activity types
+                        <>
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              handleItemClick(activity.wishlistId, activity.itemId);
+                            }}
+                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                          >
+                            {activity.actor.displayName || 'Someone'}
+                          </Link>
+                          {' '}
+                          <span className="text-base-content/70">
+                            {getActionVerb(activity.type as ActivityType, activity.action)}
+                          </span>
                           {' '}
                           <Link
                             href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
@@ -251,10 +319,29 @@ export function ActivityCarousel() {
                               e.preventDefault();
                               handleItemClick(activity.wishlistId, activity.itemId);
                             }}
-                            className="text-primary hover:underline"
+                            className="font-medium text-base-content hover:text-primary hover:underline"
                           >
-                            {activity.wishlistOwnerName}&apos;s wishlist
+                            {activity.type === 'item_added'
+                              ? activity.target.replace(' to their wishlist', '')
+                              : activity.target}
                           </Link>
+                          {activity.type === 'comment' && activity.wishlistOwnerName && (
+                            <>
+                              {' '}
+                              <span className="text-base-content/70">on</span>
+                              {' '}
+                              <Link
+                                href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  handleItemClick(activity.wishlistId, activity.itemId);
+                                }}
+                                className="text-primary hover:underline"
+                              >
+                                {activity.wishlistOwnerName}&apos;s wishlist
+                              </Link>
+                            </>
+                          )}
                         </>
                       )}
                     </p>

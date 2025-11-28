@@ -4,10 +4,9 @@ import { User } from '../user/User.entity';
 import { Group } from './Group.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
-export enum GroupRole {
-  ADMIN = 'ADMIN',
-  MEMBER = 'MEMBER',
-}
+// Re-export from shared types to maintain backwards compatibility
+export { GroupRole } from '@/shared/types/group-role';
+import { GroupRole } from '@/shared/types/group-role';
 
 export class GroupMembership {
   id: string = randomUUID();

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { trpc } from '@/lib/trpc/client';
@@ -25,11 +25,29 @@ function InvitePageContent() {
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [groupName, setGroupName] = useState<string>('');
 
-  // Check if this is an EMAIL-type invite (only for token-based invites, not codes)
+  // Track if we've already initiated a join to prevent double-calls
+  const joinInitiatedRef = useRef(false);
+
+  // Check if user has completed onboarding (only when authenticated)
+  const { data: onboardingStatus, isLoading: isCheckingOnboarding } = trpc.onboarding.checkOnboardingStatus.useQuery(
+    undefined,
+    { enabled: sessionStatus === 'authenticated' }
+  );
+
+  // Redirect to onboarding if not completed, preserving the invite URL as the next destination
+  useEffect(() => {
+    if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) {
+      const currentUrl = token ? `/invite?token=${token}` : `/invite?code=${code}`;
+      router.replace(`/onboarding?next=${encodeURIComponent(currentUrl)}`);
+    }
+  }, [sessionStatus, onboardingStatus, token, code, router]);
+
+  // For UNAUTHENTICATED users with tokens: check if EMAIL type (supports auto-account creation)
+  // This query is NOT needed for authenticated users - they go directly to joinGroup
   const { data: inviteValidation, error: validationError } = trpc.invite.validateInvite.useQuery(
     { token: token!, type: 'group' },
     {
-      enabled: !!token && isValidInviteToken(token) && joinStatus === 'checking-invite-type',
+      enabled: !!token && isValidInviteToken(token) && sessionStatus === 'unauthenticated' && joinStatus === 'checking-invite-type',
       retry: false,
     }
   );
@@ -51,36 +69,40 @@ function InvitePageContent() {
       }, 1500);
     },
     onError: (error) => {
+      joinInitiatedRef.current = false; // Allow retry
       setJoinStatus('error');
       setErrorMessage(error.message || 'Failed to join group');
     },
   });
 
-  // Handle EMAIL-type invite detection - redirect to new flow
+  // Handle unauthenticated users: determine if EMAIL type (auto-account) or LINK type (sign in)
   useEffect(() => {
+    if (sessionStatus !== 'unauthenticated') return;
+    if (joinStatus !== 'checking-invite-type') return;
+
     if (inviteValidation) {
-      // This is an EMAIL-type invite - redirect to the new accept flow
-      // which supports auto-account creation
+      // This is an EMAIL-type invite - redirect to the accept flow for auto-account creation
       router.replace(`/invite/accept?token=${token}&type=group`);
       return;
     }
-    if (validationError && joinStatus === 'checking-invite-type') {
-      // Not an EMAIL-type invite or invalid - continue with normal flow
-      // This handles CODE and LINK type invites
-      if (sessionStatus === 'authenticated') {
-        setJoinStatus('joining');
-        joinGroupMutation.mutate({ token: token! });
-      } else if (sessionStatus === 'unauthenticated') {
-        // LINK/CODE type invite requires authentication - redirect to sign in
-        const callbackUrl = `/invite?token=${token}`;
-        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
-      }
+
+    if (validationError) {
+      // Not an EMAIL-type invite (LINK type) or invalid - redirect to sign in
+      const callbackUrl = `/invite?token=${token}`;
+      router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
     }
   }, [inviteValidation, validationError, token, router, sessionStatus, joinStatus]);
 
+  // Main effect: handle invite flow based on session status
   useEffect(() => {
     // Wait for session to load
     if (sessionStatus === 'loading') return;
+
+    // For authenticated users, wait for onboarding status to load
+    if (sessionStatus === 'authenticated' && isCheckingOnboarding) return;
+
+    // Don't proceed if user needs to complete onboarding (they'll be redirected by the other effect)
+    if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) return;
 
     // Check for token or code
     if (!token && !code) {
@@ -88,54 +110,71 @@ function InvitePageContent() {
       return;
     }
 
-    // If using a code (not token), go directly to join flow (codes are never EMAIL type)
-    if (code && !token) {
-      if (sessionStatus === 'unauthenticated') {
+    // === AUTHENTICATED USERS ===
+    // For authenticated users, call joinGroup directly - backend handles both LINK and EMAIL types
+    if (sessionStatus === 'authenticated') {
+      if (joinStatus === 'loading' && !joinInitiatedRef.current) {
+        joinInitiatedRef.current = true;
+        setJoinStatus('joining');
+
+        if (code && !token) {
+          joinGroupMutation.mutate({ code });
+        } else if (token) {
+          joinGroupMutation.mutate({ token });
+        }
+      }
+      return;
+    }
+
+    // === UNAUTHENTICATED USERS ===
+    if (sessionStatus === 'unauthenticated') {
+      // For codes, always require sign in (codes can't be EMAIL type)
+      if (code && !token) {
         const callbackUrl = `/invite?code=${code}`;
         router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
         return;
       }
-      if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
-        setJoinStatus('joining');
-        joinGroupMutation.mutate({ code });
-      }
-      return;
-    }
 
-    // For token-based invites, check if it's an EMAIL type (which supports auto-account creation)
-    if (token && isValidInviteToken(token)) {
-      if (sessionStatus === 'unauthenticated') {
-        // Check if this is an EMAIL-type invite before redirecting to sign-in
+      // For tokens, check if it's an EMAIL type (supports auto-account creation)
+      if (token && isValidInviteToken(token) && joinStatus === 'loading') {
         setJoinStatus('checking-invite-type');
         return;
       }
-      if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
-        // Check if EMAIL type before proceeding
-        setJoinStatus('checking-invite-type');
+
+      // Invalid token format - redirect to sign in (will fail with proper error after)
+      if (token && joinStatus === 'loading') {
+        const callbackUrl = `/invite?token=${token}`;
+        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
       }
-      return;
     }
+  }, [sessionStatus, token, code, joinStatus, isCheckingOnboarding, onboardingStatus, joinGroupMutation, router]);
 
-    // Invalid token format - try to join anyway (will fail with proper error)
-    if (sessionStatus === 'unauthenticated') {
-      const callbackUrl = `/invite?token=${token}`;
-      router.push(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
-      return;
-    }
+  // Handle retry button
+  const handleRetry = () => {
+    joinInitiatedRef.current = false;
+    setJoinStatus('loading');
+    setErrorMessage('');
+  };
 
-    if (sessionStatus === 'authenticated' && joinStatus === 'loading') {
-      setJoinStatus('joining');
-      joinGroupMutation.mutate({ token: token! });
-    }
-  }, [sessionStatus, token, code, joinStatus]);
-
-  // Show loading while session is loading
-  if (sessionStatus === 'loading') {
+  // Show loading while session or onboarding status is loading
+  if (sessionStatus === 'loading' || (sessionStatus === 'authenticated' && isCheckingOnboarding)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-base-100">
         <div className="text-center">
           <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
           <Text className="mt-4 text-base-content/60">Loading...</Text>
+        </div>
+      </div>
+    );
+  }
+
+  // Don't render the main UI if user needs onboarding (they'll be redirected)
+  if (sessionStatus === 'authenticated' && onboardingStatus && !onboardingStatus.hasCompletedOnboarding) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-base-100">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+          <Text className="mt-4 text-base-content/60">Redirecting to setup...</Text>
         </div>
       </div>
     );
@@ -192,13 +231,7 @@ function InvitePageContent() {
                     <Button onClick={() => router.push('/groups')} className="btn-primary">
                       Go to Groups
                     </Button>
-                    <Button
-                      onClick={() => {
-                        setJoinStatus('loading');
-                        setErrorMessage('');
-                      }}
-                      className="btn-ghost"
-                    >
+                    <Button onClick={handleRetry} className="btn-ghost">
                       Try Again
                     </Button>
                   </div>

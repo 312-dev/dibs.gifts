@@ -24,6 +24,7 @@ import sharp from 'sharp';
 import { randomUUID } from 'crypto';
 import path from 'path';
 import type { UploadedFile, CropArea } from './local';
+import { devLog, devError, sanitizeErrorForLog } from '../utils/error-sanitizer';
 
 const S3_ENDPOINT = process.env.S3_ENDPOINT || '';
 const S3_BUCKET = process.env.S3_BUCKET || '';
@@ -63,10 +64,10 @@ export async function verifyS3Access(): Promise<boolean> {
   try {
     const client = getS3Client();
     await client.send(new HeadBucketCommand({ Bucket: S3_BUCKET }));
-    console.log('[S3] Successfully connected to bucket:', S3_BUCKET);
+    devLog('[S3] Successfully connected to bucket');
     return true;
   } catch (error) {
-    console.error('[S3] Failed to access bucket:', error);
+    console.error('[S3] Failed to access bucket:', sanitizeErrorForLog(error));
     return false;
   }
 }
@@ -112,10 +113,10 @@ export async function uploadImage(
   // Process image with sharp
   let processedBuffer = buffer;
   try {
-    console.log(`[S3] Processing ${type} image, input buffer size:`, buffer.length);
+    devLog(`[S3] Processing ${type} image, input buffer size:`, buffer.length);
     let image = sharp(buffer);
     const metadata = await image.metadata();
-    console.log(`[S3] Image metadata:`, { width: metadata.width, height: metadata.height, format: metadata.format });
+    devLog(`[S3] Image metadata:`, { width: metadata.width, height: metadata.height, format: metadata.format });
 
     // Apply crop if provided (before resize)
     if (cropArea && metadata.width && metadata.height) {
@@ -149,12 +150,12 @@ export async function uploadImage(
       processedBuffer = await image.jpeg({ quality: 90 }).toBuffer();
     }
   } catch (error) {
-    console.error('[S3] Error processing image:', error);
-    console.error('[S3] Will use original buffer. Size:', buffer.length);
+    console.error('[S3] Error processing image:', sanitizeErrorForLog(error));
+    devLog('[S3] Will use original buffer. Size:', buffer.length);
   }
 
   // Upload to S3
-  console.log(`[S3] Uploading to:`, key, 'size:', processedBuffer.length);
+  devLog(`[S3] Uploading to:`, key, 'size:', processedBuffer.length);
 
   await client.send(
     new PutObjectCommand({
@@ -167,7 +168,7 @@ export async function uploadImage(
     })
   );
 
-  console.log(`[S3] Upload successful`);
+  devLog(`[S3] Upload successful`);
 
   const url = getPublicUrl(key);
 
@@ -209,9 +210,9 @@ export async function deleteFile(keyOrPath: string): Promise<void> {
       })
     );
 
-    console.log('[S3] Deleted file:', key);
+    devLog('[S3] Deleted file:', key);
   } catch (error) {
-    console.error('[S3] Error deleting file:', error);
+    console.error('[S3] Error deleting file:', sanitizeErrorForLog(error));
   }
 }
 

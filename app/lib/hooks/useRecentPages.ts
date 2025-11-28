@@ -10,7 +10,7 @@ export interface RecentPage {
 }
 
 export const STORAGE_KEY = 'recent-pages';
-export const MAX_RECENT_PAGES = 8;
+export const MAX_RECENT_PAGES = 10; // Total max entries in Recent row (including pinned)
 
 // Pages to exclude from recent pages tracking
 const EXCLUDED_PATTERNS = [

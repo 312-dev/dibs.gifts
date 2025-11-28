@@ -143,3 +143,33 @@ export function decryptAddress(encryptedAddress: { encrypted: string }): Shippin
 export function isLegacyEncryption(encryptedData: string): boolean {
   return encryptedData.startsWith('U2FsdGVk');
 }
+
+/**
+ * Payment methods interface for encryption.
+ */
+export interface PaymentMethods {
+  venmo?: string;
+  paypal?: string;
+  zelle?: string;
+  cashapp?: string;
+}
+
+/**
+ * Encrypt payment methods using AES-256-GCM.
+ */
+export function encryptPaymentMethods(methods: PaymentMethods): { encrypted: string } {
+  return {
+    encrypted: encryptData(methods),
+  };
+}
+
+/**
+ * Decrypt payment methods.
+ * Returns empty object if no encrypted data provided.
+ */
+export function decryptPaymentMethods(encrypted: { encrypted: string }): PaymentMethods {
+  if (!encrypted.encrypted) {
+    return {};
+  }
+  return decryptData<PaymentMethods>(encrypted.encrypted);
+}

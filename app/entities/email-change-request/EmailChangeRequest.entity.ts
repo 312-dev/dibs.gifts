@@ -28,11 +28,11 @@ export const EmailChangeRequestSchema = new EntitySchema<EmailChangeRequest>({
   tableName: 'email_change_request',
   properties: {
     id: { type: 'uuid', primary: true },
-    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade', index: true },
     newEmail: { type: 'string' },
-    token: { type: 'string' },
+    token: { type: 'string', unique: true },
     expiresAt: { type: 'datetime' },
-    isUsed: { type: 'boolean', default: false },
+    isUsed: { type: 'boolean', default: false, index: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
   },
 });

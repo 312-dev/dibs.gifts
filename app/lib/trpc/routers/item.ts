@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { router, protectedProcedure, publicProcedure } from '../init';
-import { Item, ItemPriority } from '../../../entities/item/Item.entity';
+import { Item, ItemPriority, ItemType } from '../../../entities/item/Item.entity';
 import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
@@ -11,6 +11,7 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
+import { randomUUID } from 'crypto';
 
 // Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
 const thumbnailUrlSchema = z
@@ -35,7 +36,23 @@ export const itemRouter = router({
   listByWishlist: protectedProcedure
     .input(z.object({ wishlistId: z.string() }))
     .query(async ({ ctx, input }) => {
-      const items = await ctx.em.find(
+      const currentUserId = ctx.session.user?.id;
+
+      // First, get the wishlist to check ownership
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      const isOwner = wishlist.owner.id === currentUserId;
+
+      // Fetch all items for this wishlist
+      const allItems = await ctx.em.find(
         Item,
         { wishlist: { id: input.wishlistId } },
         {
@@ -43,6 +60,27 @@ export const itemRouter = router({
           orderBy: { priority: 'ASC', sortOrder: 'ASC' },
         }
       );
+
+      // Filter items based on type and visibility rules:
+      // - Owner: only sees ITEM type (never sees GIFT_IDEA)
+      // - Non-owner: sees ITEM type + GIFT_IDEA where:
+      //   - visibleToGroup is true OR
+      //   - addedByUser is current user (creator always sees their own ideas)
+      const items = allItems.filter((item) => {
+        if (item.type === ItemType.ITEM) {
+          return true; // Regular items visible to everyone
+        }
+
+        // Gift ideas: owner NEVER sees them
+        if (isOwner) {
+          return false;
+        }
+
+        // Gift idea visibility for non-owners:
+        // - Visible if visibleToGroup is true
+        // - Always visible to creator
+        return item.visibleToGroup || item.addedByUser?.id === currentUserId;
+      });
 
       // Get the group context if this is an event wishlist
       const groupId = items[0]?.wishlist.event?.group?.id;
@@ -121,6 +159,9 @@ export const itemRouter = router({
           };
         });
 
+        // Determine if this is the current user's own gift idea
+        const isOwnIdea = item.type === ItemType.GIFT_IDEA && item.addedByUser?.id === currentUserId;
+
         return {
           ...item,
           ...(addedByUserDisplay && {
@@ -128,6 +169,7 @@ export const itemRouter = router({
             addedByUserEffectiveAvatarUrl: addedByUserDisplay.effectiveAvatarUrl,
           }),
           dibs: dibsWithDisplay,
+          isOwnIdea,
         };
       });
 
@@ -149,19 +191,52 @@ export const itemRouter = router({
         color: z.string().max(100).optional(),
         colorHex: z.string().max(20).optional(),
         shipDirectlyToOwner: z.boolean().optional(),
+        // Gift idea specific fields
+        type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
+        visibleToGroup: z.boolean().optional(),
+        allowGroupDibs: z.boolean().optional(),
+        // Group dib settings (only used when allowGroupDibs=true for gift ideas)
+        targetParticipants: z.number().int().min(2).max(20).optional(),
+        allowFlexibleContributions: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const wishlist = await ctx.em.findOne(Wishlist, { id: input.wishlistId }, { populate: ['owner'] });
+      const currentUserId = ctx.session.user?.id;
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
       if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      // Authorization: owner or collaborator can add items
-      const canManage = await canManageWishlistItems(ctx.em, wishlist.id, ctx.session.user?.id || '');
-      if (!canManage) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the wishlist owner or collaborators can add items',
-        });
+      const isGiftIdea = input.type === 'GIFT_IDEA';
+      const isOwner = wishlist.owner.id === currentUserId;
+
+      if (isGiftIdea) {
+        // Gift ideas: cannot add to own wishlist
+        if (isOwner) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You cannot add gift suggestions to your own wishlist',
+          });
+        }
+
+        // Check if wishlist allows offlist ideas
+        if (wishlist.settings.allowOfflistIdeas === false) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'This wishlist does not accept gift suggestions',
+          });
+        }
+      } else {
+        // Regular items: owner or collaborator can add
+        const canManage = await canManageWishlistItems(ctx.em, wishlist.id, currentUserId || '');
+        if (!canManage) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the wishlist owner or collaborators can add items',
+          });
+        }
       }
 
       const item = new Item(wishlist, input.name);
@@ -176,7 +251,53 @@ export const itemRouter = router({
       if (input.colorHex) item.colorHex = input.colorHex;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
-      await ctx.em.persistAndFlush(item);
+      // Gift idea specific fields
+      if (isGiftIdea) {
+        item.type = ItemType.GIFT_IDEA;
+        item.visibleToGroup = input.visibleToGroup ?? true;
+        item.allowGroupDibs = input.allowGroupDibs ?? false;
+
+        // Set addedByUser for gift ideas
+        const currentUser = await ctx.em.findOne(User, { id: currentUserId });
+        if (currentUser) {
+          item.addedByUser = currentUser;
+        }
+      }
+
+      ctx.em.persist(item);
+
+      // Auto-create dib for gift ideas
+      if (isGiftIdea) {
+        const currentUser = await ctx.em.findOne(User, { id: currentUserId });
+        if (currentUser) {
+          const group = wishlist.event?.group;
+
+          if (item.allowGroupDibs) {
+            // Create GROUP_INITIATOR dib for chip-in mode
+            const dib = new Dib(currentUser, DibType.GROUP_INITIATOR, 1, item);
+            dib.groupDibId = randomUUID();
+            dib.targetParticipants = input.targetParticipants || 2;
+            dib.allowFlexibleContributions = input.allowFlexibleContributions || false;
+            if (group) dib.group = group;
+            // Calculate contribution amount if price is set
+            if (input.price && input.targetParticipants) {
+              dib.contributionAmount = input.price / input.targetParticipants;
+            }
+            ctx.em.persist(dib);
+          } else {
+            // Create INDIVIDUAL dib (auto-dib by suggestor)
+            const dib = new Dib(currentUser, DibType.INDIVIDUAL, item.quantity, item);
+            if (group) dib.group = group;
+            ctx.em.persist(dib);
+          }
+        }
+      }
+
+      await ctx.em.flush();
+
+      // TODO: Notify group members about new visible gift idea (not owner, not for private ideas)
+      // This should use NotificationService to notify group members who can see the gift idea
+
       return item;
     }),
 
@@ -196,19 +317,35 @@ export const itemRouter = router({
         colorHex: z.string().max(20).optional().nullable(),
         shipDirectlyToOwner: z.boolean().optional(),
         expectedVersion: z.number().optional(),
+        // Gift idea specific fields
+        visibleToGroup: z.boolean().optional(),
+        allowGroupDibs: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: owner or collaborator can update items
-      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
-      if (!canManage) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the wishlist owner or collaborators can edit items',
-        });
+      const isGiftIdea = item.type === ItemType.GIFT_IDEA;
+
+      if (isGiftIdea) {
+        // Gift ideas: only creator can edit
+        if (item.addedByUser?.id !== currentUserId) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the creator can edit this gift idea',
+          });
+        }
+      } else {
+        // Regular items: owner or collaborator can update
+        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        if (!canManage) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the wishlist owner or collaborators can edit items',
+          });
+        }
       }
 
       // Optimistic locking: check version if provided
@@ -236,6 +373,12 @@ export const itemRouter = router({
       if (input.color !== undefined) item.color = input.color || undefined;
       if (input.colorHex !== undefined) item.colorHex = input.colorHex || undefined;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
+
+      // Gift idea specific fields (only for gift ideas)
+      if (isGiftIdea) {
+        if (input.visibleToGroup !== undefined) item.visibleToGroup = input.visibleToGroup;
+        if (input.allowGroupDibs !== undefined) item.allowGroupDibs = input.allowGroupDibs;
+      }
 
       // Increment version for optimistic locking
       item.version = (item.version || 1) + 1;
@@ -286,16 +429,29 @@ export const itemRouter = router({
   checkDelete: protectedProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: owner or collaborator can delete items
-      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
-      if (!canManage) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the wishlist owner or collaborators can delete items',
-        });
+      const isGiftIdea = item.type === ItemType.GIFT_IDEA;
+
+      if (isGiftIdea) {
+        // Gift ideas: only creator can delete
+        if (item.addedByUser?.id !== currentUserId) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the creator can delete this gift idea',
+          });
+        }
+      } else {
+        // Regular items: owner or collaborator can delete
+        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        if (!canManage) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the wishlist owner or collaborators can delete items',
+          });
+        }
       }
 
       // Check if item has any dibs
@@ -311,8 +467,11 @@ export const itemRouter = router({
             canDelete: false,
             requiresConfirmation: false,
             isPurchased: true,
+            isGiftIdea,
             dibberNames,
-            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: isGiftIdea
+              ? `This gift idea has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`
+              : `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           };
         }
 
@@ -321,8 +480,11 @@ export const itemRouter = router({
           canDelete: false,
           requiresConfirmation: true,
           isPurchased: false,
+          isGiftIdea,
           dibberNames,
-          message: `This item has been dibbed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
+          message: isGiftIdea
+            ? `This gift idea has been dibbed by ${dibberNames.join(', ')}. Please contact them before deleting.`
+            : `This item has been dibbed by ${dibberNames.join(', ')}. Please contact them before deleting.`,
         };
       }
 
@@ -330,6 +492,7 @@ export const itemRouter = router({
         canDelete: true,
         requiresConfirmation: false,
         isPurchased: false,
+        isGiftIdea,
         dibberNames: [],
         message: null,
       };
@@ -338,16 +501,29 @@ export const itemRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.string(), confirmedContact: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner'] });
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: owner or collaborator can delete items
-      const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, ctx.session.user?.id || '');
-      if (!canManage) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the wishlist owner or collaborators can delete items',
-        });
+      const isGiftIdea = item.type === ItemType.GIFT_IDEA;
+
+      if (isGiftIdea) {
+        // Gift ideas: only creator can delete
+        if (item.addedByUser?.id !== currentUserId) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the creator can delete this gift idea',
+          });
+        }
+      } else {
+        // Regular items: owner or collaborator can delete
+        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        if (!canManage) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the wishlist owner or collaborators can delete items',
+          });
+        }
       }
 
       // Check if item has any dibs
@@ -359,17 +535,19 @@ export const itemRouter = router({
         const dibberNames = dibs.map((d) => d.user.displayName);
 
         if (hasPurchasedDib) {
+          const entityName = isGiftIdea ? 'gift idea' : 'item';
           throw new TRPCError({
             code: 'PRECONDITION_FAILED',
-            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: `This ${entityName} has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           });
         }
 
         // Not purchased - require confirmation before deletion
         if (!input.confirmedContact) {
+          const entityName = isGiftIdea ? 'gift idea' : 'item';
           throw new TRPCError({
             code: 'PRECONDITION_FAILED',
-            message: `This item has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
+            message: `This ${entityName} has been dibbed by ${dibberNames.join(', ')}. Please confirm you have contacted them before deleting.`,
           });
         }
       }
@@ -478,6 +656,7 @@ export const itemRouter = router({
   // ============================================
 
   // Get wishlists for a user via bookmarklet token (public)
+  // Returns both own wishlists and wishlists they can add gift ideas to
   listWishlistsByToken: publicProcedure
     .input(z.object({ token: z.string().max(64) }))
     .query(async ({ ctx, input }) => {
@@ -486,18 +665,87 @@ export const itemRouter = router({
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
       }
 
-      const wishlists = await ctx.em.find(
+      // Get user's own wishlists (for adding regular items)
+      const ownWishlists = await ctx.em.find(
         Wishlist,
         { owner: user },
         { populate: ['event'], orderBy: { name: 'ASC' } }
       );
 
-      return wishlists.map((w) => ({
+      const ownWishlistResults = ownWishlists.map((w) => ({
         id: w.id,
         name: w.name,
         type: w.type,
         eventName: w.event?.name,
+        isOwn: true as const,
+        ownerName: null as string | null,
+        allowsGiftIdeas: false, // Not relevant for own wishlists
       }));
+
+      // Get wishlists from groups where user is a member (for adding gift ideas)
+      // First get the groups the user is in
+      const memberships = await ctx.em.find(
+        GroupMembership,
+        { user },
+        { populate: ['group'] }
+      );
+
+      const groupIds = memberships.map((m) => m.group.id);
+      const giftIdeaWishlists: Array<{
+        id: string;
+        name: string;
+        type: typeof ownWishlistResults[0]['type'];
+        eventName: string | undefined;
+        isOwn: false;
+        ownerName: string | null;
+        allowsGiftIdeas: boolean;
+      }> = [];
+
+      if (groupIds.length > 0) {
+        // Import Event entity to query wishlists by group
+        const { Event } = await import('../../../entities/event/Event.entity');
+
+        // Get all events from these groups
+        const events = await ctx.em.find(
+          Event,
+          { group: { id: { $in: groupIds } }, isActive: true },
+          { populate: ['group'] }
+        );
+
+        const eventIds = events.map((e) => e.id);
+
+        if (eventIds.length > 0) {
+          // Get all wishlists from these events (excluding user's own)
+          const wishlists = await ctx.em.find(
+            Wishlist,
+            {
+              event: { id: { $in: eventIds } },
+              owner: { id: { $ne: user.id } },
+            },
+            { populate: ['owner', 'event'] }
+          );
+
+          for (const wishlist of wishlists) {
+            // Only include wishlists that allow offlist ideas
+            if (wishlist.settings.allowOfflistIdeas === false) continue;
+
+            giftIdeaWishlists.push({
+              id: wishlist.id,
+              name: wishlist.name,
+              type: wishlist.type,
+              eventName: wishlist.event?.name,
+              isOwn: false as const,
+              ownerName: wishlist.owner.displayName,
+              allowsGiftIdeas: true,
+            });
+          }
+        }
+      }
+
+      return {
+        ownWishlists: ownWishlistResults,
+        giftIdeaWishlists,
+      };
     }),
 
   // Fetch metadata via bookmarklet token (public)
@@ -514,6 +762,7 @@ export const itemRouter = router({
     }),
 
   // Create item via bookmarklet token (public)
+  // Supports both regular items (own wishlists) and gift ideas (others' wishlists)
   createByToken: publicProcedure
     .input(
       z.object({
@@ -528,6 +777,12 @@ export const itemRouter = router({
         thumbnailUrl: thumbnailUrlSchema.optional().or(z.literal('')),
         size: z.string().max(100).optional(),
         color: z.string().max(100).optional(),
+        // Gift idea specific fields
+        type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
+        visibleToGroup: z.boolean().optional(),
+        allowGroupDibs: z.boolean().optional(),
+        targetParticipants: z.number().int().min(2).max(20).optional(),
+        allowFlexibleContributions: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -537,22 +792,43 @@ export const itemRouter = router({
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
       }
 
-      // Find wishlist and verify ownership
+      // Find wishlist
       const wishlist = await ctx.em.findOne(
         Wishlist,
         { id: input.wishlistId },
-        { populate: ['owner'] }
+        { populate: ['owner', 'event', 'event.group'] }
       );
       if (!wishlist) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      // Verify user owns this wishlist
-      if (wishlist.owner.id !== user.id) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'You can only add items to your own wishlists',
-        });
+      const isOwn = wishlist.owner.id === user.id;
+      const isGiftIdea = input.type === 'GIFT_IDEA';
+
+      if (isGiftIdea) {
+        // Gift ideas: cannot add to own wishlist
+        if (isOwn) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You cannot add gift suggestions to your own wishlist',
+          });
+        }
+
+        // Check if wishlist allows offlist ideas
+        if (wishlist.settings.allowOfflistIdeas === false) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'This wishlist does not accept gift suggestions',
+          });
+        }
+      } else {
+        // Regular items: must be own wishlist
+        if (!isOwn) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You can only add items to your own wishlists',
+          });
+        }
       }
 
       // Create the item
@@ -566,7 +842,41 @@ export const itemRouter = router({
       if (input.size) item.size = input.size;
       if (input.color) item.color = input.color;
 
-      await ctx.em.persistAndFlush(item);
+      // Gift idea specific fields
+      if (isGiftIdea) {
+        item.type = ItemType.GIFT_IDEA;
+        item.visibleToGroup = input.visibleToGroup ?? true;
+        item.allowGroupDibs = input.allowGroupDibs ?? false;
+        item.addedByUser = user;
+      }
+
+      ctx.em.persist(item);
+
+      // Auto-create dib for gift ideas
+      if (isGiftIdea) {
+        const group = wishlist.event?.group;
+
+        if (item.allowGroupDibs) {
+          // Create GROUP_INITIATOR dib for chip-in mode
+          const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item);
+          dib.groupDibId = randomUUID();
+          dib.targetParticipants = input.targetParticipants || 2;
+          dib.allowFlexibleContributions = input.allowFlexibleContributions || false;
+          if (group) dib.group = group;
+          if (input.price && input.targetParticipants) {
+            dib.contributionAmount = input.price / input.targetParticipants;
+          }
+          ctx.em.persist(dib);
+        } else {
+          // Create INDIVIDUAL dib (auto-dib by suggestor)
+          const dib = new Dib(user, DibType.INDIVIDUAL, item.quantity, item);
+          if (group) dib.group = group;
+          ctx.em.persist(dib);
+        }
+      }
+
+      await ctx.em.flush();
+
       return {
         success: true,
         item: {
@@ -574,6 +884,7 @@ export const itemRouter = router({
           name: item.name,
           wishlistId: wishlist.id,
           wishlistName: wishlist.name,
+          type: item.type,
         },
       };
     }),

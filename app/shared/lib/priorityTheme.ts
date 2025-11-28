@@ -1,4 +1,4 @@
-import { ItemPriority } from '@/entities/item/Item.entity';
+import { ItemPriority } from '@/shared/types/item-priority';
 
 export const priorityTheme = {
   HIGH: {

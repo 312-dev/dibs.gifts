@@ -64,12 +64,12 @@ export const EventSchema = new EntitySchema<Event>({
   tableName: 'event',
   properties: {
     id: { type: 'uuid', primary: true },
-    group: { kind: 'm:1', entity: () => Group },
+    group: { kind: 'm:1', entity: () => Group, index: true },
     createdBy: { kind: 'm:1', entity: () => User, nullable: true },
     name: { type: 'string' },
     description: { type: 'string', nullable: true },
     icon: { type: 'string', nullable: true },
-    startDate: { type: 'date' },
+    startDate: { type: 'date', index: true },
     endDate: { type: 'date', nullable: true },
     bannerUrl: { type: 'string', nullable: true },
     bannerOriginalUrl: { type: 'string', nullable: true },
@@ -84,7 +84,7 @@ export const EventSchema = new EntitySchema<Event>({
       items: () => EventListMode,
       default: EventListMode.ONE_LIST_PER_MEMBER,
     },
-    isActive: { type: 'boolean', default: true },
+    isActive: { type: 'boolean', default: true, index: true },
     showSpendingRatioBar: { type: 'boolean', default: false },
     confettiStyle: {
       enum: true,

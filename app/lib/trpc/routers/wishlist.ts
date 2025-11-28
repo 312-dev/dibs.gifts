@@ -8,7 +8,7 @@ import {
   WishlistStatus,
 } from '../../../entities/wishlist/Wishlist.entity';
 import { User } from '../../../entities/user/User.entity';
-import { Item } from '../../../entities/item/Item.entity';
+import { Item, ItemType } from '../../../entities/item/Item.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
@@ -43,31 +43,47 @@ export const wishlistRouter = router({
     let viewerSharesGroup = false;
 
     if (viewer || wishlist.event?.group) {
-      // Build a single query to get all relevant memberships
-      const membershipFilters: Array<{ user: User; group?: { id: string } }> = [];
+      const eventGroupId = wishlist.event?.group?.id;
+      const needOwnerMemberships = !isOwner && (
+        wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
+        wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK
+      );
 
-      // Need owner memberships for: ALL_MY_GROUPS, GROUPS_AND_LINK visibility, and display name
-      if (!isOwner && (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
-          wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK)) {
-        // Get all owner's memberships to find shared groups
-        ownerMemberships = await ctx.em.find(GroupMembership, { user: wishlist.owner }, { populate: ['group'] });
+      // Batch fetch memberships: owner's memberships + viewer's event group membership (fixes multiple queries)
+      const membershipPromises: Promise<unknown>[] = [];
+
+      // Promise 0: Owner memberships (if needed for visibility check)
+      if (needOwnerMemberships) {
+        membershipPromises.push(
+          ctx.em.find(GroupMembership, { user: wishlist.owner }, { populate: ['group'] })
+        );
+      } else {
+        membershipPromises.push(Promise.resolve([]));
       }
 
-      // Need owner's membership in event group for display name
-      if (wishlist.event?.group) {
-        ownerMembership = await ctx.em.findOne(GroupMembership, {
-          user: wishlist.owner,
-          group: wishlist.event.group,
-        });
+      // Promise 1: Owner's membership in event group (for display name)
+      if (eventGroupId) {
+        membershipPromises.push(
+          ctx.em.findOne(GroupMembership, { user: wishlist.owner, group: { id: eventGroupId } })
+        );
+      } else {
+        membershipPromises.push(Promise.resolve(null));
       }
 
-      // Check viewer's membership in event group (for PRIVATE event wishlists)
-      if (viewer && wishlist.event?.group) {
-        viewerMembershipInEventGroup = await ctx.em.findOne(GroupMembership, {
-          user: viewer,
-          group: wishlist.event.group,
-        });
+      // Promise 2: Viewer's membership in event group
+      if (viewer && eventGroupId) {
+        membershipPromises.push(
+          ctx.em.findOne(GroupMembership, { user: viewer, group: { id: eventGroupId } })
+        );
+      } else {
+        membershipPromises.push(Promise.resolve(null));
       }
+
+      const [ownerMembershipsResult, ownerMembershipResult, viewerEventMembershipResult] = await Promise.all(membershipPromises);
+
+      ownerMemberships = ownerMembershipsResult as GroupMembership[];
+      ownerMembership = ownerMembershipResult as GroupMembership | null;
+      viewerMembershipInEventGroup = viewerEventMembershipResult as GroupMembership | null;
 
       // Check if viewer shares any group with owner (for ALL_MY_GROUPS and GROUPS_AND_LINK)
       if (viewer && ownerMemberships.length > 0) {
@@ -328,6 +344,7 @@ export const wishlistRouter = router({
       });
       const itemCountByWishlist = new Map<string, number>();
       const itemIdsByWishlist = new Map<string, string[]>();
+      const lastItemDateByWishlist = new Map<string, Date>();
       for (const item of allItems) {
         const wishlistId = item.wishlist.id;
         const count = itemCountByWishlist.get(wishlistId) || 0;
@@ -335,6 +352,11 @@ export const wishlistRouter = router({
         const ids = itemIdsByWishlist.get(wishlistId) || [];
         ids.push(item.id);
         itemIdsByWishlist.set(wishlistId, ids);
+        // Track most recent item date (using createdAt for new item detection)
+        const currentLastDate = lastItemDateByWishlist.get(wishlistId);
+        if (!currentLastDate || item.createdAt > currentLastDate) {
+          lastItemDateByWishlist.set(wishlistId, item.createdAt);
+        }
       }
 
       // Batch query 2: Get all dibs for items in these wishlists at once
@@ -393,6 +415,7 @@ export const wishlistRouter = router({
           totalItems,
           claimedItems,
           remainingItems: totalItems - claimedItems,
+          lastItemDate: lastItemDateByWishlist.get(wishlist.id) || null,
         };
       });
 
@@ -443,6 +466,20 @@ export const wishlistRouter = router({
       // Only owner can update wishlist settings
       if (wishlist.owner.id !== user.id) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the owner can update wishlist settings' });
+      }
+
+      // Prevent disabling offlist ideas if there are existing ideas
+      if (input.settings.allowOfflistIdeas === false && wishlist.settings?.allowOfflistIdeas !== false) {
+        const existingIdeas = await ctx.em.count(Item, {
+          wishlist: wishlist,
+          type: ItemType.GIFT_IDEA,
+        });
+        if (existingIdeas > 0) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Cannot disable offlist ideas while there are active contributions on your list from others.',
+          });
+        }
       }
 
       // Update description if provided
@@ -1077,5 +1114,240 @@ export const wishlistRouter = router({
       });
 
       return emptyUpcoming;
+    }),
+
+  /**
+   * List wishlists from other users that the current user has access to.
+   * Returns wishlists from:
+   * 1. Users in the same groups as the current user (for events)
+   * 2. Birthday wishlists from groups that have birthdays enabled
+   *
+   * Excludes the current user's own wishlists.
+   */
+  listShared: protectedProcedure
+    .query(async ({ ctx }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Get all groups the current user is a member of
+      const userMemberships = await ctx.em.find(
+        GroupMembership,
+        { user },
+        { populate: ['group'] }
+      );
+
+      if (userMemberships.length === 0) {
+        return [];
+      }
+
+      const groupIds = userMemberships.map(m => m.group.id);
+
+      // Create a map of group settings for quick lookup
+      const groupSettingsMap = new Map<string, { enableBirthdays: boolean; name: string; avatarUrl?: string }>();
+      for (const m of userMemberships) {
+        groupSettingsMap.set(m.group.id, {
+          enableBirthdays: m.group.settings?.enableBirthdays ?? false,
+          name: m.group.name,
+          avatarUrl: m.group.avatarUrl,
+        });
+      }
+
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const nowTime = now.getTime();
+
+      // Find all EVENT wishlists for events in user's groups (excluding user's own)
+      const eventWishlists = await ctx.em.find(
+        Wishlist,
+        {
+          event: { group: { id: { $in: groupIds } }, isActive: true, deletedAt: null },
+          owner: { id: { $ne: user.id } },
+          status: WishlistStatus.ACTIVE,
+        },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      // Find all birthday wishlists from users in groups with birthdays enabled
+      const birthdayEnabledGroupIds = Array.from(groupSettingsMap.entries())
+        .filter(([, settings]) => settings.enableBirthdays)
+        .map(([id]) => id);
+
+      let birthdayWishlists: Wishlist[] = [];
+      if (birthdayEnabledGroupIds.length > 0) {
+        // Get all members in birthday-enabled groups
+        const membersInBirthdayGroups = await ctx.em.find(
+          GroupMembership,
+          { group: { id: { $in: birthdayEnabledGroupIds } }, user: { id: { $ne: user.id } } },
+          { populate: ['user', 'group'] }
+        );
+
+        // Get unique user IDs
+        const memberUserIds = [...new Set(membersInBirthdayGroups.map(m => m.user.id))];
+
+        if (memberUserIds.length > 0) {
+          birthdayWishlists = await ctx.em.find(
+            Wishlist,
+            {
+              owner: { id: { $in: memberUserIds } },
+              type: WishlistType.BIRTHDAY,
+              status: WishlistStatus.ACTIVE,
+            },
+            { populate: ['owner'] }
+          );
+        }
+      }
+
+      // Combine all wishlists
+      const allWishlists = [...eventWishlists, ...birthdayWishlists];
+
+      if (allWishlists.length === 0) {
+        return [];
+      }
+
+      // Get item counts for all wishlists
+      const wishlistIds = allWishlists.map(w => w.id);
+      const allItems = await ctx.em.find(Item, {
+        wishlist: { id: { $in: wishlistIds } },
+      });
+      const itemCountByWishlist = new Map<string, number>();
+      for (const item of allItems) {
+        const count = itemCountByWishlist.get(item.wishlist.id) || 0;
+        itemCountByWishlist.set(item.wishlist.id, count + 1);
+      }
+
+      // Get dib counts
+      const allItemIds = allItems.map(i => i.id);
+      const claimedCountByWishlist = new Map<string, number>();
+      if (allItemIds.length > 0) {
+        const allDibs = await ctx.em.find(Dib, {
+          item: { id: { $in: allItemIds } },
+        });
+        const itemToWishlistMap = new Map<string, string>();
+        for (const item of allItems) {
+          itemToWishlistMap.set(item.id, item.wishlist.id);
+        }
+        const claimedItemsByWishlist = new Map<string, Set<string>>();
+        for (const dib of allDibs) {
+          if (!dib.item) continue;
+          const wishlistId = itemToWishlistMap.get(dib.item.id);
+          if (wishlistId) {
+            const claimedItems = claimedItemsByWishlist.get(wishlistId) || new Set();
+            claimedItems.add(dib.item.id);
+            claimedItemsByWishlist.set(wishlistId, claimedItems);
+          }
+        }
+        for (const [wishlistId, claimedItems] of claimedItemsByWishlist) {
+          claimedCountByWishlist.set(wishlistId, claimedItems.size);
+        }
+      }
+
+      // Get memberships for effective display names
+      const ownerIds = [...new Set(allWishlists.map(w => w.owner.id))];
+      const allMemberships = await ctx.em.find(GroupMembership, {
+        user: { id: { $in: ownerIds } },
+        group: { id: { $in: groupIds } },
+      });
+
+      // Create membership lookup by owner+group
+      const membershipMap = new Map<string, GroupMembership>();
+      for (const m of allMemberships) {
+        membershipMap.set(`${m.user.id}-${m.group.id}`, m);
+      }
+
+      // Helper function to get next birthday date
+      const getNextBirthdayDate = (birthDate: Date): Date => {
+        const bd = birthDate instanceof Date ? birthDate : new Date(birthDate);
+        const birthMonth = bd.getUTCMonth();
+        const birthDay = bd.getUTCDate();
+        const today = new Date();
+        const thisYearBirthday = new Date(today.getFullYear(), birthMonth, birthDay);
+        if (thisYearBirthday < today) {
+          thisYearBirthday.setFullYear(today.getFullYear() + 1);
+        }
+        return thisYearBirthday;
+      };
+
+      // Build results
+      const results = allWishlists.map((wishlist) => {
+        const event = wishlist.event;
+        const group = event?.group;
+
+        // Find appropriate membership for display name
+        let ownerMembership: GroupMembership | null = null;
+        if (group) {
+          ownerMembership = membershipMap.get(`${wishlist.owner.id}-${group.id}`) ?? null;
+        } else {
+          // For birthday wishlists, find any membership
+          for (const gId of groupIds) {
+            const m = membershipMap.get(`${wishlist.owner.id}-${gId}`);
+            if (m) {
+              ownerMembership = m;
+              break;
+            }
+          }
+        }
+
+        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+
+        // Calculate event date
+        let eventDate: Date | null = null;
+        let daysUntil: number | null = null;
+
+        if (event?.startDate) {
+          eventDate = new Date(event.startDate);
+          eventDate.setHours(0, 0, 0, 0);
+          daysUntil = Math.floor((eventDate.getTime() - nowTime) / (1000 * 60 * 60 * 24));
+        } else if (wishlist.type === WishlistType.BIRTHDAY && wishlist.owner.birthDate) {
+          eventDate = getNextBirthdayDate(wishlist.owner.birthDate);
+          daysUntil = Math.floor((eventDate.getTime() - nowTime) / (1000 * 60 * 60 * 24));
+        }
+
+        const totalItems = itemCountByWishlist.get(wishlist.id) || 0;
+        const claimedItems = claimedCountByWishlist.get(wishlist.id) || 0;
+
+        return {
+          id: wishlist.id,
+          name: wishlist.name,
+          type: wishlist.type,
+          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
+          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          ownerId: wishlist.owner.id,
+          event: event ? {
+            id: event.id,
+            name: event.name,
+            icon: event.icon,
+            startDate: event.startDate,
+            listMode: event.listMode,
+          } : null,
+          group: group ? {
+            id: group.id,
+            name: group.name,
+            avatarUrl: group.avatarUrl,
+          } : null,
+          eventDate,
+          daysUntil,
+          totalItems,
+          claimedItems,
+          remainingItems: totalItems - claimedItems,
+        };
+      });
+
+      // Filter to upcoming wishlists (within 90 days or past 7 days for recent)
+      const filteredResults = results.filter(r => {
+        if (r.daysUntil === null) return true; // Include wishlists without dates
+        return r.daysUntil >= -7 && r.daysUntil <= 90;
+      });
+
+      // Sort by event date (soonest first, then by name)
+      filteredResults.sort((a, b) => {
+        if (a.eventDate && b.eventDate) {
+          return a.eventDate.getTime() - b.eventDate.getTime();
+        }
+        if (a.eventDate) return -1;
+        if (b.eventDate) return 1;
+        return (a.ownerEffectiveDisplayName || '').localeCompare(b.ownerEffectiveDisplayName || '');
+      });
+
+      return filteredResults;
     }),
 });

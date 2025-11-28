@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getORM } from '../../../lib/db/orm';
 import * as crypto from 'crypto';
+import { sanitizeErrorForClient, sanitizeErrorForLog } from '@/lib/utils/error-sanitizer';
 
 /**
  * Database schema setup endpoint.
@@ -69,11 +70,11 @@ export async function POST(request: NextRequest) {
       message: 'Database schema created/updated successfully',
     });
   } catch (error) {
-    console.error('[SETUP-DB] Error initializing database:', error);
+    console.error('[SETUP-DB] Error initializing database:', sanitizeErrorForLog(error));
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: sanitizeErrorForClient(error),
       },
       { status: 500 }
     );

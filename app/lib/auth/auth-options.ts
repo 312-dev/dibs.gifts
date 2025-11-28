@@ -2,16 +2,95 @@ import NextAuth from 'next-auth';
 import Resend from 'next-auth/providers/resend';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcrypt';
+import { headers } from 'next/headers';
 import { sendMagicLinkEmail } from '../email/smtp';
 import { getORM } from '../db/orm';
-import { User } from '../../entities/user/User.entity';
+import { User, SystemRole } from '../../entities/user/User.entity';
 import { Wishlist, WishlistType } from '../../entities/wishlist/Wishlist.entity';
+import { LoginHistory, LoginMethod } from '../../entities/user/LoginHistory.entity';
 import { MikroOrmAdapter } from './mikro-orm-adapter';
 import { getPossessive } from '../utils/wishlist-name';
 import {
   MagicLinkSession,
   MagicLinkSessionStatus,
 } from '../../entities/auth/MagicLinkSession.entity';
+import { devLog, devError, sanitizeErrorForLog } from '../utils/error-sanitizer';
+
+/**
+ * Records a login attempt in the login history
+ */
+async function recordLoginHistory(
+  user: User,
+  method: LoginMethod,
+  success: boolean,
+  failureReason?: string
+): Promise<void> {
+  try {
+    const orm = await getORM();
+    const em = orm.em.fork();
+
+    // Get request headers for IP and user agent
+    let ipAddress = '0.0.0.0';
+    let userAgent = 'Unknown';
+
+    try {
+      const headersList = await headers();
+      ipAddress =
+        headersList.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        headersList.get('x-real-ip') ||
+        '0.0.0.0';
+      userAgent = headersList.get('user-agent') || 'Unknown';
+    } catch {
+      // Headers may not be available in some contexts
+    }
+
+    const loginHistory = new LoginHistory(user, ipAddress, userAgent, method);
+    loginHistory.success = success;
+    loginHistory.failureReason = failureReason;
+
+    // Parse user agent for device info (basic parsing)
+    if (userAgent !== 'Unknown') {
+      // Detect device type
+      if (/Mobile|Android|iPhone|iPad/i.test(userAgent)) {
+        loginHistory.deviceType = 'mobile';
+      } else if (/Tablet/i.test(userAgent)) {
+        loginHistory.deviceType = 'tablet';
+      } else {
+        loginHistory.deviceType = 'desktop';
+      }
+
+      // Detect browser (simplified)
+      if (/Chrome/i.test(userAgent) && !/Edge|Edg/i.test(userAgent)) {
+        loginHistory.browser = 'Chrome';
+      } else if (/Firefox/i.test(userAgent)) {
+        loginHistory.browser = 'Firefox';
+      } else if (/Safari/i.test(userAgent) && !/Chrome/i.test(userAgent)) {
+        loginHistory.browser = 'Safari';
+      } else if (/Edge|Edg/i.test(userAgent)) {
+        loginHistory.browser = 'Edge';
+      }
+
+      // Detect OS (simplified)
+      if (/Windows/i.test(userAgent)) {
+        loginHistory.os = 'Windows';
+      } else if (/Mac OS/i.test(userAgent)) {
+        loginHistory.os = 'macOS';
+      } else if (/Linux/i.test(userAgent)) {
+        loginHistory.os = 'Linux';
+      } else if (/Android/i.test(userAgent)) {
+        loginHistory.os = 'Android';
+      } else if (/iOS|iPhone|iPad/i.test(userAgent)) {
+        loginHistory.os = 'iOS';
+      }
+    }
+
+    await em.persistAndFlush(loginHistory);
+    devLog('[AUTH] Recorded login history for user:', user.email, 'method:', method, 'success:', success);
+  } catch (error) {
+    // Don't fail login if history recording fails
+    devError('[AUTH] Failed to record login history:', sanitizeErrorForLog(error));
+  }
+}
 
 // Helper to get a forked EntityManager for the adapter
 async function getEM() {
@@ -26,16 +105,16 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
     Resend({
       from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
       async sendVerificationRequest({ identifier: email, url }) {
-        console.log('[AUTH] Sending verification request to:', email);
+        devLog('[AUTH] Sending verification request to:', email);
         try {
           const result = await sendMagicLinkEmail(email, url);
           if (!result.success) {
-            console.error('[AUTH] Failed to send magic link email:', result.error);
+            devError('[AUTH] Failed to send magic link email:', result.error);
             throw new Error('Failed to send verification email');
           }
-          console.log('[AUTH] Magic link sent successfully to:', email);
+          devLog('[AUTH] Magic link sent successfully to:', email);
         } catch (error) {
-          console.error('[AUTH] Exception in sendVerificationRequest:', error);
+          devError('[AUTH] Exception in sendVerificationRequest:', error);
           throw error;
         }
       },
@@ -88,7 +167,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           if (error instanceof Error && error.message === 'ACCOUNT_SCHEDULED_FOR_DELETION') {
             throw error;
           }
-          console.error('Error during credentials authorization:', error);
+          console.error('[AUTH] Error during credentials authorization:', sanitizeErrorForLog(error));
           return null;
         }
       },
@@ -115,12 +194,12 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             token.sessionVersion = mikroUser.sessionVersion;
           }
         } catch (error) {
-          console.error('Error fetching session version in jwt callback:', error);
+          console.error('[AUTH] Error fetching session version in jwt callback:', sanitizeErrorForLog(error));
         }
       }
       return token;
     },
-    async signIn({ user }) {
+    async signIn({ user, account }) {
       // Create birthday wishlist for new users
       // The adapter already creates the user, so we just need to add the wishlist
       try {
@@ -141,6 +220,40 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             return '/auth/account-scheduled-deletion';
           }
 
+          // Check if user is suspended
+          if (mikroUser.suspendedAt) {
+            console.log(`[AUTH] Blocked sign-in for suspended user: ${user.email}`);
+            // Record failed login attempt
+            await recordLoginHistory(
+              mikroUser,
+              account?.provider === 'credentials' ? LoginMethod.PASSWORD : LoginMethod.MAGIC_LINK,
+              false,
+              'Account suspended'
+            );
+            return '/auth/error?error=AccountSuspended';
+          }
+
+          // Check and upgrade to SUPER_ADMIN if email matches env variable and user isn't already
+          const superAdminEmail = process.env.SUPER_ADMIN_EMAIL?.toLowerCase().trim();
+          if (
+            superAdminEmail &&
+            mikroUser.email.toLowerCase().trim() === superAdminEmail &&
+            mikroUser.systemRole !== SystemRole.SUPER_ADMIN
+          ) {
+            mikroUser.systemRole = SystemRole.SUPER_ADMIN;
+            await em.flush();
+            console.log(`[AUTH] Upgraded existing user to SUPER_ADMIN: ${user.email}`);
+          }
+
+          // Record successful login
+          const loginMethod =
+            account?.provider === 'credentials'
+              ? LoginMethod.PASSWORD
+              : account?.provider === 'google'
+                ? LoginMethod.OAUTH_GOOGLE
+                : LoginMethod.MAGIC_LINK;
+          await recordLoginHistory(mikroUser, loginMethod, true);
+
           // Check if user has a birthday wishlist, create one if not
           const existingWishlist = await em.findOne(Wishlist, {
             owner: mikroUser,
@@ -157,7 +270,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           }
         }
       } catch (error) {
-        console.error('Error in signIn callback:', error);
+        console.error('[AUTH] Error in signIn callback:', sanitizeErrorForLog(error));
         // Don't block sign-in if wishlist creation fails
       }
 
@@ -175,7 +288,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             const tokenSessionVersion = (token.sessionVersion as number) ?? 0;
             if (mikroUser.sessionVersion !== tokenSessionVersion) {
               // Session is stale (password was changed) - return empty session to force re-auth
-              console.log('[AUTH] Session invalidated due to session version mismatch');
+              devLog('[AUTH] Session invalidated due to session version mismatch');
               return { ...session, user: undefined, expires: new Date(0).toISOString() };
             }
 
@@ -192,7 +305,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
             session.user.isPendingDeletion = !!mikroUser.deletedAt;
           }
         } catch (error) {
-          console.error('Error fetching user in session callback:', error);
+          console.error('[AUTH] Error fetching user in session callback:', sanitizeErrorForLog(error));
           // Fallback to token values if something goes wrong
           session.user.id = token.sub as string;
           session.user.email = token.email as string;
@@ -220,14 +333,14 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
           if (magicLinkSession && magicLinkSession.status === MagicLinkSessionStatus.PENDING) {
             magicLinkSession.status = MagicLinkSessionStatus.COMPLETED;
             await em.flush();
-            console.log('[AUTH] Marked MagicLinkSession as completed:', authSessionId);
+            devLog('[AUTH] Marked MagicLinkSession as completed:', authSessionId);
           }
 
           // Redirect to pwa-success page with the authSessionId
           return `${baseUrl}/auth/pwa-success?authSessionId=${authSessionId}`;
         }
       } catch (error) {
-        console.error('[AUTH] Error processing authSessionId in redirect:', error);
+        console.error('[AUTH] Error processing authSessionId in redirect:', sanitizeErrorForLog(error));
       }
 
       if (url === `${baseUrl}/dashboard` || url === '/dashboard') {

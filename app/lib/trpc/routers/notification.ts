@@ -6,7 +6,7 @@ import { User } from '../../../entities/user/User.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
-import { Item } from '../../../entities/item/Item.entity';
+import { Item, ItemType } from '../../../entities/item/Item.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
 import { TRPCError } from '@trpc/server';
@@ -263,7 +263,7 @@ export const notificationRouter = router({
 
       type RawActivity = {
         id: string;
-        type: 'dib' | 'comment' | 'item_added';
+        type: 'dib' | 'comment' | 'item_added' | 'gift_idea' | 'gift_idea_chip_in';
         action: string;
         target: string;
         createdAt: Date;
@@ -398,6 +398,56 @@ export const notificationRouter = router({
           wishlistId: comment.item.wishlist.id,
           wishlistOwnerName: comment.item.wishlist.owner.displayName || 'Someone',
           itemId: comment.item.id,
+        });
+      }
+
+      // Get recent gift ideas (visible to group, not own ideas, not for own wishlist)
+      // Gift ideas are now Items with type = GIFT_IDEA
+      const recentGiftIdeas = await ctx.em.find(
+        Item,
+        {
+          wishlist: { id: { $in: wishlistIds } },
+          type: ItemType.GIFT_IDEA,
+          visibleToGroup: true,
+          createdAt: { $gte: activityWindow },
+        },
+        {
+          orderBy: { createdAt: 'DESC' },
+          limit: 30,
+          populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'addedByUser'],
+        }
+      );
+
+      for (const idea of recentGiftIdeas) {
+        if (!idea.wishlist.event) continue;
+        // Skip own gift ideas
+        if (!idea.addedByUser || idea.addedByUser.id === user.id) continue;
+        // Skip gift ideas for own wishlist (owner should never see)
+        if (idea.wishlist.owner.id === user.id) continue;
+
+        // Use different activity type for chip-in enabled ideas
+        const activityType = idea.allowGroupDibs ? 'gift_idea_chip_in' : 'gift_idea';
+        // Different message format for each type
+        const action = idea.allowGroupDibs
+          ? 'is starting a group gift of'  // "Help out X with Y for Z" handled in frontend
+          : 'is going offlist with';
+
+        rawActivities.push({
+          id: `gift-idea-${idea.id}`,
+          type: activityType,
+          action,
+          target: idea.name,
+          createdAt: idea.createdAt,
+          actor: {
+            id: idea.addedByUser.id,
+            displayName: idea.addedByUser.displayName,
+            avatarUrl: idea.addedByUser.customAvatarUrl || idea.addedByUser.generatedAvatarUrl || null,
+          },
+          groupName: idea.wishlist.event.group.name,
+          groupId: idea.wishlist.event.group.id,
+          wishlistId: idea.wishlist.id,
+          wishlistOwnerName: idea.wishlist.owner.displayName || 'Someone',
+          itemId: idea.id,
         });
       }
 
