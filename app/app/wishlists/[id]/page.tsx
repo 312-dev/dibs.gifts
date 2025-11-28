@@ -2845,7 +2845,7 @@ export default function WishlistDetailPage() {
                 className="gap-1.5"
               >
                 <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Add Idea</span>
+                <span className="hidden sm:inline">Add Offlist</span>
               </Button>
             </div>
             {sortedGiftIdeas && sortedGiftIdeas.length > 0 ? (
@@ -2894,19 +2894,19 @@ export default function WishlistDetailPage() {
                 <Lightbulb className="h-8 w-8 mx-auto mb-2 opacity-40" />
                 <p className="text-sm">No offlist ideas yet</p>
                 <p className="text-xs mt-1">Have a gift idea that&apos;s not on their list? Add it here!</p>
-                <p className="text-xs mt-1 inline-flex items-center gap-1 whitespace-nowrap">
+                <p className="text-xs mt-1 inline-flex items-center gap-1">
                   <EyeOff className="h-3 w-3 shrink-0" />
                   <span>{wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'They'} won&apos;t see these suggestions</span>
-                  <Button
-                    variant="success"
-                    size="sm"
-                    onClick={() => setShowAddIdeaDialog(true)}
-                    className="ml-2 gap-1.5"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Idea
-                  </Button>
                 </p>
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => setShowAddIdeaDialog(true)}
+                  className="mt-3 gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Offlist
+                </Button>
               </div>
             )}
             {/* Bookmarklet link for offlist ideas */}
@@ -3249,7 +3249,7 @@ export default function WishlistDetailPage() {
                 onClick={handleAddIdea}
                 disabled={!newIdea.name.trim() || createItem.isPending}
               >
-                {createItem.isPending ? 'Adding...' : 'Add Idea'}
+                {createItem.isPending ? 'Adding...' : 'Add Offlist'}
               </Button>
             </Group>
           </Stack>
