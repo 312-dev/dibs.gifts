@@ -1,64 +1,119 @@
-# app.yaml - DigitalOcean App Platform Spec
-name: wishlist
+alerts:
+- rule: DEPLOYMENT_FAILED
+- rule: DOMAIN_FAILED
+domains:
+- domain: dib.gifts
+  type: PRIMARY
+- domain: www.dibs.gifts
+  type: ALIAS
+envs:
+- key: STORAGE_PROVIDER
+  scope: RUN_AND_BUILD_TIME
+  value: s3
+- key: S3_ENDPOINT
+  scope: RUN_AND_BUILD_TIME
+  value: https://nyc3.digitaloceanspaces.com
+- key: S3_BUCKET
+  scope: RUN_AND_BUILD_TIME
+  value: dibgifts
+- key: S3_ACCESS_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: DO801HNXJ6RJYTLJNKCW
+- key: S3_SECRET_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: pTsFagkQrq+QW42IPZp/WLeIn7wbDgXQTxyYRW7W8+c
+- key: S3_REGION
+  scope: RUN_AND_BUILD_TIME
+  value: nyc3
+- key: CDN_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://dibgifts.nyc3.cdn.digitaloceanspaces.com
+- key: NODE_ENV
+  scope: RUN_AND_BUILD_TIME
+  value: production
+- key: NEXTAUTH_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://dib.gifts
+- key: NEXT_PUBLIC_APP_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://dib.gifts
+- key: NEXTAUTH_SECRET
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:yi8uGLCFSswikXpA6sC03NnRtLBEJxVb:umNWghAdCOJKvV9JFZ7aK/WMcVFZYZ4eiSeuigdCVQNa8j321c7SxHui/H1/NP1hRQqLi42kZyrNrSYB]
+- key: CRON_SECRET
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:zcmp+KJLuAcNCfzYh7StCBN6WEh80G0T:nLIGQlans0GjJgIQAE1RjwFg234pxLe/0VWk3wGyHv0VYSPgvaxJ+xNnUNS9WzWvx7i1Ugw2/DCUL1Im]
+- key: SMTP_FROM
+  scope: RUN_AND_BUILD_TIME
+  value: dib.gifts <noreply@dibgifts.com>
+- key: NEXT_PUBLIC_UNSPLASH_ACCESS_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: MjSwphIsTbXkblLWnP8yxG4KmwJZgF21xxPj6auRMH0
+- key: AUTH_TRUST_HOST
+  scope: RUN_AND_BUILD_TIME
+  value: "true"
+- key: DATABASE_URL
+  scope: RUN_AND_BUILD_TIME
+  value: postgresql://dibgifts_app:AVNS_PF2sYcy5bQr3KHhmD95@db-postgresql-nyc3-65167-do-user-11877866-0.h.db.ondigitalocean.com:25061/dibgifts-pool?sslmode=require
+- key: DATABASE_URL_DIRECT
+  scope: RUN_AND_BUILD_TIME
+  value: postgresql://dibgifts_app:AVNS_PF2sYcy5bQr3KHhmD95@db-postgresql-nyc3-65167-do-user-11877866-0.h.db.ondigitalocean.com:25060/dibgifts?sslmode=require
+- key: EMAIL_FROM
+  scope: RUN_AND_BUILD_TIME
+  value: dib.gifts <noreply@dibgifts.com>
+- key: RESEND_API_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: re_EdHkHqm4_GM5ZZi1CZoBmKEEbANx5fYoA
+- key: ENCRYPTION_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: gkCGxyiOXLB5KkQlXDpD6aM6yyiwYz4K
+- key: OPENGRAPH_API_KEY
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:d3htuDUUNmXaMHpPcTcjYapNWYb5VuYZ:phbN6VBdvEdHQYK/DyWoeGvfwSJjOyjTf//gbQRX75E5nOIP4AWT/eSwXGU8qYxctz6Jnw==]
+- key: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: BGo6RFDUSQURfVy4PsttMChvdfWb6iLP9gZhiXztnTLy3XuSorjRdEpOeLaGwUNas4Oq3iRxPAhOjbnpObpnGho
+- key: VAPID_PRIVATE_KEY
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:3iEs3Z4QzIYKFsSvUYG8TZ26B5+PCU52:jVFV+6I9sOO/3NegRsC7d9Ts2P35GlimnUbfkvRUHN0jZfLSOfJOcEX1RXntTqTV04TWRD1jmRphch0=]
+- key: VAPID_SUBJECT
+  scope: RUN_AND_BUILD_TIME
+  value: mailto:support@dib.gifts
+features:
+- buildpack-stack=ubuntu-22
+ingress:
+  rules:
+  - component:
+      name: dibs-gifts
+    match:
+      authority:
+        exact: ""
+      path:
+        prefix: /
+name: dibgifts
 region: nyc
 services:
-  - name: web
-    github:
-      repo: your-username/wishlist
-      branch: main
-      deploy_on_push: true
-    source_dir: /app
-    dockerfile_path: Dockerfile
-    instance_count: 1
-    instance_size_slug: basic-xxs  # $5/mo - 512MB RAM
-    http_port: 3000
-    health_check:
-      http_path: /api/health
-      initial_delay_seconds: 30
-      period_seconds: 10
-    envs:
-      - key: NODE_ENV
-        value: production
-      - key: NEXTAUTH_URL
-        value: ${APP_URL}
-      - key: NEXT_PUBLIC_APP_URL
-        value: ${APP_URL}
-      - key: DATABASE_URL
-        type: SECRET
-        value: ${wishlist-db.DATABASE_URL}
-      - key: NEXTAUTH_SECRET
-        type: SECRET
-      - key: ENCRYPTION_KEY
-        type: SECRET
-      - key: CRON_SECRET
-        type: SECRET
-      - key: SMTP_HOST
-        type: SECRET
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USER
-        type: SECRET
-      - key: SMTP_PASS
-        type: SECRET
-      - key: SMTP_FROM
-        value: "dib.gifts <noreply@dibgifts.com>"
-      - key: STORAGE_PROVIDER
-        value: s3
-      - key: S3_ENDPOINT
-        value: https://nyc3.digitaloceanspaces.com
-      - key: S3_BUCKET
-        type: SECRET
-      - key: S3_ACCESS_KEY
-        type: SECRET
-      - key: S3_SECRET_KEY
-        type: SECRET
-      - key: S3_REGION
-        value: nyc3
-      - key: CDN_URL
-        value: https://dibgifts.nyc3.cdn.digitaloceanspaces.com
-
-databases:
-  - name: wishlist-db
-    engine: PG
-    production: true
-    version: "16"
+- build_command: npm install && npm run migration:up:direct && npm run build
+  environment_slug: node-js
+  github:
+    branch: main
+    deploy_on_push: true
+    repo: GraysonCAdams/dibs.gifts
+  health_check:
+    failure_threshold: 5
+    http_path: /api/health
+    initial_delay_seconds: 30
+    period_seconds: 10
+    port: 8080
+    success_threshold: 1
+    timeout_seconds: 5
+  http_port: 8080
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  name: dibs-gifts
+  run_command: npm run start -- -p 8080
+  source_dir: /app
