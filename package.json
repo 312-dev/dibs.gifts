@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "build": "cd app && npm install && npm run build",
+    "start": "cd app && npm run start"
+  },
   "dependencies": {
     "@types/web-push": "^3.6.4",
     "react-icons": "^5.5.0",
