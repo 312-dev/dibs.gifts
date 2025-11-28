@@ -753,11 +753,16 @@ export const dibRouter = router({
         const isPrivateOfflistIdea = item.type === ItemType.GIFT_IDEA && !item.visibleToGroup;
 
         if (isPrivateOfflistIdea) {
+          // Remove the ITEM_CLAIMED notifications before deleting
+          await NotificationService.removeItemClaimedNotifications(ctx.em, item.id, user.id);
           // Delete the item entirely (dib will be cascade deleted)
           await ctx.em.removeAndFlush(item);
           return { success: true, deleted: true };
         }
       }
+
+      // Remove the ITEM_CLAIMED notifications for this dib
+      await NotificationService.removeItemClaimedNotifications(ctx.em, input.itemId, user.id);
 
       await ctx.em.removeAndFlush(dib);
       return { success: true };
@@ -874,6 +879,8 @@ export const dibRouter = router({
           return { success: true, promoted: newInitiator.user.id };
         } else {
           // No participants, just dissolve the group dib
+          // Remove the ITEM_CLAIMED notifications since the dib is being completely removed
+          await NotificationService.removeItemClaimedNotifications(ctx.em, input.itemId, user.id);
           await ctx.em.removeAndFlush(userDib);
           return { success: true, dissolved: true };
         }
@@ -1341,6 +1348,10 @@ export const dibRouter = router({
       const participantUserIds = allDibs
         .filter((d) => d.user.id !== user.id)
         .map((d) => d.user.id);
+
+      // Remove ITEM_CLAIMED notifications for the initiator (the one who started the group dib)
+      // The group dib was started by the initiator, so we remove their claim notification
+      await NotificationService.removeItemClaimedNotifications(ctx.em, input.itemId, user.id);
 
       // Remove all dibs in the group
       for (const dib of allDibs) {
