@@ -110,22 +110,28 @@ export function InlineCommentsSection({
                 <div className="flex-1 min-w-0">
                   {editingCommentId === comment.id ? (
                     /* Edit mode */
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1.5">
                       <textarea
                         value={editCommentText}
-                        onChange={(e) => onEditTextChange(e.target.value)}
+                        onChange={(e) => {
+                          onEditTextChange(e.target.value);
+                          e.target.style.height = 'auto';
+                          e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                        }}
                         onKeyDown={handleCommentEnter(onSaveEdit, onCancelEdit)}
-                        className="textarea textarea-bordered textarea-sm w-full min-h-[60px]"
+                        className="w-full resize-none rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                        rows={1}
+                        style={{ minHeight: '36px' }}
                         autoFocus
                       />
-                      <div className="flex gap-1 justify-end">
-                        <button onClick={onCancelEdit} className="btn btn-ghost btn-xs">
+                      <div className="flex gap-2 justify-end">
+                        <button onClick={onCancelEdit} className="btn btn-ghost btn-sm">
                           Cancel
                         </button>
                         <button
                           onClick={onSaveEdit}
                           disabled={!editCommentText.trim() || isUpdating}
-                          className="btn btn-primary btn-xs"
+                          className="btn btn-primary btn-sm"
                         >
                           Save
                         </button>
@@ -134,7 +140,7 @@ export function InlineCommentsSection({
                   ) : (
                     /* View mode */
                     <>
-                      <p className="text-base">
+                      <p className="text-sm">
                         <span className="font-semibold">{comment.userEffectiveDisplayName}</span>
                         {comment.visibleToOwner && !comment.isFromOwner && (
                           <span title="Visible to list owner">
@@ -222,15 +228,15 @@ export function InlineCommentsSection({
                                   )}
                                   <span className="text-base-content/80 ml-1">{reply.content}</span>
                                 </p>
-                                <div className="flex items-center gap-1">
-                                  <span className="text-xs text-base-content/50">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-sm text-base-content/50">
                                     {getRelativeTime(reply.createdAt)}
                                   </span>
                                   {reply.isEdited && (
-                                    <span className="text-xs text-base-content/40">· edited</span>
+                                    <span className="text-sm text-base-content/40">· edited</span>
                                   )}
                                   {/* Reply/Edit/Delete actions for replies */}
-                                  <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1">
+                                  <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1.5">
                                     {!isWishlistOwner && (
                                       <>
                                         <button
@@ -239,7 +245,7 @@ export function InlineCommentsSection({
                                             const isVisibleComment = reply.visibleToOwner;
                                             onStartReply(reply.id, reply.userEffectiveDisplayName, isVisibleComment);
                                           }}
-                                          className="text-xs text-primary hover:underline"
+                                          className="text-sm text-primary hover:underline"
                                         >
                                           Reply
                                         </button>
@@ -253,7 +259,7 @@ export function InlineCommentsSection({
                                             e.stopPropagation();
                                             onStartEdit(reply.id, reply.content);
                                           }}
-                                          className="text-xs text-primary hover:underline"
+                                          className="text-sm text-primary hover:underline"
                                         >
                                           Edit
                                         </button>
@@ -265,7 +271,7 @@ export function InlineCommentsSection({
                                               onDeleteComment(reply.id);
                                             }
                                           }}
-                                          className="text-xs text-error hover:underline"
+                                          className="text-sm text-error hover:underline"
                                         >
                                           Delete
                                         </button>
