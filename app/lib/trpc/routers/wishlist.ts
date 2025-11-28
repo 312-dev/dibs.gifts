@@ -86,6 +86,7 @@ export const wishlistRouter = router({
       viewerMembershipInEventGroup = viewerEventMembershipResult as GroupMembership | null;
 
       // Check if viewer shares any group with owner (for ALL_MY_GROUPS and GROUPS_AND_LINK)
+      // This query depends on ownerMemberships result, so it must run after Promise.all
       if (viewer && ownerMemberships.length > 0) {
         const ownerGroupIds = ownerMemberships.map(m => m.group.id);
         const viewerInSharedGroup = await ctx.em.findOne(GroupMembership, {

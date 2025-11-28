@@ -26,7 +26,7 @@ export const AccountSchema = new EntitySchema<Account>({
   uniques: [{ properties: ['provider', 'providerAccountId'] }],
   properties: {
     id: { type: 'integer', primary: true },
-    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade' },
+    user: { kind: 'm:1', entity: () => User, deleteRule: 'cascade', index: true },
     type: { type: 'string' },
     provider: { type: 'string' },
     providerAccountId: { type: 'string' },

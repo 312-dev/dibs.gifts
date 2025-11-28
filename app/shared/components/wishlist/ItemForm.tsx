@@ -83,6 +83,14 @@ interface ItemFormProps {
   onCancelFetch?: () => void;
   /** Mode: 'item' (default) shows all fields, 'idea' hides priority/size/color/ship-to-me and shows visibility options */
   mode?: 'item' | 'idea';
+  /** Suggested name from metadata (shown as "Replace with..." link) */
+  suggestedName?: string | null;
+  /** Callback when user accepts the suggested name */
+  onAcceptSuggestedName?: () => void;
+  /** Suggested image from metadata (shown as "Use image from URL?" link) */
+  suggestedImage?: string | null;
+  /** Callback when user accepts the suggested image */
+  onAcceptSuggestedImage?: () => void;
 }
 
 export function ItemForm({
@@ -96,6 +104,10 @@ export function ItemForm({
   imageInputId,
   onCancelFetch,
   mode = 'item',
+  suggestedName,
+  onAcceptSuggestedName,
+  suggestedImage,
+  onAcceptSuggestedImage,
 }: ItemFormProps) {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -179,6 +191,7 @@ export function ItemForm({
               src={data.thumbnailUrl}
               alt="Thumbnail"
               className="h-full w-full rounded-lg object-cover"
+              onError={() => onChange({ ...data, thumbnailUrl: '' })}
             />
             <button
               className="bg-error text-error-content hover:bg-error/90 absolute top-1 right-1 rounded-full p-1"
@@ -197,6 +210,15 @@ export function ItemForm({
           </div>
         )}
       </div>
+      {suggestedImage && onAcceptSuggestedImage && (
+        <button
+          type="button"
+          onClick={onAcceptSuggestedImage}
+          className="text-xs text-primary hover:underline"
+        >
+          Use image from URL?
+        </button>
+      )}
       <input
         id={imageInputId}
         type="file"
@@ -216,6 +238,15 @@ export function ItemForm({
           placeholder="e.g., Wireless Headphones"
           onEnterSubmit={() => data.name.trim() && onSubmit()}
         />
+        {suggestedName && onAcceptSuggestedName && (
+          <button
+            type="button"
+            onClick={onAcceptSuggestedName}
+            className="text-xs text-primary hover:underline mt-1"
+          >
+            Replace with &ldquo;{suggestedName}&rdquo;?
+          </button>
+        )}
       </div>
       <div>
         <Label htmlFor="itemUrl">URL</Label>

@@ -17,6 +17,7 @@ import { getAvatarUrl } from '@/lib/utils/avatar';
 import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import { useZoom } from '@/lib/hooks/useZoom';
+import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
 
 interface NavigationProps {
   user: {
@@ -155,30 +156,20 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
+  const isPageVisible = usePageVisibility();
 
-  // Fetch real notification data
-  const { data: notificationsData } = trpc.notification.list.useQuery(
-    { limit: 10, unreadOnly: false },
-    { refetchInterval: 30000 } // Refetch every 30 seconds
-  );
-  const { data: unreadCountData } = trpc.notification.getUnreadCount.useQuery(
+  // Fetch all navigation data in a single aggregated query (reduces 4 API calls to 1)
+  const { data: navigationData } = trpc.user.getNavigationData.useQuery(
     undefined,
-    { refetchInterval: 30000 }
+    // Only poll when page is visible to reduce unnecessary API calls
+    { refetchInterval: isPageVisible ? 30000 : false }
   );
 
-  // Fetch pending group invites count
-  const { data: pendingInvites } = trpc.group.listPendingInvitesForUser.useQuery(
-    undefined,
-    { refetchInterval: 30000 }
-  );
+  // Extract data from aggregated response
+  const notificationsData = navigationData?.notifications;
+  const pendingInvites = navigationData?.pendingGroupInvites;
   const pendingInvitesCount = pendingInvites?.length ?? 0;
-
-  // Fetch active dibs count (unpurchased dibs on upcoming events)
-  const { data: activeDibsData } = trpc.dib.getActiveDibsCount.useQuery(
-    undefined,
-    { refetchInterval: 60000 } // Refetch every minute
-  );
-  const activeDibsCount = activeDibsData?.count ?? 0;
+  const activeDibsCount = navigationData?.activeDibsCount ?? 0;
 
   // Transform notifications to ActivityItemData format
   const notifications: ActivityItemData[] = useMemo(() => {
@@ -202,7 +193,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     });
   }, [notificationsData]);
 
-  const unreadCount = unreadCountData?.count ?? 0;
+  const unreadCount = navigationData?.unreadCount ?? 0;
   // Total badge count includes both unread notifications and pending invites
   const totalBadgeCount = unreadCount + pendingInvitesCount;
 

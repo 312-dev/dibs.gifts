@@ -11,7 +11,7 @@ import { Notification, NotificationType } from '../../../entities/notification/N
 import { EmailChangeRequest } from '../../../entities/email-change-request/EmailChangeRequest.entity';
 import { PasswordResetRequest } from '../../../entities/password-reset-request/PasswordResetRequest.entity';
 import { CommentRead } from '../../../entities/comment_read/CommentRead.entity';
-import { GroupInvite } from '../../../entities/group_invite/GroupInvite.entity';
+import { GroupInvite, InviteType } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import {
   encryptAddress,
@@ -236,6 +236,164 @@ export const userRouter = router({
           }
         : null,
       deletionStatus,
+    };
+  }),
+
+  /**
+   * Aggregated endpoint for Navigation component - fetches all nav data in parallel
+   * Reduces 4 separate polling queries (notifications, unread count, pending invites, active dibs)
+   * to a single request, significantly reducing API calls
+   */
+  getNavigationData: protectedProcedure.query(async ({ ctx }) => {
+    const email = ctx.user.email;
+    if (!email) {
+      throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Email not found' });
+    }
+
+    const user = await ctx.em.findOne(User, { email });
+    if (!user) {
+      throw new TRPCError({ code: 'NOT_FOUND' });
+    }
+
+    // Import required entities
+    const { WishlistStatus, WishlistVisibility } = await import(
+      '../../../entities/wishlist/Wishlist.entity'
+    );
+    const { Event } = await import('../../../entities/event/Event.entity');
+
+    // Parallel fetch all navigation-related data
+    const [
+      notifications,
+      unreadCount,
+      pendingGroupInvites,
+      activeDibsResult,
+    ] = await Promise.all([
+      // 1. Recent notifications (limit 10)
+      ctx.em.find(
+        Notification,
+        { user },
+        { orderBy: { createdAt: 'DESC' }, limit: 10 }
+      ),
+
+      // 2. Unread notification count
+      ctx.em.count(Notification, { user, isRead: false }),
+
+      // 3. Pending group invites
+      ctx.em.find(GroupInvite, {
+        type: InviteType.EMAIL,
+        emailInvitedUser: email.toLowerCase(),
+        isActive: true,
+        expiresAt: { $gt: new Date() },
+      }, { populate: ['group', 'createdBy'], orderBy: { createdAt: 'DESC' } }),
+
+      // 4. Active dibs count (unpurchased dibs on accessible wishlists)
+      // This is more complex - need to check wishlist access
+      (async () => {
+        const dibs = await ctx.em.find(
+          Dib,
+          { user, purchased: false },
+          {
+            populate: [
+              'item.wishlist',
+              'item.wishlist.owner',
+              'item.wishlist.event',
+              'item.wishlist.event.group',
+            ],
+          }
+        );
+
+        // Get user's group memberships for access checks
+        const userMemberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group'] });
+        const userGroupIds = new Set(userMemberships.map((m) => m.group.id));
+
+        // Collect owner IDs for visibility checks
+        const ownerIds = new Set<string>();
+        dibs.forEach((dib) => {
+          const wishlist = dib.item?.wishlist as { owner?: { id?: string } } | undefined;
+          if (wishlist?.owner?.id) ownerIds.add(wishlist.owner.id);
+        });
+
+        // Get owner group memberships
+        const ownerMemberships = ownerIds.size > 0
+          ? await ctx.em.find(GroupMembership, { user: { id: { $in: Array.from(ownerIds) } } }, { populate: ['group', 'user'] })
+          : [];
+
+        const ownerGroupsMap = new Map<string, Set<string>>();
+        ownerMemberships.forEach((m) => {
+          const ownerId = (m.user as { id: string }).id;
+          const groupId = (m.group as { id: string }).id;
+          if (!ownerGroupsMap.has(ownerId)) {
+            ownerGroupsMap.set(ownerId, new Set());
+          }
+          ownerGroupsMap.get(ownerId)!.add(groupId);
+        });
+
+        const sharesGroupWithOwner = (ownerId: string): boolean => {
+          const ownerGroups = ownerGroupsMap.get(ownerId);
+          if (!ownerGroups) return false;
+          for (const groupId of userGroupIds) {
+            if (ownerGroups.has(groupId)) return true;
+          }
+          return false;
+        };
+
+        // Count accessible dibs
+        return dibs.filter((dib) => {
+          type WishlistType = {
+            id?: string;
+            owner?: { id?: string };
+            status?: string;
+            visibility?: string;
+            sharedWithGroupIds?: string[];
+            event?: { id: string; group?: { id: string } };
+          };
+          const wishlist: WishlistType | undefined = dib.item?.wishlist as WishlistType | undefined;
+
+          if (!wishlist?.id || !wishlist?.owner?.id) return false;
+          if (wishlist.status === WishlistStatus.ARCHIVED) return false;
+
+          const ownerId = wishlist.owner.id;
+          const visibility = wishlist.visibility;
+
+          switch (visibility) {
+            case WishlistVisibility.PRIVATE:
+              return false;
+            case WishlistVisibility.PUBLIC:
+              return true;
+            case WishlistVisibility.SPECIFIC_GROUPS:
+              return wishlist.sharedWithGroupIds?.some((groupId) => userGroupIds.has(groupId)) ?? false;
+            default:
+              if (!sharesGroupWithOwner(ownerId)) return false;
+              if (wishlist.event?.group?.id && !userGroupIds.has(wishlist.event.group.id)) {
+                return false;
+              }
+              return true;
+          }
+        }).length;
+      })(),
+    ]);
+
+    return {
+      notifications: notifications.map((n) => ({
+        id: n.id,
+        type: n.type,
+        title: n.title,
+        message: n.message,
+        isRead: n.isRead,
+        priority: n.priority,
+        metadata: n.metadata,
+        createdAt: n.createdAt,
+        readAt: n.readAt,
+      })),
+      unreadCount,
+      pendingGroupInvites: pendingGroupInvites.map((invite) => ({
+        id: invite.id,
+        groupId: invite.group.id,
+        groupName: invite.group.name,
+        invitedBy: invite.createdBy?.displayName ?? 'Someone',
+        expiresAt: invite.expiresAt,
+      })),
+      activeDibsCount: activeDibsResult,
     };
   }),
 

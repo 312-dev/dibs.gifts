@@ -79,18 +79,30 @@ export const commentRouter = router({
         commentsByItem.get(itemId)!.push(comment);
       }
 
+      // Batch-load memberships for all comment authors to avoid N+1
+      const authorUserIds = new Set<string>();
+      for (const itemComments of commentsByItem.values()) {
+        if (itemComments[0]) {
+          authorUserIds.add(itemComments[0].user.id);
+        }
+      }
+
+      const authorMemberships = authorUserIds.size > 0
+        ? await ctx.em.find(GroupMembership, {
+            user: { id: { $in: [...authorUserIds] } },
+            group: { id: input.groupId },
+          })
+        : [];
+      const membershipMap = new Map(authorMemberships.map((m) => [m.user.id, m]));
+
       // Process each item's comments
       for (const [itemId, itemComments] of commentsByItem) {
         const count = itemComments.length;
         const latestComment = itemComments[0]; // Already sorted DESC
 
         if (latestComment) {
-          // Get membership for per-group display
-          const membership = await ctx.em.findOne(GroupMembership, {
-            user: latestComment.user,
-            group: latestComment.group,
-          });
-
+          // Get membership from pre-loaded map
+          const membership = membershipMap.get(latestComment.user.id) || null;
           const userDisplay = getEffectiveUserDisplay(latestComment.user, membership);
 
           result[itemId] = {
@@ -143,73 +155,81 @@ export const commentRouter = router({
         return isOwnComment || comment.visibleToOwner;
       });
 
+      // Batch-load all GroupMemberships upfront to avoid N+1 queries
+      const userIds = new Set<string>();
+      for (const comment of filteredComments) {
+        userIds.add(comment.user.id);
+        for (const reply of comment.replies.getItems()) {
+          userIds.add(reply.user.id);
+          if (reply.replyToUser) {
+            userIds.add(reply.replyToUser.id);
+          }
+        }
+      }
+
+      // Single batch query for all memberships
+      const memberships = userIds.size > 0
+        ? await ctx.em.find(GroupMembership, {
+            user: { id: { $in: [...userIds] } },
+            group: { id: input.groupId },
+          })
+        : [];
+      const membershipMap = new Map(memberships.map((m) => [m.user.id, m]));
+
       // Add effective display names for comment authors (per-group identity protection)
-      const commentsWithDisplay = await Promise.all(
-        filteredComments.map(async (comment) => {
-          // Get membership for per-group display
-          const membership = await ctx.em.findOne(GroupMembership, {
-            user: comment.user,
-            group: comment.group,
+      const commentsWithDisplay = filteredComments.map((comment) => {
+        // Get membership from pre-loaded map
+        const membership = membershipMap.get(comment.user.id) || null;
+        const userDisplay = getEffectiveUserDisplay(comment.user, membership);
+
+        // Process replies (no async needed anymore)
+        const repliesWithDisplay = comment.replies
+          .getItems()
+          .filter((reply) => {
+            if (!isWishlistOwner) return true;
+            const isOwnReply = reply.user.email === ctx.user.email;
+            return isOwnReply || reply.visibleToOwner;
+          })
+          .map((reply) => {
+            const replyMembership = membershipMap.get(reply.user.id) || null;
+            const replyUserDisplay = getEffectiveUserDisplay(reply.user, replyMembership);
+
+            // Get the display name for who this reply is directed at (if any)
+            let replyToDisplayName: string | null = null;
+            if (reply.replyToUser) {
+              const replyToMembership = membershipMap.get(reply.replyToUser.id) || null;
+              const replyToDisplay = getEffectiveUserDisplay(reply.replyToUser, replyToMembership);
+              replyToDisplayName = replyToDisplay.effectiveDisplayName;
+            }
+
+            return {
+              id: reply.id,
+              content: reply.content,
+              createdAt: reply.createdAt,
+              updatedAt: reply.updatedAt,
+              visibleToOwner: reply.visibleToOwner,
+              userEffectiveDisplayName: replyUserDisplay.effectiveDisplayName,
+              userEffectiveAvatarUrl: replyUserDisplay.effectiveAvatarUrl,
+              isOwnComment: reply.user.email === ctx.user.email,
+              isEdited: reply.updatedAt.getTime() > reply.createdAt.getTime() + 1000,
+              replyToDisplayName,
+            };
           });
 
-          const userDisplay = getEffectiveUserDisplay(comment.user, membership);
-
-          // Process replies
-          const repliesWithDisplay = await Promise.all(
-            comment.replies.getItems()
-              .filter((reply) => {
-                if (!isWishlistOwner) return true;
-                const isOwnReply = reply.user.email === ctx.user.email;
-                return isOwnReply || reply.visibleToOwner;
-              })
-              .map(async (reply) => {
-                const replyMembership = await ctx.em.findOne(GroupMembership, {
-                  user: reply.user,
-                  group: comment.group,
-                });
-                const replyUserDisplay = getEffectiveUserDisplay(reply.user, replyMembership);
-
-                // Get the display name for who this reply is directed at (if any)
-                let replyToDisplayName: string | null = null;
-                if (reply.replyToUser) {
-                  const replyToMembership = await ctx.em.findOne(GroupMembership, {
-                    user: reply.replyToUser,
-                    group: comment.group,
-                  });
-                  const replyToDisplay = getEffectiveUserDisplay(reply.replyToUser, replyToMembership);
-                  replyToDisplayName = replyToDisplay.effectiveDisplayName;
-                }
-
-                return {
-                  id: reply.id,
-                  content: reply.content,
-                  createdAt: reply.createdAt,
-                  updatedAt: reply.updatedAt,
-                  visibleToOwner: reply.visibleToOwner,
-                  userEffectiveDisplayName: replyUserDisplay.effectiveDisplayName,
-                  userEffectiveAvatarUrl: replyUserDisplay.effectiveAvatarUrl,
-                  isOwnComment: reply.user.email === ctx.user.email,
-                  isEdited: reply.updatedAt.getTime() > reply.createdAt.getTime() + 1000,
-                  replyToDisplayName,
-                };
-              })
-          );
-
-          return {
-            id: comment.id,
-            content: comment.content,
-            createdAt: comment.createdAt,
-            updatedAt: comment.updatedAt,
-            visibleToOwner: comment.visibleToOwner,
-            userEffectiveDisplayName: userDisplay.effectiveDisplayName,
-            userEffectiveAvatarUrl: userDisplay.effectiveAvatarUrl,
-            isOwnComment: comment.user.email === ctx.user.email,
-            isEdited: comment.updatedAt.getTime() > comment.createdAt.getTime() + 1000,
-            isFromOwner: item.wishlist.owner?.email === comment.user.email,
-            replies: repliesWithDisplay,
-          };
-        })
-      );
+        return {
+          id: comment.id,
+          content: comment.content,
+          createdAt: comment.createdAt,
+          updatedAt: comment.updatedAt,
+          visibleToOwner: comment.visibleToOwner,
+          userEffectiveDisplayName: userDisplay.effectiveDisplayName,
+          userEffectiveAvatarUrl: userDisplay.effectiveAvatarUrl,
+          isOwnComment: comment.user.email === ctx.user.email,
+          isEdited: comment.updatedAt.getTime() > comment.createdAt.getTime() + 1000,
+          isFromOwner: item.wishlist.owner?.email === comment.user.email,
+          replies: repliesWithDisplay,
+        };
+      });
 
       return { comments: commentsWithDisplay, isWishlistOwner };
     }),

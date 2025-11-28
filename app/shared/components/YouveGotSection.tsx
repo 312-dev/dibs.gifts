@@ -10,6 +10,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { getGreeting } from '@/lib/utils/greetings';
 import { Gift, Check, Users, Sparkles, type LucideIcon } from 'lucide-react';
 import { HomePageIconToggle, MobilePageIcon } from './HomePageToggle';
+import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
 
 // Default greeting for SSR to avoid hydration mismatch
 const DEFAULT_GREETING = 'Welcome back';
@@ -111,6 +112,7 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   // Use stable default for SSR, then randomize on client to avoid hydration mismatch
   const [greeting, setGreeting] = useState(DEFAULT_GREETING);
+  const isPageVisible = usePageVisibility();
 
   useEffect(() => {
     setGreeting(getGreeting());
@@ -119,7 +121,8 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
   // Fetch real notification data
   const { data: activityData } = trpc.notification.getRecentActivity.useQuery(
     undefined,
-    { refetchInterval: 30000 }
+    // Only poll when page is visible to reduce unnecessary API calls
+    { refetchInterval: isPageVisible ? 30000 : false }
   );
 
   // Build events from real data

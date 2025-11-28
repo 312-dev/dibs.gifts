@@ -1,4 +1,4 @@
-import { Plus, Heart, Cake, Calendar } from 'lucide-react';
+import { Heart, Cake, Calendar } from 'lucide-react';
 import { Button } from '@/shared/ui/button';
 import { Badge } from '@/shared/ui/badge';
 import { type ArticleMetadata } from '../../types';
@@ -27,15 +27,15 @@ export default function FirstWishlistArticle() {
         <WishlistCreateDemo />
       </div>
 
-      <h2>Step 1: Click "Create Wishlist"</h2>
+      <h2>Step 1: Click "Create"</h2>
       <p>
-        From your dashboard or the Wishlists page, look for the "Create Wishlist" button.
+        From the Wishlists page, look for the create button in the header.
       </p>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
         <p className="text-xs text-base-content/50 mb-2">The button looks like this:</p>
-        <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />}>
-          Create Wishlist
+        <Button size="sm">
+          + Create
         </Button>
       </div>
 

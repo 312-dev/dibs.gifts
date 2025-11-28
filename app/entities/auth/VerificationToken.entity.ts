@@ -14,8 +14,8 @@ export const VerificationTokenSchema = new EntitySchema<VerificationToken>({
   name: 'VerificationToken',
   tableName: 'verification_token',
   properties: {
-    identifier: { type: 'string', primary: true },
+    identifier: { type: 'string', primary: true, index: true },
     token: { type: 'string', primary: true },
-    expires: { type: 'timestamp' },
+    expires: { type: 'timestamp', index: true },
   },
 });

@@ -539,7 +539,7 @@ export default function WishlistDetailPage() {
   const isOwnerForLinkedLists = wishlist?.owner?.email === session?.user?.email;
   const { data: linkedListData } = trpc.wishlistLink.getLinkedList.useQuery(
     { wishlistId },
-    { enabled: !!wishlistId, refetchOnWindowFocus: true, staleTime: 0 }
+    { enabled: !!wishlistId, refetchOnWindowFocus: true, staleTime: 30000 }
   );
 
   const { data: availableToLink } = trpc.wishlistLink.getAvailableToLink.useQuery(

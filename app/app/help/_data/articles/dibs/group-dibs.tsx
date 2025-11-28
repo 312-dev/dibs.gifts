@@ -98,10 +98,11 @@ export default function GroupDibsArticle() {
       </ol>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
-        <p className="text-xs text-base-content/50 mb-2">Start a group dib with this button:</p>
-        <Button size="sm" leftIcon={<Users className="h-3.5 w-3.5" />}>
-          Start Group Dib
-        </Button>
+        <p className="text-xs text-base-content/50 mb-2">Under the dib button, you'll see the group option:</p>
+        <button className="h-7 rounded bg-secondary/80 px-3 flex items-center justify-center gap-1 transition-all hover:bg-secondary">
+          <Users className="h-3.5 w-3.5 text-secondary-content" />
+          <span className="text-xs font-medium text-secondary-content">group</span>
+        </button>
       </div>
 
       <h2>Joining a group dib</h2>

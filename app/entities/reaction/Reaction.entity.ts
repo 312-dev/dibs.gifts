@@ -27,12 +27,13 @@ export const ReactionSchema = new EntitySchema<Reaction>({
   class: Reaction,
   name: 'Reaction',
   tableName: 'reaction',
+  indexes: [{ properties: ['item', 'group'] }],
   properties: {
     id: { type: 'uuid', primary: true },
-    item: { kind: 'm:1', entity: () => Item },
-    user: { kind: 'm:1', entity: () => User },
-    group: { kind: 'm:1', entity: () => Group },
+    item: { kind: 'm:1', entity: () => Item, index: true },
+    user: { kind: 'm:1', entity: () => User, index: true },
+    group: { kind: 'm:1', entity: () => Group, index: true },
     emoji: { type: 'string' },
-    createdAt: { type: 'datetime', onCreate: () => new Date() },
+    createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
   },
 });
