@@ -1534,78 +1534,80 @@ export default function WishlistDetailPage() {
     const showDibs = !isOwnWishlist && !isCollaborator;
 
     return (
-      <div>
-        <WishlistItemCard
-          item={itemData}
-          renderWithoutCard={false}
-          canDib={showDibs}
-          onCallDibs={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => {
-            handleDibButtonClick(item, buttonRect);
-          } : undefined}
-          onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
-          onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
-          onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
-          onGroupDibSettings={showDibs ? () => {
-            if (isUserGroupDibInitiator(item)) {
-              hookOpenGroupDibSettings(item as WishlistItemWithDibs);
-            } else {
-              hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
-            }
-          } : undefined}
-          onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
-          isDibPending={callDibs.isPending || undoDibs.isPending}
-          shippingAddress={wishlist?.ownerShippingAddress}
-          shipDirectlyToOwner={item.shipDirectlyToOwner}
-          canManageItem={options?.canManageItem ?? canManageItems}
-          onEdit={options?.onEdit ? () => options.onEdit?.() : (cardItem: WishlistItemData) => handleOpenEditDialog(item)}
-          onDelete={options?.onDelete ? () => options.onDelete?.() : (cardItem: WishlistItemData) => handleOpenDeleteDialog(item)}
-          groupId={isGroupContext ? groupId : undefined}
-          reactionSummary={isGroupContext && !isOwnWishlist ? reactionSummaries?.[item.id] : undefined}
-          onToggleReaction={isGroupContext && !isOwnWishlist ? (emoji) => handleToggleReaction(item.id, emoji) : undefined}
-          isTogglingReaction={isTogglingReaction}
-          commentCount={isGroupContext ? (commentPreviews?.[item.id]?.count || 0) : undefined}
-          unreadCount={isGroupContext ? getUnreadCount(item.id) : undefined}
-          isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
-          onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
-          subtitle={options?.subtitle}
-        />
-
-        {/* Expandable inline comments section */}
-        {isGroupContext && (
-          <InlineCommentsSection
-            itemId={item.id}
-            isExpanded={expandedComments[item.id] || false}
-            comments={getCommentsForItem(item.id)}
-            displayLimit={getDisplayLimit(item.id)}
-            totalCount={commentPreviews?.[item.id]?.count || 0}
-            inputText={getInputText(item.id)}
-            onInputChange={(text) => setInputText(item.id, text)}
-            shareWithOwner={getShareWithOwner(item.id)}
-            onShareWithOwnerChange={(share) => setInlineShareWithOwner(item.id, share)}
-            onSubmit={() => handleInlineExpandedCommentSubmit(item.id)}
-            isSubmitting={isSubmittingComment}
-            shakeInput={shakeCommentInput === item.id}
-            onClose={() => handleToggleExpandComments(item.id)}
-            replyTarget={getReplyTarget(item.id)}
-            onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
-            onCancelReply={() => cancelReply(item.id)}
-            editingCommentId={hookEditingCommentId}
-            editCommentText={hookEditCommentText}
-            onStartEdit={hookStartEditComment}
-            onSaveEdit={() => hookSaveEditComment(item.id)}
-            onCancelEdit={hookCancelEditComment}
-            onEditTextChange={hookSetEditCommentText}
-            isUpdating={isUpdatingComment}
-            onDeleteComment={(commentId) => hookDeleteComment(commentId, item.id)}
-            onLoadMore={() => handleLoadMoreComments(item.id)}
-            currentUserEmail={session?.user?.email || ''}
-            currentUserName={session?.user?.name || 'You'}
-            currentUserAvatar={session?.user?.image || null}
-            isWishlistOwner={isOwnWishlistCheck}
-            showShareWithOwnerToggle={!isOwnWishlistCheck}
+      <Card className="border border-base-300">
+        <CardContent className="p-4 sm:p-6">
+          <WishlistItemCard
+            item={itemData}
+            renderWithoutCard={true}
+            canDib={showDibs}
+            onCallDibs={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => {
+              handleDibButtonClick(item, buttonRect);
+            } : undefined}
+            onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
+            onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
+            onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
+            onGroupDibSettings={showDibs ? () => {
+              if (isUserGroupDibInitiator(item)) {
+                hookOpenGroupDibSettings(item as WishlistItemWithDibs);
+              } else {
+                hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
+              }
+            } : undefined}
+            onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
+            isDibPending={callDibs.isPending || undoDibs.isPending}
+            shippingAddress={wishlist?.ownerShippingAddress}
+            shipDirectlyToOwner={item.shipDirectlyToOwner}
+            canManageItem={options?.canManageItem ?? canManageItems}
+            onEdit={options?.onEdit ? () => options.onEdit?.() : (cardItem: WishlistItemData) => handleOpenEditDialog(item)}
+            onDelete={options?.onDelete ? () => options.onDelete?.() : (cardItem: WishlistItemData) => handleOpenDeleteDialog(item)}
+            groupId={isGroupContext ? groupId : undefined}
+            reactionSummary={isGroupContext && !isOwnWishlist ? reactionSummaries?.[item.id] : undefined}
+            onToggleReaction={isGroupContext && !isOwnWishlist ? (emoji) => handleToggleReaction(item.id, emoji) : undefined}
+            isTogglingReaction={isTogglingReaction}
+            commentCount={isGroupContext ? (commentPreviews?.[item.id]?.count || 0) : undefined}
+            unreadCount={isGroupContext ? getUnreadCount(item.id) : undefined}
+            isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
+            onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
+            subtitle={options?.subtitle}
           />
-        )}
-      </div>
+
+          {/* Expandable inline comments section */}
+          {isGroupContext && (
+            <InlineCommentsSection
+              itemId={item.id}
+              isExpanded={expandedComments[item.id] || false}
+              comments={getCommentsForItem(item.id)}
+              displayLimit={getDisplayLimit(item.id)}
+              totalCount={commentPreviews?.[item.id]?.count || 0}
+              inputText={getInputText(item.id)}
+              onInputChange={(text) => setInputText(item.id, text)}
+              shareWithOwner={getShareWithOwner(item.id)}
+              onShareWithOwnerChange={(share) => setInlineShareWithOwner(item.id, share)}
+              onSubmit={() => handleInlineExpandedCommentSubmit(item.id)}
+              isSubmitting={isSubmittingComment}
+              shakeInput={shakeCommentInput === item.id}
+              onClose={() => handleToggleExpandComments(item.id)}
+              replyTarget={getReplyTarget(item.id)}
+              onStartReply={(commentId, userName, isVisible) => startReply(item.id, commentId, userName, isVisible)}
+              onCancelReply={() => cancelReply(item.id)}
+              editingCommentId={hookEditingCommentId}
+              editCommentText={hookEditCommentText}
+              onStartEdit={hookStartEditComment}
+              onSaveEdit={() => hookSaveEditComment(item.id)}
+              onCancelEdit={hookCancelEditComment}
+              onEditTextChange={hookSetEditCommentText}
+              isUpdating={isUpdatingComment}
+              onDeleteComment={(commentId) => hookDeleteComment(commentId, item.id)}
+              onLoadMore={() => handleLoadMoreComments(item.id)}
+              currentUserEmail={session?.user?.email || ''}
+              currentUserName={session?.user?.name || 'You'}
+              currentUserAvatar={session?.user?.image || null}
+              isWishlistOwner={isOwnWishlistCheck}
+              showShareWithOwnerToggle={!isOwnWishlistCheck}
+            />
+          )}
+        </CardContent>
+      </Card>
     );
   };
 
@@ -3211,11 +3213,11 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
-        {/* Add Offlist Item Dialog */}
+        {/* Add Offlist Idea Dialog */}
         <Modal
           opened={showAddIdeaDialog}
           onClose={() => setShowAddIdeaDialog(false)}
-          title="Add Offlist Item"
+          title="Add Offlist Idea"
           size="lg"
         >
           <Stack gap="md">
@@ -3255,14 +3257,14 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
-        {/* Edit Offlist Item Dialog */}
+        {/* Edit Offlist Idea Dialog */}
         <Modal
           opened={showEditIdeaDialog}
           onClose={() => {
             setShowEditIdeaDialog(false);
             setEditingIdeaId(null);
           }}
-          title="Edit Offlist Item"
+          title="Edit Offlist Idea"
           size="lg"
         >
           <Stack gap="md">
@@ -3276,6 +3278,7 @@ export default function WishlistDetailPage() {
               hasShippingAddress={false}
               imageInputId="editIdeaImageUpload"
               mode="idea"
+              hideVisibilityOptions
             />
 
             <Group justify="end" className="mt-4">
