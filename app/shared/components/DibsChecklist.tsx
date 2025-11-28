@@ -826,21 +826,26 @@ export function DibsChecklist() {
           itemId={selectedGroupDibItemId}
           itemName={selectedGroupDibItemName}
           groupDibDetails={groupDibDetails ? {
-            targetParticipants: groupDibDetails.targetParticipants,
             currentParticipants: groupDibDetails.currentParticipants,
-            allowFlexibleContributions: groupDibDetails.allowFlexibleContributions,
             deadline: groupDibDetails.deadline ?? null,
             participants: groupDibDetails.participants.map((p) => ({
               userId: p.userId,
               displayName: p.displayName ?? null,
               avatarUrl: p.avatarUrl ?? null,
               contributionAmount: p.contributionAmount,
+              isContributionLocked: p.isContributionLocked,
               participantSettled: p.participantSettled,
               isCurrentUser: p.isCurrentUser,
               type: p.type,
             })),
-            baseShare: groupDibDetails.baseShare,
-            unallocated: groupDibDetails.unallocated,
+            dynamicEqualShare: groupDibDetails.dynamicEqualShare,
+            lockedTotal: groupDibDetails.lockedTotal,
+            totalAllocated: groupDibDetails.totalAllocated,
+            remainingCapacity: groupDibDetails.remainingCapacity,
+            isGroupFull: groupDibDetails.isGroupFull,
+            yourContribution: groupDibDetails.yourContribution,
+            othersTotal: groupDibDetails.othersTotal,
+            isYourContributionLocked: groupDibDetails.isYourContributionLocked,
             itemPrice: groupDibDetails.itemPrice,
           } : null}
           isInitiator={groupDibDetails?.isInitiator ?? true}

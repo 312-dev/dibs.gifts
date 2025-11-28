@@ -88,16 +88,24 @@ function migratePaymentMethodsIfNeeded(user: User): boolean {
 
 /**
  * Validate password complexity.
- * Requires: number and minimum length.
- * GDPR compliant: 8+ characters with at least one number.
+ * Requires: uppercase, number, special character, and minimum length.
+ * GDPR compliant: 8+ characters with mixed character types.
  */
 function validatePasswordComplexity(password: string): { valid: boolean; message?: string } {
   if (password.length < MIN_PASSWORD_LENGTH) {
     return { valid: false, message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` };
   }
 
+  if (!/[A-Z]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one uppercase letter' };
+  }
+
   if (!/[0-9]/.test(password)) {
     return { valid: false, message: 'Password must contain at least one number' };
+  }
+
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password)) {
+    return { valid: false, message: 'Password must contain at least one special character' };
   }
 
   return { valid: true };

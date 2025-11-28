@@ -16,6 +16,7 @@ import { ItemListControls, type SortBy } from '@/shared/components/ItemListContr
 import { WishlistItemCard, type WishlistItemData } from '@/shared/components/wishlist/WishlistItemCard';
 import { MobileItemImage } from '@/shared/components/wishlist/MobileItemImage';
 import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
+import { LinkToEventModal } from '@/shared/components/wishlist/LinkToEventModal';
 import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
 import {
   StartGroupDibDialog,
@@ -109,6 +110,7 @@ import { useDibActions, type WishlistItemWithDibs } from '@/shared/hooks/useDibA
 import { DeleteItemDialog } from '@/shared/components/DeleteItemDialog';
 import { ItemForm, type ItemFormData, EMPTY_IDEA_FORM_DATA } from '@/shared/components/wishlist/ItemForm';
 import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
+import { useUrlMetadata } from '@/shared/hooks/useUrlMetadata';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { ItemPriority } from '@/shared/types/item-priority';
 
@@ -340,7 +342,7 @@ export default function WishlistDetailPage() {
     colorHex: '',
     shipDirectlyToOwner: false,
   });
-  const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
+  // isFetchingMetadata state is now managed by useUrlMetadata hook (isFetchingNewItemMetadata)
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
   const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
 
@@ -359,17 +361,49 @@ export default function WishlistDetailPage() {
     colorHex: '',
     shipDirectlyToOwner: false,
   });
-  const [isFetchingEditMetadata, setIsFetchingEditMetadata] = useState(false);
+  // isFetchingEditMetadata state is now managed by useUrlMetadata hook (isFetchingEditItemMetadata)
   const [isDraggingEditItem, setIsDraggingEditItem] = useState(false);
   const [editItemLightboxOpen, setEditItemLightboxOpen] = useState(false);
 
   // Refs for URL auto-fetch on blur
   const newItemUrlOnFocusRef = useRef<string>('');
   const newItemUrlFocusedRef = useRef(false);
-  const newItemFetchAbortRef = useRef<AbortController | null>(null);
   const editItemUrlOnFocusRef = useRef<string>('');
   const editItemUrlFocusedRef = useRef(false);
-  const editItemFetchAbortRef = useRef<AbortController | null>(null);
+
+  // URL metadata hooks for new item and edit item
+  // These handle URL expansion (a.co -> amazon.com) and OpenGraph metadata fetching
+  const {
+    fetchMetadata: fetchNewItemMetadata,
+    cancelFetch: cancelNewItemFetch,
+    isFetching: isFetchingNewItemMetadata,
+  } = useUrlMetadata({
+    onUrlExpanded: (url) => setNewItem((prev) => ({ ...prev, url })),
+    onMetadataFetched: (data) => {
+      setNewItem((prev) => ({
+        ...prev,
+        name: prev.name || data.title || prev.name,
+        thumbnailUrl: data.image || prev.thumbnailUrl,
+        price: prev.price || (data.price !== undefined ? String(data.price) : prev.price),
+      }));
+    },
+  });
+
+  const {
+    fetchMetadata: fetchEditItemMetadata,
+    cancelFetch: cancelEditItemFetch,
+    isFetching: isFetchingEditItemMetadata,
+  } = useUrlMetadata({
+    onUrlExpanded: (url) => setEditItemData((prev) => ({ ...prev, url })),
+    onMetadataFetched: (data) => {
+      setEditItemData((prev) => ({
+        ...prev,
+        name: data.title || prev.name,
+        thumbnailUrl: data.image || prev.thumbnailUrl,
+        price: prev.price || (data.price !== undefined ? String(data.price) : prev.price),
+      }));
+    },
+  });
 
   // Note: Confetti state (showConfetti, confettiKey, confettiButtonRect) is now managed by useDibActions hook
 
@@ -571,6 +605,7 @@ export default function WishlistDetailPage() {
 
   // Linked list state
   const [showLinkWishlistModal, setShowLinkWishlistModal] = useState(false);
+  const [showLinkToEventModal, setShowLinkToEventModal] = useState(false);
 
   // Linked list queries
   // getLinkedList is enabled for all viewers - anyone who can see the wishlist can see its linked items
@@ -977,16 +1012,10 @@ export default function WishlistDetailPage() {
           colorHex: idea.colorHex || '',
           shipDirectlyToOwner: false,
           visibility: 'visible',
-          targetParticipants: '2',
         });
       }
     }
   }, [editingIdeaId, sortedGiftIdeas]);
-
-  // Store fetch metadata callbacks in refs so they can be used inside useCallback hooks
-  // These refs will be set after the early return when the actual functions are defined
-  const fetchNewItemMetadataRef = useRef<() => void>(() => {});
-  const fetchEditItemMetadataRef = useRef<() => void>(() => {});
 
   // URL field handlers for new item - auto-fetch on blur
   // IMPORTANT: These useCallback hooks must be called before any early returns to satisfy React's Rules of Hooks
@@ -994,52 +1023,50 @@ export default function WishlistDetailPage() {
     newItemUrlFocusedRef.current = true;
     newItemUrlOnFocusRef.current = newItem.url;
     // Cancel any in-flight fetch if user clicks back into URL field
-    if (isFetchingMetadata && newItemFetchAbortRef.current) {
-      newItemFetchAbortRef.current.abort();
-      setIsFetchingMetadata(false);
+    if (isFetchingNewItemMetadata) {
+      cancelNewItemFetch();
     }
-  }, [newItem.url, isFetchingMetadata]);
+  }, [newItem.url, isFetchingNewItemMetadata, cancelNewItemFetch]);
 
   const handleNewItemUrlBlur = useCallback(() => {
     newItemUrlFocusedRef.current = false;
     const urlChanged = newItem.url !== newItemUrlOnFocusRef.current;
     const hasValidUrl = newItem.url && newItem.url.trim().length > 0;
 
-    if (urlChanged && hasValidUrl && !isFetchingMetadata) {
+    if (urlChanged && hasValidUrl && !isFetchingNewItemMetadata) {
       // Small delay to allow click on manual fetch button to take precedence
       setTimeout(() => {
         if (!newItemUrlFocusedRef.current) {
-          fetchNewItemMetadataRef.current();
+          fetchNewItemMetadata(newItem.url, { silent: true });
         }
       }, 100);
     }
-  }, [newItem.url, isFetchingMetadata]);
+  }, [newItem.url, isFetchingNewItemMetadata, fetchNewItemMetadata]);
 
   // URL field handlers for edit item - auto-fetch on blur
   const handleEditItemUrlFocus = useCallback(() => {
     editItemUrlFocusedRef.current = true;
     editItemUrlOnFocusRef.current = editItemData.url;
     // Cancel any in-flight fetch if user clicks back into URL field
-    if (isFetchingEditMetadata && editItemFetchAbortRef.current) {
-      editItemFetchAbortRef.current.abort();
-      setIsFetchingEditMetadata(false);
+    if (isFetchingEditItemMetadata) {
+      cancelEditItemFetch();
     }
-  }, [editItemData.url, isFetchingEditMetadata]);
+  }, [editItemData.url, isFetchingEditItemMetadata, cancelEditItemFetch]);
 
   const handleEditItemUrlBlur = useCallback(() => {
     editItemUrlFocusedRef.current = false;
     const urlChanged = editItemData.url !== editItemUrlOnFocusRef.current;
     const hasValidUrl = editItemData.url && editItemData.url.trim().length > 0;
 
-    if (urlChanged && hasValidUrl && !isFetchingEditMetadata) {
+    if (urlChanged && hasValidUrl && !isFetchingEditItemMetadata) {
       // Small delay to allow click on manual fetch button to take precedence
       setTimeout(() => {
         if (!editItemUrlFocusedRef.current) {
-          fetchEditItemMetadataRef.current();
+          fetchEditItemMetadata(editItemData.url, { silent: true });
         }
       }, 100);
     }
-  }, [editItemData.url, isFetchingEditMetadata]);
+  }, [editItemData.url, isFetchingEditItemMetadata, fetchEditItemMetadata]);
 
   if (!session?.user) return null;
 
@@ -1054,110 +1081,34 @@ export default function WishlistDetailPage() {
   };
 
   // Helper: Fetch metadata from URL for Add Item
+  // Now uses the useUrlMetadata hook which handles URL expansion and metadata fetching
   const handleFetchMetadataForNewItem = async (silent = false) => {
     if (!newItem.url) {
       if (!silent) notifications.error('Please enter a URL first');
       return;
     }
-
-    // Cancel any existing fetch
-    if (newItemFetchAbortRef.current) {
-      newItemFetchAbortRef.current.abort();
-    }
-    newItemFetchAbortRef.current = new AbortController();
-
-    setIsFetchingMetadata(true);
-    try {
-      const result = await utils.item.fetchMetadata.fetch({ url: newItem.url });
-
-      // Check if aborted
-      if (newItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-
-      if (result.success && result.data) {
-        const updates: Partial<typeof newItem> = {};
-        // Auto-fill empty fields from metadata
-        if (!newItem.name && result.data.title) updates.name = result.data.title;
-        if (result.data.image) updates.thumbnailUrl = result.data.image;
-        if (!newItem.price && result.data.price !== undefined) updates.price = String(result.data.price);
-        // If URL was expanded (e.g., a.co -> full amazon.com URL), update the URL field
-        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
-
-        setNewItem((prev) => ({ ...prev, ...updates }));
-        if (!silent) notifications.success('Fetched item details from URL!');
-      } else if (!silent) {
-        notifications.error('Could not fetch details from URL');
-      }
-    } catch {
-      // Check if aborted
-      if (newItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-      if (!silent) notifications.error('Failed to fetch URL metadata');
-    } finally {
-      // Only clear loading if not aborted
-      if (!newItemFetchAbortRef.current?.signal.aborted) {
-        setIsFetchingMetadata(false);
-      }
-      newItemFetchAbortRef.current = null;
+    const result = await fetchNewItemMetadata(newItem.url, { silent });
+    if (result && !silent) {
+      notifications.success('Fetched item details from URL!');
+    } else if (!result && !silent) {
+      notifications.error('Could not fetch details from URL');
     }
   };
 
   // Helper: Fetch metadata from URL for Edit Item
+  // Now uses the useUrlMetadata hook which handles URL expansion and metadata fetching
   const handleFetchMetadataForEditItem = async (silent = false) => {
     if (!editItemData.url) {
       if (!silent) notifications.error('Please enter a URL first');
       return;
     }
-
-    // Cancel any existing fetch
-    if (editItemFetchAbortRef.current) {
-      editItemFetchAbortRef.current.abort();
-    }
-    editItemFetchAbortRef.current = new AbortController();
-
-    setIsFetchingEditMetadata(true);
-    try {
-      const result = await utils.item.fetchMetadata.fetch({ url: editItemData.url });
-
-      // Check if aborted
-      if (editItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-
-      if (result.success && result.data) {
-        const updates: Partial<typeof editItemData> = {};
-        // Auto-fill fields from metadata
-        if (result.data.title) updates.name = result.data.title;
-        if (result.data.image) updates.thumbnailUrl = result.data.image;
-        if (!editItemData.price && result.data.price !== undefined) updates.price = String(result.data.price);
-        // If URL was expanded (e.g., a.co -> full amazon.com URL), update the URL field
-        if (result.data.expandedUrl) updates.url = result.data.expandedUrl;
-
-        setEditItemData((prev) => ({ ...prev, ...updates }));
-        if (!silent) notifications.success('Fetched item details from URL!');
-      } else if (!silent) {
-        notifications.error('Could not fetch details from URL');
-      }
-    } catch {
-      // Check if aborted
-      if (editItemFetchAbortRef.current?.signal.aborted) {
-        return;
-      }
-      if (!silent) notifications.error('Failed to fetch URL metadata');
-    } finally {
-      // Only clear loading if not aborted
-      if (!editItemFetchAbortRef.current?.signal.aborted) {
-        setIsFetchingEditMetadata(false);
-      }
-      editItemFetchAbortRef.current = null;
+    const result = await fetchEditItemMetadata(editItemData.url, { silent });
+    if (result && !silent) {
+      notifications.success('Fetched item details from URL!');
+    } else if (!result && !silent) {
+      notifications.error('Could not fetch details from URL');
     }
   };
-
-  // Set the refs so the useCallback hooks can use these functions
-  fetchNewItemMetadataRef.current = () => handleFetchMetadataForNewItem(true);
-  fetchEditItemMetadataRef.current = () => handleFetchMetadataForEditItem(true);
 
   // Helper: Handle image upload for Add Item
   const handleImageUploadForNewItem = async (file: File) => {
@@ -1289,9 +1240,6 @@ export default function WishlistDetailPage() {
         type: 'GIFT_IDEA',
         visibleToGroup: newIdea.visibility !== 'hidden',
         allowGroupDibs: newIdea.visibility === 'chip-in',
-        targetParticipants: newIdea.visibility === 'chip-in'
-          ? parseInt(newIdea.targetParticipants || '2')
-          : undefined,
       });
       setShowAddIdeaDialog(false);
       setNewIdea({ ...EMPTY_IDEA_FORM_DATA });
@@ -3132,7 +3080,7 @@ export default function WishlistDetailPage() {
                     className="flex-1"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
                   />
-                  {isFetchingMetadata ? (
+                  {isFetchingNewItemMetadata ? (
                     <div className="flex items-center justify-center w-9 h-9">
                       <RefreshCw className="h-4 w-4 animate-spin text-primary" />
                     </div>
@@ -4027,7 +3975,7 @@ export default function WishlistDetailPage() {
                     className="flex-1"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
                   />
-                  {isFetchingEditMetadata ? (
+                  {isFetchingEditItemMetadata ? (
                     <div className="flex items-center justify-center w-9 h-9">
                       <RefreshCw className="h-4 w-4 animate-spin text-primary" />
                     </div>
@@ -4578,21 +4526,26 @@ export default function WishlistDetailPage() {
           groupDibDetails={
             groupDibDetails
               ? {
-                  targetParticipants: groupDibDetails.targetParticipants,
                   currentParticipants: groupDibDetails.currentParticipants,
-                  allowFlexibleContributions: groupDibDetails.allowFlexibleContributions,
                   deadline: groupDibDetails.deadline ?? null,
                   participants: groupDibDetails.participants.map((p) => ({
                     userId: p.userId,
                     displayName: p.displayName,
                     avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
+                    isContributionLocked: p.isContributionLocked,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
                   })),
-                  baseShare: groupDibDetails.baseShare,
-                  unallocated: groupDibDetails.unallocated,
+                  dynamicEqualShare: groupDibDetails.dynamicEqualShare,
+                  lockedTotal: groupDibDetails.lockedTotal,
+                  totalAllocated: groupDibDetails.totalAllocated,
+                  remainingCapacity: groupDibDetails.remainingCapacity,
+                  isGroupFull: groupDibDetails.isGroupFull,
+                  yourContribution: groupDibDetails.yourContribution,
+                  othersTotal: groupDibDetails.othersTotal,
+                  isYourContributionLocked: groupDibDetails.isYourContributionLocked,
                   itemPrice: groupDibDetails.itemPrice,
                 }
               : null

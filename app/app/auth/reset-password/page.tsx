@@ -186,7 +186,9 @@ function ResetPasswordContent() {
                 <p className="font-medium text-base-content/80 mb-1">Password requirements:</p>
                 <ul className="list-disc list-inside space-y-0.5">
                   <li>At least 8 characters</li>
+                  <li>One uppercase letter</li>
                   <li>One number</li>
+                  <li>One special character</li>
                 </ul>
               </div>
             </div>

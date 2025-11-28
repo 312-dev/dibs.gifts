@@ -6,6 +6,7 @@ import { BannerDisplay } from '@/shared/components/BannerDisplay';
 import { BannerInlineEditor } from '@/shared/components/BannerInlineEditor';
 import { BannerSelector } from '@/shared/components/BannerSelector';
 import { EventCard } from '@/shared/components/EventCard';
+import { NestedBirthdayCard } from '@/shared/components/NestedBirthdayCard';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { EventNameInput } from '@/shared/components/EventNameInput';
 import { InlineHomePageToggle } from '@/shared/components/HomePageToggle';
@@ -139,6 +140,12 @@ export default function GroupDetailPage() {
     refetch: refetchEvents,
   } = trpc.event.listByGroup.useQuery({ groupId, includeStats: true });
   const { data: members, isLoading: membersLoading } = trpc.group.listMembers.useQuery({ groupId });
+
+  // Fetch birthday-to-event links (always fetch - nested birthdays show on events even if group birthdays disabled)
+  const { data: birthdayEventLinks } = trpc.wishlistLink.getBirthdayEventLinks.useQuery(
+    { groupId }
+  );
+
   // Activity pagination state
   const [allActivities, setAllActivities] = useState<any[]>([]);
   const [activityCursor, setActivityCursor] = useState<string | null>(null);
@@ -227,6 +234,14 @@ export default function GroupDetailPage() {
   const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
   const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
 
+  // Create a map: userId -> eventId (for users whose birthday is linked to an event)
+  const birthdayToEventMap = useMemo(() => {
+    if (!birthdayEventLinks) return new Map<string, string>();
+    return new Map(
+      birthdayEventLinks.map((link) => [link.birthdayOwnerId, link.eventId])
+    );
+  }, [birthdayEventLinks]);
+
   // Split events into upcoming and past, sorted appropriately
   const { upcomingEvents, pastEvents } = useMemo(() => {
     const now = new Date();
@@ -238,28 +253,54 @@ export default function GroupDetailPage() {
   }, [events]);
 
   // Combined calendar items (events + birthdays) for the Events tab
+  // Events can have nestedBirthdays when users link their birthday wishlist to an event wishlist
   type CalendarItem =
-    | { type: 'event'; data: EventWithStats; date: Date }
+    | { type: 'event'; data: EventWithStats; date: Date; nestedBirthdays: typeof upcomingBirthdays }
     | { type: 'birthday'; data: typeof upcomingBirthdays[number]; date: Date };
 
   const upcomingCalendarItems: CalendarItem[] = useMemo(() => {
     const items: CalendarItem[] = [];
 
-    // Add upcoming events
-    upcomingEvents.forEach((event) => {
-      items.push({ type: 'event', data: event, date: new Date(event.startDate) });
+    // Collect birthdays that are linked to each event
+    // Always collect these - nested birthdays show on events even if group birthdays are disabled
+    const eventNestedBirthdays = new Map<string, typeof upcomingBirthdays>();
+
+    upcomingBirthdays.forEach((birthday) => {
+      const linkedEventId = birthdayToEventMap.get(birthday.member.user.id);
+      if (linkedEventId) {
+        const existing = eventNestedBirthdays.get(linkedEventId) || [];
+        existing.push(birthday);
+        eventNestedBirthdays.set(linkedEventId, existing);
+      }
     });
 
-    // Add upcoming birthdays if enabled for this group
+    // Add upcoming events with their nested birthdays
+    upcomingEvents.forEach((event) => {
+      items.push({
+        type: 'event',
+        data: event,
+        date: new Date(event.startDate),
+        nestedBirthdays: eventNestedBirthdays.get(event.id) || [],
+      });
+    });
+
+    // Add birthdays NOT linked to any event (standalone) - only if birthdays enabled for the group
     if (group?.settings?.enableBirthdays) {
       upcomingBirthdays.forEach((birthday) => {
-        items.push({ type: 'birthday', data: birthday, date: birthday.nextBirthday });
+        const linkedEventId = birthdayToEventMap.get(birthday.member.user.id);
+        if (!linkedEventId) {
+          items.push({
+            type: 'birthday',
+            data: birthday,
+            date: birthday.nextBirthday,
+          });
+        }
       });
     }
 
     // Sort by date
     return items.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays]);
+  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays, birthdayToEventMap]);
 
   // tRPC utilities for invalidating queries
   const utils = trpc.useUtils();
@@ -765,11 +806,28 @@ export default function GroupDetailPage() {
                                     </div>
                                   </div>
                                 </CardContent>
+                                {/* Nested birthdays section */}
+                                {item.nestedBirthdays && item.nestedBirthdays.length > 0 && (
+                                  <div className="px-4 pb-3 space-y-1.5 border-t border-accent/20">
+                                    <div className="flex items-center gap-1.5 pt-2">
+                                      <Cake className="h-3 w-3 text-accent/60" />
+                                      <span className="text-[10px] font-bold text-accent/60 uppercase tracking-wide">Also celebrating</span>
+                                    </div>
+                                    {item.nestedBirthdays.map((birthday) => (
+                                      <NestedBirthdayCard
+                                        key={`nested-${birthday.member.user.id}`}
+                                        member={birthday.member}
+                                        turningAge={birthday.turningAge}
+                                        birthdayDisplay={birthday.birthdayDisplay}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
                               </Card>
                             </Link>
                           );
                         } else {
-                          // Birthday card
+                          // Birthday card (standalone - not linked to any event)
                           const birthday = item.data;
                           const birthdayDate = birthday.nextBirthday;
                           const birthdayHref = birthday.member.user.birthdayWishlistId
@@ -1214,11 +1272,28 @@ export default function GroupDetailPage() {
                                   </div>
                                 </div>
                               </div>
+                              {/* Nested birthdays section */}
+                              {item.nestedBirthdays && item.nestedBirthdays.length > 0 && (
+                                <div className="px-6 pb-4 space-y-1.5 border-t border-accent/20">
+                                  <div className="flex items-center gap-1.5 pt-3">
+                                    <Cake className="h-3 w-3 text-accent/60" />
+                                    <span className="text-[10px] font-bold text-accent/60 uppercase tracking-wide">Also celebrating</span>
+                                  </div>
+                                  {item.nestedBirthdays.map((birthday) => (
+                                    <NestedBirthdayCard
+                                      key={`nested-events-${birthday.member.user.id}`}
+                                      member={birthday.member}
+                                      turningAge={birthday.turningAge}
+                                      birthdayDisplay={birthday.birthdayDisplay}
+                                    />
+                                  ))}
+                                </div>
+                              )}
                             </Card>
                           </Link>
                         );
                       } else {
-                        // Birthday item
+                        // Birthday item (standalone - not linked to any event)
                         const birthday = item.data;
                         const birthdayDate = birthday.nextBirthday;
                         // Use UTC to match how birthDate is stored

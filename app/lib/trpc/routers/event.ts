@@ -193,7 +193,7 @@ export const eventRouter = router({
               listCount: wishlists.length, // Number of wishlists/lists in this event
               wishCount: itemCount, // Total number of items/wishes across all lists
               dibbedCount: dibbedItemCount, // Number of items that have been dibbed
-              members: owners.slice(0, 5), // First 5 owners for avatar stack
+              members: owners, // All owners - AvatarStack handles display limit
             };
           })
         );

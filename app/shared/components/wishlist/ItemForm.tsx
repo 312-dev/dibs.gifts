@@ -37,7 +37,6 @@ export interface ItemFormData {
   shipDirectlyToOwner: boolean;
   // Idea-specific fields
   visibility?: 'visible' | 'chip-in' | 'hidden';
-  targetParticipants?: string;
 }
 
 export const EMPTY_ITEM_FORM_DATA: ItemFormData = {
@@ -53,7 +52,6 @@ export const EMPTY_ITEM_FORM_DATA: ItemFormData = {
   colorHex: '',
   shipDirectlyToOwner: false,
   visibility: 'visible',
-  targetParticipants: '2',
 };
 
 export const EMPTY_IDEA_FORM_DATA: ItemFormData = {
@@ -69,7 +67,6 @@ export const EMPTY_IDEA_FORM_DATA: ItemFormData = {
   colorHex: '',
   shipDirectlyToOwner: false,
   visibility: 'visible',
-  targetParticipants: '2',
 };
 
 interface ItemFormProps {
@@ -456,25 +453,11 @@ export function ItemForm({
             </label>
           </div>
 
-          {/* Group dib settings when chip-in selected */}
+          {/* Info when chip-in selected */}
           {data.visibility === 'chip-in' && (
-            <div className="p-3 bg-base-200 rounded-lg space-y-3">
-              <div>
-                <Label htmlFor="ideaTargetParticipants">Target participants</Label>
-                <Input
-                  id="ideaTargetParticipants"
-                  size="sm"
-                  type="number"
-                  min="2"
-                  max="20"
-                  value={data.targetParticipants || '2'}
-                  onChange={(e) => onChange({ ...data, targetParticipants: e.target.value })}
-                />
-              </div>
-              <div className="flex items-start gap-2 text-xs text-info">
-                <Info className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>Price is optional for group gifts. Others can join to split the cost.</span>
-              </div>
+            <div className="flex items-start gap-2 text-xs text-info bg-info/10 rounded-lg p-3">
+              <Info className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>Others can join and split the cost. As more people join, each share decreases. Price is optional.</span>
             </div>
           )}
         </div>

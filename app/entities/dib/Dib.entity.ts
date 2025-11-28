@@ -18,15 +18,19 @@ export class Dib {
   group?: Group;
   type: DibType = DibType.INDIVIDUAL;
   groupDibId?: string;
+  /** @deprecated No longer used - group dibs now have unlimited participants */
   targetParticipants?: number;
   contributionAmount?: number;
   participantPurchased: boolean = false;
   participantPurchasedAt?: Date;
   participantSettled: boolean = false;
   participantSettledAt?: Date;
+  /** @deprecated Replaced by per-participant isContributionLocked */
   allowFlexibleContributions: boolean = false;
   deadline?: Date;
   isAnonymousToOutsiders: boolean = true;
+  /** When true, contributionAmount is locked at a fixed value; when false, it's dynamically calculated */
+  isContributionLocked: boolean = false;
   quantity: number = 1;
   createdAt: Date = new Date();
   purchased: boolean = false;
@@ -68,6 +72,7 @@ export const DibSchema = new EntitySchema<Dib>({
     allowFlexibleContributions: { type: 'boolean', default: false },
     deadline: { type: 'timestamp', nullable: true, index: true },
     isAnonymousToOutsiders: { type: 'boolean', default: true },
+    isContributionLocked: { type: 'boolean', default: false },
     quantity: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
     purchased: { type: 'boolean', default: false, index: true },
