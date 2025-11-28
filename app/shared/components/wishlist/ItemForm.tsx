@@ -83,6 +83,8 @@ interface ItemFormProps {
   onCancelFetch?: () => void;
   /** Mode: 'item' (default) shows all fields, 'idea' hides priority/size/color/ship-to-me and shows visibility options */
   mode?: 'item' | 'idea';
+  /** Hide visibility options in idea mode (used when editing existing offlist items - visibility managed through dib interface) */
+  hideVisibilityOptions?: boolean;
   /** Suggested name from metadata (shown as "Replace with..." link) */
   suggestedName?: string | null;
   /** Callback when user accepts the suggested name */
@@ -104,6 +106,7 @@ export function ItemForm({
   imageInputId,
   onCancelFetch,
   mode = 'item',
+  hideVisibilityOptions = false,
   suggestedName,
   onAcceptSuggestedName,
   suggestedImage,
@@ -363,8 +366,8 @@ export function ItemForm({
         />
       </div>
 
-      {/* Visibility Options - only shown in idea mode */}
-      {mode === 'idea' && (
+      {/* Visibility Options - only shown in idea mode when not editing existing items */}
+      {mode === 'idea' && !hideVisibilityOptions && (
         <div className="space-y-2">
           <Label>Who can see this item?</Label>
           <div className="space-y-2">

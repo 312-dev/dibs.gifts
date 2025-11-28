@@ -281,7 +281,7 @@ function AddItemContent() {
             visibleToGroup,
             // Add group dib settings if chip-in visibility is selected
             ...(itemFormData.visibility === 'chip-in' && {
-              createGroupDib: true,
+              allowGroupDibs: true,
               targetParticipants: parseInt(itemFormData.targetParticipants || '2') || 2,
             }),
           }
@@ -685,7 +685,7 @@ function AddItemContent() {
                   )}
                   {/* Gift idea wishlists (other people's) */}
                   {tokenWishlistsData && tokenWishlistsData.giftIdeaWishlists.length > 0 && (
-                    <optgroup label="Suggest Gift For...">
+                    <optgroup label="Offlist Idea for...">
                       {tokenWishlistsData.giftIdeaWishlists.map((wishlist) => {
                         let displayName: string;
                         if (wishlist.eventName) {
@@ -738,18 +738,50 @@ function AddItemContent() {
             </div>
           </div>
 
-          {/* Offlist Gift Info Banner - shown when selecting someone else's wishlist */}
+          {/* Offlist Idea Info Banner - shown when selecting someone else's wishlist */}
           {isGiftIdeaTarget && (
-            <div className="card bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">
+            <div className={`card border ${
+              itemFormData.visibility === 'chip-in'
+                ? 'bg-success/10 border-success/30'
+                : itemFormData.visibility === 'hidden'
+                ? 'bg-warning/10 border-warning/30'
+                : 'bg-info/10 border-info/30'
+            }`}>
               <div className="card-body py-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Lightbulb className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                  <span className="font-medium text-amber-800 dark:text-amber-200">
-                    Offlist Gift
+                  <Lightbulb className={`w-5 h-5 ${
+                    itemFormData.visibility === 'chip-in'
+                      ? 'text-success'
+                      : itemFormData.visibility === 'hidden'
+                      ? 'text-warning'
+                      : 'text-info'
+                  }`} />
+                  <span className={`font-medium ${
+                    itemFormData.visibility === 'chip-in'
+                      ? 'text-success'
+                      : itemFormData.visibility === 'hidden'
+                      ? 'text-warning'
+                      : 'text-info'
+                  }`}>
+                    {itemFormData.visibility === 'chip-in'
+                      ? 'Group Gift'
+                      : itemFormData.visibility === 'hidden'
+                      ? 'Hidden Idea'
+                      : 'Offlist Idea'}
                   </span>
                 </div>
-                <p className="text-sm text-amber-700 dark:text-amber-300">
-                  This will be added as an offlist gift for someone else. You&apos;ll automatically dib it when it&apos;s created.
+                <p className={`text-sm ${
+                  itemFormData.visibility === 'chip-in'
+                    ? 'text-success/80'
+                    : itemFormData.visibility === 'hidden'
+                    ? 'text-warning/80'
+                    : 'text-info/80'
+                }`}>
+                  {itemFormData.visibility === 'chip-in'
+                    ? `This will start a group gift for ${itemFormData.targetParticipants || 2} people to chip in on together.`
+                    : itemFormData.visibility === 'hidden'
+                    ? "This will be hidden from other group members. Only you can see it."
+                    : "This will be added as an offlist idea. You'll automatically dib it when created."}
                 </p>
               </div>
             </div>
@@ -808,7 +840,7 @@ function AddItemContent() {
               ) : isGiftIdeaTarget ? (
                 <>
                   <Lightbulb className="w-4 h-4" />
-                  Add Offlist Gift
+                  Add Offlist Idea
                 </>
               ) : (
                 <>

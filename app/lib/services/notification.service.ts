@@ -1095,4 +1095,60 @@ export class NotificationService {
 
     return notification;
   }
+
+  // ============================================
+  // Cleanup Methods
+  // ============================================
+
+  /**
+   * Remove ITEM_CLAIMED notifications and audit log when a dib is undone.
+   * This cleans up the activity log so undone dibs don't appear in history.
+   */
+  static async removeItemClaimedNotifications(
+    em: EntityManager,
+    itemId: string,
+    actorId: string
+  ): Promise<{ notificationsRemoved: number; auditLogRemoved: number }> {
+    let notificationsRemoved = 0;
+    let auditLogRemoved = 0;
+
+    try {
+      // Find and remove all ITEM_CLAIMED notifications for this item and actor
+      // The metadata contains itemId and actorId
+      const notifications = await em.find(Notification, {
+        type: NotificationType.ITEM_CLAIMED,
+        metadata: {
+          itemId,
+          actorId,
+        },
+      });
+
+      for (const notification of notifications) {
+        em.remove(notification);
+        notificationsRemoved++;
+      }
+
+      // Find and remove the audit log entry (SentNotification)
+      const auditLogs = await em.find(SentNotification, {
+        type: NotificationType.ITEM_CLAIMED,
+        actor: { id: actorId },
+        metadata: {
+          itemId,
+        },
+      });
+
+      for (const auditLog of auditLogs) {
+        em.remove(auditLog);
+        auditLogRemoved++;
+      }
+
+      if (notificationsRemoved > 0 || auditLogRemoved > 0) {
+        await em.flush();
+      }
+    } catch (error) {
+      console.error('Failed to remove item claimed notifications:', sanitizeErrorForLog(error));
+    }
+
+    return { notificationsRemoved, auditLogRemoved };
+  }
 }
