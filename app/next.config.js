@@ -1,8 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Enable standalone output for Docker deployments
-  // This creates a minimal, self-contained build in .next/standalone
-  output: 'standalone',
 
   experimental: {
     // Disable server minification to preserve class names for MikroORM
