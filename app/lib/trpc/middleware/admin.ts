@@ -2,6 +2,8 @@ import { TRPCError } from '@trpc/server';
 import { middleware, protectedProcedure } from '../init';
 import { User, SystemRole } from '@/entities/user/User.entity';
 import { AdminSession } from '@/entities/admin/AdminSession.entity';
+import { SupportCode } from '@/entities/admin/SupportCode.entity';
+import { ActiveSupportSession } from '../context';
 
 // Role hierarchy: SUPER_ADMIN > ADMIN > SUPPORT > USER
 const roleHierarchy: Record<SystemRole, number> = {
@@ -137,3 +139,118 @@ export const sensitiveAdminProcedure = adminProcedure.use(requireElevated);
  * Use for the most sensitive actions like role changes, force delete
  */
 export const sensitiveSuperAdminProcedure = superAdminProcedure.use(requireElevated);
+
+/**
+ * Middleware to load active support session from AdminSession
+ * This is used for support code-based group access
+ */
+export const loadActiveSupportSession = middleware(async ({ ctx, next }) => {
+  if (!ctx.session?.user?.email) {
+    return next({ ctx });
+  }
+
+  const user = await ctx.em.findOne(User, { email: ctx.session.user.email });
+  if (!user) {
+    return next({ ctx });
+  }
+
+  // Check if user has at least SUPPORT role
+  if (!hasMinimumRole(user.systemRole, SystemRole.SUPPORT)) {
+    return next({ ctx });
+  }
+
+  // Load admin session with active support group
+  const adminSession = await ctx.em.findOne(
+    AdminSession,
+    {
+      user,
+      supportSessionExpiresAt: { $gt: new Date() },
+      activeSupportGroup: { $ne: null },
+    },
+    { populate: ['activeSupportGroup'] }
+  );
+
+  if (!adminSession?.activeSupportGroup || !adminSession.activeSupportCodeId) {
+    return next({ ctx });
+  }
+
+  // Verify the support code is still valid
+  const supportCode = await ctx.em.findOne(SupportCode, {
+    id: adminSession.activeSupportCodeId,
+    revokedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!supportCode) {
+    // Clear the invalid session
+    adminSession.activeSupportGroup = undefined;
+    adminSession.activeSupportPermissions = undefined;
+    adminSession.activeSupportCodeId = undefined;
+    adminSession.supportSessionExpiresAt = undefined;
+    await ctx.em.flush();
+    return next({ ctx });
+  }
+
+  const activeSupportSession: ActiveSupportSession = {
+    groupId: adminSession.activeSupportGroup.id,
+    permissions: adminSession.activeSupportPermissions || [],
+    supportCodeId: adminSession.activeSupportCodeId,
+    expiresAt: adminSession.supportSessionExpiresAt!,
+  };
+
+  return next({
+    ctx: {
+      ...ctx,
+      activeSupportSession,
+    },
+  });
+});
+
+/**
+ * Helper function to check if a user has an active support session for a specific group
+ */
+export async function getActiveSupportSessionForGroup(
+  ctx: { em: typeof import('@mikro-orm/core').EntityManager; session?: { user?: { email?: string } } },
+  groupId: string
+): Promise<ActiveSupportSession | null> {
+  if (!ctx.session?.user?.email) {
+    return null;
+  }
+
+  const user = await ctx.em.findOne(User, { email: ctx.session.user.email });
+  if (!user || !hasMinimumRole(user.systemRole, SystemRole.SUPPORT)) {
+    return null;
+  }
+
+  const adminSession = await ctx.em.findOne(
+    AdminSession,
+    {
+      user,
+      supportSessionExpiresAt: { $gt: new Date() },
+      activeSupportGroup: { id: groupId },
+    },
+    { populate: ['activeSupportGroup'] }
+  );
+
+  if (!adminSession?.activeSupportGroup || !adminSession.activeSupportCodeId) {
+    return null;
+  }
+
+  // Verify the support code is still valid
+  const supportCode = await ctx.em.findOne(SupportCode, {
+    id: adminSession.activeSupportCodeId,
+    revokedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (!supportCode) {
+    return null;
+  }
+
+  return {
+    groupId: adminSession.activeSupportGroup.id,
+    permissions: adminSession.activeSupportPermissions || [],
+    supportCodeId: adminSession.activeSupportCodeId,
+    expiresAt: adminSession.supportSessionExpiresAt!,
+  };
+}

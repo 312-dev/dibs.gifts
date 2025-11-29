@@ -29,6 +29,10 @@ export interface UseUrlMetadataReturn {
   cancelFetch: () => void;
   /** Whether a fetch is in progress */
   isFetching: boolean;
+  /** True if metadata was fetched successfully but no price was found. Resets on next fetch. */
+  priceNotFound: boolean;
+  /** Reset the priceNotFound state (e.g., when user manually enters a price) */
+  clearPriceNotFound: () => void;
 }
 
 /**
@@ -61,9 +65,14 @@ export function useUrlMetadata(options: UseUrlMetadataOptions = {}): UseUrlMetad
   const { token, onUrlExpanded, onMetadataFetched, onError } = options;
 
   const [isFetching, setIsFetching] = useState(false);
+  const [priceNotFound, setPriceNotFound] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const utils = trpc.useUtils();
+
+  const clearPriceNotFound = useCallback(() => {
+    setPriceNotFound(false);
+  }, []);
 
   const cancelFetch = useCallback(() => {
     if (abortControllerRef.current) {
@@ -89,6 +98,7 @@ export function useUrlMetadata(options: UseUrlMetadataOptions = {}): UseUrlMetad
       abortControllerRef.current = abortController;
 
       setIsFetching(true);
+      setPriceNotFound(false); // Reset on new fetch
 
       try {
         // Step 1: Expand shortened URL if needed
@@ -136,6 +146,13 @@ export function useUrlMetadata(options: UseUrlMetadataOptions = {}): UseUrlMetad
             price: result.data.price,
           };
 
+          // Track if we got metadata but no price (common with Amazon variant products)
+          // Set priceNotFound if we got any metadata (title, image, etc.) but no price
+          const hasAnyMetadata = metadata.title || metadata.image || metadata.description || metadata.siteName;
+          if (hasAnyMetadata && metadata.price === undefined) {
+            setPriceNotFound(true);
+          }
+
           onMetadataFetched?.(metadata);
           return metadata;
         }
@@ -168,5 +185,7 @@ export function useUrlMetadata(options: UseUrlMetadataOptions = {}): UseUrlMetad
     fetchMetadata,
     cancelFetch,
     isFetching,
+    priceNotFound,
+    clearPriceNotFound,
   };
 }

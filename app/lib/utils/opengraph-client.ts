@@ -300,14 +300,15 @@ function extractMetadata(
   if (!graph) return {};
 
   // Extract price from products array if available
+  // Note: OpenGraph.io returns -1 as a sentinel value when price is unavailable
   let price: number | undefined;
   if (graph.products && Array.isArray(graph.products) && graph.products.length > 0) {
     const product = graph.products[0];
     if (product.offers && Array.isArray(product.offers) && product.offers.length > 0) {
       const offer = product.offers[0];
-      if (typeof offer.price === 'number') {
+      if (typeof offer.price === 'number' && offer.price >= 0) {
         price = offer.price;
-      } else if (typeof offer.lowPrice === 'number') {
+      } else if (typeof offer.lowPrice === 'number' && offer.lowPrice >= 0) {
         price = offer.lowPrice;
       }
     }

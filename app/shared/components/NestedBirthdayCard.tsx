@@ -17,19 +17,31 @@ interface NestedBirthdayCardProps {
   };
   turningAge: number;
   birthdayDisplay: string;
+  /** Event ID to navigate to when clicked */
+  eventId?: string;
+  /** Whether this is the first item in the list (for rounded top border) */
+  isFirst?: boolean;
+  /** Whether this is the last item in the list (for rounded bottom border) */
+  isLast?: boolean;
 }
 
 export function NestedBirthdayCard({
   member,
   turningAge,
   birthdayDisplay,
+  eventId,
+  isFirst = false,
+  isLast = false,
 }: NestedBirthdayCardProps) {
-  const birthdayHref = member.user.birthdayWishlistId
-    ? `/wishlists/${member.user.birthdayWishlistId}`
-    : null;
+  // Navigate to parent event if available
+  const href = eventId ? `/events/${eventId}` : null;
 
   const content = (
-    <div className="flex items-center gap-3 py-2 px-3 rounded-lg bg-info/5 border-l-4 border-info/40 hover:bg-info/10 transition-colors">
+    <div
+      className={`flex items-center gap-3 py-2 px-3 bg-info/5 border-l-4 border-info/40 hover:bg-info/10 transition-colors ${
+        isFirst ? 'rounded-tl-lg' : ''
+      } ${isLast ? 'rounded-bl-lg' : ''}`}
+    >
       <Avatar
         src={member.user.avatarUrl}
         alt={member.user.displayName || 'User'}
@@ -63,9 +75,9 @@ export function NestedBirthdayCard({
     e.stopPropagation();
   };
 
-  if (birthdayHref) {
+  if (href) {
     return (
-      <Link href={birthdayHref} onClick={handleClick}>
+      <Link href={href} onClick={handleClick}>
         {content}
       </Link>
     );

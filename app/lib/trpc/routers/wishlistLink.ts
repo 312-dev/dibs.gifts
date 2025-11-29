@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { router, protectedProcedure } from '../init';
+import { router, protectedProcedure, publicProcedure } from '../init';
 import { TRPCError } from '@trpc/server';
 import { WishlistLink } from '@/entities/wishlist/WishlistLink.entity';
-import { Wishlist, WishlistType, WishlistStatus } from '@/entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType, WishlistStatus, WishlistVisibility } from '@/entities/wishlist/Wishlist.entity';
 import { WishlistCollaborator } from '@/entities/wishlist/WishlistCollaborator.entity';
 import { Item } from '@/entities/item/Item.entity';
 import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { Group } from '@/entities/group/Group.entity';
 import { Event } from '@/entities/event/Event.entity';
+import { User } from '@/entities/user/User.entity';
 
 export const wishlistLinkRouter = router({
   /**
@@ -83,7 +84,6 @@ export const wishlistLinkRouter = router({
             purchased: d.purchased,
             userId: d.user?.id,
             groupId: d.group?.id,
-            targetParticipants: d.targetParticipants,
             user: d.user ? { email: d.user.email, displayName: d.user.displayName } : undefined,
           })),
           hasDibs: dibsArray.length > 0,
@@ -552,5 +552,94 @@ export const wishlistLinkRouter = router({
       }
 
       return result;
+    }),
+
+  /**
+   * Get parent wishlists that link to this wishlist as a child
+   * Returns minimal data needed for display (parent wishlist names and IDs)
+   * Used to show contextual banner on child wishlist pages
+   * Only returns parent wishlists the viewer has access to
+   */
+  getParentLinks: publicProcedure
+    .input(z.object({ wishlistId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const { em, user } = ctx;
+
+      // Find all WishlistLinks where this wishlist is the linkedWishlist (child)
+      const links = await em.find(
+        WishlistLink,
+        { linkedWishlist: { id: input.wishlistId } },
+        { populate: ['parentWishlist', 'parentWishlist.owner', 'parentWishlist.event', 'parentWishlist.event.group'] }
+      );
+
+      if (links.length === 0) {
+        return [];
+      }
+
+      // Get the viewer
+      const viewer = user?.email ? await em.findOne(User, { email: user.email }) : null;
+
+      // Get viewer's group memberships for access control
+      const viewerGroupIds = new Set<string>();
+      if (viewer) {
+        const viewerMemberships = await em.find(GroupMembership, { user: viewer }, { populate: ['group'] });
+        viewerMemberships.forEach((m) => viewerGroupIds.add(m.group.id));
+      }
+
+      // Filter links to only those the viewer can access
+      const accessibleLinks = links.filter((link) => {
+        const parent = link.parentWishlist;
+        const isOwner = viewer?.id === parent.owner.id;
+
+        // Owner can always see their own wishlists
+        if (isOwner) return true;
+
+        // Check visibility rules
+        if (parent.visibility === WishlistVisibility.PUBLIC) {
+          return true;
+        }
+
+        if (parent.visibility === WishlistVisibility.PRIVATE) {
+          // For EVENT wishlists, allow group members
+          if (parent.type === WishlistType.EVENT && parent.event?.group) {
+            return viewerGroupIds.has(parent.event.group.id);
+          }
+          return false;
+        }
+
+        if (parent.visibility === WishlistVisibility.ALL_MY_GROUPS || parent.visibility === WishlistVisibility.GROUPS_AND_LINK) {
+          // For EVENT wishlists, check if viewer is in the event's group
+          if (parent.type === WishlistType.EVENT && parent.event?.group) {
+            return viewerGroupIds.has(parent.event.group.id);
+          }
+          // For non-event wishlists, would need to check shared groups with owner
+          // but parent wishlists are typically EVENT type, so this is rare
+          return false;
+        }
+
+        return false;
+      });
+
+      if (accessibleLinks.length === 0) {
+        return [];
+      }
+
+      // Get item counts for each accessible parent wishlist
+      const parentIds = accessibleLinks.map((link) => link.parentWishlist.id);
+      const itemCounts = await Promise.all(
+        parentIds.map(async (parentId) => {
+          const count = await em.count(Item, { wishlist: { id: parentId } });
+          return { parentId, count };
+        })
+      );
+      const countMap = new Map(itemCounts.map((ic) => [ic.parentId, ic.count]));
+
+      // Return minimal data: parent wishlist ID, name, event name, and item count
+      return accessibleLinks.map((link) => ({
+        id: link.parentWishlist.id,
+        name: link.parentWishlist.name,
+        eventName: link.parentWishlist.event?.name || null,
+        itemCount: countMap.get(link.parentWishlist.id) || 0,
+      }));
     }),
 });

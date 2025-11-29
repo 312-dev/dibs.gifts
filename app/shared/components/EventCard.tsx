@@ -102,12 +102,12 @@ export function EventCard({
                   <Gift className="h-4 w-4 shrink-0" />
                   <span>
                     {wishCount} {wishCount === 1 ? 'gift' : 'gifts'}
-                    {wishCount > 0 && (
-                      <span className="text-base-content/40">
-                        {' · '}{Math.round((dibbedCount / wishCount) * 100)}% dibbed
-                      </span>
-                    )}
                   </span>
+                  {wishCount > 0 && (
+                    <span className="badge badge-soft badge-success badge-sm">
+                      {Math.round((dibbedCount / wishCount) * 100)}% dibbed
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

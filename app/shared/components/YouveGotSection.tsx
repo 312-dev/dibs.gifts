@@ -67,6 +67,7 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_INVITE]: 'group_invite',
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'member_joined',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'member_joined',
+    [NotificationType.ITEM_EDITED]: 'action',
   };
 
   const actionMap: Record<NotificationType, string> = {
@@ -91,6 +92,7 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_INVITE]: 'invited you to collaborate on',
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'accepted your invite to',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added you as collaborator to',
+    [NotificationType.ITEM_EDITED]: 'updated',
   };
 
   // For DIB_REVEALED, show "Owner saw that you dibbed Item" format

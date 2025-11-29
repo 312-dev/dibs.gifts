@@ -30,6 +30,7 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.WISHLIST_INVITE]: true, // Notify when invited to collaborate on a wishlist
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: true, // Notify owner when invite is accepted
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true, // Notify when added as a collaborator (for events)
+  [NotificationType.ITEM_EDITED]: true, // Notify dibbers when an item they dibbed is edited
 };
 
 export interface NotificationMetadata {
@@ -363,6 +364,7 @@ export class NotificationService {
       actorId: claimerId,
       actorName: claimerName,
       wishlistId,
+      wishlistOwnerName,
       actionUrl: wishlistId ? `/wishlists/${wishlistId}#item-${itemId}` : undefined,
     };
 
@@ -957,22 +959,20 @@ export class NotificationService {
     itemName: string,
     wishlistId: string,
     itemId: string,
-    currentParticipants: number,
-    targetParticipants: number
+    currentParticipants: number
   ): Promise<Notification> {
     return this.create({
       em,
       userId: initiatorUserId,
       type: NotificationType.GROUP_DIB_DEADLINE,
       title: 'Group Dib Deadline Reached',
-      message: `Your group dib on "${itemName}" has reached its deadline with ${currentParticipants}/${targetParticipants} participants`,
+      message: `Your group dib on "${itemName}" has reached its deadline with ${currentParticipants} participants`,
       priority: NotificationPriority.HIGH,
       metadata: {
         wishlistId,
         itemId,
         itemName,
         currentParticipants,
-        targetParticipants,
         actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       },
     });
@@ -1008,6 +1008,65 @@ export class NotificationService {
         actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
       },
     });
+  }
+
+  /**
+   * Notify dibbers when an item they dibbed has been edited by the owner
+   */
+  static async notifyItemEdited(
+    em: EntityManager,
+    dibberUserIds: string[],
+    ownerName: string,
+    itemName: string,
+    changes: Array<{ field: string; oldValue: string; newValue: string }>,
+    wishlistId: string,
+    itemId: string,
+    ownerId?: string
+  ): Promise<Notification[]> {
+    // Build human-readable changes summary for the message
+    const changesText = changes
+      .slice(0, 3) // Limit to 3 changes in message to avoid overly long text
+      .map((c) => `${c.field}: "${c.oldValue}" → "${c.newValue}"`)
+      .join('; ');
+    const moreText = changes.length > 3 ? ` (+${changes.length - 3} more)` : '';
+
+    const title = 'Item Updated';
+    const message = `${ownerName} updated "${itemName}". Changes: ${changesText}${moreText}`;
+    const metadata = {
+      wishlistId,
+      itemId,
+      itemName,
+      actorId: ownerId,
+      actorName: ownerName,
+      changes, // Store structured changes for rich email rendering
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
+    };
+
+    const notifications = await this.createBulk(
+      em,
+      dibberUserIds,
+      NotificationType.ITEM_EDITED,
+      title,
+      message,
+      NotificationPriority.MEDIUM,
+      metadata
+    );
+
+    // Create audit log entry
+    if (ownerId) {
+      await this.createAuditLog(
+        em,
+        ownerId,
+        NotificationType.ITEM_EDITED,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
   }
 
   // ============================================

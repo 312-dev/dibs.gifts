@@ -50,6 +50,7 @@ const DEFAULT_PUSH_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.WISHLIST_INVITE]: true,
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: true,
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true,
+  [NotificationType.ITEM_EDITED]: true,
 };
 
 export class PushService {

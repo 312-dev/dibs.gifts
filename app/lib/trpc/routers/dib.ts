@@ -36,31 +36,10 @@ function calculateDynamicEqualShare(price: number, dibs: Dib[]): number {
   return pool / dynamicCount;
 }
 
-/**
- * Check if a group dib is "full" (no room for more participants).
- * Returns true if the price is fully covered by locked contributions.
- */
-function isGroupDibFull(price: number, dibs: Dib[]): boolean {
-  if (price <= 0) return false; // Unpriced items are never full
-
-  const lockedTotal = dibs
-    .filter((d) => d.isContributionLocked)
-    .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
-
-  // Full if locked contributions cover the price, or if adding another person
-  // would make the equal share less than MIN_CONTRIBUTION
-  const dynamicCount = dibs.filter((d) => !d.isContributionLocked).length;
-  const pool = price - lockedTotal;
-
-  if (lockedTotal >= price) return true;
-  if (dynamicCount > 0 && pool / (dynamicCount + 1) < MIN_CONTRIBUTION) return true;
-
-  return false;
-}
 
 /**
  * Recalculate contribution amounts for all equal-split participants.
- * This should be called when someone joins, leaves, or changes from equal to fixed.
+ * This should be called when someone joins or changes from equal to fixed.
  */
 async function recalculateEqualSplitContributions(
   em: import('@mikro-orm/core').EntityManager,
@@ -77,6 +56,53 @@ async function recalculateEqualSplitContributions(
     if (!dib.isContributionLocked) {
       dib.contributionAmount = equalShare;
     }
+  }
+  // Caller should flush
+}
+
+/**
+ * Scale contributions proportionally when someone leaves.
+ * Instead of recalculating equal shares, this scales up everyone's contribution
+ * proportionally so the full item price is still covered.
+ *
+ * Example: $100 item, 3 people (Alice: $50, Bob: $25, Carol: $25)
+ * If Carol leaves: Scale factor = 100 / (50 + 25) = 1.333
+ * Alice: $50 * 1.333 = $66.67, Bob: $25 * 1.333 = $33.33
+ */
+async function scaleContributionsProportionally(
+  em: import('@mikro-orm/core').EntityManager,
+  groupDibId: string,
+  price: number,
+  leaverContribution: number
+): Promise<void> {
+  if (price <= 0) return;
+
+  const remainingDibs = await em.find(Dib, { groupDibId });
+  if (remainingDibs.length === 0) return;
+
+  // Calculate current total after leaver is removed
+  const currentTotal = remainingDibs.reduce(
+    (sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0),
+    0
+  );
+
+  // If there's nothing left to scale from, fall back to equal split
+  if (currentTotal <= 0) {
+    const equalShare = price / remainingDibs.length;
+    for (const dib of remainingDibs) {
+      dib.contributionAmount = equalShare;
+    }
+    return;
+  }
+
+  // Scale factor to reach full price
+  const scaleFactor = price / currentTotal;
+
+  // Scale each remaining participant's contribution proportionally
+  for (const dib of remainingDibs) {
+    const currentAmount = dib.contributionAmount ? Number(dib.contributionAmount) : 0;
+    dib.contributionAmount = currentAmount * scaleFactor;
+    // Keep their locked status - if they had chosen a specific amount, it's now scaled
   }
   // Caller should flush
 }
@@ -483,12 +509,9 @@ export const dibRouter = router({
         : [];
       const participantCount = groupDibs.length;
 
-      // Check if group is full (for priced items)
-      const isFull = groupDib ? isGroupDibFull(price, groupDibs) : false;
-
       // Calculate estimated share if user were to join
       let estimatedShare: number | null = null;
-      if (groupDib && price > 0 && !isFull) {
+      if (groupDib && price > 0) {
         // Simulate adding the user as an equal-split participant
         const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
         estimatedShare = calculateDynamicEqualShare(price, [...groupDibs, mockDib]);
@@ -498,11 +521,10 @@ export const dibRouter = router({
         eligible: priceEligible,
         hasExistingGroupDib: !!groupDib,
         canStartGroupDib: priceEligible && existingDibs.length === 0,
-        canJoin: canJoin && !isFull,
+        canJoin,
         userHasDib,
         isLockedToOtherGroup: !!groupDib && !isInGroup,
         participantCount,
-        isGroupFull: isFull,
         estimatedShare,
       };
     }),
@@ -778,14 +800,6 @@ export const dibRouter = router({
         });
       }
 
-      // Check if group dib is full
-      if (isGroupDibFull(price, groupDibs)) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'This group dib is full - the item price is fully covered',
-        });
-      }
-
       // Verify user is in the same group as the initiator
       const group = initiatorDib.group;
       let userMembership: GroupMembership | null = null;
@@ -1016,13 +1030,16 @@ export const dibRouter = router({
             item.id
           );
 
+          // Get leaver's contribution before removing them
+          const leaverContribution = userDib.contributionAmount ? Number(userDib.contributionAmount) : 0;
+
           // Remove the old initiator's dib
           ctx.em.remove(userDib);
           await ctx.em.flush();
 
-          // Recalculate contributions for remaining participants
+          // Scale contributions proportionally for remaining participants
           if (price > 0 && groupDibId) {
-            await recalculateEqualSplitContributions(ctx.em, groupDibId, price);
+            await scaleContributionsProportionally(ctx.em, groupDibId, price, leaverContribution);
             await ctx.em.flush();
           }
 
@@ -1065,12 +1082,15 @@ export const dibRouter = router({
         // TODO: Send email if initiator has email preferences enabled
       }
 
+      // Get leaver's contribution before removing them
+      const leaverContribution = userDib.contributionAmount ? Number(userDib.contributionAmount) : 0;
+
       ctx.em.remove(userDib);
       await ctx.em.flush();
 
-      // Recalculate contributions for remaining participants (their shares will increase)
+      // Scale contributions proportionally for remaining participants
       if (price > 0 && groupDibId) {
-        await recalculateEqualSplitContributions(ctx.em, groupDibId, price);
+        await scaleContributionsProportionally(ctx.em, groupDibId, price, leaverContribution);
         await ctx.em.flush();
       }
 
@@ -1079,13 +1099,11 @@ export const dibRouter = router({
 
   /**
    * Set contribution for a group dib participant.
-   * Can switch between fixed amount (locked) and equal split (unlocked).
    */
   setContribution: protectedProcedure
     .input(z.object({
       itemId: z.string(),
-      amount: z.number().min(MIN_CONTRIBUTION).optional(),
-      isLocked: z.boolean(),
+      amount: z.number().min(MIN_CONTRIBUTION),
     }))
     .mutation(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
@@ -1117,57 +1135,50 @@ export const dibRouter = router({
 
       const allDibs = await ctx.em.find(Dib, { groupDibId: userDib.groupDibId });
       const previousAmount = userDib.contributionAmount ? Number(userDib.contributionAmount) : 0;
-      const wasLocked = userDib.isContributionLocked;
 
-      if (input.isLocked) {
-        // Switching to or updating a fixed (locked) contribution
-        if (input.amount === undefined) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Amount is required when locking contribution' });
+      // Calculate other participants who will share the remaining amount
+      const otherDibs = allDibs.filter((d) => d.id !== userDib.id);
+      const otherCount = otherDibs.length;
+
+      // Calculate the equal share (fair share for each participant)
+      const equalShare = price / allDibs.length;
+
+      // Validate: user can't contribute LESS than equal share (can only INCREASE)
+      if (input.amount < equalShare) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `Contribution cannot be less than your fair share ($${Math.round(equalShare)})`,
+        });
+      }
+
+      // Validate: user can't take more than total price
+      if (input.amount > price) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `Contribution cannot exceed total price of $${price.toFixed(2)}`,
+        });
+      }
+
+      // Calculate how much this user is increasing their contribution
+      const currentUserContribution = userDib.contributionAmount ? Number(userDib.contributionAmount) : equalShare;
+      const increaseAmount = input.amount - currentUserContribution;
+
+      // Set user's contribution and lock it (they chose a specific amount)
+      userDib.contributionAmount = input.amount;
+      userDib.isContributionLocked = true;
+
+      // Distribute the increase equally among all other participants (reduce each by same amount)
+      if (otherCount > 0 && increaseAmount !== 0) {
+        const reductionPerOther = increaseAmount / otherCount;
+        for (const dib of otherDibs) {
+          const currentAmount = dib.contributionAmount ? Number(dib.contributionAmount) : equalShare;
+          // Reduce their contribution (but not below 0)
+          dib.contributionAmount = Math.max(0, currentAmount - reductionPerOther);
+          dib.isContributionLocked = false; // Others stay unlocked
         }
-
-        // Calculate current equal share (excluding this user if they're switching from equal)
-        const otherDibs = allDibs.filter((d) => d.id !== userDib.id);
-        const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
-        const currentEqualShare = calculateDynamicEqualShare(price, [...otherDibs, mockDib]);
-
-        // Minimum is the current equal share
-        if (input.amount < currentEqualShare) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: `Fixed contribution must be at least $${currentEqualShare.toFixed(2)} (current equal share)`,
-          });
-        }
-
-        // Maximum is the remaining capacity (price minus other locked contributions)
-        const otherLockedTotal = otherDibs
-          .filter((d) => d.isContributionLocked)
-          .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
-        const otherEqualSplitCount = otherDibs.filter((d) => !d.isContributionLocked).length;
-        const maxAllowed = price - otherLockedTotal - (otherEqualSplitCount * MIN_CONTRIBUTION);
-
-        if (input.amount > maxAllowed) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: `Fixed contribution cannot exceed $${maxAllowed.toFixed(2)} (remaining capacity)`,
-          });
-        }
-
-        userDib.contributionAmount = input.amount;
-        userDib.isContributionLocked = true;
-      } else {
-        // Switching to equal split (unlocked)
-        userDib.isContributionLocked = false;
-        // Amount will be set by recalculation
       }
 
       await ctx.em.flush();
-
-      // Recalculate all equal-split contributions
-      await recalculateEqualSplitContributions(ctx.em, userDib.groupDibId!, price);
-      await ctx.em.flush();
-
-      // Reload the user's dib to get the updated amount
-      await ctx.em.refresh(userDib);
 
       // Notify initiator of the change (use effective display name)
       if (initiatorDib.user.id !== user.id) {
@@ -1194,9 +1205,6 @@ export const dibRouter = router({
       return {
         success: true,
         contributionAmount: userDib.contributionAmount ? Number(userDib.contributionAmount) : 0,
-        isContributionLocked: userDib.isContributionLocked,
-        switchedFromLocked: wasLocked && !input.isLocked,
-        switchedToLocked: !wasLocked && input.isLocked,
       };
     }),
 
@@ -1270,7 +1278,6 @@ export const dibRouter = router({
 
       // Calculate dynamic values
       const dynamicEqualShare = calculateDynamicEqualShare(price, groupDibs);
-      const isFull = isGroupDibFull(price, groupDibs);
 
       // Calculate totals
       const lockedTotal = groupDibs
@@ -1322,7 +1329,6 @@ export const dibRouter = router({
         lockedTotal,
         totalAllocated,
         remainingCapacity,
-        isGroupFull: isFull,
         // For pie chart visualization
         yourContribution,
         othersTotal,

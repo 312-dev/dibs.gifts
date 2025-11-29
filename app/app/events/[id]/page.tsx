@@ -481,6 +481,8 @@ export default function EventDetailPage() {
     fetchMetadata: fetchNewItemMetadata,
     cancelFetch: cancelNewItemFetch,
     isFetching: isFetchingNewItemMetadata,
+    priceNotFound: newItemPriceNotFound,
+    clearPriceNotFound: clearNewItemPriceNotFound,
   } = useUrlMetadata({
     onUrlExpanded: (url) => setNewItem((prev) => ({ ...prev, url })),
     onMetadataFetched: (data) => {
@@ -497,6 +499,8 @@ export default function EventDetailPage() {
     fetchMetadata: fetchEditItemMetadata,
     cancelFetch: cancelEditItemFetch,
     isFetching: isFetchingEditItemMetadata,
+    priceNotFound: editItemPriceNotFound,
+    clearPriceNotFound: clearEditItemPriceNotFound,
   } = useUrlMetadata({
     onUrlExpanded: (url) => setEditItemData((prev) => ({ ...prev, url })),
     onMetadataFetched: (data) => {
@@ -1364,7 +1368,6 @@ export default function EventDetailPage() {
                               purchased: dib.purchased,
                               userId: dib.userId,
                               groupId: dib.groupId,
-                              targetParticipants: dib.targetParticipants,
                               user: dib.user,
                             })) || [],
                             hasDibs: item.dibs?.length > 0,
@@ -2156,16 +2159,25 @@ export default function EventDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label htmlFor="itemPrice">Price</Label>
+                  <Label htmlFor="itemPrice" className="flex items-center gap-1.5">
+                    Price
+                    {newItemPriceNotFound && !newItem.price && (
+                      <span className="text-xs text-warning font-normal">(not found)</span>
+                    )}
+                  </Label>
                   <Input
                     id="itemPrice"
                     size="sm"
                     type="number"
                     step="0.01"
                     value={newItem.price}
-                    onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+                    onChange={(e) => {
+                      setNewItem({ ...newItem, price: e.target.value });
+                      if (e.target.value) clearNewItemPriceNotFound();
+                    }}
                     placeholder="0.00"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
+                    className={newItemPriceNotFound && !newItem.price ? 'border-warning focus:border-warning' : ''}
                   />
                 </div>
                 <div>
@@ -2404,16 +2416,25 @@ export default function EventDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label htmlFor="editItemPrice">Price</Label>
+                  <Label htmlFor="editItemPrice" className="flex items-center gap-1.5">
+                    Price
+                    {editItemPriceNotFound && !editItemData.price && (
+                      <span className="text-xs text-warning font-normal">(not found)</span>
+                    )}
+                  </Label>
                   <Input
                     id="editItemPrice"
                     size="sm"
                     type="number"
                     step="0.01"
                     value={editItemData.price}
-                    onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
+                    onChange={(e) => {
+                      setEditItemData({ ...editItemData, price: e.target.value });
+                      if (e.target.value) clearEditItemPriceNotFound();
+                    }}
                     placeholder="0.00"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
+                    className={editItemPriceNotFound && !editItemData.price ? 'border-warning focus:border-warning' : ''}
                   />
                 </div>
                 <div>
@@ -2608,6 +2629,13 @@ export default function EventDetailPage() {
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
           shareAmount={selectedGroupDibItem ? dibHelpers.getUserShareAmount(selectedGroupDibItem as WishlistItemWithDibs) : null}
+          itemPrice={selectedGroupDibItem?.price != null ? Number(selectedGroupDibItem.price) : null}
+          othersTotal={selectedGroupDibItem?.dibs?.reduce((sum, dib) => {
+            if (dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT') {
+              return sum + (dib.contributionAmount ? Number(dib.contributionAmount) : 0);
+            }
+            return sum;
+          }, 0) || 0}
           onSuccess={handleGroupDibSuccess}
         />
 
@@ -2634,19 +2662,15 @@ export default function EventDetailPage() {
                     displayName: p.displayName,
                     avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
-                    isContributionLocked: p.isContributionLocked,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
-                  lockedTotal: groupDibDetails.lockedTotal,
                   totalAllocated: groupDibDetails.totalAllocated,
                   remainingCapacity: groupDibDetails.remainingCapacity,
-                  isGroupFull: groupDibDetails.isGroupFull,
                   yourContribution: groupDibDetails.yourContribution,
                   othersTotal: groupDibDetails.othersTotal,
-                  isYourContributionLocked: groupDibDetails.isYourContributionLocked,
                   itemPrice: groupDibDetails.itemPrice,
                 }
               : null

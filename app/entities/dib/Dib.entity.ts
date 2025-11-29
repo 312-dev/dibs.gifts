@@ -18,15 +18,11 @@ export class Dib {
   group?: Group;
   type: DibType = DibType.INDIVIDUAL;
   groupDibId?: string;
-  /** @deprecated No longer used - group dibs now have unlimited participants */
-  targetParticipants?: number;
   contributionAmount?: number;
   participantPurchased: boolean = false;
   participantPurchasedAt?: Date;
   participantSettled: boolean = false;
   participantSettledAt?: Date;
-  /** @deprecated Replaced by per-participant isContributionLocked */
-  allowFlexibleContributions: boolean = false;
   deadline?: Date;
   isAnonymousToOutsiders: boolean = true;
   /** When true, contributionAmount is locked at a fixed value; when false, it's dynamically calculated */
@@ -63,13 +59,11 @@ export const DibSchema = new EntitySchema<Dib>({
     group: { kind: 'm:1', entity: () => Group, nullable: true, index: true },
     type: { enum: true, items: () => DibType, default: DibType.INDIVIDUAL },
     groupDibId: { type: 'string', nullable: true },
-    targetParticipants: { type: 'integer', nullable: true },
     contributionAmount: { type: 'decimal', precision: 10, scale: 2, nullable: true },
     participantPurchased: { type: 'boolean', default: false },
     participantPurchasedAt: { type: 'timestamp', nullable: true },
     participantSettled: { type: 'boolean', default: false },
     participantSettledAt: { type: 'timestamp', nullable: true },
-    allowFlexibleContributions: { type: 'boolean', default: false },
     deadline: { type: 'timestamp', nullable: true, index: true },
     isAnonymousToOutsiders: { type: 'boolean', default: true },
     isContributionLocked: { type: 'boolean', default: false },

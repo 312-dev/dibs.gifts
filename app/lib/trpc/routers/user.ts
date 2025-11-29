@@ -13,6 +13,7 @@ import { PasswordResetRequest } from '../../../entities/password-reset-request/P
 import { CommentRead } from '../../../entities/comment_read/CommentRead.entity';
 import { GroupInvite, InviteType } from '../../../entities/group_invite/GroupInvite.entity';
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
+import { validateBirthDateAge } from '@/shared/lib/date-utils';
 import {
   encryptAddress,
   decryptAddress,
@@ -473,7 +474,13 @@ export const userRouter = router({
       }
 
       if (input.displayName !== undefined) user.displayName = input.displayName;
-      if (input.birthDate !== undefined) user.birthDate = new Date(input.birthDate);
+      if (input.birthDate !== undefined) {
+        const ageError = validateBirthDateAge(input.birthDate);
+        if (ageError) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: ageError });
+        }
+        user.birthDate = new Date(input.birthDate);
+      }
       if (input.avatarStyle !== undefined) {
         user.avatarStyle = input.avatarStyle;
         // Regenerate avatar with new style

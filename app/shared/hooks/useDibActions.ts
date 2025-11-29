@@ -13,10 +13,9 @@ export interface DibInfo {
     email?: string;
     displayName?: string | null;
   };
-  targetParticipants?: number;
-  allowFlexibleContributions?: boolean;
   deadline?: Date;
   contributionAmount?: number;
+  isContributionLocked?: boolean;
 }
 
 export interface WishlistItemWithDibs {
@@ -225,8 +224,30 @@ export function useDibActions({
   const getUserShareAmount = useCallback((item: WishlistItemWithDibs): number | null => {
     const initiator = getGroupDibInitiator(item);
     if (!initiator || !item.price) return null;
-    const targetParticipants = initiator.targetParticipants || 2;
-    return Number(item.price) / targetParticipants;
+
+    const price = Number(item.price);
+    if (price <= 0) return null;
+
+    const dibsArray = Array.isArray(item.dibs) ? item.dibs : [];
+    const groupDibs = dibsArray.filter(
+      (dib) => dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
+    );
+
+    if (groupDibs.length === 0) return null;
+
+    // Calculate what share would be if user joins as equal-split participant
+    // Sum all locked (fixed) contributions
+    const lockedTotal = groupDibs
+      .filter((d) => d.isContributionLocked)
+      .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+
+    // Count current dynamic (unlocked) participants + 1 for the new joiner
+    const currentDynamicCount = groupDibs.filter((d) => !d.isContributionLocked).length;
+    const dynamicCountAfterJoin = currentDynamicCount + 1;
+
+    // Calculate equal share from remaining pool
+    const pool = Math.max(0, price - lockedTotal);
+    return pool / dynamicCountAfterJoin;
   }, [getGroupDibInitiator]);
 
   const getAvailableQuantity = useCallback((item: WishlistItemWithDibs): number => {

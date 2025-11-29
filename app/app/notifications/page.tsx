@@ -52,6 +52,7 @@ const getActionText = (type: NotificationType): string => {
     [NotificationType.WISHLIST_INVITE]: 'invited to collaborate on',
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'accepted invite to collaborate on',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added as collaborator to',
+    [NotificationType.ITEM_EDITED]: 'edited item',
   };
   return actionMap[type] || 'performed action';
 };

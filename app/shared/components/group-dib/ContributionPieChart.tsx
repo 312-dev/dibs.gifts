@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { Lock, Unlock, AlertCircle } from 'lucide-react';
 
 export interface ContributionPieChartProps {
   /** Total item price */
@@ -10,11 +9,11 @@ export interface ContributionPieChartProps {
   yourContribution: number;
   /** Combined total of all other participants */
   othersTotal: number;
-  /** Whether current user's contribution is locked (fixed amount) */
-  isYourContributionLocked: boolean;
   /** Callback when contribution changes */
-  onContributionChange?: (amount: number, isLocked: boolean) => void;
-  /** Whether the chart is interactive (can drag/input/toggle lock) */
+  onContributionChange?: (amount: number) => void;
+  /** Callback when validation error occurs */
+  onValidationError?: (message: string | null) => void;
+  /** Whether the chart is interactive (can drag/input) */
   isInteractive?: boolean;
   /** Size variant */
   size?: 'sm' | 'md' | 'lg';
@@ -33,17 +32,30 @@ const SIZES = {
   lg: { dimension: 260, strokeWidth: 40, handleRadius: 14, padding: 18 },
 };
 
+// Snap points for quarter percentages
+const SNAP_POINTS = [25, 50, 75, 100];
+const SNAP_THRESHOLD = 3; // snap when within 3% of a point
+
+const snapPercent = (percent: number): number => {
+  for (const snap of SNAP_POINTS) {
+    if (Math.abs(percent - snap) <= SNAP_THRESHOLD) {
+      return snap;
+    }
+  }
+  return percent;
+};
+
 export function ContributionPieChart({
   totalPrice,
   yourContribution,
   othersTotal,
-  isYourContributionLocked,
   onContributionChange,
+  onValidationError,
   isInteractive = true,
   size = 'md',
   minContribution = 1,
 }: ContributionPieChartProps) {
-  const [inputValue, setInputValue] = useState(yourContribution.toFixed(2));
+  const [inputValue, setInputValue] = useState(Math.round(yourContribution).toString());
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragAmount, setDragAmount] = useState(yourContribution);
@@ -57,8 +69,8 @@ export function ContributionPieChart({
   // Total SVG size includes padding for the handle
   const svgSize = dimension + padding * 2;
 
-  // Calculate max contribution
-  const maxContribution = Math.max(minContribution, totalPrice - othersTotal);
+  // Max contribution is the full price (you can cover everything if you want)
+  const maxContribution = totalPrice;
 
   // Use drag amount while dragging, otherwise use prop
   const displayAmount = isDragging ? dragAmount : yourContribution;
@@ -70,20 +82,26 @@ export function ContributionPieChart({
     if (amount < minContribution) {
       return {
         isValid: false,
-        message: `Minimum contribution is $${minContribution.toFixed(2)}`,
+        message: `Can't go below your fair share ($${Math.round(minContribution)})`,
       };
     }
 
-    if (amount > maxContribution) {
-      const excess = amount - maxContribution;
+    if (amount > totalPrice) {
       return {
         isValid: false,
-        message: `Exceeds available by $${excess.toFixed(2)}`,
+        message: `Can't exceed the total price ($${Math.round(totalPrice)})`,
       };
     }
 
     return { isValid: true, message: null };
-  }, [isDragging, dragAmount, yourContribution, minContribution, maxContribution]);
+  }, [isDragging, dragAmount, yourContribution, minContribution, totalPrice]);
+
+  // Notify parent of validation errors
+  useEffect(() => {
+    if (onValidationError) {
+      onValidationError(validation.message);
+    }
+  }, [validation.message, onValidationError]);
 
   // Calculate available amount
   const available = Math.max(0, totalPrice - displayAmount - othersTotal);
@@ -119,7 +137,7 @@ export function ContributionPieChart({
   // Sync input value with prop/drag changes
   useEffect(() => {
     if (!isInputFocused) {
-      setInputValue(displayAmount.toFixed(2));
+      setInputValue(Math.round(displayAmount).toString());
     }
   }, [displayAmount, isInputFocused]);
 
@@ -135,11 +153,14 @@ export function ContributionPieChart({
     let angle = Math.atan2(x, -y);
     if (angle < 0) angle += 2 * Math.PI;
 
-    // Convert angle to percentage (0 to 1)
-    const percent = angle / (2 * Math.PI);
+    // Convert angle to percentage (0 to 100)
+    const rawPercent = (angle / (2 * Math.PI)) * 100;
+
+    // Apply snap to quarter percentages
+    const snappedPercent = snapPercent(rawPercent);
 
     // Convert to amount
-    const amount = percent * totalPrice;
+    const amount = (snappedPercent / 100) * totalPrice;
 
     // Only clamp if requested (for final commit)
     if (clamp) {
@@ -152,24 +173,6 @@ export function ContributionPieChart({
   }, [center, totalPrice, minContribution, maxContribution, displayAmount]);
 
   // Drag handlers - using pointer events for cross-platform support (mouse + touch)
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    if (!isInteractive) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    // Set pointer capture on the SVG element for better mobile support
-    // This ensures we receive pointer events even if finger moves off the handle
-    if (svgRef.current) {
-      svgRef.current.setPointerCapture(e.pointerId);
-    }
-
-    setIsDragging(true);
-    const amount = pointerToAmount(e.clientX, e.clientY);
-    setDragAmount(amount);
-    setInputValue(amount.toFixed(2));
-  }, [isInteractive, pointerToAmount]);
-
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     if (!isDragging) return;
 
@@ -177,7 +180,7 @@ export function ContributionPieChart({
 
     const amount = pointerToAmount(e.clientX, e.clientY);
     setDragAmount(amount);
-    setInputValue(amount.toFixed(2));
+    setInputValue(Math.round(amount).toString());
   }, [isDragging, pointerToAmount]);
 
   const handlePointerUp = useCallback((e: React.PointerEvent) => {
@@ -194,11 +197,11 @@ export function ContributionPieChart({
 
     // Update local state with clamped value
     setDragAmount(clampedAmount);
-    setInputValue(clampedAmount.toFixed(2));
+    setInputValue(Math.round(clampedAmount).toString());
 
-    // Commit the change - lock the contribution when dragging
+    // Commit the change
     if (onContributionChange) {
-      onContributionChange(clampedAmount, true);
+      onContributionChange(Math.round(clampedAmount));
     }
   }, [isDragging, dragAmount, minContribution, maxContribution, onContributionChange]);
 
@@ -212,41 +215,70 @@ export function ContributionPieChart({
     setIsDragging(false);
     // Reset to the committed value
     setDragAmount(yourContribution);
-    setInputValue(yourContribution.toFixed(2));
+    setInputValue(Math.round(yourContribution).toString());
   }, [isDragging, yourContribution]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value);
-  };
+  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setInputValue(value);
+
+    // Update pie chart and call callback in real-time
+    const numValue = parseInt(value, 10);
+    if (!isNaN(numValue) && numValue >= 0) {
+      if (onContributionChange) {
+        onContributionChange(numValue);
+      }
+    }
+  }, [onContributionChange]);
 
   const handleInputBlur = useCallback(() => {
     setIsInputFocused(false);
-    const numValue = parseFloat(inputValue);
+    const numValue = parseInt(inputValue, 10);
     if (!isNaN(numValue)) {
       const clampedValue = Math.max(minContribution, Math.min(maxContribution, numValue));
-      setInputValue(clampedValue.toFixed(2));
+      setInputValue(Math.round(clampedValue).toString());
       if (onContributionChange) {
-        onContributionChange(clampedValue, isYourContributionLocked);
+        onContributionChange(Math.round(clampedValue));
       }
     } else {
-      setInputValue(yourContribution.toFixed(2));
+      setInputValue(Math.round(yourContribution).toString());
     }
-  }, [inputValue, minContribution, maxContribution, onContributionChange, isYourContributionLocked, yourContribution]);
+  }, [inputValue, minContribution, maxContribution, onContributionChange, yourContribution]);
 
   const handleInputFocus = () => {
     setIsInputFocused(true);
   };
 
-  const handleLockToggle = () => {
-    if (onContributionChange) {
-      onContributionChange(yourContribution, !isYourContributionLocked);
+  // Handle tap on chart to move scrubber to that position and start dragging
+  const handleChartTap = useCallback((e: React.PointerEvent) => {
+    if (!isInteractive) return;
+
+    e.preventDefault();
+
+    // Set pointer capture for drag support
+    if (svgRef.current) {
+      svgRef.current.setPointerCapture(e.pointerId);
     }
-  };
+
+    // Calculate amount from tap position
+    const amount = pointerToAmount(e.clientX, e.clientY, false);
+    const roundedAmount = Math.round(amount);
+
+    // Start dragging
+    setIsDragging(true);
+    setDragAmount(roundedAmount);
+    setInputValue(roundedAmount.toString());
+
+    // Update in real-time
+    if (onContributionChange) {
+      onContributionChange(roundedAmount);
+    }
+  }, [isInteractive, pointerToAmount, onContributionChange]);
 
   return (
     <div className="flex flex-col items-center gap-4">
       {/* Donut Chart */}
-      <div className="relative" style={{ width: svgSize, height: svgSize }}>
+      <div className="relative overflow-visible group" style={{ width: svgSize, height: svgSize }}>
         <svg
           ref={svgRef}
           width={svgSize}
@@ -254,6 +286,7 @@ export function ContributionPieChart({
           viewBox={`0 0 ${svgSize} ${svgSize}`}
           className={`${isInteractive ? 'cursor-pointer' : ''} select-none`}
           style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+          onPointerDown={handleChartTap}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
@@ -301,14 +334,14 @@ export function ContributionPieChart({
             />
           )}
 
-          {/* Your segment (primary, or error when invalid) */}
+          {/* Your segment (always primary color) */}
           {displayAmount > 0.01 && (
             <circle
               cx={center}
               cy={center}
               r={radius}
               fill="none"
-              className={!validation.isValid ? 'stroke-error' : 'stroke-primary'}
+              className="stroke-primary"
               strokeWidth={strokeWidth}
               strokeDasharray={`${yourDash} ${circumference}`}
               strokeDashoffset={yourOffset}
@@ -317,100 +350,89 @@ export function ContributionPieChart({
             />
           )}
 
-          {/* Draggable handle */}
-          {isInteractive && (
-            <g
-              ref={handleRef}
-              onPointerDown={handlePointerDown}
-              className="cursor-grab active:cursor-grabbing"
-              style={{ touchAction: 'none' }}
-            >
-              {/* Extra large invisible hit area for mobile (44px minimum touch target) */}
+          {/* Accent line at end of your segment - runs radially inside the ring */}
+          {(() => {
+            // Calculate line position perpendicular to the circle at the end of your segment
+            const innerRadius = radius - strokeWidth / 2;
+            const lineInnerX = center + innerRadius * Math.sin(yourEndAngle);
+            const lineInnerY = center - innerRadius * Math.cos(yourEndAngle);
+            const lineOuterX = center + outerRadius * Math.sin(yourEndAngle);
+            const lineOuterY = center - outerRadius * Math.cos(yourEndAngle);
+
+            return (
+              <line
+                x1={lineInnerX}
+                y1={lineInnerY}
+                x2={lineOuterX}
+                y2={lineOuterY}
+                className="stroke-base-100"
+                strokeWidth={2}
+              />
+            );
+          })()}
+
+          {/* Draggable handle - shown always, muted when not interactive but still shows grab cursor */}
+          <g
+            ref={handleRef}
+            className="cursor-grab active:cursor-grabbing"
+            style={{ touchAction: 'none' }}
+          >
+            {/* Extra large invisible hit area for mobile (44px minimum touch target) */}
+            {isInteractive && (
               <circle
                 cx={handleX}
                 cy={handleY}
                 r={Math.max(handleRadius * 2.5, 22)}
                 fill="transparent"
               />
-              {/* Outer ring */}
-              <circle
-                cx={handleX}
-                cy={handleY}
-                r={handleRadius}
-                className={`fill-base-100 ${
-                  !validation.isValid
+            )}
+            {/* Outer ring */}
+            <circle
+              cx={handleX}
+              cy={handleY}
+              r={handleRadius}
+              className={`fill-base-100 ${
+                !isInteractive
+                  ? 'stroke-base-300'
+                  : !validation.isValid
                     ? 'stroke-error'
                     : 'stroke-primary'
-                } ${isDragging ? 'stroke-[3px]' : 'stroke-2'}`}
-              />
-              {/* Inner dot */}
-              <circle
-                cx={handleX}
-                cy={handleY}
-                r={handleRadius * 0.4}
-                className={!validation.isValid ? 'fill-error' : 'fill-primary'}
-              />
-            </g>
-          )}
+              } ${isDragging ? 'stroke-[3px]' : 'stroke-2'}`}
+            />
+            {/* Inner dot */}
+            <circle
+              cx={handleX}
+              cy={handleY}
+              r={handleRadius * 0.4}
+              className={!isInteractive ? 'fill-base-300' : !validation.isValid ? 'fill-error' : 'fill-primary'}
+            />
+          </g>
+
         </svg>
 
-        {/* Center content */}
+        {/* Tooltip for disabled handle - positioned near the handle */}
+        {!isInteractive && (
+          <div
+            className="absolute pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity bg-base-300 text-base-content text-xs px-2 py-1 rounded whitespace-nowrap z-10"
+            style={{
+              left: handleX,
+              top: handleY + handleRadius + 8,
+              transform: 'translateX(-50%)',
+            }}
+          >
+            Adjustable once others join
+          </div>
+        )}
+
+        {/* Center content - pointer-events-none so it doesn't block drag on chart */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-xs text-base-content/50">Total</span>
-          <span className="text-xl font-bold text-base-content">
-            ${totalPrice.toFixed(0)}
-          </span>
-        </div>
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm justify-center max-w-[280px]">
-        {displayAmount > 0 && (
-          <div className="flex items-center gap-2">
-            <span className={`w-3 h-3 rounded-full shrink-0 ${!validation.isValid ? 'bg-error' : 'bg-primary'}`} />
-            <span className={!validation.isValid ? 'text-error' : 'text-base-content'}>
-              You: ${displayAmount.toFixed(2)}
-              <span className={`ml-1 ${!validation.isValid ? 'text-error/60' : 'text-base-content/60'}`}>({Math.round(yourPercent)}%)</span>
-            </span>
-          </div>
-        )}
-        {othersTotal > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-secondary shrink-0" />
-            <span className="text-base-content">
-              Others: ${othersTotal.toFixed(2)}
-              <span className="text-base-content/60 ml-1">({Math.round(othersPercent)}%)</span>
-            </span>
-          </div>
-        )}
-        {available > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-base-300 shrink-0" />
-            <span className="text-base-content">
-              Available: ${available.toFixed(2)}
-              <span className="text-base-content/60 ml-1">({Math.round(availablePercent)}%)</span>
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Validation error message */}
-      {!validation.isValid && validation.message && (
-        <div className="flex items-center gap-2 text-error text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{validation.message}</span>
-        </div>
-      )}
-
-      {/* Input controls */}
-      {isInteractive && (
-        <div className="flex flex-col items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="join">
-              <span className={`join-item btn btn-sm btn-disabled px-2 ${!validation.isValid ? 'border-error' : ''}`}>$</span>
+          <span className="text-xs text-base-content/50 mb-0.5">You</span>
+          {isInteractive ? (
+            <div className="flex items-baseline gap-0.5 pointer-events-auto">
+              <span className="text-base-content/50 text-sm">$</span>
               <input
                 type="number"
-                className={`join-item input input-sm input-bordered w-24 text-center font-mono ${!validation.isValid ? 'input-error' : ''}`}
+                className={`w-16 text-center text-lg font-bold bg-transparent border-none outline-none focus:ring-0 ${!validation.isValid ? 'text-error' : 'text-base-content'}`}
                 value={inputValue}
                 onChange={handleInputChange}
                 onBlur={handleInputBlur}
@@ -420,37 +442,43 @@ export function ContributionPieChart({
                     e.currentTarget.blur();
                   }
                 }}
-                step="0.01"
-                min={minContribution}
-                max={maxContribution}
+                step="1"
+                min={Math.round(minContribution)}
+                max={Math.round(maxContribution)}
               />
             </div>
-            <button
-              type="button"
-              className={`btn btn-sm gap-1.5 ${isYourContributionLocked ? 'btn-primary' : 'btn-ghost border-base-300'}`}
-              onClick={handleLockToggle}
-            >
-              {isYourContributionLocked ? (
-                <>
-                  <Lock className="w-4 h-4" />
-                  <span>Fixed</span>
-                </>
-              ) : (
-                <>
-                  <Unlock className="w-4 h-4" />
-                  <span>Split</span>
-                </>
-              )}
-            </button>
-          </div>
-          {/* Lock explanation */}
-          <p className="text-xs text-base-content/60 text-center max-w-[260px]">
-            {isYourContributionLocked
-              ? 'Your amount is fixed and won\'t change when others join.'
-              : 'Your share will adjust automatically as others contribute.'}
-          </p>
+          ) : (
+            <div className="flex items-baseline gap-1">
+              <span className="text-lg font-bold text-base-content">
+                ${Math.round(displayAmount)}
+              </span>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Percentage tooltip - visible only while dragging, positioned outside the chart */}
+        {isDragging && (() => {
+          // Position tooltip outward from handle (away from center)
+          const tooltipOffset = 30;
+          const tooltipRadius = outerRadius + tooltipOffset;
+          const tooltipX = center + tooltipRadius * Math.sin(yourEndAngle);
+          const tooltipY = center - tooltipRadius * Math.cos(yourEndAngle);
+
+          return (
+            <div
+              className="absolute pointer-events-none bg-base-100 border border-base-300 rounded px-2 py-1 text-xs font-medium text-base-content"
+              style={{
+                left: tooltipX,
+                top: tooltipY,
+                transform: 'translate(-50%, -50%)',
+              }}
+            >
+              {Math.round(yourPercent)}%
+            </div>
+          );
+        })()}
+      </div>
+
     </div>
   );
 }

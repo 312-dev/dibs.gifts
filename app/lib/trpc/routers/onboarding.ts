@@ -5,6 +5,7 @@ import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.enti
 import { encryptAddress } from '../../utils/encryption';
 import { TRPCError } from '@trpc/server';
 import { getPossessive } from '../../utils/wishlist-name';
+import { validateBirthDateAge } from '@/shared/lib/date-utils';
 
 const onboardingDataSchema = z.object({
   displayName: z.string().min(1, 'Display name is required'),
@@ -31,6 +32,12 @@ export const onboardingRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+      }
+
+      // Validate birth date age
+      const ageError = validateBirthDateAge(input.birthDate);
+      if (ageError) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: ageError });
       }
 
       // Update user profile
