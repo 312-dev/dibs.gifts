@@ -19,6 +19,8 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { decryptAddress } from '../../utils/encryption';
 import { getAvatarUrl } from '../../utils/avatar';
 import { canManageWishlistItems } from './wishlistCollaborator';
+import { getActiveSupportSessionForGroup } from '../middleware/admin';
+import { SupportPermission } from '@/shared/types/support-permission';
 
 export const wishlistRouter = router({
   getById: publicProcedure
@@ -97,9 +99,20 @@ export const wishlistRouter = router({
       }
     }
 
+    // Check for support session with VIEW_WISHLISTS permission for this group
+    const wishlistGroupId = wishlist.event?.group?.id;
+    const supportSession = wishlistGroupId
+      ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+      : null;
+    const hasValidSupportSession = supportSession?.permissions.includes(SupportPermission.VIEW_WISHLISTS) ||
+      supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS);
+
     // Owner can always view their own wishlist
     if (!isOwner) {
-      if (wishlist.visibility === WishlistVisibility.PRIVATE) {
+      // Allow if user has a valid support session for this group
+      if (hasValidSupportSession) {
+        // Support session grants access - skip other visibility checks
+      } else if (wishlist.visibility === WishlistVisibility.PRIVATE) {
         // For event wishlists, allow all group members to view
         if (wishlist.type === WishlistType.EVENT && wishlist.event?.group && viewer) {
           if (!viewerMembershipInEventGroup) {
