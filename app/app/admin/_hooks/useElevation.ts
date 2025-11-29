@@ -40,18 +40,19 @@ export function useElevation() {
     refetchInterval: 60 * 1000,
   });
 
-  // Also get 2FA status
-  const { data: twoFaStatus } = trpc.admin.getTwoFaStatus.useQuery(undefined, {
-    refetchInterval: 30 * 1000,
-  });
+  // TODO: Re-enable when 2FA is turned back on
+  // const { data: twoFaStatus } = trpc.admin.getTwoFaStatus.useQuery(undefined, {
+  //   refetchInterval: 30 * 1000,
+  // });
 
   const isElevated = elevationStatus?.isElevated ?? false;
   const elevatedUntil = elevationStatus?.elevatedUntil ?? null;
 
-  // 2FA state
-  const is2FaEnabled = twoFaStatus?.enabled ?? false;
-  const is2FaVerified = twoFaStatus?.twoFaVerified ?? false;
-  const is2FaRequired = twoFaStatus?.twoFaRequired ?? false;
+  // 2FA state - disabled, return safe defaults
+  // TODO: Re-enable when 2FA is turned back on
+  const is2FaEnabled = false;
+  const is2FaVerified = true;
+  const is2FaRequired = false;
 
   /**
    * Wraps an action that requires elevation.
