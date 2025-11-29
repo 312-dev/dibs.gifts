@@ -212,18 +212,16 @@ export function ActivityItem({
 
       {/* Activity Content */}
       <div className="flex-1 min-w-0 pt-0.5">
-        {/* Main message line: Actor action subject context */}
-        <p className="text-sm text-base-content leading-snug">
-          <span className="font-semibold">{actor.name}</span>
-          {' '}
-          <span className="text-base-content/70">{action}</span>
-          {subject && (
-            <>
-              {' '}
+        {/* Check if this is a system notification with stacked layout */}
+        {actor.name === 'System' && subject ? (
+          // Stacked layout for system notifications
+          <>
+            <p className="text-xs text-base-content/60 mb-0 leading-tight">{actor.name}</p>
+            <p className="text-sm font-bold text-base-content mb-0.5 leading-tight">
               {subjectLink && !hasOuterLink ? (
                 <Link
                   href={subjectLink}
-                  className="font-medium text-primary hover:underline"
+                  className="text-base-content hover:text-primary hover:underline"
                   onClick={(e) => {
                     e.stopPropagation();
                     onNavigate?.();
@@ -232,30 +230,91 @@ export function ActivityItem({
                   {subject}
                 </Link>
               ) : (
-                <span className={cn('font-medium', hasOuterLink && subjectLink && 'text-primary')}>{subject}</span>
+                subject
               )}
-            </>
-          )}
-          {context && (
-            <>
-              {' '}
-              {contextLink && !hasOuterLink ? (
-                <Link
-                  href={contextLink}
-                  className="text-primary hover:underline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onNavigate?.();
-                  }}
-                >
-                  {context}
-                </Link>
-              ) : (
-                <span className={cn(hasOuterLink && contextLink ? 'text-primary' : 'text-base-content/60')}>{context}</span>
+            </p>
+            <p className="text-sm text-base-content/80 leading-snug">
+              {action}
+              {context && (
+                <>
+                  {' '}
+                  {contextLink && !hasOuterLink ? (
+                    <Link
+                      href={contextLink}
+                      className="text-primary hover:underline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigate?.();
+                      }}
+                    >
+                      {context}
+                    </Link>
+                  ) : (
+                    <span className={cn(hasOuterLink && contextLink ? 'text-primary' : 'text-base-content/60')}>{context}</span>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </p>
+            </p>
+          </>
+        ) : (
+          // Buzz-style inline layout for regular notifications
+          <p className="text-sm text-base-content leading-snug">
+            {subjectLink && !hasOuterLink ? (
+              <Link
+                href={subjectLink}
+                className="font-semibold text-base-content hover:text-primary hover:underline"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onNavigate?.();
+                }}
+              >
+                {actor.name}
+              </Link>
+            ) : (
+              <span className={cn('font-semibold', hasOuterLink && subjectLink && 'text-base-content')}>{actor.name}</span>
+            )}
+            {' '}
+            <span className="text-base-content/70">{action}</span>
+            {subject && (
+              <>
+                {' '}
+                {subjectLink && !hasOuterLink ? (
+                  <Link
+                    href={subjectLink}
+                    className="font-bold text-base-content hover:text-primary hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigate?.();
+                    }}
+                  >
+                    {subject}
+                  </Link>
+                ) : (
+                  <span className={cn('font-bold', hasOuterLink && subjectLink && 'text-base-content')}>{subject}</span>
+                )}
+              </>
+            )}
+            {context && (
+              <>
+                {' '}
+                {contextLink && !hasOuterLink ? (
+                  <Link
+                    href={contextLink}
+                    className="text-base-content hover:text-primary hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigate?.();
+                    }}
+                  >
+                    {context}
+                  </Link>
+                ) : (
+                  <span className={cn(hasOuterLink && contextLink ? 'text-base-content' : 'text-base-content/70')}>{context}</span>
+                )}
+              </>
+            )}
+          </p>
+        )}
         <span className="inline-block text-xs text-base-content/50 mt-1">
           {timestamp}
         </span>
@@ -269,7 +328,7 @@ export function ActivityItem({
       <Link
         href={effectiveLink}
         className={cn(
-          'block px-4 py-3 hover:bg-base-200/50 transition-colors cursor-pointer',
+          'block px-4 py-3 hover:bg-base-300 transition-colors cursor-pointer',
           // Unread indicator: primary color left border bar
           isRead === false && 'border-l-4 border-l-primary bg-primary/5'
         )}
@@ -282,7 +341,7 @@ export function ActivityItem({
 
   return (
     <div className={cn(
-      'px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default',
+      'px-4 py-3 hover:bg-base-300 transition-colors cursor-default',
       // Unread indicator: primary color left border bar
       isRead === false && 'border-l-4 border-l-primary bg-primary/5'
     )}>

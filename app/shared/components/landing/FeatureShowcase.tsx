@@ -675,7 +675,7 @@ export const FeatureShowcase = () => {
                 <div className="flex-1 flex justify-center">
                   <div className="bg-base-200 rounded-lg px-4 py-1 text-xs text-base-content/50 font-mono flex items-center gap-2">
                     <span className="text-success">🔒</span>
-                    dib.gifts/demo
+                    Dibgifts/demo
                   </div>
                 </div>
                 <div className="w-16" /> {/* Spacer for symmetry */}

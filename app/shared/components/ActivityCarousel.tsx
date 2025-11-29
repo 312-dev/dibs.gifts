@@ -15,6 +15,11 @@ const SWIPE_THRESHOLD = 50;
 
 type ActivityType = 'dib' | 'comment' | 'item_added' | 'gift_idea' | 'gift_idea_chip_in';
 
+const getPossessive = (name: string) => {
+  // If name ends with 's', use s', otherwise use 's
+  return name.endsWith('s') ? `${name}'` : `${name}'s`;
+};
+
 const getActivityIcon = (type: ActivityType) => {
   switch (type) {
     case 'dib':
@@ -32,22 +37,6 @@ const getActivityIcon = (type: ActivityType) => {
   }
 };
 
-const getActionVerb = (type: ActivityType, action: string) => {
-  switch (type) {
-    case 'dib':
-      return 'dibbed';
-    case 'comment':
-      return 'chatted about';
-    case 'item_added':
-      return 'is wishing for';
-    case 'gift_idea':
-      return 'is going offlist with';
-    case 'gift_idea_chip_in':
-      return null; // Special handling in render
-    default:
-      return action;
-  }
-};
 
 const getActivityColor = (type: ActivityType) => {
   switch (type) {
@@ -157,10 +146,10 @@ export function ActivityCarousel() {
   // Don't render anything if loading or no activities
   if (isLoading) {
     return (
-      <div className="card bg-base-100 shadow-sm border border-base-300 mb-8">
+      <div className="card bg-base-200 shadow-sm border border-base-300 mb-8">
         <div className="card-body p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-base-200">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-base-300">
               <Activity className="h-5 w-5 text-base-content/50" />
             </div>
             <div>
@@ -181,7 +170,7 @@ export function ActivityCarousel() {
 
   if (activities.length === 0) {
     return (
-      <div className="card bg-base-100 shadow-sm border border-base-300 mb-8">
+      <div className="card bg-base-200 shadow-sm border border-base-300 mb-8">
         <div className="card-body p-5">
           <div className="flex items-center gap-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 shrink-0">
@@ -201,7 +190,7 @@ export function ActivityCarousel() {
 
   return (
     <div
-      className="card bg-base-100 shadow-sm border border-base-300 mb-8 overflow-hidden"
+      className="card bg-base-200 shadow-sm border border-base-300 mb-8 overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -278,7 +267,7 @@ export function ActivityCarousel() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm line-clamp-3">
                       {activity.type === 'gift_idea_chip_in' ? (
-                        // Special format: "Help out X with Y for Z"
+                        // Special format: "Help out X with Y for Z in [list name] list"
                         <>
                           <span className="text-base-content/70">Help out</span>
                           {' '}
@@ -288,14 +277,14 @@ export function ActivityCarousel() {
                               e.preventDefault();
                               router.push(`/wishlists/${activity.wishlistId}`);
                             }}
-                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                            className="font-semibold text-base-content"
                           >
                             {activity.actor.displayName || 'Someone'}
                           </Link>
                           {' '}
                           <span className="text-base-content/70">with</span>
                           {' '}
-                          <span className="font-medium text-base-content">
+                          <span className="font-bold text-base-content">
                             {activity.target}
                           </span>
                           {' '}
@@ -307,44 +296,77 @@ export function ActivityCarousel() {
                               e.preventDefault();
                               router.push(`/wishlists/${activity.wishlistId}`);
                             }}
-                            className="text-primary hover:underline"
+                            className="text-base-content"
                           >
                             {activity.wishlistOwnerName}
                           </Link>
-                        </>
-                      ) : (activity.type === 'gift_idea') ? (
-                        // Format: "X is going offlist with Y for Z"
-                        <>
+                          {' '}
+                          <span className="text-base-content/70">from their</span>
+                          {' '}
                           <Link
                             href={`/wishlists/${activity.wishlistId}`}
                             onClick={(e) => {
                               e.preventDefault();
                               router.push(`/wishlists/${activity.wishlistId}`);
                             }}
-                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                            className="text-base-content"
+                          >
+                            {activity.wishlistName} list
+                          </Link>
+                        </>
+                      ) : (activity.type === 'gift_idea') ? (
+                        // Format: "X is going offlist with Y for Z from their [list name] list" or "X has an idea up for dibs for Y for Z from their [list name] list"
+                        <>
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`);
+                            }}
+                            className="font-semibold text-base-content"
                           >
                             {activity.actor.displayName || 'Someone'}
                           </Link>
                           {' '}
                           <span className="text-base-content/70">
-                            {getActionVerb(activity.type as ActivityType, activity.action)}
+                            {activity.action}
                           </span>
                           {' '}
-                          <span className="font-medium text-base-content">
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`);
+                            }}
+                            className="font-bold text-base-content"
+                          >
                             {activity.target}
-                          </span>
+                          </Link>
                           {' '}
                           <span className="text-base-content/70">for</span>
                           {' '}
                           <Link
-                            href={`/wishlists/${activity.wishlistId}`}
+                            href={`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`}
                             onClick={(e) => {
                               e.preventDefault();
-                              router.push(`/wishlists/${activity.wishlistId}`);
+                              router.push(`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`);
                             }}
-                            className="text-primary hover:underline"
+                            className="text-base-content"
                           >
                             {activity.wishlistOwnerName}
+                          </Link>
+                          {' '}
+                          <span className="text-base-content/70">from their</span>
+                          {' '}
+                          <Link
+                            href={`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              router.push(`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`);
+                            }}
+                            className="text-base-content"
+                          >
+                            {activity.wishlistName} list
                           </Link>
                         </>
                       ) : (
@@ -356,13 +378,13 @@ export function ActivityCarousel() {
                               e.preventDefault();
                               handleItemClick(activity.wishlistId, activity.itemId);
                             }}
-                            className="font-semibold text-base-content hover:text-primary hover:underline"
+                            className="font-semibold text-base-content"
                           >
                             {activity.actor.displayName || 'Someone'}
                           </Link>
                           {' '}
                           <span className="text-base-content/70">
-                            {getActionVerb(activity.type as ActivityType, activity.action)}
+                            {activity.action}
                           </span>
                           {' '}
                           <Link
@@ -371,16 +393,16 @@ export function ActivityCarousel() {
                               e.preventDefault();
                               handleItemClick(activity.wishlistId, activity.itemId);
                             }}
-                            className="font-medium text-base-content hover:text-primary hover:underline"
+                            className="font-bold text-base-content"
                           >
                             {activity.type === 'item_added'
                               ? activity.target.replace(' to their wishlist', '')
                               : activity.target}
                           </Link>
-                          {activity.type === 'comment' && activity.wishlistOwnerName && (
+                          {activity.type === 'item_added' && activity.wishlistOwnerName && (
                             <>
                               {' '}
-                              <span className="text-base-content/70">on</span>
+                              <span className="text-base-content/70">from their</span>
                               {' '}
                               <Link
                                 href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
@@ -388,10 +410,50 @@ export function ActivityCarousel() {
                                   e.preventDefault();
                                   handleItemClick(activity.wishlistId, activity.itemId);
                                 }}
-                                className="text-primary hover:underline"
+                                className="text-base-content"
                               >
-                                {activity.wishlistOwnerName}&apos;s wishlist
+                                {activity.wishlistName} list
                               </Link>
+                            </>
+                          )}
+                          {activity.type === 'dib' && activity.wishlistOwnerName && (
+                            <>
+                              {' '}
+                              <span className="text-base-content/70">from</span>
+                              {' '}
+                              <span className="text-base-content/70">
+                                {getPossessive(activity.wishlistOwnerName)}{' '}
+                                <Link
+                                  href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleItemClick(activity.wishlistId, activity.itemId);
+                                  }}
+                                  className="text-base-content"
+                                >
+                                  {activity.wishlistName} list
+                                </Link>
+                              </span>
+                            </>
+                          )}
+                          {activity.type === 'comment' && activity.wishlistOwnerName && (
+                            <>
+                              {' '}
+                              <span className="text-base-content/70">in</span>
+                              {' '}
+                              <span className="text-base-content/70">
+                                {getPossessive(activity.wishlistOwnerName)}{' '}
+                                <Link
+                                  href={`/wishlists/${activity.wishlistId}#item-${activity.itemId}`}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleItemClick(activity.wishlistId, activity.itemId);
+                                  }}
+                                  className="text-base-content"
+                                >
+                                  {activity.wishlistName} list
+                                </Link>
+                              </span>
                             </>
                           )}
                         </>

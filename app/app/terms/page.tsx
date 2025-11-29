@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
-  description: 'Terms of Service for dib.gifts - The rules and guidelines for using our wishlist service.',
+  description: 'Terms of Service for Dibgifts - The rules and guidelines for using our wishlist service.',
 };
 
 export default function TermsOfServicePage() {
@@ -19,13 +19,13 @@ export default function TermsOfServicePage() {
 
         <div className="alert alert-info mb-8">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" className="stroke-current shrink-0 w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-          <span>By using dib.gifts, you agree to these terms. Please read them carefully.</span>
+          <span>By using Dibgifts, you agree to these terms. Please read them carefully.</span>
         </div>
 
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">1. Acceptance of Terms</h2>
           <p className="text-base-content/80 mb-4">
-            By accessing or using dib.gifts (&quot;the Service&quot;), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree to these Terms, you may not use the Service.
+            By accessing or using Dibgifts (&quot;the Service&quot;), you agree to be bound by these Terms of Service (&quot;Terms&quot;). If you do not agree to these Terms, you may not use the Service.
           </p>
           <p className="text-base-content/80">
             These Terms apply to all visitors, users, and others who access or use the Service.
@@ -35,7 +35,7 @@ export default function TermsOfServicePage() {
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">2. Description of Service</h2>
           <p className="text-base-content/80 mb-4">
-            dib.gifts is a wishlist management and gift coordination platform that allows users to:
+            Dibgifts is a wishlist management and gift coordination platform that allows users to:
           </p>
           <ul className="list-disc list-inside text-base-content/80 space-y-2">
             <li>Create and manage personal wishlists</li>
@@ -114,7 +114,7 @@ export default function TermsOfServicePage() {
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">8. Intellectual Property</h2>
           <p className="text-base-content/80 mb-4">
-            The Service and its original content (excluding user-generated content) are owned by dib.gifts and are protected by copyright, trademark, and other intellectual property laws.
+            The Service and its original content (excluding user-generated content) are owned by Dibgifts and are protected by copyright, trademark, and other intellectual property laws.
           </p>
           <p className="text-base-content/80">
             Product images and descriptions added via URLs remain the property of their respective owners.
@@ -147,7 +147,7 @@ export default function TermsOfServicePage() {
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">11. Limitation of Liability</h2>
           <p className="text-base-content/80">
-            To the maximum extent permitted by law, dib.gifts shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of profits or revenues, whether incurred directly or indirectly, or any loss of data, use, goodwill, or other intangible losses resulting from your use of the Service.
+            To the maximum extent permitted by law, Dibgifts shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of profits or revenues, whether incurred directly or indirectly, or any loss of data, use, goodwill, or other intangible losses resulting from your use of the Service.
           </p>
         </section>
 

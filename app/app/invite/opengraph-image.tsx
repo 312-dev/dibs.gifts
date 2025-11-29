@@ -3,7 +3,7 @@ import { ImageResponse } from 'next/og';
 export const runtime = 'edge';
 export const revalidate = 86400; // 24 hours
 
-export const alt = 'You\'ve been invited to join a group on dib.gifts';
+export const alt = 'You\'ve been invited to join a group on Dibgifts';
 export const size = {
   width: 1200,
   height: 630,
@@ -105,7 +105,7 @@ export default async function Image() {
             marginBottom: 40,
           }}
         >
-          Join a group on dib.gifts to share wishlists and coordinate gifts together
+          Join a group on Dibgifts to share wishlists and coordinate gifts together
         </p>
 
         {/* Logo */}

@@ -5,7 +5,7 @@ import { type ArticleMetadata } from '../../types';
 export const metadata: ArticleMetadata = {
   slug: 'creating-account',
   title: 'Creating Your Account',
-  description: 'Learn how to sign up for dib.gifts using email or password.',
+  description: 'Learn how to sign up for Dibgifts using email or password.',
   category: 'getting-started',
   tags: ['account', 'signup', 'registration', 'email', 'password'],
   lastUpdated: '2025-01-15',
@@ -22,7 +22,7 @@ export default function CreatingAccountArticle() {
 
       <h2>Two ways to sign in</h2>
       <p>
-        You can choose how you want to sign in to dib.gifts:
+        You can choose how you want to sign in to Dibgifts:
       </p>
 
       <div className="not-prose grid gap-2 sm:grid-cols-2 my-4">

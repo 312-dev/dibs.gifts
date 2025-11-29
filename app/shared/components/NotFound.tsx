@@ -23,7 +23,7 @@ export function NotFound({
     <div className="mx-auto max-w-md">
       <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
         <div className="bg-base-200 mb-6 rounded-full p-5">
-          <Icon className="h-12 w-12 text-base-content opacity-50" />
+          <Icon className="h-12 w-12 text-base-content/50" />
         </div>
         <h2 className="mb-2 text-2xl font-bold text-base-content">{title}</h2>
         {description && (

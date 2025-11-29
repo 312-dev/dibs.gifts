@@ -1,4 +1,4 @@
-// Service Worker for dib.gifts PWA
+// Service Worker for Dibgifts PWA
 // Handles push notifications and PWA installability
 
 const CACHE_NAME = 'dib-gifts-v1';
@@ -34,7 +34,7 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data.json();
   } catch (e) {
-    data = { title: 'dib.gifts', message: event.data.text() };
+    data = { title: 'Dibgifts', message: event.data.text() };
   }
 
   const options = {
@@ -60,7 +60,7 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'dib.gifts', options)
+    self.registration.showNotification(data.title || 'Dibgifts', options)
   );
 });
 

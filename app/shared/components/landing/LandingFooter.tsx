@@ -64,7 +64,7 @@ export const LandingFooter = () => {
 
           {/* Copyright and photo credits */}
           <div className="text-base-content/30 text-xs flex flex-wrap justify-center gap-x-3 gap-y-1">
-            <span>© {currentYear} dib.gifts</span>
+            <span>© {currentYear} Dibgifts</span>
             <span>·</span>
             <span>
               Photo by{' '}

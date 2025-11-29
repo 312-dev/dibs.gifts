@@ -126,7 +126,7 @@ export default function AdminRecoveryPage() {
               </div>
             ) : pendingDeletionUsers?.items.length === 0 ? (
               <div className="text-center py-8 text-base-content/60">
-                <Users className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                <Users className="h-12 w-12 mx-auto mb-3 text-base-content/30" />
                 <p>No users with pending deletions</p>
               </div>
             ) : (
@@ -225,7 +225,7 @@ export default function AdminRecoveryPage() {
               </div>
             ) : deletedEvents?.items.length === 0 ? (
               <div className="text-center py-8 text-base-content/60">
-                <Calendar className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                <Calendar className="h-12 w-12 mx-auto mb-3 text-base-content/30" />
                 <p>No deleted events to recover</p>
               </div>
             ) : (

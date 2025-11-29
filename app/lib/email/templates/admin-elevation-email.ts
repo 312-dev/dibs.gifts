@@ -144,7 +144,7 @@ This code expires in ${params.expiresInMinutes} minute${params.expiresInMinutes 
 SECURITY NOTICE: If you did not request this code, someone may have access to your account. Please secure your account immediately and contact support.
 
 ---
-This email was sent from dib.gifts
+This email was sent from Dibgifts
 `;
 
   await sendEmail({

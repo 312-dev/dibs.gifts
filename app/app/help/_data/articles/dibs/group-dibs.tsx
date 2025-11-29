@@ -78,7 +78,7 @@ export default function GroupDibsArticle() {
           </div>
           <div>
             <h3 className="text-base-content">Everyone pays their share</h3>
-            <p className="text-base-content/65">Contributors send money to the organizer (outside dib.gifts).</p>
+            <p className="text-base-content/65">Contributors send money to the organizer (outside Dibgifts).</p>
           </div>
         </div>
       </div>
@@ -166,7 +166,7 @@ export default function GroupDibsArticle() {
 
       <div className="alert alert-info mt-4">
         <span>
-          <strong>Note:</strong> dib.gifts doesn't handle money transfers. Send money to the organizer using Venmo, PayPal, or cash.
+          <strong>Note:</strong> Dibgifts doesn't handle money transfers. Send money to the organizer using Venmo, PayPal, or cash.
         </span>
       </div>
     </>

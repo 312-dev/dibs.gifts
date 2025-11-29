@@ -227,7 +227,7 @@ export default function AdminUsersPage() {
             </div>
           ) : users?.items.length === 0 ? (
             <div className="text-center py-12 text-base-content/60">
-              <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <Users className="h-12 w-12 mx-auto mb-4 text-base-content/50" />
               <p>No users found</p>
             </div>
           ) : (

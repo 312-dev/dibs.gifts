@@ -1,6 +1,6 @@
 {
-  "name": "dib.gifts",
-  "short_name": "dib.gifts",
+  "name": "Dibgifts",
+  "short_name": "Dibgifts",
   "description": "Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends.",
   "start_url": "/",
   "scope": "/",

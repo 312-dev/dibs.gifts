@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       return {
         ...baseMetadata,
         title: 'Wishlist',
-        description: 'View and manage this wishlist on dib.gifts.',
+        description: 'View and manage this wishlist on Dibgifts.',
       };
     }
 
@@ -107,7 +107,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     ...baseMetadata,
     title: 'Wishlist',
-    description: 'View and manage this wishlist on dib.gifts.',
+    description: 'View and manage this wishlist on Dibgifts.',
   };
 }
 

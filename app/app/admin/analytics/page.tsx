@@ -298,7 +298,7 @@ export default function AdminAnalyticsPage() {
         </>
       ) : (
         <div className="text-center py-12 text-base-content/60">
-          <Activity className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <Activity className="h-12 w-12 mx-auto mb-4 text-base-content/50" />
           <p>No analytics data available</p>
         </div>
       )}

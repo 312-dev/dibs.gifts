@@ -120,7 +120,7 @@ Security Tips:
 If you didn't request a password reset, you can safely ignore this email. Your password will not be changed.
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 Making gift-giving magical, one dib at a time`;
 }
 
@@ -130,7 +130,7 @@ export async function sendPasswordResetEmail(params: PasswordResetParams) {
 
   return sendEmail({
     to: params.to,
-    subject: '🔐 Reset Your Password - dib.gifts',
+    subject: '🔐 Reset Your Password - Dibgifts',
     text,
     html,
   });

@@ -25,7 +25,7 @@ export default function InvitingMembersArticle() {
       <h2>How invites work</h2>
       <p>
         You send an invite using someone's email address. They'll get an email
-        with a link to join your group. If they're new to dib.gifts, they can
+        with a link to join your group. If they're new to Dibgifts, they can
         create an account when they accept.
       </p>
 
@@ -65,7 +65,7 @@ export default function InvitingMembersArticle() {
           <div>
             <p className="font-semibold text-sm text-base-content">You're invited to join a group!</p>
             <p className="text-xs text-base-content/65 mt-1">
-              Sarah invited you to join "The Smith Family" on dib.gifts.
+              Sarah invited you to join "The Smith Family" on Dibgifts.
             </p>
             <Button size="sm" className="mt-2">
               Accept Invitation
@@ -103,7 +103,7 @@ export default function InvitingMembersArticle() {
       </p>
       <ul>
         <li>Check their spam or junk folder</li>
-        <li>Search for emails from dib.gifts or noreply@dibgifts.com</li>
+        <li>Search for emails from Dibgifts or noreply@dibgifts.com</li>
         <li>Make sure they typed their email correctly when you invited them</li>
       </ul>
       <p>

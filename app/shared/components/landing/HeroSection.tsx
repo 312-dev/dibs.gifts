@@ -203,7 +203,7 @@ export const HeroSection = () => {
                 <ChevronDown className="w-5 h-5" />
               </button>
             </div>
-            <Link href="/auth/signin" aria-label="Already using dib.gifts? Sign in" className="btn btn-ghost btn-sm sm:btn-md">
+            <Link href="/auth/signin" aria-label="Already using Dibgifts? Sign in" className="btn btn-ghost btn-sm sm:btn-md">
               Already have an account? <span className="font-semibold">Sign in</span>
             </Link>
           </div>

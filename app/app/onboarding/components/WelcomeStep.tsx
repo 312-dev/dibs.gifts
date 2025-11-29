@@ -22,7 +22,7 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
   return (
     <div className="space-y-6 text-center">
       <div className="space-y-2">
-        <h1 className="text-4xl font-bold">Welcome to dib.gifts!</h1>
+        <h1 className="text-4xl font-bold">Welcome to Dibgifts!</h1>
         <p className="text-base-content/60 text-xl">Let&apos;s get you set up in just a few steps</p>
       </div>
 

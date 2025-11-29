@@ -1410,7 +1410,7 @@ export default function GroupDetailPage() {
                                     {event.icon ? (
                                       <span className="text-2xl opacity-60">{event.icon}</span>
                                     ) : (
-                                      <PartyPopper className="h-6 w-6 text-base-content/60 opacity-60" />
+                                      <PartyPopper className="h-6 w-6 text-base-content/60" />
                                     )}
                                     <h3 className="text-lg font-bold leading-tight font-heading text-base-content opacity-80">
                                       {event.name}

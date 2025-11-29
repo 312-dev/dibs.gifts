@@ -93,7 +93,7 @@ Add these to your application configuration:
 
 ```bash
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxx
-EMAIL_FROM="dib.gifts <noreply@yourdomain.com>"
+EMAIL_FROM="Dibgifts <noreply@yourdomain.com>"
 ```
 
 **Important:** The `EMAIL_FROM` address must use your verified domain.
@@ -116,10 +116,10 @@ import { Resend } from 'resend';
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 const { data, error } = await resend.emails.send({
-  from: 'dib.gifts <noreply@yourdomain.com>',
+  from: 'Dibgifts <noreply@yourdomain.com>',
   to: 'test@example.com',
   subject: 'Test Email',
-  text: 'This is a test email from the DibGifts app.',
+  text: 'This is a test email from the Dibgifts app.',
 });
 
 if (error) {

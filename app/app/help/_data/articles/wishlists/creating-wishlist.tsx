@@ -17,7 +17,7 @@ export default function CreatingWishlistArticle() {
   return (
     <>
       <p className="lead">
-        Wishlists are the heart of dib.gifts. Here's everything you need to know
+        Wishlists are the heart of Dibgifts. Here's everything you need to know
         about creating them.
       </p>
 

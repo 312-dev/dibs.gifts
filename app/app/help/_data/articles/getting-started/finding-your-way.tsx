@@ -4,7 +4,7 @@ import { type ArticleMetadata } from '../../types';
 export const metadata: ArticleMetadata = {
   slug: 'finding-your-way',
   title: 'Finding Your Way Around',
-  description: 'A quick tour of the main areas in dib.gifts and what you can do in each.',
+  description: 'A quick tour of the main areas in Dibgifts and what you can do in each.',
   category: 'getting-started',
   tags: ['navigation', 'tour', 'dashboard', 'interface', 'basics'],
   lastUpdated: '2025-01-15',
@@ -16,7 +16,7 @@ export default function FindingYourWayArticle() {
   return (
     <>
       <p className="lead">
-        Let's take a quick tour of dib.gifts so you know where to find everything.
+        Let's take a quick tour of Dibgifts so you know where to find everything.
       </p>
 
       <h2>The main menu</h2>
@@ -110,11 +110,11 @@ export default function FindingYourWayArticle() {
 
       <h2>On your phone</h2>
       <p>
-        dib.gifts works great on your phone too! On smaller screens, you'll see a
+        Dibgifts works great on your phone too! On smaller screens, you'll see a
         menu icon (three lines) that opens the navigation.
       </p>
       <p>
-        You can even add dib.gifts to your home screen like an app. Just use
+        You can even add Dibgifts to your home screen like an app. Just use
         your browser's "Add to Home Screen" option.
       </p>
 
@@ -126,7 +126,7 @@ export default function FindingYourWayArticle() {
 
       <div className="alert alert-success mt-6">
         <span>
-          <strong>Tip:</strong> If you're ever lost, the dib.gifts logo in the top left always
+          <strong>Tip:</strong> If you're ever lost, the Dibgifts logo in the top left always
           takes you back to your dashboard.
         </span>
       </div>

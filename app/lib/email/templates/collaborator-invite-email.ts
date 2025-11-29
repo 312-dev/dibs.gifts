@@ -81,7 +81,7 @@ function generateCollaboratorInviteEmailText(params: CollaboratorInviteEmailPara
 
   return `You're Invited to Collaborate on ${wishlistName}!
 
-${inviterName} wants you to help manage their wishlist on dib.gifts.
+${inviterName} wants you to help manage their wishlist on Dibgifts.
 
 As a collaborator, you can:
 - Add, edit, and remove items from the wishlist
@@ -94,7 +94,7 @@ ${inviteUrl}
 This invitation will expire in 30 days.
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 Making gift-giving magical, one dib at a time`;
 }
 

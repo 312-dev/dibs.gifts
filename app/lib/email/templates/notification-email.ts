@@ -36,6 +36,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.GROUP_DIB_PURCHASED]: '🛒',
   [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: '💰',
   [NotificationType.GROUP_DIB_DEADLINE]: '⏰',
+  [NotificationType.GROUP_DIB_PARTICIPANT_PAID]: '✅',
   [NotificationType.ITEM_PRICE_CHANGED]: '💵',
   [NotificationType.EVENT_STARTING]: '📅',
   [NotificationType.MAGIC_LINK]: '🔑',
@@ -62,6 +63,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.GROUP_DIB_PURCHASED]: emailColors.success,
   [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: '#6366F1',
   [NotificationType.GROUP_DIB_DEADLINE]: emailColors.warning,
+  [NotificationType.GROUP_DIB_PARTICIPANT_PAID]: emailColors.success,
   [NotificationType.ITEM_PRICE_CHANGED]: emailColors.warning,
   [NotificationType.EVENT_STARTING]: emailColors.primary,
   [NotificationType.MAGIC_LINK]: emailColors.primary,
@@ -227,7 +229,7 @@ function generateNotificationEmailHtml(params: NotificationEmailParams): string 
         ${actionButtonHtml}
       </div>
 
-      ${getEmailFooter({ showManagePreferences: true, customMessage: `This notification was sent from <a href="${baseUrl}">dib.gifts</a>` })}
+      ${getEmailFooter({ showManagePreferences: true, customMessage: `This notification was sent from <a href="${baseUrl}">Dibgifts</a>` })}
     </div>
   `;
 
@@ -247,7 +249,7 @@ function generateNotificationEmailText(params: NotificationEmailParams): string 
     text += `\n\nView details: ${baseUrl}${actionUrl}`;
   }
 
-  text += `\n\n---\nSent with care from dib.gifts\nManage your notification preferences: ${baseUrl}/account`;
+  text += `\n\n---\nSent with care from Dibgifts\nManage your notification preferences: ${baseUrl}/account`;
 
   return text;
 }

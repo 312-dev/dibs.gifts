@@ -12,7 +12,7 @@ import { encryptData, decryptData } from './encryption';
  */
 
 const TOTP_CONFIG = {
-  issuer: 'dib.gifts Admin',
+  issuer: 'Dibgifts Admin',
   algorithm: 'SHA1' as const,
   digits: 6,
   period: 30,

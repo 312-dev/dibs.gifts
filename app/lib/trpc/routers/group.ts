@@ -2064,8 +2064,8 @@ export const groupRouter = router({
         rawActivities.push({
           id: `dib-${dib.id}`,
           type: 'dib',
-          action: 'called dibs on',
-          target: `${dib.item.name} from ${getPossessive(dib.item.wishlist.owner.displayName || 'User')} list`,
+          action: 'dibbed',
+          target: dib.item.name,
           createdAt: dib.createdAt,
           actor: {
             id: dib.user.id,
@@ -2103,7 +2103,7 @@ export const groupRouter = router({
         rawActivities.push({
           id: `comment-${comment.id}`,
           type: 'comment',
-          action: 'commented on',
+          action: 'chatted about',
           target: comment.item.name,
           createdAt: comment.createdAt,
           actor: {
@@ -2138,11 +2138,14 @@ export const groupRouter = router({
         if (isRequestingUsersWishlist) continue;
 
         if (isOwnItem) {
-          // Item added by wishlist owner to their own list
+          // Item added by wishlist owner to their own list - use priority-based verbiage
+          const priorityVerb = item.priority === 'HIGH' ? 'really wants' :
+                               item.priority === 'LOW' ? 'would like' :
+                               'would love'; // MEDIUM or default
           rawActivities.push({
             id: `item-own-${item.id}`,
             type: 'item_added_own',
-            action: 'added',
+            action: priorityVerb,
             target: item.name,
             createdAt: item.createdAt,
             actor: {

@@ -42,6 +42,7 @@ const DEFAULT_PUSH_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.GROUP_DIB_PURCHASED]: true,
   [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: true,
   [NotificationType.GROUP_DIB_DEADLINE]: true,
+  [NotificationType.GROUP_DIB_PARTICIPANT_PAID]: true,
   [NotificationType.ITEM_PRICE_CHANGED]: true,
   [NotificationType.EVENT_STARTING]: true,
   [NotificationType.MAGIC_LINK]: false, // Never send push for magic links

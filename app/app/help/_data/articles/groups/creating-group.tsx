@@ -17,7 +17,7 @@ export default function CreatingGroupArticle() {
   return (
     <>
       <p className="lead">
-        Groups are how you connect with family and friends on dib.gifts.
+        Groups are how you connect with family and friends on Dibgifts.
         Everyone in a group can see each other's wishlists.
       </p>
 

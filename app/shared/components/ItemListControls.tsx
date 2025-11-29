@@ -14,6 +14,7 @@ interface ItemListControlsProps {
   onHideClaimedChange: (hide: boolean) => void;
   showHideClaimedToggle: boolean;
   showSortControls?: boolean;
+  hideAddButton?: boolean;
 }
 
 export function ItemListControls({
@@ -26,13 +27,14 @@ export function ItemListControls({
   onHideClaimedChange,
   showHideClaimedToggle,
   showSortControls = true,
+  hideAddButton = false,
 }: ItemListControlsProps) {
   return (
     <div className="mb-6 space-y-3">
       {/* Title row */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-base-content">{title}</h2>
-        {canManageItems && (
+        {canManageItems && !hideAddButton && (
           <Button onClick={onAddItem}>+ Add Item</Button>
         )}
       </div>

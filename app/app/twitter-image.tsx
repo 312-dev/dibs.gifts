@@ -3,7 +3,7 @@ import { ImageResponse } from 'next/og';
 export const runtime = 'edge';
 export const revalidate = 86400; // 24 hours
 
-export const alt = 'dib.gifts - Create & Share Wishlists with Family and Friends';
+export const alt = 'Dibgifts - Create & Share Wishlists with Family and Friends';
 export const size = {
   width: 1200,
   height: 1200,

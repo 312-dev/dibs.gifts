@@ -14,7 +14,7 @@ export const categories: CategoryMeta[] = [
   {
     id: 'getting-started',
     name: 'Getting Started',
-    description: 'New to dib.gifts? Start here!',
+    description: 'New to Dibgifts? Start here!',
     icon: Rocket,
     color: 'primary',
   },

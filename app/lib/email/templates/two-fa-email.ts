@@ -145,7 +145,7 @@ ${params.ipAddress ? `IP Address: ${params.ipAddress}` : ''}
 If you did not enable 2FA, please contact an administrator immediately as your account may be compromised.
 
 ---
-This email was sent from dib.gifts
+This email was sent from Dibgifts
 `;
 
   await sendEmail({
@@ -267,7 +267,7 @@ ${params.ipAddress ? `IP Address: ${params.ipAddress}` : ''}
 If you did not perform this action, please contact an administrator immediately and secure your account.
 
 ---
-This email was sent from dib.gifts
+This email was sent from Dibgifts
 `;
 
   await sendEmail({
@@ -415,7 +415,7 @@ ${params.ipAddress ? `IP Address: ${params.ipAddress}` : ''}
 If this wasn't you, please ensure your account credentials are secure and contact an administrator if you suspect unauthorized access.
 
 ---
-This email was sent from dib.gifts
+This email was sent from Dibgifts
 `;
 
   await sendEmail({

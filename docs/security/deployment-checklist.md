@@ -18,7 +18,7 @@ These environment variables **MUST** be set with secure values. The application 
 | `DATABASE_URL` | Production database with strong password | Use managed database credentials |
 | `NEXTAUTH_URL` | Full HTTPS URL | `https://yourdomain.com` |
 | `RESEND_API_KEY` | Resend API key | Get from resend.com dashboard |
-| `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@yourdomain.com>` |
+| `EMAIL_FROM` | Sender email address | `Dibgifts <noreply@yourdomain.com>` |
 
 **Verification:**
 ```bash

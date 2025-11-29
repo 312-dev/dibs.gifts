@@ -143,9 +143,17 @@ export function DashboardModuleEditor() {
 
   // Auto-save: toggle visibility and persist immediately
   const handleToggleVisibility = useCallback((moduleId: DashboardModuleId) => {
-    const updated = preferences.modules.map(m =>
-      m.id === moduleId ? { ...m, visible: !m.visible } : m
-    );
+    const updated = preferences.modules.map(m => {
+      if (m.id === moduleId) {
+        return { ...m, visible: !m.visible };
+      }
+      // Mirror groupDibsCarousel visibility to activityCarousel
+      if (moduleId === 'groupDibsCarousel' && m.id === 'activityCarousel') {
+        const groupDibsModule = preferences.modules.find(mod => mod.id === 'groupDibsCarousel');
+        return { ...m, visible: groupDibsModule ? !groupDibsModule.visible : m.visible };
+      }
+      return m;
+    });
     updateModules(updated);
   }, [preferences.modules, updateModules]);
 
@@ -213,13 +221,18 @@ export function DashboardModuleEditor() {
                 items={preferences.modules.map(m => m.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {preferences.modules.map((module) => (
-                  <SortableModuleItem
-                    key={module.id}
-                    module={module}
-                    onToggleVisibility={handleToggleVisibility}
-                  />
-                ))}
+                {preferences.modules.map((module) => {
+                  // Hide activityCarousel from UI since it's a fallback for groupDibsCarousel
+                  if (module.id === 'activityCarousel') return null;
+
+                  return (
+                    <SortableModuleItem
+                      key={module.id}
+                      module={module}
+                      onToggleVisibility={handleToggleVisibility}
+                    />
+                  );
+                })}
               </SortableContext>
             </DndContext>
           </div>

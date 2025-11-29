@@ -265,16 +265,16 @@ export const userRouter = router({
 
     // Parallel fetch all navigation-related data
     const [
-      notifications,
+      unreadNotifications,
       unreadCount,
       pendingGroupInvites,
       activeDibsResult,
     ] = await Promise.all([
-      // 1. Recent notifications (limit 10)
+      // 1. All unread notifications (no limit - frontend will filter)
       ctx.em.find(
         Notification,
-        { user },
-        { orderBy: { createdAt: 'DESC' }, limit: 10 }
+        { user, isRead: false },
+        { orderBy: { createdAt: 'DESC' } }
       ),
 
       // 2. Unread notification count
@@ -376,7 +376,7 @@ export const userRouter = router({
     ]);
 
     return {
-      notifications: notifications.map((n) => ({
+      notifications: unreadNotifications.map((n) => ({
         id: n.id,
         type: n.type,
         title: n.title,
@@ -956,7 +956,7 @@ export const userRouter = router({
     const exportData = {
       exportedAt: new Date().toISOString(),
       exportVersion: '1.0',
-      dataController: 'dib.gifts',
+      dataController: 'Dibgifts',
       user: {
         profile,
         shippingAddress,

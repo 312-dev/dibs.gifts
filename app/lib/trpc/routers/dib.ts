@@ -125,6 +125,234 @@ function getDecryptedPaymentMethods(user: User): PaymentMethods {
 
 export const dibRouter = router({
   /**
+   * Get eligible group dibs that the current user can join
+   * Returns group dibs from items they have access to but haven't joined yet
+   */
+  getEligibleGroupDibs: protectedProcedure
+    .input(z.object({ limit: z.number().min(1).max(50).optional().default(10) }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Get all user's group memberships
+      const userMemberships = await ctx.em.find(GroupMembership, { user }, { populate: ['group'] });
+      const userGroupIds = new Set(userMemberships.map((m) => (m.group as { id: string }).id));
+
+      if (userGroupIds.size === 0) {
+        // User not in any groups, no group dibs available
+        return { groupDibs: [] };
+      }
+
+      // Find all GROUP_INITIATOR dibs in user's groups
+      const initiatorDibs = await ctx.em.find(
+        Dib,
+        {
+          type: DibType.GROUP_INITIATOR,
+          group: { id: { $in: Array.from(userGroupIds) } },
+        },
+        {
+          populate: [
+            'item',
+            'item.wishlist',
+            'item.wishlist.owner',
+            'item.wishlist.event',
+            'item.wishlist.event.group',
+            'user',
+            'group',
+          ],
+          orderBy: { createdAt: 'DESC' },
+          limit: input.limit * 2, // Fetch extra to account for filtering
+        }
+      );
+
+      // Get all wishlist owner IDs for visibility checks
+      const wishlistOwnerIds = new Set<string>();
+      initiatorDibs.forEach((dib) => {
+        const wishlist = dib.item?.wishlist as { owner?: { id?: string } } | undefined;
+        if (wishlist?.owner?.id) {
+          wishlistOwnerIds.add(wishlist.owner.id);
+        }
+      });
+
+      // Get all group memberships for wishlist owners
+      const ownerMemberships = wishlistOwnerIds.size > 0
+        ? await ctx.em.find(GroupMembership, { user: { id: { $in: Array.from(wishlistOwnerIds) } } }, { populate: ['group', 'user'] })
+        : [];
+
+      // Build a map of owner ID -> Set of group IDs they belong to
+      const ownerGroupsMap = new Map<string, Set<string>>();
+      ownerMemberships.forEach((m) => {
+        const ownerId = (m.user as { id: string }).id;
+        const groupId = (m.group as { id: string }).id;
+        if (!ownerGroupsMap.has(ownerId)) {
+          ownerGroupsMap.set(ownerId, new Set());
+        }
+        ownerGroupsMap.get(ownerId)!.add(groupId);
+      });
+
+      // Helper to check if user shares a group with a given owner
+      const sharesGroupWithOwner = (ownerId: string): boolean => {
+        const ownerGroups = ownerGroupsMap.get(ownerId);
+        if (!ownerGroups) return false;
+        for (const groupId of userGroupIds) {
+          if (ownerGroups.has(groupId)) return true;
+        }
+        return false;
+      };
+
+      // Get all groupDibIds to check if user has already joined or is the initiator
+      const groupDibIds = initiatorDibs.map((d) => d.groupDibId).filter(Boolean) as string[];
+      const userParticipations = groupDibIds.length > 0
+        ? await ctx.em.find(Dib, { user, groupDibId: { $in: groupDibIds } })
+        : [];
+      const participatingGroupDibIds = new Set(userParticipations.map((d) => d.groupDibId));
+
+      // Build event map for group membership checks
+      const eventMap = new Map<string, Event>();
+      for (const dib of initiatorDibs) {
+        const event = (dib.item?.wishlist as { event?: Event } | undefined)?.event;
+        if (event?.id) {
+          eventMap.set(event.id, event);
+        }
+      }
+
+      // Filter and transform eligible group dibs
+      const eligibleGroupDibs: Array<{
+        groupDibId: string;
+        itemId: string;
+        itemName: string;
+        itemPrice: number | null;
+        itemThumbnailUrl: string | null;
+        itemUrl: string | null;
+        wishlistId: string;
+        wishlistName: string;
+        wishlistOwnerId: string;
+        wishlistOwnerDisplayName: string;
+        wishlistOwnerAvatar: string | null;
+        groupId: string;
+        groupName: string;
+        groupAvatar: string | null;
+        initiatorUserId: string;
+        initiatorDisplayName: string;
+        initiatorAvatar: string | null;
+        participantCount: number;
+        estimatedShare: number | null;
+        deadline: Date | null;
+        createdAt: Date;
+      }> = [];
+
+      for (const dib of initiatorDibs) {
+        const item = dib.item;
+        if (!item || !dib.groupDibId) continue;
+
+        type WishlistType = {
+          id: string;
+          name: string;
+          owner: { id: string; displayName: string; customAvatarUrl?: string; generatedAvatarUrl?: string };
+          status?: string;
+          visibility?: string;
+          sharedWithGroupIds?: string[];
+          event?: { id: string };
+        };
+        const wishlist = item.wishlist as WishlistType;
+        if (!wishlist?.id || !wishlist?.owner?.id) continue;
+
+        // Exclude group dibs on the user's own wishlists (owners shouldn't see CTAs to join their own items)
+        if (wishlist.owner.id === user.id) continue;
+
+        // Check if user already joined this group dib (as participant OR initiator)
+        if (participatingGroupDibIds.has(dib.groupDibId)) continue;
+
+        // Check price eligibility: price > $30 OR price is null/0 (unpriced)
+        const price = item.price ? Number(item.price) : 0;
+        const priceEligible = price > 30 || price === 0;
+        if (!priceEligible) continue;
+
+        // Check deadline hasn't passed
+        if (dib.deadline && dib.deadline < new Date()) continue;
+
+        // Check wishlist status
+        if (wishlist.status === WishlistStatus.ARCHIVED) continue;
+
+        // Check wishlist visibility
+        const visibility = wishlist.visibility as WishlistVisibility | undefined;
+        let hasAccess = false;
+
+        switch (visibility) {
+          case WishlistVisibility.PRIVATE:
+            hasAccess = false;
+            break;
+
+          case WishlistVisibility.PUBLIC:
+            hasAccess = true;
+            break;
+
+          case WishlistVisibility.SPECIFIC_GROUPS:
+            hasAccess = wishlist.sharedWithGroupIds?.some((groupId) => userGroupIds.has(groupId)) ?? false;
+            break;
+
+          case WishlistVisibility.ALL_MY_GROUPS:
+          case WishlistVisibility.GROUPS_AND_LINK:
+          default:
+            hasAccess = sharesGroupWithOwner(wishlist.owner.id);
+            break;
+        }
+
+        if (!hasAccess) continue;
+
+        // Check event-based group membership
+        if (wishlist.event?.id) {
+          const event = eventMap.get(wishlist.event.id);
+          const eventGroupId = (event?.group as { id: string } | undefined)?.id;
+          if (eventGroupId && !userGroupIds.has(eventGroupId)) continue;
+        }
+
+        // Get all participants for this group dib
+        const allGroupDibs = await ctx.em.find(Dib, { groupDibId: dib.groupDibId });
+        const participantCount = allGroupDibs.length;
+
+        // Calculate estimated share if user were to join
+        let estimatedShare: number | null = null;
+        if (price > 0) {
+          // Simulate adding the user as an equal-split participant
+          const mockDib = { isContributionLocked: false, contributionAmount: 0 } as Dib;
+          estimatedShare = calculateDynamicEqualShare(price, [...allGroupDibs, mockDib]);
+        }
+
+        const group = dib.group as { id: string; name: string; avatarUrl?: string };
+
+        eligibleGroupDibs.push({
+          groupDibId: dib.groupDibId,
+          itemId: item.id,
+          itemName: item.name,
+          itemPrice: price > 0 ? price : null,
+          itemThumbnailUrl: item.thumbnailUrl ?? null,
+          itemUrl: item.url ?? null,
+          wishlistId: wishlist.id,
+          wishlistName: wishlist.name,
+          wishlistOwnerId: wishlist.owner.id,
+          wishlistOwnerDisplayName: wishlist.owner.displayName,
+          wishlistOwnerAvatar: wishlist.owner.customAvatarUrl || wishlist.owner.generatedAvatarUrl || null,
+          groupId: group.id,
+          groupName: group.name,
+          groupAvatar: group.avatarUrl || null,
+          initiatorUserId: dib.user.id,
+          initiatorDisplayName: dib.user.displayName,
+          initiatorAvatar: dib.user.customAvatarUrl || dib.user.generatedAvatarUrl || null,
+          participantCount,
+          estimatedShare,
+          deadline: dib.deadline || null,
+          createdAt: dib.createdAt,
+        });
+
+        // Stop if we've reached the requested limit
+        if (eligibleGroupDibs.length >= input.limit) break;
+      }
+
+      return { groupDibs: eligibleGroupDibs };
+    }),
+
+  /**
    * Get count of active dibs (unpurchased dibs - items not crossed off yet)
    * Only counts dibs from wishlists the user still has access to
    */
@@ -460,6 +688,7 @@ export const dibRouter = router({
             ? {
                 id: event.id,
                 name: event.name,
+                icon: event.icon,
                 groupId: (event.group as { id: string } | undefined)?.id,
               }
             : null,
@@ -640,7 +869,8 @@ export const dibRouter = router({
               group.id,
               item.id,
               user.id,
-              item.wishlist.id
+              item.wishlist.id,
+              false // Not a group dib initiator (regular individual dib)
             );
           }
         }
@@ -706,7 +936,16 @@ export const dibRouter = router({
         const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item);
         dib.groupDibId = groupDibId;
         dib.group = item.wishlist.event?.group;
-        dib.deadline = input.deadline ? new Date(input.deadline) : undefined;
+
+        // Set deadline: use provided deadline, or default to 1 day before event date
+        if (input.deadline) {
+          dib.deadline = new Date(input.deadline);
+        } else if (item.wishlist.event?.startDate) {
+          const eventDate = new Date(item.wishlist.event.startDate);
+          const defaultDeadline = new Date(eventDate);
+          defaultDeadline.setDate(defaultDeadline.getDate() - 1);
+          dib.deadline = defaultDeadline;
+        }
 
         // Set contribution based on whether user chose fixed or equal split
         if (input.fixedContribution !== undefined) {
@@ -745,7 +984,8 @@ export const dibRouter = router({
               group.id,
               item.id,
               user.id,
-              item.wishlist.id
+              item.wishlist.id,
+              true // Group dib initiator (looking for help)
             );
           }
         }
@@ -1414,16 +1654,52 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist'] });
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
       const dib = await ctx.em.findOne(Dib, {
         item: { id: input.itemId },
         user,
-      });
+      }, { populate: ['group'] });
       if (!dib || !dib.groupDibId) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'You are not part of a group dib for this item' });
       }
 
       dib.participantPurchased = input.paid;
       dib.participantPurchasedAt = input.paid ? new Date() : undefined;
+
+      // If marking as paid, notify the group dib initiator
+      if (input.paid) {
+        // Find the initiator
+        const initiatorDib = await ctx.em.findOne(
+          Dib,
+          { groupDibId: dib.groupDibId, type: DibType.GROUP_INITIATOR },
+          { populate: ['user'] }
+        );
+
+        if (initiatorDib && initiatorDib.user.id !== user.id) {
+          // Get effective display name for the participant in this group
+          const group = dib.group;
+          let userMembership: GroupMembership | null = null;
+          if (group) {
+            userMembership = await ctx.em.findOne(GroupMembership, { user, group });
+          }
+          const effectiveUserName = getEffectiveDisplayName(user, userMembership);
+          const contributionAmount = dib.contributionAmount ? Number(dib.contributionAmount) : 0;
+
+          await NotificationService.notifyParticipantPaid(
+            ctx.em,
+            [initiatorDib.user.id],
+            effectiveUserName,
+            item.name,
+            contributionAmount,
+            item.wishlist.id,
+            item.id,
+            user.id
+          );
+        }
+      }
+
       await ctx.em.flush();
 
       return { success: true, paid: dib.participantPurchased };

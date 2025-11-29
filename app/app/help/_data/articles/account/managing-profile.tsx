@@ -16,7 +16,7 @@ export default function ManagingProfileArticle() {
   return (
     <>
       <p className="lead">
-        Your profile is how other people see you on dib.gifts.
+        Your profile is how other people see you on Dibgifts.
         Here's how to keep it up to date!
       </p>
 

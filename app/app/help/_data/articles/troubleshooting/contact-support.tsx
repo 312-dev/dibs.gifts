@@ -110,7 +110,7 @@ export default function ContactSupportArticle() {
 
       <div className="alert alert-success mt-6">
         <span>
-          <strong>We appreciate you!</strong> Your feedback helps us make dib.gifts better for everyone.
+          <strong>We appreciate you!</strong> Your feedback helps us make Dibgifts better for everyone.
         </span>
       </div>
     </>

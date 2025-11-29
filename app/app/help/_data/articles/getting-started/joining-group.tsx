@@ -35,7 +35,7 @@ export default function JoiningGroupArticle() {
           <div>
             <p className="font-semibold text-sm text-base-content">You've been invited to join a group!</p>
             <p className="text-xs text-base-content/65 mt-1">
-              John Smith invited you to join "The Smith Family" on dib.gifts.
+              John Smith invited you to join "The Smith Family" on Dibgifts.
             </p>
             <Button size="sm" className="mt-2">
               Accept Invite
@@ -47,7 +47,7 @@ export default function JoiningGroupArticle() {
       <h2>How to accept</h2>
       <ol>
         <li>
-          <strong>Check your email</strong> - Look for an email from dib.gifts.
+          <strong>Check your email</strong> - Look for an email from Dibgifts.
         </li>
         <li>
           <strong>Click the link</strong> - The email has a button or link to accept.
@@ -62,7 +62,7 @@ export default function JoiningGroupArticle() {
 
       <h2>Already signed in?</h2>
       <p>
-        If you're already using dib.gifts, you'll see pending invites in two places:
+        If you're already using Dibgifts, you'll see pending invites in two places:
       </p>
       <ul>
         <li>The notification bell at the top of the page</li>

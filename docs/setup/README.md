@@ -1,6 +1,6 @@
 # Production Setup Guide
 
-This guide walks you through setting up the DibGifts (dib.gifts) application from scratch to production deployment.
+This guide walks you through setting up the Dibgifts application from scratch to production deployment.
 
 ## Overview
 
@@ -58,7 +58,7 @@ CRON_SECRET=<openssl rand -base64 32>
 
 # Email (Resend)
 RESEND_API_KEY=re_xxxxxxxxx
-EMAIL_FROM="dib.gifts <noreply@yourdomain.com>"
+EMAIL_FROM="Dibgifts <noreply@yourdomain.com>"
 
 # File Storage (DigitalOcean Spaces)
 STORAGE_PROVIDER=s3

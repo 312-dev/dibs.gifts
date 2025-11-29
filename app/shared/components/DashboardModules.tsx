@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardTitle, CardDescription, CardContent } from '@/shared/ui';
 import { WishlistIcon, GroupIcon, ProfileIcon } from '@/shared/components/CardIcons';
 import { DibsChecklist } from '@/shared/components/DibsChecklist';
 import { ActivityCarousel } from '@/shared/components/ActivityCarousel';
 import { RecentPages } from '@/shared/components/RecentPages';
+import { GroupDibsCarousel } from '@/shared/components/GroupDibsCarousel';
 import { useDashboardModules, type DashboardModuleId } from '@/lib/hooks/useDashboardModules';
 
 // Quick Links component (extracted for reuse)
@@ -67,11 +68,24 @@ function QuickLinks() {
   );
 }
 
+// Wrapper component that shows GroupDibsCarousel if available, otherwise ActivityCarousel
+function ActivityOrGroupDibs() {
+  const [hasGroupDibs, setHasGroupDibs] = useState<boolean | null>(null);
+
+  // Don't render ActivityCarousel until we know there are no group dibs
+  if (hasGroupDibs === null || hasGroupDibs === true) {
+    return <GroupDibsCarousel onHasContent={setHasGroupDibs} />;
+  }
+
+  return <ActivityCarousel />;
+}
+
 // Module component map
 const MODULE_COMPONENTS: Record<DashboardModuleId, React.ComponentType> = {
   recentPages: RecentPages,
   quickLinks: QuickLinks,
-  activityCarousel: ActivityCarousel,
+  groupDibsCarousel: ActivityOrGroupDibs, // Use wrapper instead
+  activityCarousel: () => null, // Handled by wrapper above
   dibsChecklist: DibsChecklist,
 };
 
@@ -81,6 +95,7 @@ const COMPACT_MODULES: DashboardModuleId[] = ['recentPages'];
 
 // Anchor IDs for specific modules (for scroll navigation)
 const MODULE_ANCHORS: Partial<Record<DashboardModuleId, string>> = {
+  groupDibsCarousel: 'group-dibs',
   dibsChecklist: 'my-dibs',
 };
 
@@ -138,6 +153,9 @@ export function DashboardModules() {
 
         if (!Component) return null;
 
+        // Skip rendering the activityCarousel module since it's handled by the wrapper
+        if (moduleConfig.id === 'activityCarousel') return null;
+
         const isCompact = COMPACT_MODULES.includes(moduleConfig.id);
         const prevModule = index > 0 ? visibleModules[index - 1] : null;
         const prevIsCompact = prevModule ? COMPACT_MODULES.includes(prevModule.id) : false;
@@ -147,9 +165,14 @@ export function DashboardModules() {
         // - Content after compact: mt-4 (moderate gap)
         // - Compact after content: mt-4 (moderate gap)
         // - Content after content: mt-8 (larger gap between major sections)
+        // - Dibs after activity: mt-4 (match quickLinks→activity visual spacing)
         let spacingClass = '';
         if (index > 0) {
-          if (isCompact && prevIsCompact) {
+          // Special case: reduce spacing between activity feed and dibs list
+          if (moduleConfig.id === 'dibsChecklist' &&
+              prevModule?.id === 'groupDibsCarousel') {
+            spacingClass = 'mt-4';
+          } else if (isCompact && prevIsCompact) {
             spacingClass = ''; // Compact modules handle their own spacing
           } else if (!isCompact && !prevIsCompact) {
             spacingClass = 'mt-8'; // Large gap between content sections
