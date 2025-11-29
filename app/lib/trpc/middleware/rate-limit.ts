@@ -33,6 +33,12 @@ export const rateLimitConfigs = {
 
   // Admin elevation code confirmation: 5 attempts per 15 minutes per user
   adminElevationConfirm: { maxRequests: 5, windowMs: 15 * 60 * 1000 },
+
+  // 2FA setup: 3 requests per hour per user
+  twoFaSetup: { maxRequests: 3, windowMs: 60 * 60 * 1000 },
+
+  // 2FA verification: 5 attempts per 15 minutes per user
+  twoFaVerification: { maxRequests: 5, windowMs: 15 * 60 * 1000 },
 } as const;
 
 /**

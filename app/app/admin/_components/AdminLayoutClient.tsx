@@ -22,7 +22,11 @@ import {
   Users2,
   Calendar,
   ArchiveRestore,
+  Loader2,
 } from 'lucide-react';
+import { useTwoFa } from '../_hooks/useTwoFa';
+import { TotpSetupModal } from './TotpSetupModal';
+import { TotpVerifyModal } from './TotpVerifyModal';
 
 interface AdminLayoutClientProps {
   children: ReactNode;
@@ -139,9 +143,41 @@ export function AdminLayoutClient({ children, user }: AdminLayoutClientProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  // 2FA state management
+  const {
+    isLoading: is2FaLoading,
+    isEnabled: is2FaEnabled,
+    isSetupRequired,
+    isVerificationRequired,
+    isVerified,
+    lockedUntil,
+    showSetupModal,
+    setShowSetupModal,
+    showVerifyModal,
+    setShowVerifyModal,
+    onSetupComplete,
+    onVerified,
+    onVerifyCancelled,
+  } = useTwoFa();
+
   const visibleNavItems = navItems.filter((item) =>
     hasMinimumRole(user.systemRole, item.minRole)
   );
+
+  // Show loading state while checking 2FA status
+  if (is2FaLoading) {
+    return (
+      <div className="min-h-screen bg-base-200 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-base-content/60">Verifying security status...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Determine if content should be blocked (2FA not set up or verification required)
+  const contentBlocked = isSetupRequired || (is2FaEnabled && isVerificationRequired && !isVerified);
 
   return (
     <div className="min-h-screen bg-base-200">
@@ -257,8 +293,45 @@ export function AdminLayoutClient({ children, user }: AdminLayoutClientProps) {
         </header>
 
         {/* Page content */}
-        <main className="p-4 lg:p-6">{children}</main>
+        <main className="p-4 lg:p-6">
+          {contentBlocked ? (
+            <div className="flex flex-col items-center justify-center min-h-[50vh]">
+              <div className="text-center max-w-md">
+                <Shield className="h-12 w-12 mx-auto mb-4 text-primary" />
+                <h2 className="text-xl font-semibold mb-2">Security Verification Required</h2>
+                <p className="text-base-content/60 mb-4">
+                  {isSetupRequired
+                    ? 'Please set up two-factor authentication to access admin features.'
+                    : 'Your 2FA session has expired. Please verify to continue.'}
+                </p>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => isSetupRequired ? setShowSetupModal(true) : setShowVerifyModal(true)}
+                >
+                  {isSetupRequired ? 'Set Up 2FA' : 'Verify Now'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
+        </main>
       </div>
+
+      {/* 2FA Setup Modal */}
+      <TotpSetupModal
+        opened={showSetupModal}
+        onClose={() => setShowSetupModal(false)}
+        onSetupComplete={onSetupComplete}
+      />
+
+      {/* 2FA Verify Modal */}
+      <TotpVerifyModal
+        opened={showVerifyModal}
+        onClose={onVerifyCancelled}
+        onVerified={onVerified}
+        lockedUntil={lockedUntil}
+      />
     </div>
   );
 }

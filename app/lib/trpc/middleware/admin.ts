@@ -3,7 +3,11 @@ import { middleware, protectedProcedure } from '../init';
 import { User, SystemRole } from '@/entities/user/User.entity';
 import { AdminSession } from '@/entities/admin/AdminSession.entity';
 import { SupportCode } from '@/entities/admin/SupportCode.entity';
+import { Admin2FAConfig } from '@/entities/admin/Admin2FAConfig.entity';
 import { ActiveSupportSession } from '../context';
+
+// 2FA session timeout in milliseconds (10 minutes)
+const TWO_FA_SESSION_TIMEOUT = 10 * 60 * 1000;
 
 // Role hierarchy: SUPER_ADMIN > ADMIN > SUPPORT > USER
 const roleHierarchy: Record<SystemRole, number> = {
@@ -64,7 +68,73 @@ export const requireRole = (minimumRole: SystemRole) =>
   });
 
 /**
- * Middleware that requires re-authentication for sensitive operations
+ * Middleware that requires 2FA to be enabled and verified within the timeout window.
+ * All admin users must have 2FA enabled and verified.
+ */
+export const requireTwoFa = middleware(async ({ ctx, next }) => {
+  // First ensure we have an admin user in context
+  const adminUser = (ctx as { adminUser?: User }).adminUser;
+  if (!adminUser) {
+    throw new TRPCError({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Admin user context not found',
+    });
+  }
+
+  // Check if 2FA is enabled for this user
+  const twoFaConfig = await ctx.em.findOne(Admin2FAConfig, {
+    user: adminUser,
+    enabled: true,
+  });
+
+  if (!twoFaConfig) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_SETUP_REQUIRED',
+    });
+  }
+
+  // Check for valid admin session with 2FA verification
+  const session = await ctx.em.findOne(AdminSession, {
+    user: adminUser,
+    elevatedUntil: { $gt: new Date() },
+  });
+
+  if (!session) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_REQUIRED',
+    });
+  }
+
+  // Check if 2FA was verified within the timeout window
+  if (!session.twoFaVerifiedAt) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_REQUIRED',
+    });
+  }
+
+  const twoFaExpiresAt = new Date(session.twoFaVerifiedAt.getTime() + TWO_FA_SESSION_TIMEOUT);
+  if (new Date() > twoFaExpiresAt) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_REQUIRED',
+    });
+  }
+
+  return next({
+    ctx: {
+      ...ctx,
+      adminSession: session,
+      twoFaConfig,
+    },
+  });
+});
+
+/**
+ * Middleware that requires re-authentication for sensitive operations.
+ * Also requires valid 2FA verification.
  */
 export const requireElevated = middleware(async ({ ctx, next }) => {
   // First ensure we have an admin user in context
@@ -73,6 +143,19 @@ export const requireElevated = middleware(async ({ ctx, next }) => {
     throw new TRPCError({
       code: 'INTERNAL_SERVER_ERROR',
       message: 'Admin user context not found',
+    });
+  }
+
+  // Check if 2FA is enabled for this user
+  const twoFaConfig = await ctx.em.findOne(Admin2FAConfig, {
+    user: adminUser,
+    enabled: true,
+  });
+
+  if (!twoFaConfig) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_SETUP_REQUIRED',
     });
   }
 
@@ -89,10 +172,27 @@ export const requireElevated = middleware(async ({ ctx, next }) => {
     });
   }
 
+  // Check if 2FA was verified within the timeout window
+  if (!session.twoFaVerifiedAt) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_REQUIRED',
+    });
+  }
+
+  const twoFaExpiresAt = new Date(session.twoFaVerifiedAt.getTime() + TWO_FA_SESSION_TIMEOUT);
+  if (new Date() > twoFaExpiresAt) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'TWO_FA_REQUIRED',
+    });
+  }
+
   return next({
     ctx: {
       ...ctx,
       adminSession: session,
+      twoFaConfig,
     },
   });
 });
@@ -105,8 +205,16 @@ export const requireElevated = middleware(async ({ ctx, next }) => {
  * - Can redeem support codes
  * - Can view analytics
  * - Can contact users
+ *
+ * Note: Does NOT require 2FA to allow 2FA setup/management endpoints
  */
 export const supportProcedure = protectedProcedure.use(requireRole(SystemRole.SUPPORT));
+
+/**
+ * Procedure for SUPPORT role and above with 2FA verification required
+ * Use for most admin operations after 2FA is set up
+ */
+export const secureSupportProcedure = supportProcedure.use(requireTwoFa);
 
 /**
  * Procedure for ADMIN role and above
@@ -119,6 +227,11 @@ export const supportProcedure = protectedProcedure.use(requireRole(SystemRole.SU
 export const adminProcedure = protectedProcedure.use(requireRole(SystemRole.ADMIN));
 
 /**
+ * Procedure for ADMIN role and above with 2FA verification required
+ */
+export const secureAdminProcedure = adminProcedure.use(requireTwoFa);
+
+/**
  * Procedure for SUPER_ADMIN role only
  * - All ADMIN permissions
  * - Can change user roles
@@ -129,14 +242,21 @@ export const adminProcedure = protectedProcedure.use(requireRole(SystemRole.ADMI
 export const superAdminProcedure = protectedProcedure.use(requireRole(SystemRole.SUPER_ADMIN));
 
 /**
+ * Procedure for SUPER_ADMIN role only with 2FA verification required
+ */
+export const secureSuperAdminProcedure = superAdminProcedure.use(requireTwoFa);
+
+/**
  * Procedure for ADMIN+ with re-authentication required
  * Use for destructive actions like suspend, delete, etc.
+ * Includes 2FA requirement.
  */
 export const sensitiveAdminProcedure = adminProcedure.use(requireElevated);
 
 /**
  * Procedure for SUPER_ADMIN with re-authentication required
- * Use for the most sensitive actions like role changes, force delete
+ * Use for the most sensitive actions like role changes, force delete.
+ * Includes 2FA requirement.
  */
 export const sensitiveSuperAdminProcedure = superAdminProcedure.use(requireElevated);
 
