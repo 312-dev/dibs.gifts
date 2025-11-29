@@ -6,6 +6,7 @@ import { TRPCClientError } from '@trpc/client';
 
 /**
  * Hook to manage admin elevation state and check if re-auth is needed.
+ * Also tracks 2FA verification status.
  *
  * Usage:
  * ```tsx
@@ -39,8 +40,18 @@ export function useElevation() {
     refetchInterval: 60 * 1000,
   });
 
+  // Also get 2FA status
+  const { data: twoFaStatus } = trpc.admin.getTwoFaStatus.useQuery(undefined, {
+    refetchInterval: 30 * 1000,
+  });
+
   const isElevated = elevationStatus?.isElevated ?? false;
   const elevatedUntil = elevationStatus?.elevatedUntil ?? null;
+
+  // 2FA state
+  const is2FaEnabled = twoFaStatus?.enabled ?? false;
+  const is2FaVerified = twoFaStatus?.twoFaVerified ?? false;
+  const is2FaRequired = twoFaStatus?.twoFaRequired ?? false;
 
   /**
    * Wraps an action that requires elevation.
@@ -89,6 +100,10 @@ export function useElevation() {
     withElevation,
     onElevated,
     onElevationCancelled,
+    // 2FA state
+    is2FaEnabled,
+    is2FaVerified,
+    is2FaRequired,
   };
 }
 
@@ -101,6 +116,32 @@ export function isReauthRequired(error: unknown): boolean {
     return (
       error.data?.code === 'PRECONDITION_FAILED' &&
       error.message === 'REAUTH_REQUIRED'
+    );
+  }
+  return false;
+}
+
+/**
+ * Helper to check if an error indicates 2FA setup is required.
+ */
+export function is2FaSetupRequired(error: unknown): boolean {
+  if (error instanceof TRPCClientError) {
+    return (
+      error.data?.code === 'PRECONDITION_FAILED' &&
+      error.message === 'TWO_FA_SETUP_REQUIRED'
+    );
+  }
+  return false;
+}
+
+/**
+ * Helper to check if an error indicates 2FA verification is required.
+ */
+export function is2FaVerificationRequired(error: unknown): boolean {
+  if (error instanceof TRPCClientError) {
+    return (
+      error.data?.code === 'PRECONDITION_FAILED' &&
+      error.message === 'TWO_FA_REQUIRED'
     );
   }
   return false;

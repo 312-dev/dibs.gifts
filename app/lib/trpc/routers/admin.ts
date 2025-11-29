@@ -26,8 +26,13 @@ import { decryptPaymentMethods, PaymentMethods } from '@/lib/utils/encryption';
 import { AdminElevationRequest } from '@/entities/admin/AdminElevationRequest.entity';
 import { Admin2FAConfig } from '@/entities/admin/Admin2FAConfig.entity';
 import { sendAdminElevationEmail } from '@/lib/email/templates/admin-elevation-email';
+import {
+  send2FaSetupCompleteEmail,
+  send2FaResetEmail,
+  sendFailed2FaAttemptsEmail,
+} from '@/lib/email/templates/two-fa-email';
 import { randomBytes } from 'crypto';
-import { enforceRateLimit, rateLimitConfigs } from '../middleware/rate-limit';
+import { enforceRateLimit, rateLimitConfigs, getClientIp } from '../middleware/rate-limit';
 import {
   generateTotpSecret,
   generateTotpQrCode,
@@ -3595,4 +3600,382 @@ export const adminRouter = router({
       isActive: adminSession?.activeSupportCodeId === code.id,
     }));
   }),
+
+  // ============================================
+  // TWO-FACTOR AUTHENTICATION (2FA)
+  // ============================================
+
+  /**
+   * Get 2FA status for the current admin user.
+   * Returns whether 2FA is enabled and if setup is required.
+   */
+  getTwoFaStatus: supportProcedure.query(async ({ ctx }) => {
+    const adminUser = (ctx as { adminUser: User }).adminUser;
+    const em = ctx.em;
+
+    const config = await em.findOne(Admin2FAConfig, { user: adminUser });
+
+    // Check if we have a valid 2FA verified session
+    const adminSession = await em.findOne(AdminSession, {
+      user: adminUser,
+      twoFaVerifiedAt: { $gt: new Date(Date.now() - 10 * 60 * 1000) }, // 10 minutes
+    });
+
+    return {
+      // 2FA config status
+      enabled: config?.enabled ?? false,
+      isEnabled: config?.enabled ?? false,
+      enabledAt: config?.setupCompletedAt ?? null,
+      setupCompletedAt: config?.setupCompletedAt ?? null,
+      requiresSetup: !config?.enabled,
+      // Session verification status
+      twoFaVerified: !!adminSession,
+      isVerified: !!adminSession,
+      verifiedAt: adminSession?.twoFaVerifiedAt ?? null,
+      // Required if enabled but not verified
+      twoFaRequired: config?.enabled === true && !adminSession,
+      // Lockout status
+      lockedUntil: config?.lockedUntil ?? null,
+    };
+  }),
+
+  /**
+   * Start 2FA setup - generates a new TOTP secret and QR code.
+   * The secret is stored temporarily (unencrypted) until confirmed.
+   */
+  startTwoFaSetup: supportProcedure.mutation(async ({ ctx }) => {
+    const adminUser = (ctx as { adminUser: User }).adminUser;
+    const em = ctx.em;
+
+    // Rate limit: 3 setup attempts per hour
+    await enforceRateLimit(
+      em,
+      adminUser.id,
+      'twoFaSetup',
+      rateLimitConfigs.twoFaSetup
+    );
+
+    // Generate new TOTP secret
+    const secret = generateTotpSecret();
+
+    // Generate QR code
+    const qrCodeDataUrl = await generateTotpQrCode(secret, adminUser.email);
+
+    // Remove any existing config for this user (start fresh)
+    await em.nativeDelete(Admin2FAConfig, { user: adminUser });
+
+    // Create a new pending config with the secret (encrypted)
+    const config = new Admin2FAConfig(adminUser, encryptTotpSecret(secret));
+    config.enabled = false; // Not yet enabled until verified
+    await em.persistAndFlush(config);
+
+    return {
+      secret: formatSecretForDisplay(secret),
+      qrCode: qrCodeDataUrl,
+      configId: config.id,
+    };
+  }),
+
+  /**
+   * Complete 2FA setup - verify the code and enable 2FA.
+   */
+  completeTwoFaSetup: supportProcedure
+    .input(z.object({ code: z.string().length(6) }))
+    .mutation(async ({ ctx, input }) => {
+      const adminUser = (ctx as { adminUser: User }).adminUser;
+      const em = ctx.em;
+
+      // Rate limit: 5 verification attempts per 15 minutes
+      await enforceRateLimit(
+        em,
+        adminUser.id,
+        'twoFaVerification',
+        rateLimitConfigs.twoFaVerification
+      );
+
+      // Find pending 2FA config
+      const config = await em.findOne(Admin2FAConfig, {
+        user: adminUser,
+        enabled: false,
+      });
+
+      if (!config) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'No pending 2FA setup found. Please start setup again.',
+        });
+      }
+
+      // Check if locked out
+      if (config.lockedUntil && config.lockedUntil > new Date()) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: `Too many failed attempts. Try again after ${config.lockedUntil.toLocaleTimeString()}.`,
+        });
+      }
+
+      // Decrypt and validate the code
+      const secret = decryptTotpSecret(config.totpSecretEncrypted);
+      const counter = validateTotpCode(secret, input.code, config.lastUsedCounter);
+
+      if (counter === null) {
+        // Invalid code - increment failed attempts
+        config.failedAttempts++;
+
+        // Progressive lockout
+        if (config.failedAttempts >= 10) {
+          config.lockedUntil = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+        } else if (config.failedAttempts >= 5) {
+          config.lockedUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        }
+
+        await em.persistAndFlush(config);
+
+        // Log failed attempt
+        const auditLog = new AuditLog(
+          adminUser,
+          AuditAction.ADMIN_ELEVATION_FAILED,
+          'admin_2fa_setup',
+          config.id,
+          { reason: 'invalid_code', failedAttempts: config.failedAttempts }
+        );
+        await em.persistAndFlush(auditLog);
+
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Invalid verification code. Please try again.',
+        });
+      }
+
+      // Valid code - enable 2FA
+      config.enabled = true;
+      config.setupCompletedAt = new Date();
+      config.lastUsedCounter = counter;
+      config.failedAttempts = 0;
+      config.lockedUntil = undefined;
+
+      // Create or update admin session with 2FA verification
+      let adminSession = await em.findOne(AdminSession, { user: adminUser });
+      if (!adminSession) {
+        const elevatedUntil = new Date(Date.now() + ELEVATION_DURATION_MINUTES * 60 * 1000);
+        adminSession = new AdminSession(adminUser, elevatedUntil);
+      }
+      adminSession.twoFaVerifiedAt = new Date();
+
+      // Log success
+      const auditLog = new AuditLog(
+        adminUser,
+        AuditAction.ADMIN_ELEVATED,
+        'admin_2fa_config',
+        config.id,
+        { action: '2fa_setup_completed', maskedEmail: maskEmail(adminUser.email) }
+      );
+
+      await em.persistAndFlush([config, adminSession, auditLog]);
+
+      // Send confirmation email
+      send2FaSetupCompleteEmail({
+        to: adminUser.email,
+        userName: adminUser.displayName,
+        ipAddress: ctx.clientIp,
+        timestamp: new Date(),
+      }).catch((err) => {
+        console.error('[2FA] Failed to send setup complete email:', err);
+      });
+
+      return {
+        success: true,
+        enabledAt: config.setupCompletedAt,
+      };
+    }),
+
+  /**
+   * Verify 2FA code - used after inactivity timeout to re-verify.
+   */
+  verifyTwoFa: supportProcedure
+    .input(z.object({ code: z.string().length(6) }))
+    .mutation(async ({ ctx, input }) => {
+      const adminUser = (ctx as { adminUser: User }).adminUser;
+      const em = ctx.em;
+
+      // Rate limit: 5 verification attempts per 15 minutes
+      await enforceRateLimit(
+        em,
+        adminUser.id,
+        'twoFaVerification',
+        rateLimitConfigs.twoFaVerification
+      );
+
+      // Find enabled 2FA config
+      const config = await em.findOne(Admin2FAConfig, {
+        user: adminUser,
+        enabled: true,
+      });
+
+      if (!config) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: '2FA is not enabled for this account.',
+        });
+      }
+
+      // Check if locked out
+      if (config.lockedUntil && config.lockedUntil > new Date()) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: `Too many failed attempts. Try again after ${config.lockedUntil.toLocaleTimeString()}.`,
+        });
+      }
+
+      // Decrypt and validate the code
+      const secret = decryptTotpSecret(config.totpSecretEncrypted);
+      const counter = validateTotpCode(secret, input.code, config.lastUsedCounter);
+
+      if (counter === null) {
+        // Invalid code - increment failed attempts
+        config.failedAttempts++;
+
+        // Progressive lockout
+        if (config.failedAttempts >= 10) {
+          config.lockedUntil = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+        } else if (config.failedAttempts >= 5) {
+          config.lockedUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        }
+
+        await em.persistAndFlush(config);
+
+        // Log failed attempt
+        const auditLog = new AuditLog(
+          adminUser,
+          AuditAction.ADMIN_ELEVATION_FAILED,
+          'admin_2fa_verification',
+          config.id,
+          { reason: 'invalid_code', failedAttempts: config.failedAttempts }
+        );
+        await em.persistAndFlush(auditLog);
+
+        // Send email notification on lockout (5+ failed attempts)
+        if (config.failedAttempts >= 5) {
+          sendFailed2FaAttemptsEmail({
+            to: adminUser.email,
+            userName: adminUser.displayName,
+            failedAttempts: config.failedAttempts,
+            lockedUntil: config.lockedUntil,
+            ipAddress: ctx.clientIp,
+            timestamp: new Date(),
+          }).catch((err) => {
+            console.error('[2FA] Failed to send failed attempts email:', err);
+          });
+        }
+
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Invalid verification code. Please try again.',
+        });
+      }
+
+      // Valid code - update session
+      config.lastUsedCounter = counter;
+      config.failedAttempts = 0;
+      config.lockedUntil = undefined;
+
+      // Find or create admin session
+      let adminSession = await em.findOne(AdminSession, { user: adminUser });
+      if (!adminSession) {
+        const elevatedUntil = new Date(Date.now() + ELEVATION_DURATION_MINUTES * 60 * 1000);
+        adminSession = new AdminSession(adminUser, elevatedUntil);
+      }
+      adminSession.twoFaVerifiedAt = new Date();
+
+      // Update elevated time as well
+      adminSession.elevatedUntil = new Date(Date.now() + ELEVATION_DURATION_MINUTES * 60 * 1000);
+
+      // Log success
+      const auditLog = new AuditLog(
+        adminUser,
+        AuditAction.ADMIN_ELEVATED,
+        'admin_2fa_verification',
+        config.id,
+        { action: '2fa_verified', maskedEmail: maskEmail(adminUser.email) }
+      );
+
+      await em.persistAndFlush([config, adminSession, auditLog]);
+
+      return {
+        success: true,
+        verifiedAt: adminSession.twoFaVerifiedAt,
+        elevatedUntil: adminSession.elevatedUntil,
+      };
+    }),
+
+  /**
+   * Reset 2FA - requires current code to verify before allowing reset.
+   * This starts a new setup flow.
+   */
+  resetTwoFa: supportProcedure
+    .input(z.object({ currentCode: z.string().length(6) }))
+    .mutation(async ({ ctx, input }) => {
+      const adminUser = (ctx as { adminUser: User }).adminUser;
+      const em = ctx.em;
+
+      // Rate limit
+      await enforceRateLimit(
+        em,
+        adminUser.id,
+        'twoFaVerification',
+        rateLimitConfigs.twoFaVerification
+      );
+
+      // Find enabled 2FA config
+      const config = await em.findOne(Admin2FAConfig, {
+        user: adminUser,
+        enabled: true,
+      });
+
+      if (!config) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: '2FA is not enabled for this account.',
+        });
+      }
+
+      // Verify current code
+      const secret = decryptTotpSecret(config.totpSecretEncrypted);
+      const counter = validateTotpCode(secret, input.currentCode, config.lastUsedCounter);
+
+      if (counter === null) {
+        throw new TRPCError({
+          code: 'UNAUTHORIZED',
+          message: 'Invalid current code. Please enter your current 2FA code.',
+        });
+      }
+
+      // Delete the old config to start fresh
+      await em.removeAndFlush(config);
+
+      // Log the reset
+      const auditLog = new AuditLog(
+        adminUser,
+        AuditAction.ADMIN_ELEVATED,
+        'admin_2fa_config',
+        config.id,
+        { action: '2fa_reset', maskedEmail: maskEmail(adminUser.email) }
+      );
+      await em.persistAndFlush(auditLog);
+
+      // Send reset notification email
+      send2FaResetEmail({
+        to: adminUser.email,
+        userName: adminUser.displayName,
+        ipAddress: ctx.clientIp,
+        timestamp: new Date(),
+      }).catch((err) => {
+        console.error('[2FA] Failed to send reset email:', err);
+      });
+
+      return {
+        success: true,
+        message: 'Two-factor authentication has been reset. Please set up 2FA again.',
+      };
+    }),
 });
