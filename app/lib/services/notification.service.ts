@@ -1225,4 +1225,76 @@ export class NotificationService {
 
     return { notificationsRemoved, auditLogRemoved };
   }
+
+  /**
+   * Item-related notification types that should be cleaned up when an item is deleted.
+   * These notifications contain itemId in their metadata.
+   */
+  private static readonly ITEM_RELATED_NOTIFICATION_TYPES: NotificationType[] = [
+    NotificationType.ITEM_CLAIMED,
+    NotificationType.ITEM_COMMENT,
+    NotificationType.ITEM_EDITED,
+    NotificationType.DIB_REVEALED,
+    NotificationType.OFFLIST_IDEA_ADDED,
+    NotificationType.GROUP_DIB_JOINED,
+    NotificationType.GROUP_DIB_LEFT,
+    NotificationType.GROUP_DIB_PROMOTED,
+    NotificationType.GROUP_DIB_PURCHASED,
+    NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED,
+    NotificationType.GROUP_DIB_DEADLINE,
+    NotificationType.ITEM_PRICE_CHANGED,
+  ];
+
+  /**
+   * Remove ALL notifications related to an item when the item is deleted.
+   * This removes both present notifications and historical audit log entries.
+   */
+  static async removeAllItemNotifications(
+    em: EntityManager,
+    itemId: string
+  ): Promise<{ notificationsRemoved: number; auditLogRemoved: number }> {
+    let notificationsRemoved = 0;
+    let auditLogRemoved = 0;
+
+    try {
+      // Find and remove all item-related notifications
+      // We query for each type that could have itemId in metadata
+      for (const type of this.ITEM_RELATED_NOTIFICATION_TYPES) {
+        const notifications = await em.find(Notification, {
+          type,
+          metadata: { itemId },
+        });
+
+        for (const notification of notifications) {
+          em.remove(notification);
+          notificationsRemoved++;
+        }
+      }
+
+      // Find and remove all audit log entries (SentNotification) for this item
+      for (const type of this.ITEM_RELATED_NOTIFICATION_TYPES) {
+        const auditLogs = await em.find(SentNotification, {
+          type,
+          metadata: { itemId },
+        });
+
+        for (const auditLog of auditLogs) {
+          em.remove(auditLog);
+          auditLogRemoved++;
+        }
+      }
+
+      if (notificationsRemoved > 0 || auditLogRemoved > 0) {
+        await em.flush();
+      }
+
+      devLog(
+        `Removed ${notificationsRemoved} notifications and ${auditLogRemoved} audit logs for deleted item ${itemId}`
+      );
+    } catch (error) {
+      console.error('Failed to remove item notifications:', sanitizeErrorForLog(error));
+    }
+
+    return { notificationsRemoved, auditLogRemoved };
+  }
 }

@@ -59,6 +59,8 @@ export interface WishlistItemData {
     user?: { email: string; displayName?: string | null };
     /** Effective display name when viewer shares a group with dibber */
     effectiveDisplayName?: string | null;
+    /** Contribution amount for group dibs */
+    contributionAmount?: number | null;
   }>;
   hasDibs: boolean;
   totalClaimed: number;
