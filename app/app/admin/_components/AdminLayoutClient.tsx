@@ -165,19 +165,22 @@ export function AdminLayoutClient({ children, user }: AdminLayoutClientProps) {
   );
 
   // Show loading state while checking 2FA status
-  if (is2FaLoading) {
-    return (
-      <div className="min-h-screen bg-base-200 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p className="text-base-content/60">Verifying security status...</p>
-        </div>
-      </div>
-    );
-  }
+  // TODO: Re-enable when 2FA is turned back on
+  // if (is2FaLoading) {
+  //   return (
+  //     <div className="min-h-screen bg-base-200 flex items-center justify-center">
+  //       <div className="flex flex-col items-center gap-4">
+  //         <Loader2 className="w-8 h-8 animate-spin text-primary" />
+  //         <p className="text-base-content/60">Verifying security status...</p>
+  //       </div>
+  //     </div>
+  //   );
+  // }
 
   // Determine if content should be blocked (2FA not set up or verification required)
-  const contentBlocked = isSetupRequired || (is2FaEnabled && isVerificationRequired && !isVerified);
+  // TODO: Re-enable when 2FA is turned back on
+  // const contentBlocked = isSetupRequired || (is2FaEnabled && isVerificationRequired && !isVerified);
+  const contentBlocked = false; // 2FA temporarily disabled
 
   return (
     <div className="min-h-screen bg-base-200">
