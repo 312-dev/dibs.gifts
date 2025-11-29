@@ -14,22 +14,45 @@ import { NotificationService } from '../../services/notification.service';
 import { sendCollaboratorInviteEmail } from '../../email/templates/collaborator-invite-email';
 import { getAvatarUrl } from '../../utils/avatar';
 import type { EntityManager } from '@mikro-orm/core';
+import { ActiveSupportSession } from '../context';
+import { SupportPermission } from '@/shared/types/support-permission';
 
 const MAX_COLLABORATORS_PER_LIST = 10;
 
 /**
  * Helper function to check if a user can manage items on a wishlist
+ * @param em - Entity manager
+ * @param wishlistId - Wishlist ID
+ * @param userId - User ID
+ * @param supportSession - Optional active support session for super admin access
  */
 export async function canManageWishlistItems(
   em: EntityManager,
   wishlistId: string,
-  userId: string
+  userId: string,
+  supportSession?: ActiveSupportSession | null
 ): Promise<boolean> {
-  const wishlist = await em.findOne(Wishlist, { id: wishlistId }, { populate: ['owner'] });
+  const wishlist = await em.findOne(
+    Wishlist,
+    { id: wishlistId },
+    { populate: ['owner', 'event', 'event.group'] }
+  );
   if (!wishlist) return false;
 
   // Owner can always manage
   if (wishlist.owner.id === userId) return true;
+
+  // Check if user has an active support session with EDIT_ITEMS permission for this group
+  if (supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS)) {
+    // Verify the wishlist belongs to the group the support code is for
+    const wishlistGroupId = wishlist.event?.group?.id;
+    if (wishlistGroupId && wishlistGroupId === supportSession.groupId) {
+      // Verify the support session hasn't expired
+      if (supportSession.expiresAt > new Date()) {
+        return true;
+      }
+    }
+  }
 
   // Check if user is a collaborator
   const collaborator = await em.findOne(WishlistCollaborator, {

@@ -190,9 +190,8 @@ export const itemRouter = router({
             isAnonymousToOutsiders: dib.isAnonymousToOutsiders,
             // Group dib fields
             groupDibId: dib.groupDibId,
-            targetParticipants: dib.targetParticipants,
             contributionAmount: dib.contributionAmount,
-            allowFlexibleContributions: dib.allowFlexibleContributions,
+            isContributionLocked: dib.isContributionLocked,
             deadline: dib.deadline,
             participantPurchased: dib.participantPurchased,
             participantPurchasedAt: dib.participantPurchasedAt,
@@ -247,9 +246,6 @@ export const itemRouter = router({
         type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
         visibleToGroup: z.boolean().optional(),
         allowGroupDibs: z.boolean().optional(),
-        // Group dib settings (only used when allowGroupDibs=true for gift ideas)
-        targetParticipants: z.number().int().min(2).max(20).optional(),
-        allowFlexibleContributions: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -328,13 +324,8 @@ export const itemRouter = router({
             // Create GROUP_INITIATOR dib for chip-in mode
             const dib = new Dib(currentUser, DibType.GROUP_INITIATOR, 1, item);
             dib.groupDibId = randomUUID();
-            dib.targetParticipants = input.targetParticipants || 2;
-            dib.allowFlexibleContributions = input.allowFlexibleContributions || false;
             if (group) dib.group = group;
-            // Calculate contribution amount if price is set
-            if (input.price && input.targetParticipants) {
-              dib.contributionAmount = input.price / input.targetParticipants;
-            }
+            // Contribution amount will be dynamically calculated based on participant count
             ctx.em.persist(dib);
           } else {
             // Create INDIVIDUAL dib (auto-dib by suggestor)
@@ -408,6 +399,17 @@ export const itemRouter = router({
         });
       }
 
+      // Capture original values for change tracking (before any modifications)
+      const originalValues = {
+        name: item.name,
+        price: item.price ? Number(item.price) : null,
+        url: item.url || null,
+        notes: item.notes || null,
+        size: item.size || null,
+        color: item.color || null,
+        quantity: item.quantity,
+      };
+
       // Track price change for group dib handling
       const previousPrice = item.price ? Number(item.price) : 0;
       const newPrice = input.price !== undefined ? (input.price || 0) : previousPrice;
@@ -437,7 +439,7 @@ export const itemRouter = router({
 
       await ctx.em.flush();
 
-      // Handle price change for group dibs
+      // Handle price change for group dibs (auto-adjust contributions)
       if (priceChanged) {
         // Find any group dib initiator for this item
         const initiatorDib = await ctx.em.findOne(
@@ -458,16 +460,57 @@ export const itemRouter = router({
             await ctx.em.flush();
           }
           // For price decreases, we don't auto-adjust - initiator can manually redistribute
+        }
+      }
 
-          // Always notify initiator about the price change
-          await NotificationService.notifyItemPriceChanged(
+      // Build changes array for notification to dibbers
+      const changes: Array<{ field: string; oldValue: string; newValue: string }> = [];
+
+      if (input.name !== undefined && input.name !== originalValues.name) {
+        changes.push({ field: 'Name', oldValue: originalValues.name, newValue: input.name });
+      }
+      if (input.price !== undefined) {
+        const oldPrice = originalValues.price ? `$${originalValues.price.toFixed(2)}` : 'Not set';
+        const newPriceDisplay = input.price ? `$${input.price.toFixed(2)}` : 'Removed';
+        if (oldPrice !== newPriceDisplay) {
+          changes.push({ field: 'Price', oldValue: oldPrice, newValue: newPriceDisplay });
+        }
+      }
+      if (input.url !== undefined && (input.url || null) !== originalValues.url) {
+        changes.push({ field: 'Link', oldValue: originalValues.url ? '(had link)' : 'None', newValue: input.url ? '(updated)' : 'Removed' });
+      }
+      if (input.notes !== undefined && (input.notes || null) !== originalValues.notes) {
+        changes.push({ field: 'Notes', oldValue: originalValues.notes ? '(had notes)' : 'None', newValue: input.notes ? '(updated)' : 'Removed' });
+      }
+      if (input.size !== undefined && (input.size || null) !== originalValues.size) {
+        changes.push({ field: 'Size', oldValue: originalValues.size || 'None', newValue: input.size || 'Removed' });
+      }
+      if (input.color !== undefined && (input.color || null) !== originalValues.color) {
+        changes.push({ field: 'Color', oldValue: originalValues.color || 'None', newValue: input.color || 'Removed' });
+      }
+      // Only notify on quantity decrease (quantity increase is good for dibbers)
+      if (input.quantity !== undefined && input.quantity < originalValues.quantity) {
+        changes.push({ field: 'Quantity', oldValue: String(originalValues.quantity), newValue: String(input.quantity) });
+      }
+
+      // Notify all dibbers about item changes (if any sensitive changes were made)
+      if (changes.length > 0) {
+        const allDibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
+        const dibberIds = [...new Set(
+          allDibs.map((d) => d.user.id).filter((id) => id !== currentUserId)
+        )];
+
+        if (dibberIds.length > 0) {
+          const owner = await ctx.em.findOne(User, { id: currentUserId });
+          await NotificationService.notifyItemEdited(
             ctx.em,
-            initiatorDib.user.id,
+            dibberIds,
+            owner?.displayName || 'Wishlist owner',
             item.name,
-            previousPrice,
-            newPrice,
+            changes,
             item.wishlist.id,
-            item.id
+            item.id,
+            currentUserId
           );
         }
       }
@@ -825,8 +868,6 @@ export const itemRouter = router({
         type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
         visibleToGroup: z.boolean().optional(),
         allowGroupDibs: z.boolean().optional(),
-        targetParticipants: z.number().int().min(2).max(20).optional(),
-        allowFlexibleContributions: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -904,12 +945,8 @@ export const itemRouter = router({
           // Create GROUP_INITIATOR dib for chip-in mode
           const dib = new Dib(user, DibType.GROUP_INITIATOR, 1, item);
           dib.groupDibId = randomUUID();
-          dib.targetParticipants = input.targetParticipants || 2;
-          dib.allowFlexibleContributions = input.allowFlexibleContributions || false;
           if (group) dib.group = group;
-          if (input.price && input.targetParticipants) {
-            dib.contributionAmount = input.price / input.targetParticipants;
-          }
+          // Contribution amount will be dynamically calculated based on participant count
           ctx.em.persist(dib);
         } else {
           // Create INDIVIDUAL dib (auto-dib by suggestor)

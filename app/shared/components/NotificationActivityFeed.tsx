@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { ActivityItem } from './ActivityItem';
 import type { ActivityItemData } from './ActivityFeed';
 import { trpc } from '@/lib/trpc/client';
@@ -10,15 +10,23 @@ interface NotificationActivityFeedProps {
   activities: ActivityItemData[];
   /** Called when user navigates via a notification link */
   onNavigate?: () => void;
+  /** Called when all visible notifications have been marked as read */
+  onAllVisibleRead?: () => void;
+  /** Total count of unread notifications (including beyond visible list) */
+  totalUnreadCount?: number;
 }
 
 export function NotificationActivityFeed({
   activities,
   onNavigate,
+  onAllVisibleRead,
+  totalUnreadCount = 0,
 }: NotificationActivityFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const markedAsReadRef = useRef<Set<string>>(new Set());
+  // Track locally which notifications are visually marked as read (before server sync)
+  const [visuallyReadIds, setVisuallyReadIds] = useState<Set<string>>(new Set());
 
   const utils = trpc.useUtils();
   const markAsReadMutation = trpc.notification.markAsRead.useMutation({
@@ -26,8 +34,21 @@ export function NotificationActivityFeed({
       // Invalidate queries to refresh counts
       utils.notification.getUnreadCount.invalidate();
       utils.notification.list.invalidate();
+      utils.user.getNavigationData.invalidate();
     },
   });
+
+  // Check if all unread notifications are now read (visually or actually)
+  const checkAllRead = useCallback(() => {
+    // Count unread notifications in the visible list that aren't visually marked as read
+    const visibleUnread = activities.filter(a => !a.isRead && !visuallyReadIds.has(a.id));
+    // Total unread count beyond the visible list
+    const unreadBeyondList = Math.max(0, totalUnreadCount - activities.filter(a => !a.isRead).length);
+
+    if (visibleUnread.length === 0 && unreadBeyondList === 0) {
+      onAllVisibleRead?.();
+    }
+  }, [activities, visuallyReadIds, totalUnreadCount, onAllVisibleRead]);
 
   const markNotificationAsRead = useCallback((id: string) => {
     // Prevent duplicate marking
@@ -38,8 +59,18 @@ export function NotificationActivityFeed({
     if (activity?.isRead) return;
 
     markedAsReadRef.current.add(id);
+
+    // Mark as visually read immediately for smooth UX
+    setVisuallyReadIds(prev => new Set(prev).add(id));
+
+    // Then send to server
     markAsReadMutation.mutate({ id });
   }, [activities, markAsReadMutation]);
+
+  // Check if all are read whenever visuallyReadIds changes
+  useEffect(() => {
+    checkAllRead();
+  }, [checkAllRead]);
 
   useEffect(() => {
     // Clean up previous observer
@@ -77,6 +108,22 @@ export function NotificationActivityFeed({
     };
   }, [activities, markNotificationAsRead]);
 
+  // Reset visually read IDs when activities change (e.g., when data refetches)
+  useEffect(() => {
+    // Clear IDs that are now actually marked as read on the server
+    setVisuallyReadIds(prev => {
+      const newSet = new Set<string>();
+      prev.forEach(id => {
+        const activity = activities.find(a => a.id === id);
+        // Only keep IDs that are still in the list and not yet marked as read on server
+        if (activity && !activity.isRead) {
+          newSet.add(id);
+        }
+      });
+      return newSet;
+    });
+  }, [activities]);
+
   if (activities.length === 0) {
     return (
       <div className="py-10 px-4 text-center">
@@ -91,28 +138,33 @@ export function NotificationActivityFeed({
 
   return (
     <div ref={containerRef} className="divide-y divide-base-200">
-      {activities.map((activity) => (
-        <div
-          key={activity.id}
-          data-notification-id={activity.isRead ? undefined : activity.id}
-        >
-          <ActivityItem
-            id={activity.id}
-            type={activity.type}
-            actor={activity.actor}
-            action={activity.action}
-            subject={activity.subject}
-            subjectLink={activity.subjectLink}
-            context={activity.context}
-            contextLink={activity.contextLink}
-            timestamp={activity.timestamp}
-            variant="full"
-            priority={activity.priority}
-            isRead={activity.isRead}
-            onNavigate={onNavigate}
-          />
-        </div>
-      ))}
+      {activities.map((activity) => {
+        // Use visual read state: either actually read or visually marked as read
+        const isVisuallyRead = activity.isRead || visuallyReadIds.has(activity.id);
+
+        return (
+          <div
+            key={activity.id}
+            data-notification-id={isVisuallyRead ? undefined : activity.id}
+          >
+            <ActivityItem
+              id={activity.id}
+              type={activity.type}
+              actor={activity.actor}
+              action={activity.action}
+              subject={activity.subject}
+              subjectLink={activity.subjectLink}
+              context={activity.context}
+              contextLink={activity.contextLink}
+              timestamp={activity.timestamp}
+              variant="full"
+              priority={activity.priority}
+              isRead={isVisuallyRead}
+              onNavigate={onNavigate}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }

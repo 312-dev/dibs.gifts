@@ -56,7 +56,6 @@ export interface WishlistItemData {
     purchased: boolean;
     userId: string;
     groupId: string | null;
-    targetParticipants?: number;
     user?: { email: string; displayName?: string | null };
     /** Effective display name when viewer shares a group with dibber */
     effectiveDisplayName?: string | null;
@@ -275,8 +274,8 @@ export function WishlistItemCard({
 
   const buttonSize = 'h-20 w-20 md:h-24 md:w-24';
 
-  // Only dim the card if fully claimed AND current user is not involved
-  const shouldDimCard = isItemFullyClaimed() && !isUserInGroupDib() && !isItemDibbedByCurrentUser();
+  // Only dim the card if fully claimed AND current user is not involved AND not a joinable group dib
+  const shouldDimCard = isItemFullyClaimed() && !isUserInGroupDib() && !isItemDibbedByCurrentUser() && !hasGroupDib();
 
   // The content that renders inside the card (or standalone when renderWithoutCard=true)
   const content = (
@@ -442,15 +441,9 @@ export function WishlistItemCard({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                // If user is initiator, always open settings
-                // If user is participant and clicks settings icon, open settings
-                // Otherwise participant clicking main area opens leave dialog
-                const target = e.target as HTMLElement;
-                if (isUserGroupDibInitiator() || target.closest('[data-group-dib-settings]')) {
-                  onGroupDibSettings?.(item);
-                } else {
-                  onLeaveGroupDib?.(item);
-                }
+                // Both initiators and participants open settings dialog
+                // Leave/Disband actions are available within the settings dialog
+                onGroupDibSettings?.(item);
               }}
               className={cn(
                 'rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 relative transition-all hover:bg-secondary/30',
@@ -458,9 +451,9 @@ export function WishlistItemCard({
               )}
             >
               <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary" />
-              <span className="text-xs md:text-sm font-medium text-secondary">group dibbed!</span>
+              <span className="text-xs md:text-sm font-medium text-secondary">group dib!</span>
               <span className="text-[10px] md:text-xs text-base-content/60 flex items-center gap-0.5">
-                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || <Infinity className="h-3 w-3 inline" />}
+                {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" />
               </span>
               <div data-group-dib-settings className="absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/30 transition-colors">
                 <Settings className="h-3 w-3 md:h-3.5 md:w-3.5 text-secondary" />
@@ -484,20 +477,27 @@ export function WishlistItemCard({
               </span>
             </button>
           ) : hasGroupDib() ? (
-            /* Item has an active group dib - show join button */
-            <div className={cn('flex flex-col gap-0.5 md:gap-1', buttonSize)}>
-              <button
-                onClick={(e) => onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect())}
-                disabled={!onJoinGroupDib}
-                className="flex-1 rounded bg-secondary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-secondary/90 hover:scale-105 group disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary-content transition-transform group-hover:scale-110" />
-                <span className="text-xs md:text-sm font-semibold text-secondary-content">join group</span>
-              </button>
-              <div className="h-4 md:h-5 flex items-center justify-center gap-0.5 text-[10px] md:text-xs text-base-content/60">
-                {getGroupDibParticipantCount()}/{getGroupDibInitiator()?.targetParticipants || <Infinity className="h-3 w-3" />} joined
+            /* Item has an active group dib - show join button with corner ribbon */
+            <button
+              onClick={(e) => onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect())}
+              disabled={!onJoinGroupDib}
+              className={cn(
+                'rounded bg-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-secondary/90 hover:scale-105 group disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden',
+                buttonSize
+              )}
+            >
+              {/* Corner ribbon - CSS Tricks technique */}
+              <div className="absolute top-0 right-0 h-16 w-16 pointer-events-none">
+                <div className="absolute transform rotate-45 bg-accent text-accent-content text-center font-bold py-0.5 right-[-34px] top-2 w-[100px] text-[10px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.4)]">
+                  join
+                </div>
               </div>
-            </div>
+              <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary-content transition-transform group-hover:scale-110" />
+              <span className="text-xs md:text-sm font-semibold text-secondary-content">group dib</span>
+              <span className="text-[10px] md:text-xs text-secondary-content/70 flex items-center gap-0.5">
+                {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" /> joined
+              </span>
+            </button>
           ) : !isItemDibbed ? (
             /* Item not claimed - show dib button */
             item.quantity === 1 && isGroupDibEligible() ? (

@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
-import { Bell, Gift, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users } from 'lucide-react';
+import { Bell, ShoppingCart, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -155,6 +155,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  // Track when all notifications have been visually marked as read (hides dot immediately)
+  const [allVisuallyRead, setAllVisuallyRead] = useState(false);
   const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
   const isPageVisible = usePageVisibility();
 
@@ -196,6 +198,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const unreadCount = navigationData?.unreadCount ?? 0;
   // Total badge count includes both unread notifications and pending invites
   const totalBadgeCount = unreadCount + pendingInvitesCount;
+  // Show badge unless all have been visually marked as read
+  const showNotificationBadge = !allVisuallyRead && totalBadgeCount > 0;
+
+  // Reset allVisuallyRead when new notifications come in or unread count changes
+  React.useEffect(() => {
+    if (totalBadgeCount > 0) {
+      setAllVisuallyRead(false);
+    }
+  }, [totalBadgeCount]);
 
   // Get consistent avatar URL using the same utility as account page
   const avatarUrl = user.id ? getAvatarUrl({ ...user, id: user.id }) : user.image || '';
@@ -524,7 +535,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   className="relative transition-colors text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 rounded-full"
                   aria-label={`My Dibs${activeDibsCount > 0 ? ` - ${activeDibsCount} items` : ''}`}
                 >
-                  <Gift className="h-5 w-5" />
+                  <ShoppingCart className="h-5 w-5" />
                   {activeDibsCount > 0 && (
                     <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
                       {activeDibsCount > 99 ? '99+' : activeDibsCount}
@@ -552,8 +563,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   aria-expanded={notificationsOpen}
                 >
                   <Bell className="h-5 w-5" />
-                  {/* Notification badge - show when there are unread notifications or pending invites */}
-                  {totalBadgeCount > 0 && (
+                  {/* Notification badge - show when there are unread notifications or pending invites (unless all visually read) */}
+                  {showNotificationBadge && (
                     <span className="bg-error absolute top-1 right-1 h-2 w-2 animate-pulse rounded-full" />
                   )}
                 </ActionIcon>
@@ -562,7 +573,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 <div className="px-4 py-3 bg-base-100">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-base-content">Notifications</h3>
-                    {totalBadgeCount > 0 && (
+                    {showNotificationBadge && (
                       <span className="badge badge-primary badge-sm">{totalBadgeCount} new</span>
                     )}
                   </div>
@@ -608,6 +619,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   <NotificationActivityFeed
                     activities={notifications}
                     onNavigate={() => setNotificationsOpen(false)}
+                    onAllVisibleRead={() => setAllVisuallyRead(true)}
+                    totalUnreadCount={unreadCount}
                   />
                 </div>
                 <div className="border-t border-base-200 p-2">

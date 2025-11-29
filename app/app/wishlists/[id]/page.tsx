@@ -18,6 +18,7 @@ import { MobileItemImage } from '@/shared/components/wishlist/MobileItemImage';
 import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
 import { LinkToEventModal } from '@/shared/components/wishlist/LinkToEventModal';
 import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
+import { ParentWishlistBanner } from '@/shared/components/wishlist/ParentWishlistBanner';
 import {
   StartGroupDibDialog,
   JoinGroupDibDialog,
@@ -91,6 +92,7 @@ import {
   Globe,
   Lock,
   AlertTriangle,
+  Info,
   Package,
   Bookmark,
   ListX,
@@ -98,7 +100,6 @@ import {
   Paintbrush,
   ExternalLink,
   Lightbulb,
-  Info,
   Plus,
   Expand,
 } from 'lucide-react';
@@ -184,6 +185,12 @@ export default function WishlistDetailPage() {
     refetch: refetchItems,
   } = trpc.item.listByWishlist.useQuery({ wishlistId });
   const { data: spendingData } = trpc.spend.getSpendingByWishlistOwner.useQuery(
+    { wishlistId },
+    { enabled: !!wishlistId }
+  );
+
+  // Get parent wishlists that link to this one (for the contextual banner)
+  const { data: parentLinks } = trpc.wishlistLink.getParentLinks.useQuery(
     { wishlistId },
     { enabled: !!wishlistId }
   );
@@ -377,6 +384,8 @@ export default function WishlistDetailPage() {
     fetchMetadata: fetchNewItemMetadata,
     cancelFetch: cancelNewItemFetch,
     isFetching: isFetchingNewItemMetadata,
+    priceNotFound: newItemPriceNotFound,
+    clearPriceNotFound: clearNewItemPriceNotFound,
   } = useUrlMetadata({
     onUrlExpanded: (url) => setNewItem((prev) => ({ ...prev, url })),
     onMetadataFetched: (data) => {
@@ -393,6 +402,8 @@ export default function WishlistDetailPage() {
     fetchMetadata: fetchEditItemMetadata,
     cancelFetch: cancelEditItemFetch,
     isFetching: isFetchingEditItemMetadata,
+    priceNotFound: editItemPriceNotFound,
+    clearPriceNotFound: clearEditItemPriceNotFound,
   } = useUrlMetadata({
     onUrlExpanded: (url) => setEditItemData((prev) => ({ ...prev, url })),
     onMetadataFetched: (data) => {
@@ -409,15 +420,6 @@ export default function WishlistDetailPage() {
 
   // Dib acknowledgment state for editing items with active dibs
   const [dibAcknowledged, setDibAcknowledged] = useState(false);
-  const [dibbersRevealed, setDibbersRevealed] = useState(false);
-  const [showRevealConfirmModal, setShowRevealConfirmModal] = useState(false);
-  const [revealedDibbers, setRevealedDibbers] = useState<Array<{
-    id: string;
-    displayName: string;
-    avatarUrl?: string | null;
-    quantity: number;
-    type: string;
-  }>>([]);
 
   // Check if sensitive fields have been modified (fields that would affect a dibber's purchase)
   // Safe changes: quantity increase, priority, thumbnail
@@ -1339,22 +1341,7 @@ export default function WishlistDetailPage() {
     });
     // Reset dib acknowledgment state
     setDibAcknowledged(false);
-    setDibbersRevealed(false);
-    setRevealedDibbers([]);
     setShowEditItemDialog(true);
-  };
-
-  const handleRevealDibbers = async () => {
-    if (!editingItem) return;
-
-    try {
-      const result = await revealDibbers.mutateAsync({ itemId: editingItem.id });
-      setRevealedDibbers(result.dibbers);
-      setDibbersRevealed(true);
-      setShowRevealConfirmModal(false);
-    } catch (error) {
-      notifications.error('Failed to reveal dibbers', error);
-    }
   };
 
   const handleEditItem = async () => {
@@ -1501,7 +1488,6 @@ export default function WishlistDetailPage() {
             purchased: boolean;
             userId?: string;
             groupDibId?: string | null;
-            targetParticipants?: number;
             user?: { id?: string; email: string; displayName?: string | null };
             userEffectiveDisplayName?: string | null;
           }) => ({
@@ -1511,7 +1497,6 @@ export default function WishlistDetailPage() {
             purchased: dib.purchased,
             userId: dib.userId || dib.user?.id || '',
             groupId: dib.groupDibId ?? null,
-            targetParticipants: dib.targetParticipants,
             user: dib.user ? { email: dib.user.email, displayName: dib.user.displayName } : undefined,
             effectiveDisplayName: dib.userEffectiveDisplayName ?? null,
           }))
@@ -1537,11 +1522,7 @@ export default function WishlistDetailPage() {
             onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
             onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
             onGroupDibSettings={showDibs ? () => {
-              if (isUserGroupDibInitiator(item)) {
-                hookOpenGroupDibSettings(item as WishlistItemWithDibs);
-              } else {
-                hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
-              }
+              hookOpenGroupDibSettings(item as WishlistItemWithDibs);
             } : undefined}
             onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
             isDibPending={callDibs.isPending || undoDibs.isPending}
@@ -2470,6 +2451,11 @@ export default function WishlistDetailPage() {
           )}
         </div>
 
+        {/* Parent Wishlist Link Banner - shows when this list is linked to parent lists */}
+        {parentLinks && parentLinks.length > 0 && (
+          <ParentWishlistBanner parentWishlists={parentLinks} />
+        )}
+
         {/* Items Section Header */}
         <div className="flex items-center gap-2">
           <div className="flex-1">
@@ -2590,7 +2576,6 @@ export default function WishlistDetailPage() {
                                     purchased: boolean;
                                     userId: string;
                                     groupId?: string | null;
-                                    targetParticipants?: number;
                                     user?: { email: string; displayName?: string | null };
                                     userEffectiveDisplayName?: string | null;
                                   }) => ({
@@ -2600,7 +2585,6 @@ export default function WishlistDetailPage() {
                                     purchased: dib.purchased,
                                     userId: dib.userId,
                                     groupId: dib.groupId ?? null,
-                                    targetParticipants: dib.targetParticipants,
                                     user: dib.user,
                                     effectiveDisplayName: dib.userEffectiveDisplayName ?? null,
                                   }))
@@ -2624,11 +2608,7 @@ export default function WishlistDetailPage() {
                                 onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
                                 onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
                                 onGroupDibSettings={showDibs ? () => {
-                                  if (isUserGroupDibInitiator(item)) {
-                                    hookOpenGroupDibSettings(item as WishlistItemWithDibs);
-                                  } else {
-                                    hookOpenLeaveGroupDib(item as WishlistItemWithDibs);
-                                  }
+                                  hookOpenGroupDibSettings(item as WishlistItemWithDibs);
                                 } : undefined}
                                 onLeaveGroupDib={showDibs ? () => hookOpenLeaveGroupDib(item as WishlistItemWithDibs) : undefined}
                                 isDibPending={callDibs.isPending || undoDibs.isPending}
@@ -3100,16 +3080,25 @@ export default function WishlistDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label htmlFor="itemPrice">Price</Label>
+                  <Label htmlFor="itemPrice" className="flex items-center gap-1.5">
+                    Price
+                    {newItemPriceNotFound && !newItem.price && (
+                      <span className="text-xs text-warning font-normal">(not found)</span>
+                    )}
+                  </Label>
                   <Input
                     id="itemPrice"
                     size="sm"
                     type="number"
                     step="0.01"
                     value={newItem.price}
-                    onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+                    onChange={(e) => {
+                      setNewItem({ ...newItem, price: e.target.value });
+                      if (e.target.value) clearNewItemPriceNotFound();
+                    }}
                     placeholder="0.00"
                     onEnterSubmit={() => newItem.name.trim() && handleAddItem()}
+                    className={newItemPriceNotFound && !newItem.price ? 'input-warning' : ''}
                   />
                 </div>
                 <div>
@@ -3727,39 +3716,6 @@ export default function WishlistDetailPage() {
           </Stack>
         </Modal>
 
-        {/* Reveal Dibbers Confirmation Modal - higher z-index to appear above Edit Item Dialog */}
-        <Modal
-          opened={showRevealConfirmModal}
-          onClose={() => setShowRevealConfirmModal(false)}
-          title="Reveal who dibbed this item?"
-          size="sm"
-          zIndex={1000}
-        >
-          <Stack gap="md">
-            <div className="flex items-start gap-3 p-3 bg-warning/10 border border-warning/30 rounded-lg">
-              <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-warning">They will be notified</p>
-                <p className="text-sm text-base-content/70 mt-1">
-                  The person(s) who dibbed this item will receive a notification that you viewed their identity.
-                </p>
-              </div>
-            </div>
-            <Group justify="end" className="mt-2">
-              <Button variant="outline" onClick={() => setShowRevealConfirmModal(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={handleRevealDibbers}
-                disabled={revealDibbers.isPending}
-                className="btn-warning"
-              >
-                {revealDibbers.isPending ? 'Revealing...' : 'Yes, reveal'}
-              </Button>
-            </Group>
-          </Stack>
-        </Modal>
-
         {/* Edit Item Dialog */}
         <Modal
           opened={showEditItemDialog}
@@ -3778,67 +3734,28 @@ export default function WishlistDetailPage() {
               {/* Warning overlay - shown when user makes sensitive changes to a dibbed item (but not if they're the only one who dibbed it) */}
               {editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-base-100/80 backdrop-blur-sm">
-                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 mx-4 max-w-md shadow-lg">
+                  <div className="rounded-lg border border-info/30 bg-info/10 p-4 mx-4 max-w-md shadow-lg">
                     <div className="flex items-start gap-3">
-                      <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+                      <Info className="h-5 w-5 text-info flex-shrink-0 mt-0.5" />
                       <div className="flex-1 space-y-3">
                         <div>
-                          <p className="font-medium text-warning">This item has active dibs</p>
+                          <p className="font-medium text-info">This item has been dibbed</p>
                           <p className="text-sm text-base-content/70 mt-1">
-                            Contact the person(s) who dibbed this item to confirm they haven&apos;t already made a purchase before making changes.
+                            When you save, dibbers will be automatically notified of your changes so they can adjust their plans if needed.
                           </p>
                         </div>
 
-                        {/* Blurred/Revealed dibber list */}
-                        <div className="bg-base-200/50 rounded-lg p-3">
-                          <p className="text-xs font-medium text-base-content/60 mb-2">Dibbed by:</p>
-                          {!dibbersRevealed ? (
-                            <>
-                              <div className="flex items-center gap-2 blur-sm select-none pointer-events-none">
-                                <div className="h-8 w-8 rounded-full bg-base-300" />
-                                <span className="text-sm">Hidden Member Name</span>
-                              </div>
-                              <button
-                                onClick={() => setShowRevealConfirmModal(true)}
-                                className="btn btn-sm btn-outline btn-warning mt-3 gap-2"
-                              >
-                                <Eye className="h-4 w-4" />
-                                Reveal who dibbed
-                              </button>
-                            </>
-                          ) : (
-                            <div className="space-y-2">
-                              {revealedDibbers.map((dibber) => (
-                                <div key={dibber.id} className="flex items-center gap-2">
-                                  <Avatar
-                                    src={dibber.avatarUrl}
-                                    fallback={dibber.displayName.charAt(0).toUpperCase()}
-                                    size="sm"
-                                  />
-                                  <span className="text-sm font-medium">{dibber.displayName}</span>
-                                  {dibber.quantity > 1 && (
-                                    <Badge size="sm" className="badge-ghost">×{dibber.quantity}</Badge>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Acknowledgment checkbox - only show after reveal */}
-                        {dibbersRevealed && (
-                          <label className="flex items-start gap-3 cursor-pointer mt-2">
-                            <input
-                              type="checkbox"
-                              checked={dibAcknowledged}
-                              onChange={(e) => setDibAcknowledged(e.target.checked)}
-                              className="checkbox checkbox-sm checkbox-warning mt-0.5"
-                            />
-                            <span className="text-sm">
-                              I have contacted the dibber(s) and confirmed it&apos;s okay to edit this item
-                            </span>
-                          </label>
-                        )}
+                        <label className="flex items-start gap-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={dibAcknowledged}
+                            onChange={(e) => setDibAcknowledged(e.target.checked)}
+                            className="checkbox checkbox-sm checkbox-info mt-0.5"
+                          />
+                          <span className="text-sm">
+                            I understand that dibbers will be notified of these changes
+                          </span>
+                        </label>
                       </div>
                     </div>
                   </div>
@@ -3995,16 +3912,25 @@ export default function WishlistDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label htmlFor="editItemPrice">Price</Label>
+                  <Label htmlFor="editItemPrice" className="flex items-center gap-1.5">
+                    Price
+                    {editItemPriceNotFound && !editItemData.price && (
+                      <span className="text-xs text-warning font-normal">(not found)</span>
+                    )}
+                  </Label>
                   <Input
                     id="editItemPrice"
                     size="sm"
                     type="number"
                     step="0.01"
                     value={editItemData.price}
-                    onChange={(e) => setEditItemData({ ...editItemData, price: e.target.value })}
+                    onChange={(e) => {
+                      setEditItemData({ ...editItemData, price: e.target.value });
+                      if (e.target.value) clearEditItemPriceNotFound();
+                    }}
                     placeholder="0.00"
                     onEnterSubmit={() => editItemData.name.trim() && handleEditItem()}
+                    className={editItemPriceNotFound && !editItemData.price ? 'input-warning' : ''}
                   />
                 </div>
                 <div>
@@ -4277,6 +4203,30 @@ export default function WishlistDetailPage() {
                 />
               </div>
 
+              {/* Link to Event - for BIRTHDAY and CUSTOM wishlists without an event */}
+              {(wishlist?.type === 'BIRTHDAY' || wishlist?.type === 'CUSTOM') && !wishlist?.event && (
+                <div className="flex items-start justify-between gap-4 pt-2 border-t border-base-200">
+                  <div className="flex-1">
+                    <p className="font-medium">Link to an event</p>
+                    <p className="text-sm text-base-content/60">
+                      Make this list appear under a group event so others can see what you want for that occasion
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setShowSettingsDialog(false);
+                      setShowLinkToEventModal(true);
+                    }}
+                    className="gap-1.5 shrink-0"
+                  >
+                    <LinkIcon className="h-3.5 w-3.5" />
+                    Link
+                  </Button>
+                </div>
+              )}
+
             </div>
 
             <Group justify="end" className="mt-4">
@@ -4501,6 +4451,13 @@ export default function WishlistDetailPage() {
           itemId={selectedGroupDibItem?.id || ''}
           itemName={selectedGroupDibItem?.name || ''}
           shareAmount={selectedGroupDibItem ? dibHelpers.getUserShareAmount(selectedGroupDibItem) : null}
+          itemPrice={selectedGroupDibItem?.price != null ? Number(selectedGroupDibItem.price) : null}
+          othersTotal={selectedGroupDibItem?.dibs?.reduce((sum, dib) => {
+            if (dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT') {
+              return sum + (dib.contributionAmount ? Number(dib.contributionAmount) : 0);
+            }
+            return sum;
+          }, 0) || 0}
           onSuccess={handleGroupDibSuccess}
         />
 
@@ -4533,19 +4490,15 @@ export default function WishlistDetailPage() {
                     displayName: p.displayName,
                     avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
-                    isContributionLocked: p.isContributionLocked,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
-                  lockedTotal: groupDibDetails.lockedTotal,
                   totalAllocated: groupDibDetails.totalAllocated,
                   remainingCapacity: groupDibDetails.remainingCapacity,
-                  isGroupFull: groupDibDetails.isGroupFull,
                   yourContribution: groupDibDetails.yourContribution,
                   othersTotal: groupDibDetails.othersTotal,
-                  isYourContributionLocked: groupDibDetails.isYourContributionLocked,
                   itemPrice: groupDibDetails.itemPrice,
                 }
               : null
@@ -4562,6 +4515,18 @@ export default function WishlistDetailPage() {
           opened={showLinkWishlistModal}
           onClose={() => setShowLinkWishlistModal(false)}
           parentWishlistId={wishlistId}
+        />
+
+        {/* Link to Event Modal - for birthday/custom wishlists to link TO events */}
+        <LinkToEventModal
+          opened={showLinkToEventModal}
+          onClose={() => setShowLinkToEventModal(false)}
+          wishlistId={wishlistId}
+          wishlistName={wishlist?.name || 'My Birthday'}
+          onLinked={() => {
+            // Refresh wishlist data to show updated linking status
+            utils.wishlist.getById.invalidate({ id: wishlistId });
+          }}
         />
 
         {/* Undo Dib Confirmation Dialog */}

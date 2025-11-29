@@ -44,6 +44,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_INVITE]: '📝',
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: '✅',
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: '🤝',
+  [NotificationType.ITEM_EDITED]: '✏️',
 };
 
 // Map notification types to colors using branding constants
@@ -69,6 +70,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_INVITE]: emailColors.invite,
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: emailColors.success,
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success,
+  [NotificationType.ITEM_EDITED]: emailColors.primary,
 };
 
 // Friendly descriptions for notification types
@@ -80,14 +82,107 @@ const TYPE_DESCRIPTIONS: Partial<Record<NotificationType, string>> = {
   [NotificationType.GROUP_DIB_JOINED]: 'Someone Joined Your Dib',
   [NotificationType.GROUP_DIB_PURCHASED]: 'Gift Purchased',
   [NotificationType.EVENT_STARTING]: 'Event Reminder',
+  [NotificationType.ITEM_EDITED]: 'Item Updated',
 };
 
+/**
+ * Format a message by bolding names and important terms.
+ * Uses metadata to identify what should be bolded.
+ */
+function formatMessageHtml(message: string, metadata?: Record<string, unknown>): string {
+  if (!metadata) return message;
+
+  let formatted = message;
+
+  // Bold actor/person names
+  if (metadata.actorName && typeof metadata.actorName === 'string') {
+    formatted = formatted.replace(
+      new RegExp(`\\b${escapeRegex(metadata.actorName)}\\b`, 'g'),
+      `<strong>${metadata.actorName}</strong>`
+    );
+  }
+
+  // Bold group names (typically in quotes)
+  if (metadata.groupName && typeof metadata.groupName === 'string') {
+    formatted = formatted.replace(
+      `"${metadata.groupName}"`,
+      `"<strong>${metadata.groupName}</strong>"`
+    );
+  }
+
+  // Bold wishlist names (typically in quotes)
+  if (metadata.wishlistName && typeof metadata.wishlistName === 'string') {
+    formatted = formatted.replace(
+      `"${metadata.wishlistName}"`,
+      `"<strong>${metadata.wishlistName}</strong>"`
+    );
+  }
+
+  // Bold item names (typically in quotes)
+  if (metadata.itemName && typeof metadata.itemName === 'string') {
+    formatted = formatted.replace(
+      `"${metadata.itemName}"`,
+      `"<strong>${metadata.itemName}</strong>"`
+    );
+  }
+
+  // Bold event names (typically in quotes)
+  if (metadata.eventName && typeof metadata.eventName === 'string') {
+    formatted = formatted.replace(
+      `"${metadata.eventName}"`,
+      `"<strong>${metadata.eventName}</strong>"`
+    );
+  }
+
+  // Bold wishlist owner name (possessive form like "John's wishlist" or "James' wishlist")
+  if (metadata.wishlistOwnerName && typeof metadata.wishlistOwnerName === 'string') {
+    const ownerName = metadata.wishlistOwnerName;
+    // Match possessive forms: "John's" or "James'" (name ending in s gets just apostrophe)
+    const possessiveSuffix = ownerName.toLowerCase().endsWith('s') ? "'" : "'s";
+    formatted = formatted.replace(
+      `${ownerName}${possessiveSuffix}`,
+      `<strong>${ownerName}</strong>${possessiveSuffix}`
+    );
+  }
+
+  return formatted;
+}
+
+/**
+ * Format a message for plain text by using asterisks for emphasis.
+ */
+function formatMessageText(message: string, metadata?: Record<string, unknown>): string {
+  if (!metadata) return message;
+
+  let formatted = message;
+
+  // Emphasize actor/person names with asterisks
+  if (metadata.actorName && typeof metadata.actorName === 'string') {
+    formatted = formatted.replace(
+      new RegExp(`\\b${escapeRegex(metadata.actorName)}\\b`, 'g'),
+      `*${metadata.actorName}*`
+    );
+  }
+
+  return formatted;
+}
+
+/**
+ * Escape special regex characters in a string
+ */
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function generateNotificationEmailHtml(params: NotificationEmailParams): string {
-  const { userName, type, title, message, actionUrl } = params;
+  const { userName, type, title, message, actionUrl, metadata } = params;
   const icon = TYPE_ICONS[type];
   const accentColor = TYPE_COLORS[type];
   const baseUrl = getBaseUrl();
   const typeDescription = TYPE_DESCRIPTIONS[type];
+
+  // Format message with bold names
+  const formattedMessage = formatMessageHtml(message, metadata);
 
   const styles = getBaseEmailStyles(accentColor) + `
     .notification-type-badge {
@@ -126,7 +221,7 @@ function generateNotificationEmailHtml(params: NotificationEmailParams): string 
         ${getEmailIconSection(icon, title, userName)}
 
         <div class="message-box">
-          <p class="message">${message}</p>
+          <p class="message">${formattedMessage}</p>
         </div>
 
         ${actionButtonHtml}
@@ -140,10 +235,13 @@ function generateNotificationEmailHtml(params: NotificationEmailParams): string 
 }
 
 function generateNotificationEmailText(params: NotificationEmailParams): string {
-  const { userName, title, message, actionUrl } = params;
+  const { userName, title, message, actionUrl, metadata } = params;
   const baseUrl = process.env.NEXTAUTH_URL || 'https://dib.gifts';
 
-  let text = `${title}\n\nHi ${userName},\n\n${message}`;
+  // Format message with asterisks for emphasis in plain text
+  const formattedMessage = formatMessageText(message, metadata);
+
+  let text = `${title}\n\nHi ${userName},\n\n${formattedMessage}`;
 
   if (actionUrl) {
     text += `\n\nView details: ${baseUrl}${actionUrl}`;

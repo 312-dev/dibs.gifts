@@ -194,6 +194,54 @@ export function calculateAge(birthDate: Date | string): number {
   return age;
 }
 
+/** Minimum allowed age for new members */
+export const MIN_AGE = 13;
+
+/** Maximum allowed age for new members */
+export const MAX_AGE = 120;
+
+/**
+ * Validate that a birth date results in an age within allowed bounds.
+ * Returns an error message if invalid, or null if valid.
+ */
+export function validateBirthDateAge(birthDate: Date | string): string | null {
+  const birth = typeof birthDate === 'string' ? new Date(birthDate) : birthDate;
+
+  if (isNaN(birth.getTime())) {
+    return 'Invalid birth date';
+  }
+
+  const age = calculateAge(birth);
+
+  if (age < MIN_AGE) {
+    return `You must be at least ${MIN_AGE} years old to use this service`;
+  }
+
+  if (age > MAX_AGE) {
+    return `Please enter a valid birth date`;
+  }
+
+  return null;
+}
+
+/**
+ * Get the maximum birth date allowed (for MIN_AGE requirement).
+ * Returns a Date that is exactly MIN_AGE years ago from today.
+ */
+export function getMaxBirthDate(): Date {
+  const today = new Date();
+  return new Date(Date.UTC(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate()));
+}
+
+/**
+ * Get the minimum birth date allowed (for MAX_AGE limit).
+ * Returns a Date that is exactly MAX_AGE years ago from today.
+ */
+export function getMinBirthDate(): Date {
+  const today = new Date();
+  return new Date(Date.UTC(today.getFullYear() - MAX_AGE, today.getMonth(), today.getDate()));
+}
+
 /**
  * Format days until as a human-readable string with support for months and years
  * (e.g., "in 5d", "in 3mo", "in 2y", "tomorrow", "today")

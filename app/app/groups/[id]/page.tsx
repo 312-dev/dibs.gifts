@@ -808,19 +808,24 @@ export default function GroupDetailPage() {
                                 </CardContent>
                                 {/* Nested birthdays section */}
                                 {item.nestedBirthdays && item.nestedBirthdays.length > 0 && (
-                                  <div className="px-4 pb-3 space-y-1.5 border-t border-accent/20">
-                                    <div className="flex items-center gap-1.5 pt-2">
+                                  <div className="px-4 pb-3 border-t border-accent/20">
+                                    <div className="flex items-center gap-1.5 pt-2 pb-1.5">
                                       <Cake className="h-3 w-3 text-accent/60" />
                                       <span className="text-[10px] font-bold text-accent/60 uppercase tracking-wide">Also celebrating</span>
                                     </div>
-                                    {item.nestedBirthdays.map((birthday) => (
-                                      <NestedBirthdayCard
-                                        key={`nested-${birthday.member.user.id}`}
-                                        member={birthday.member}
-                                        turningAge={birthday.turningAge}
-                                        birthdayDisplay={birthday.birthdayDisplay}
-                                      />
-                                    ))}
+                                    <div className="flex flex-col">
+                                      {item.nestedBirthdays.map((birthday, idx) => (
+                                        <NestedBirthdayCard
+                                          key={`nested-${birthday.member.user.id}`}
+                                          member={birthday.member}
+                                          turningAge={birthday.turningAge}
+                                          birthdayDisplay={birthday.birthdayDisplay}
+                                          eventId={event.id}
+                                          isFirst={idx === 0}
+                                          isLast={idx === item.nestedBirthdays!.length - 1}
+                                        />
+                                      ))}
+                                    </div>
                                   </div>
                                 )}
                               </Card>
@@ -1274,19 +1279,24 @@ export default function GroupDetailPage() {
                               </div>
                               {/* Nested birthdays section */}
                               {item.nestedBirthdays && item.nestedBirthdays.length > 0 && (
-                                <div className="px-6 pb-4 space-y-1.5 border-t border-accent/20">
-                                  <div className="flex items-center gap-1.5 pt-3">
+                                <div className="px-6 pb-4 border-t border-accent/20">
+                                  <div className="flex items-center gap-1.5 pt-3 pb-1.5">
                                     <Cake className="h-3 w-3 text-accent/60" />
                                     <span className="text-[10px] font-bold text-accent/60 uppercase tracking-wide">Also celebrating</span>
                                   </div>
-                                  {item.nestedBirthdays.map((birthday) => (
-                                    <NestedBirthdayCard
-                                      key={`nested-events-${birthday.member.user.id}`}
-                                      member={birthday.member}
-                                      turningAge={birthday.turningAge}
-                                      birthdayDisplay={birthday.birthdayDisplay}
-                                    />
-                                  ))}
+                                  <div className="flex flex-col">
+                                    {item.nestedBirthdays.map((birthday, idx) => (
+                                      <NestedBirthdayCard
+                                        key={`nested-events-${birthday.member.user.id}`}
+                                        member={birthday.member}
+                                        turningAge={birthday.turningAge}
+                                        birthdayDisplay={birthday.birthdayDisplay}
+                                        eventId={event.id}
+                                        isFirst={idx === 0}
+                                        isLast={idx === item.nestedBirthdays!.length - 1}
+                                      />
+                                    ))}
+                                  </div>
                                 </div>
                               )}
                             </Card>

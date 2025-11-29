@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Check, ChevronDown, Copy, Download, Eye, EyeOff, ExternalLink, Gift, Package, ShoppingCart, Undo2, Users } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Eye, EyeOff, ExternalLink, Package, ShoppingCart, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -354,7 +354,7 @@ export function DibsChecklist() {
           <div className="flex justify-between items-start">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                <Gift className="h-5 w-5 text-primary" />
+                <ShoppingCart className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
@@ -546,7 +546,7 @@ export function DibsChecklist() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-              <Gift className="h-5 w-5 text-primary" />
+              <ShoppingCart className="h-5 w-5 text-primary" />
             </div>
             <div>
               <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
@@ -833,19 +833,15 @@ export function DibsChecklist() {
               displayName: p.displayName ?? null,
               avatarUrl: p.avatarUrl ?? null,
               contributionAmount: p.contributionAmount,
-              isContributionLocked: p.isContributionLocked,
               participantSettled: p.participantSettled,
               isCurrentUser: p.isCurrentUser,
               type: p.type,
             })),
             dynamicEqualShare: groupDibDetails.dynamicEqualShare,
-            lockedTotal: groupDibDetails.lockedTotal,
             totalAllocated: groupDibDetails.totalAllocated,
             remainingCapacity: groupDibDetails.remainingCapacity,
-            isGroupFull: groupDibDetails.isGroupFull,
             yourContribution: groupDibDetails.yourContribution,
             othersTotal: groupDibDetails.othersTotal,
-            isYourContributionLocked: groupDibDetails.isYourContributionLocked,
             itemPrice: groupDibDetails.itemPrice,
           } : null}
           isInitiator={groupDibDetails?.isInitiator ?? true}

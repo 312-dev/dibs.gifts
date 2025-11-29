@@ -268,7 +268,11 @@ export function ActivityItem({
     return (
       <Link
         href={effectiveLink}
-        className="block px-4 py-3 hover:bg-base-200/50 transition-colors cursor-pointer"
+        className={cn(
+          'block px-4 py-3 hover:bg-base-200/50 transition-colors cursor-pointer',
+          // Unread indicator: primary color left border bar
+          isRead === false && 'border-l-4 border-l-primary bg-primary/5'
+        )}
         onClick={onNavigate}
       >
         {content}
@@ -277,7 +281,11 @@ export function ActivityItem({
   }
 
   return (
-    <div className="px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default">
+    <div className={cn(
+      'px-4 py-3 hover:bg-base-200/50 transition-colors cursor-default',
+      // Unread indicator: primary color left border bar
+      isRead === false && 'border-l-4 border-l-primary bg-primary/5'
+    )}>
       {content}
     </div>
   );

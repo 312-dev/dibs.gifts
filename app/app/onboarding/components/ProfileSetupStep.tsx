@@ -3,7 +3,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Textarea } from '@/shared/ui/textarea';
-import { dateToInputValue, inputValueToDate } from '@/shared/lib/date-utils';
+import { dateToInputValue, inputValueToDate, validateBirthDateAge, getMinBirthDate, getMaxBirthDate } from '@/shared/lib/date-utils';
 
 interface ProfileSetupStepProps {
   initialData: {
@@ -37,6 +37,11 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
 
     if (!parsedBirthDate) {
       newErrors.birthDate = 'Birth date is required';
+    } else {
+      const ageError = validateBirthDateAge(parsedBirthDate);
+      if (ageError) {
+        newErrors.birthDate = ageError;
+      }
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -82,6 +87,8 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
             type="date"
             id="birthDate"
             value={birthDateInput}
+            min={dateToInputValue(getMinBirthDate())}
+            max={dateToInputValue(getMaxBirthDate())}
             onChange={(e) => {
               setBirthDateInput(e.target.value);
               if (errors.birthDate) setErrors({ ...errors, birthDate: undefined });

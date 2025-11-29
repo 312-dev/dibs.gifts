@@ -532,6 +532,20 @@ export const adminRouter = router({
       supportCode.usedAt = new Date();
       supportCode.usedBy = adminUser;
 
+      // Find or create admin session and activate support code session
+      let adminSession = await em.findOne(AdminSession, { user: adminUser });
+      if (!adminSession) {
+        // Create a minimal admin session for support code tracking
+        adminSession = new AdminSession(adminUser, new Date());
+        em.persist(adminSession);
+      }
+
+      // Activate the support session
+      adminSession.activeSupportGroup = supportCode.group;
+      adminSession.activeSupportPermissions = supportCode.permissions;
+      adminSession.activeSupportCodeId = supportCode.id;
+      adminSession.supportSessionExpiresAt = supportCode.expiresAt;
+
       // Log the action
       const auditLog = new AuditLog(
         adminUser,
@@ -557,6 +571,7 @@ export const adminRouter = router({
         },
         permissions: supportCode.permissions,
         expiresAt: supportCode.expiresAt,
+        sessionActivated: true,
       };
     }),
 
@@ -3218,4 +3233,200 @@ export const adminRouter = router({
         },
       };
     }),
+
+  /**
+   * Get the current active support session
+   */
+  getActiveSupportSession: supportProcedure.query(async ({ ctx }) => {
+    const em = ctx.em;
+    const adminUser = (ctx as { adminUser: User }).adminUser;
+
+    const adminSession = await em.findOne(
+      AdminSession,
+      {
+        user: adminUser,
+        supportSessionExpiresAt: { $gt: new Date() },
+        activeSupportGroup: { $ne: null },
+      },
+      { populate: ['activeSupportGroup'] }
+    );
+
+    if (!adminSession?.activeSupportGroup || !adminSession.activeSupportCodeId) {
+      return null;
+    }
+
+    // Verify the support code is still valid
+    const supportCode = await em.findOne(SupportCode, {
+      id: adminSession.activeSupportCodeId,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!supportCode) {
+      // Clear invalid session
+      adminSession.activeSupportGroup = undefined;
+      adminSession.activeSupportPermissions = undefined;
+      adminSession.activeSupportCodeId = undefined;
+      adminSession.supportSessionExpiresAt = undefined;
+      await em.flush();
+      return null;
+    }
+
+    return {
+      groupId: adminSession.activeSupportGroup.id,
+      groupName: adminSession.activeSupportGroup.name,
+      permissions: adminSession.activeSupportPermissions || [],
+      supportCodeId: adminSession.activeSupportCodeId,
+      expiresAt: adminSession.supportSessionExpiresAt,
+    };
+  }),
+
+  /**
+   * Deactivate the current support session
+   */
+  deactivateSupportSession: supportProcedure.mutation(async ({ ctx }) => {
+    const em = ctx.em;
+    const adminUser = (ctx as { adminUser: User }).adminUser;
+
+    const adminSession = await em.findOne(AdminSession, { user: adminUser });
+
+    if (!adminSession) {
+      return { success: true, message: 'No active session' };
+    }
+
+    const previousGroupId = adminSession.activeSupportGroup?.id;
+
+    // Clear support session fields
+    adminSession.activeSupportGroup = undefined;
+    adminSession.activeSupportPermissions = undefined;
+    adminSession.activeSupportCodeId = undefined;
+    adminSession.supportSessionExpiresAt = undefined;
+
+    // Log the action if there was an active session
+    if (previousGroupId) {
+      const auditLog = new AuditLog(
+        adminUser,
+        AuditAction.SUPPORT_CODE_REDEEMED, // Reusing action type, metadata clarifies
+        'admin_session',
+        adminSession.id,
+        {
+          action: 'deactivate_support_session',
+          previousGroupId,
+        }
+      );
+      em.persist(auditLog);
+    }
+
+    await em.flush();
+
+    return { success: true, message: 'Support session deactivated' };
+  }),
+
+  /**
+   * Activate a previously redeemed support code session
+   * Allows switching between redeemed codes without re-entering codes
+   */
+  activateSupportSession: supportProcedure
+    .input(z.object({ supportCodeId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const em = ctx.em;
+      const adminUser = (ctx as { adminUser: User }).adminUser;
+
+      // Find the support code - must be redeemed by this user and still valid
+      const supportCode = await em.findOne(
+        SupportCode,
+        {
+          id: input.supportCodeId,
+          usedBy: adminUser,
+          revokedAt: null,
+          expiresAt: { $gt: new Date() },
+        },
+        { populate: ['group'] }
+      );
+
+      if (!supportCode) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Support code not found, expired, or not redeemed by you',
+        });
+      }
+
+      // Find or create admin session
+      let adminSession = await em.findOne(AdminSession, { user: adminUser });
+      if (!adminSession) {
+        adminSession = new AdminSession(adminUser, new Date());
+        em.persist(adminSession);
+      }
+
+      // Activate the support session
+      adminSession.activeSupportGroup = supportCode.group;
+      adminSession.activeSupportPermissions = supportCode.permissions;
+      adminSession.activeSupportCodeId = supportCode.id;
+      adminSession.supportSessionExpiresAt = supportCode.expiresAt;
+
+      // Log the action
+      const auditLog = new AuditLog(
+        adminUser,
+        AuditAction.SUPPORT_CODE_REDEEMED,
+        'group',
+        supportCode.group.id,
+        {
+          action: 'activate_support_session',
+          supportCodeId: supportCode.id,
+          groupName: supportCode.group.name,
+          permissions: supportCode.permissions,
+        }
+      );
+      em.persist(auditLog);
+
+      await em.flush();
+
+      return {
+        success: true,
+        group: {
+          id: supportCode.group.id,
+          name: supportCode.group.name,
+        },
+        permissions: supportCode.permissions,
+        expiresAt: supportCode.expiresAt,
+      };
+    }),
+
+  /**
+   * List redeemed support codes that can be activated
+   */
+  listRedeemableSupportCodes: supportProcedure.query(async ({ ctx }) => {
+    const em = ctx.em;
+    const adminUser = (ctx as { adminUser: User }).adminUser;
+
+    const codes = await em.find(
+      SupportCode,
+      {
+        usedBy: adminUser,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      {
+        populate: ['group'],
+        orderBy: { expiresAt: 'desc' },
+      }
+    );
+
+    // Get the active session to mark which one is active
+    const adminSession = await em.findOne(AdminSession, {
+      user: adminUser,
+      supportSessionExpiresAt: { $gt: new Date() },
+    });
+
+    return codes.map((code) => ({
+      id: code.id,
+      group: {
+        id: code.group.id,
+        name: code.group.name,
+      },
+      permissions: code.permissions,
+      expiresAt: code.expiresAt,
+      isActive: adminSession?.activeSupportCodeId === code.id,
+    }));
+  }),
 });
