@@ -2667,6 +2667,7 @@ export default function EventDetailPage() {
                     type: p.type,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
+                  yourMinContribution: groupDibDetails.yourMinContribution,
                   totalAllocated: groupDibDetails.totalAllocated,
                   remainingCapacity: groupDibDetails.remainingCapacity,
                   yourContribution: groupDibDetails.yourContribution,

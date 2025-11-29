@@ -500,6 +500,7 @@ interface GroupDibSettingsDialogProps {
       type: string;
     }>;
     dynamicEqualShare: number;
+    yourMinContribution: number;
     totalAllocated: number;
     remainingCapacity: number;
     yourContribution: number;
@@ -602,10 +603,9 @@ export function GroupDibSettingsDialog({
   const othersTotal = price - yourContribution;
 
   // Validation: check if pending contribution is valid
-  // Min: equal share (can't reduce below fair share)
+  // Min: user's calculated minimum (what they'd pay if unlocked)
   // Max: full price (you can cover everything if you want, reducing others' shares)
-  const equalShare = groupDibDetails.dynamicEqualShare;
-  const minContribution = equalShare;
+  const minContribution = groupDibDetails.yourMinContribution;
   const maxContribution = price;
   const isContributionValid = yourContribution >= minContribution && yourContribution <= maxContribution;
 

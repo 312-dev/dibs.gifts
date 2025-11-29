@@ -702,6 +702,9 @@ export const itemRouter = router({
         }
       }
 
+      // Remove all related notifications before deleting the item
+      await NotificationService.removeAllItemNotifications(ctx.em, item.id);
+
       // Delete item (cascade will handle dibs and comments via onDelete: 'cascade' in entity)
       await ctx.em.removeAndFlush(item);
       return { success: true };

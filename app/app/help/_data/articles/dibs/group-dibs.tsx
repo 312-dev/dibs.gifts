@@ -121,31 +121,47 @@ export default function GroupDibsArticle() {
         </div>
       </div>
 
-      <h2>Flexible vs. equal contributions</h2>
+      <h2>How contributions work</h2>
       <p>
-        The person who starts the group dib can choose:
+        Group dibs use a dynamic split system that keeps things fair:
       </p>
 
-      <div className="not-prose grid gap-2 sm:grid-cols-2 my-4">
+      <div className="not-prose space-y-2 my-4">
         <div className="p-3 bg-base-200/60 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
             <DollarSign className="h-3.5 w-3.5 text-success" />
-            <h3 className="text-base-content">Flexible</h3>
+            <h3 className="text-base-content">Start with equal shares</h3>
           </div>
           <p className="text-base-content/65">
-            Everyone chooses how much they want to contribute. Great when people have different budgets.
+            When you join, the cost splits evenly. A $100 item with 2 people = $50 each.
           </p>
         </div>
 
         <div className="p-3 bg-base-200/60 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
             <Target className="h-3.5 w-3.5 text-primary" />
-            <h3 className="text-base-content">Equal Split</h3>
+            <h3 className="text-base-content">Adjust your share anytime</h3>
           </div>
           <p className="text-base-content/65">
-            The cost is split evenly. Everyone pays the same amount. Simpler to manage.
+            Want to pay more? Drag the slider up. Others' shares decrease automatically to keep the total at 100%.
           </p>
         </div>
+
+        <div className="p-3 bg-base-200/60 rounded-lg">
+          <div className="flex items-center gap-2 mb-1">
+            <Users className="h-3.5 w-3.5 text-secondary" />
+            <h3 className="text-base-content">Your minimum adjusts too</h3>
+          </div>
+          <p className="text-base-content/65">
+            If someone increases their share, your minimum goes down. You can only decrease to whatever amount still keeps the item fully covered.
+          </p>
+        </div>
+      </div>
+
+      <div className="alert alert-info my-4">
+        <span>
+          <strong>Example:</strong> On a $100 item, if your partner increases to $70, your share drops to $30. You can't go below $30 because that's what's needed to cover the rest.
+        </span>
       </div>
 
       <div className="alert alert-info mt-4">

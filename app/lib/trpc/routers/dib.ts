@@ -1140,14 +1140,22 @@ export const dibRouter = router({
       const otherDibs = allDibs.filter((d) => d.id !== userDib.id);
       const otherCount = otherDibs.length;
 
-      // Calculate the equal share (fair share for each participant)
-      const equalShare = price / allDibs.length;
+      // Calculate the dynamic equal share for unlocked participants (used for defaults)
+      const equalShare = calculateDynamicEqualShare(price, allDibs);
 
-      // Validate: user can't contribute LESS than equal share (can only INCREASE)
-      if (input.amount < equalShare) {
+      // Calculate the user's minimum contribution
+      // This is what's needed to keep the item fully covered
+      // = price - (what others are currently contributing)
+      const othersCurrentTotal = allDibs
+        .filter((d) => d.id !== userDib.id)
+        .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+      const minContribution = Math.max(0, price - othersCurrentTotal);
+
+      // Validate: user can't contribute LESS than their minimum fair share
+      if (input.amount < minContribution) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: `Contribution cannot be less than your fair share ($${Math.round(equalShare)})`,
+          message: `Contribution cannot be less than your fair share ($${Math.round(minContribution)})`,
         });
       }
 
@@ -1318,6 +1326,15 @@ export const dibRouter = router({
         : 0;
       const othersTotal = totalAllocated - yourContribution;
 
+      // Calculate the minimum contribution for the current user
+      // This is what's needed to keep the item fully covered
+      // = price - (what others are currently contributing)
+      // But we also floor it at 0 (someone could theoretically cover 100%)
+      const othersCurrentTotal = groupDibs
+        .filter((d) => d.user.id !== user.id)
+        .reduce((sum, d) => sum + (d.contributionAmount ? Number(d.contributionAmount) : 0), 0);
+      const yourMinContribution = Math.max(0, price - othersCurrentTotal);
+
       return {
         groupDibId: initiatorDib.groupDibId,
         itemId: item.id,
@@ -1331,6 +1348,7 @@ export const dibRouter = router({
         remainingCapacity,
         // For pie chart visualization
         yourContribution,
+        yourMinContribution,
         othersTotal,
         isYourContributionLocked: currentUserDib?.isContributionLocked ?? false,
         // Settings

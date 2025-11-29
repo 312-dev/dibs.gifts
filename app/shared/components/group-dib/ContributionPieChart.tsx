@@ -141,8 +141,8 @@ export function ContributionPieChart({
     }
   }, [displayAmount, isInputFocused]);
 
-  // Convert pointer position to contribution amount (unclamped for drag feedback)
-  const pointerToAmount = useCallback((clientX: number, clientY: number, clamp = false): number => {
+  // Convert pointer position to contribution amount (clamped to valid range)
+  const pointerToAmount = useCallback((clientX: number, clientY: number): number => {
     if (!svgRef.current) return displayAmount;
 
     const rect = svgRef.current.getBoundingClientRect();
@@ -162,15 +162,9 @@ export function ContributionPieChart({
     // Convert to amount
     const amount = (snappedPercent / 100) * totalPrice;
 
-    // Only clamp if requested (for final commit)
-    if (clamp) {
-      return Math.max(minContribution, Math.min(maxContribution, amount));
-    }
-
-    // During drag, allow slightly out of bounds for visual feedback
-    // but still limit to reasonable range (0 to totalPrice)
-    return Math.max(0, Math.min(totalPrice, amount));
-  }, [center, totalPrice, minContribution, maxContribution, displayAmount]);
+    // Always clamp to minContribution (dynamic fair share) and totalPrice
+    return Math.max(minContribution, Math.min(totalPrice, amount));
+  }, [center, totalPrice, minContribution, displayAmount]);
 
   // Drag handlers - using pointer events for cross-platform support (mouse + touch)
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
@@ -192,18 +186,11 @@ export function ContributionPieChart({
     }
     setIsDragging(false);
 
-    // Clamp to valid range before committing
-    const clampedAmount = Math.max(minContribution, Math.min(maxContribution, dragAmount));
-
-    // Update local state with clamped value
-    setDragAmount(clampedAmount);
-    setInputValue(Math.round(clampedAmount).toString());
-
-    // Commit the change
+    // Commit the change (dragAmount is already clamped during drag)
     if (onContributionChange) {
-      onContributionChange(Math.round(clampedAmount));
+      onContributionChange(Math.round(dragAmount));
     }
-  }, [isDragging, dragAmount, minContribution, maxContribution, onContributionChange]);
+  }, [isDragging, dragAmount, onContributionChange]);
 
   // Cancel drag on pointer cancel (e.g., system gesture takes over)
   const handlePointerCancel = useCallback((e: React.PointerEvent) => {
@@ -260,8 +247,8 @@ export function ContributionPieChart({
       svgRef.current.setPointerCapture(e.pointerId);
     }
 
-    // Calculate amount from tap position
-    const amount = pointerToAmount(e.clientX, e.clientY, false);
+    // Calculate amount from tap position (already clamped)
+    const amount = pointerToAmount(e.clientX, e.clientY);
     const roundedAmount = Math.round(amount);
 
     // Start dragging
@@ -461,12 +448,17 @@ export function ContributionPieChart({
           // Position tooltip outward from handle (away from center)
           const tooltipOffset = 30;
           const tooltipRadius = outerRadius + tooltipOffset;
-          const tooltipX = center + tooltipRadius * Math.sin(yourEndAngle);
-          const tooltipY = center - tooltipRadius * Math.cos(yourEndAngle);
+          const rawTooltipX = center + tooltipRadius * Math.sin(yourEndAngle);
+          const rawTooltipY = center - tooltipRadius * Math.cos(yourEndAngle);
+
+          // Clamp tooltip to stay within bounds (with some padding for the tooltip width)
+          const tooltipPadding = 24; // approximate half-width of tooltip
+          const tooltipX = Math.max(tooltipPadding, Math.min(svgSize - tooltipPadding, rawTooltipX));
+          const tooltipY = Math.max(tooltipPadding, Math.min(svgSize - tooltipPadding, rawTooltipY));
 
           return (
             <div
-              className="absolute pointer-events-none bg-base-100 border border-base-300 rounded px-2 py-1 text-xs font-medium text-base-content"
+              className="absolute pointer-events-none bg-base-100 border border-base-300 rounded px-2 py-1 text-xs font-medium text-base-content z-50"
               style={{
                 left: tooltipX,
                 top: tooltipY,

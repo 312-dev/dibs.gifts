@@ -4495,6 +4495,7 @@ export default function WishlistDetailPage() {
                     type: p.type,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
+                  yourMinContribution: groupDibDetails.yourMinContribution,
                   totalAllocated: groupDibDetails.totalAllocated,
                   remainingCapacity: groupDibDetails.remainingCapacity,
                   yourContribution: groupDibDetails.yourContribution,
