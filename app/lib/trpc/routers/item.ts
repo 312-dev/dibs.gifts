@@ -15,6 +15,7 @@ import { NotificationService } from '../../services/notification.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
 import { randomUUID } from 'crypto';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
+import { SupportPermission } from '@/shared/types/support-permission';
 
 // Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
 const thumbnailUrlSchema = z
@@ -567,9 +568,12 @@ export const itemRouter = router({
         ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
         : null;
 
+      // Check if support session has EDIT_ITEMS permission
+      const hasSupportEditPermission = supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false;
+
       if (isGiftIdea) {
-        // Gift ideas: only creator can delete
-        if (item.addedByUser?.id !== currentUserId) {
+        // Gift ideas: creator OR support session with EDIT_ITEMS can delete
+        if (item.addedByUser?.id !== currentUserId && !hasSupportEditPermission) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'Only the creator can delete this gift idea',
@@ -654,9 +658,12 @@ export const itemRouter = router({
         ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
         : null;
 
+      // Check if support session has EDIT_ITEMS permission
+      const hasSupportEditPermission = supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false;
+
       if (isGiftIdea) {
-        // Gift ideas: only creator can delete
-        if (item.addedByUser?.id !== currentUserId) {
+        // Gift ideas: creator OR support session with EDIT_ITEMS can delete
+        if (item.addedByUser?.id !== currentUserId && !hasSupportEditPermission) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'Only the creator can delete this gift idea',
