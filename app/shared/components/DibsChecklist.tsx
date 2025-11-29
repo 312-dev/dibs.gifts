@@ -12,7 +12,7 @@ import { Tooltip } from '@/shared/ui/tooltip';
 import { GroupDibSettingsDialog } from './GroupDibDialog';
 import { useDibsSync } from '@/lib/hooks/useDibsSync';
 import { usePopupWindow } from '@/lib/hooks/usePopupWindow';
-import { shouldShowPopupButton } from '@/lib/utils/device';
+import { useShouldShowPopupButton } from '@/lib/utils/device';
 
 interface UndoToast {
   dibId: string;
@@ -88,6 +88,9 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   const { openPopup, isPopupOpen } = mode === 'main'
     ? usePopupWindow()
     : { openPopup: () => {}, isPopupOpen: false };
+
+  // Check if popup button should be shown (main mode only)
+  const shouldShowPopup = mode === 'main' ? useShouldShowPopupButton() : false;
 
   const markPurchased = trpc.dib.markPurchased.useMutation({
     onSuccess: () => {
@@ -424,7 +427,11 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   }
 
   return (
-    <div className="card shadow-sm relative bg-base-200">
+    <div className={cn(
+      "relative bg-base-200",
+      mode === 'main' && "card shadow-sm",
+      mode === 'popup' && "flex flex-col h-full overflow-hidden"
+    )}>
       {/* Purchase Confirmation Dialog */}
       {pendingPurchase && (
         <div className="modal modal-open px-4">
@@ -571,7 +578,9 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
       )}
 
       {/* Header */}
-      <div className="card-body pb-6">
+      <div className={cn(
+        mode === 'popup' ? "p-6 pb-6 shrink-0" : "card-body pb-6"
+      )}>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
@@ -621,7 +630,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                 </ul>
               </div>
             )}
-            {mode === 'main' && shouldShowPopupButton() && (
+            {shouldShowPopup && (
               <Tooltip label="Open in popup window" position="bottom">
                 <button
                   onClick={openPopup}
@@ -638,7 +647,10 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
       </div>
 
       {/* Checklist - Lined Note Style */}
-      <div className="relative">
+      <div className={cn(
+        "relative",
+        mode === 'popup' ? "flex-1 overflow-y-auto min-h-0" : ""
+      )}>
         {/* Horizontal ruler line at top (meets vertical line) */}
         <div
           className="absolute left-0 right-0 top-0 h-0.5 bg-linear-to-r from-error/20 via-error/15 via-10% to-base-content/5"
@@ -810,7 +822,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
 
           {/* Footer stats - inside the relative content area */}
           {filteredDibs.length > 0 && (
-            <div className="relative px-6 pt-4 pb-6 bg-base-100/50">
+            <div className="relative px-6 pt-4 pb-6">
               {/* Top border gradient matching ruler fade */}
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-linear-to-r from-error/20 via-error/15 via-10% to-base-content/5" />
               {/* Vertical line continuation - starts solid at intersection, fades toward bottom */}
