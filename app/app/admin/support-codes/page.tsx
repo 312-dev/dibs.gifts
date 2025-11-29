@@ -12,6 +12,7 @@ import {
   Copy,
   Eye,
   X,
+  Zap,
 } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
@@ -181,12 +182,19 @@ export default function AdminSupportCodesPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`badge badge-sm ${statusConfig[code.status as CodeStatus]?.badge || 'badge-ghost'}`}
-                    >
-                      {statusConfig[code.status as CodeStatus]?.icon}
-                      {code.status}
-                    </span>
+                    {code.sessionActive ? (
+                      <span className="badge badge-sm badge-success gap-1">
+                        <Zap className="h-3 w-3" />
+                        Session Active
+                      </span>
+                    ) : (
+                      <span
+                        className={`badge badge-sm ${statusConfig[code.status as CodeStatus]?.badge || 'badge-ghost'}`}
+                      >
+                        {statusConfig[code.status as CodeStatus]?.icon}
+                        {code.status}
+                      </span>
+                    )}
 
                     {code.status === 'active' && (
                       <button
@@ -220,6 +228,7 @@ export default function AdminSupportCodesPage() {
             <li><strong>VIEW_WISHLISTS</strong>: Access wishlists within the group</li>
             <li><strong>MODERATE_CONTENT</strong>: Remove inappropriate items or comments</li>
             <li><strong>MANAGE_INVITES</strong>: View and revoke pending invites</li>
+            <li><strong>EDIT_ITEMS</strong>: Delete items from wishlists (with audit logging)</li>
           </ul>
           <p className="text-base-content/70">
             Access expires when the code expires or is revoked by the group owner.

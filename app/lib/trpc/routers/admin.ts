@@ -638,7 +638,7 @@ export const adminRouter = router({
           break;
       }
 
-      const [codes, total] = await Promise.all([
+      const [codes, total, adminSession] = await Promise.all([
         em.find(SupportCode, where, {
           orderBy: { createdAt: 'desc' },
           offset: cursor,
@@ -646,41 +646,55 @@ export const adminRouter = router({
           populate: ['group', 'createdBy', 'usedBy'],
         }),
         em.count(SupportCode, where),
+        em.findOne(AdminSession, {
+          user: adminUser,
+          supportSessionExpiresAt: { $gt: now },
+        }),
       ]);
 
       const hasMore = codes.length > limit;
       const items = codes.slice(0, limit);
 
       return {
-        items: items.map((code) => ({
-          id: code.id,
-          code: code.code,
-          group: { id: code.group.id, name: code.group.name },
-          createdBy: {
-            id: code.createdBy.id,
-            displayName: code.createdBy.displayName,
-            maskedEmail: maskEmail(code.createdBy.email),
-          },
-          usedBy: code.usedBy
-            ? {
-                id: code.usedBy.id,
-                displayName: code.usedBy.displayName,
-                maskedEmail: maskEmail(code.usedBy.email),
-              }
-            : null,
-          permissions: code.permissions,
-          expiresAt: code.expiresAt,
-          revokedAt: code.revokedAt,
-          usedAt: code.usedAt,
-          createdAt: code.createdAt,
-          status: code.revokedAt
-            ? 'revoked'
-            : code.usedAt
-              ? 'used'
-              : code.expiresAt < now
-                ? 'expired'
-                : 'active',
-        })),
+        items: items.map((code) => {
+          // Check if this specific code has an active session for the current admin
+          const hasActiveSession =
+            code.usedBy?.id === adminUser.id &&
+            adminSession?.activeSupportCodeId === code.id &&
+            !code.revokedAt &&
+            code.expiresAt > now;
+
+          return {
+            id: code.id,
+            code: code.code,
+            group: { id: code.group.id, name: code.group.name },
+            createdBy: {
+              id: code.createdBy.id,
+              displayName: code.createdBy.displayName,
+              maskedEmail: maskEmail(code.createdBy.email),
+            },
+            usedBy: code.usedBy
+              ? {
+                  id: code.usedBy.id,
+                  displayName: code.usedBy.displayName,
+                  maskedEmail: maskEmail(code.usedBy.email),
+                }
+              : null,
+            permissions: code.permissions,
+            expiresAt: code.expiresAt,
+            revokedAt: code.revokedAt,
+            usedAt: code.usedAt,
+            createdAt: code.createdAt,
+            status: code.revokedAt
+              ? 'revoked'
+              : code.usedAt
+                ? 'used'
+                : code.expiresAt < now
+                  ? 'expired'
+                  : 'active',
+            sessionActive: hasActiveSession,
+          };
+        }),
         nextCursor: hasMore ? cursor + limit : undefined,
         total,
       };

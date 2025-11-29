@@ -1256,7 +1256,7 @@ export default function GroupSettingsPage() {
                   />
                   <div>
                     <p className="font-medium text-sm">Full Access</p>
-                    <p className="text-xs text-muted">Support can moderate content and manage invites</p>
+                    <p className="text-xs text-muted">Support can moderate content, manage invites, and edit items</p>
                   </div>
                 </label>
               </div>
@@ -1270,7 +1270,7 @@ export default function GroupSettingsPage() {
                   const permissionLevel = (document.querySelector('input[name="permission"]:checked') as HTMLInputElement)?.value;
                   // Map permission level to actual permission array
                   const permissions: SupportPermission[] = permissionLevel === 'FULL_ACCESS'
-                    ? [SupportPermission.VIEW_MEMBERS, SupportPermission.VIEW_WISHLISTS, SupportPermission.MODERATE_CONTENT, SupportPermission.MANAGE_INVITES]
+                    ? [SupportPermission.VIEW_MEMBERS, SupportPermission.VIEW_WISHLISTS, SupportPermission.MODERATE_CONTENT, SupportPermission.MANAGE_INVITES, SupportPermission.EDIT_ITEMS]
                     : [SupportPermission.VIEW_MEMBERS, SupportPermission.VIEW_WISHLISTS];
                   generateSupportCode.mutate({
                     groupId,
