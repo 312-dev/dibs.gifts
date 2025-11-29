@@ -5,6 +5,8 @@ import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
+import { AuditLog, AuditAction } from '../../../entities/admin/AuditLog.entity';
+import { SupportCode } from '../../../entities/admin/SupportCode.entity';
 import { TRPCError } from '@trpc/server';
 import { fetchOpenGraphMetadata } from '../../utils/opengraph-client';
 import { getEffectiveUserDisplay } from '../../utils/identity';
@@ -704,6 +706,35 @@ export const itemRouter = router({
 
       // Remove all related notifications before deleting the item
       await NotificationService.removeAllItemNotifications(ctx.em, item.id);
+
+      // Create audit log if deletion is via support session
+      if (supportSession) {
+        const actor = await ctx.em.findOne(User, { id: currentUserId });
+        if (actor) {
+          const supportCode = await ctx.em.findOne(SupportCode, { id: supportSession.supportCodeId });
+          const auditLog = new AuditLog(
+            actor,
+            AuditAction.ITEM_DELETED,
+            'item',
+            item.id,
+            {
+              itemName: item.name,
+              wishlistId: item.wishlist.id,
+              wishlistName: item.wishlist.name,
+              groupId: wishlistGroupId,
+              ownerId: item.wishlist.owner.id,
+              hadDibs: dibs.length > 0,
+              confirmedContact: input.confirmedContact ?? false,
+            }
+          );
+          auditLog.targetLabel = item.name;
+          auditLog.affectedUser = item.wishlist.owner;
+          if (supportCode) {
+            auditLog.supportCode = supportCode;
+          }
+          ctx.em.persist(auditLog);
+        }
+      }
 
       // Delete item (cascade will handle dibs and comments via onDelete: 'cascade' in entity)
       await ctx.em.removeAndFlush(item);

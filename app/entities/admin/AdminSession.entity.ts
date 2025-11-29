@@ -13,6 +13,9 @@ export class AdminSession {
   ipAddress?: string;
   createdAt: Date = new Date();
 
+  // 2FA verification tracking
+  twoFaVerifiedAt?: Date;
+
   // Support code session fields
   activeSupportGroup?: Group;
   activeSupportPermissions?: SupportPermission[];
@@ -42,6 +45,8 @@ export const AdminSessionSchema = new EntitySchema<AdminSession>({
     elevatedAt: { type: 'datetime', onCreate: () => new Date() },
     ipAddress: { type: 'string', length: 45, nullable: true },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
+    // 2FA verification tracking
+    twoFaVerifiedAt: { type: 'datetime', nullable: true },
     // Support code session fields
     activeSupportGroup: {
       kind: 'm:1',

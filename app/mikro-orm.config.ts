@@ -35,6 +35,7 @@ import { SupportCodeSchema } from './entities/admin/SupportCode.entity';
 import { AuditLogSchema } from './entities/admin/AuditLog.entity';
 import { AdminSessionSchema } from './entities/admin/AdminSession.entity';
 import { AdminElevationRequestSchema } from './entities/admin/AdminElevationRequest.entity';
+import { Admin2FAConfigSchema } from './entities/admin/Admin2FAConfig.entity';
 import { LoginHistorySchema } from './entities/user/LoginHistory.entity';
 import { RateLimitSchema } from './entities/rate-limit/RateLimit.entity';
 
@@ -88,6 +89,7 @@ export default defineConfig({
     AuditLogSchema,
     AdminSessionSchema,
     AdminElevationRequestSchema,
+    Admin2FAConfigSchema,
     LoginHistorySchema,
     RateLimitSchema,
   ],

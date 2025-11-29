@@ -14,6 +14,8 @@ on:
         options:
           - cleanup-deleted-accounts
           - cleanup-birthday-wishlists
+          - cleanup-rate-limits
+          - send-event-reminders
           - all
 
 jobs:
@@ -71,14 +73,56 @@ jobs:
         run: |
           echo "Birthday wishlist cleanup job completed at $(date -u)"
 
-  # Add more scheduled jobs here as needed
-  # Example:
-  # send-reminder-emails:
-  #   name: Send Reminder Emails
-  #   runs-on: ubuntu-latest
-  #   if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'send-reminders' || github.event.inputs.job == 'all' }}
-  #   steps:
-  #     - name: Trigger reminder endpoint
-  #       run: |
-  #         curl -X POST "${{ secrets.APP_URL }}/api/cron/send-reminders" \
-  #           -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+  cleanup-rate-limits:
+    name: Cleanup Rate Limits
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'cleanup-rate-limits' || github.event.inputs.job == 'all' }}
+
+    steps:
+      - name: Trigger rate limit cleanup endpoint
+        run: |
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-rate-limits" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json")
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response: $body"
+          echo "HTTP Status: $http_code"
+
+          if [ "$http_code" -ne 200 ]; then
+            echo "Rate limit cleanup endpoint returned non-200 status"
+            exit 1
+          fi
+
+      - name: Log completion
+        run: |
+          echo "Rate limit cleanup job completed at $(date -u)"
+
+  send-event-reminders:
+    name: Send Event Reminders
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'send-event-reminders' || github.event.inputs.job == 'all' }}
+
+    steps:
+      - name: Trigger event reminders endpoint
+        run: |
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/send-event-reminders" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json")
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          echo "Response: $body"
+          echo "HTTP Status: $http_code"
+
+          if [ "$http_code" -ne 200 ]; then
+            echo "Event reminders endpoint returned non-200 status"
+            exit 1
+          fi
+
+      - name: Log completion
+        run: |
+          echo "Event reminders job completed at $(date -u)"
