@@ -8,13 +8,12 @@ export const metadata = {
 /**
  * Popup page for the dibs list.
  * Renders a minimal layout with just the DibsChecklist component.
+ * Uses full viewport height for optimal list viewing.
  */
 export default function DibsPopupPage() {
   return (
-    <div className="min-h-screen bg-base-100 p-4">
-      <div className="card bg-base-100 shadow-xl border border-base-300">
-        <DibsChecklist mode="popup" />
-      </div>
+    <div className="h-screen flex flex-col bg-base-200">
+      <DibsChecklist mode="popup" />
     </div>
   );
 }

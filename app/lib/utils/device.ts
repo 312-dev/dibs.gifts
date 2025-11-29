@@ -1,5 +1,7 @@
 'use client';
 
+import { useState, useEffect } from 'react';
+
 /**
  * Detects if the current device is a desktop computer (vs mobile/tablet).
  * Uses screen width and touch capability to determine device type.
@@ -37,4 +39,32 @@ export function supportsBroadcastChannel(): boolean {
  */
 export function shouldShowPopupButton(): boolean {
   return isDesktop() && supportsBroadcastChannel();
+}
+
+/**
+ * React hook to determine if the popup button should be shown.
+ * Reactive to window size changes and handles client-side only rendering.
+ *
+ * @returns true if feature is supported and should be shown, false otherwise
+ */
+export function useShouldShowPopupButton(): boolean {
+  const [shouldShow, setShouldShow] = useState(false);
+
+  useEffect(() => {
+    // Initial check
+    const checkSupport = () => {
+      setShouldShow(shouldShowPopupButton());
+    };
+
+    checkSupport();
+
+    // Listen for resize to handle window size changes
+    window.addEventListener('resize', checkSupport);
+
+    return () => {
+      window.removeEventListener('resize', checkSupport);
+    };
+  }, []);
+
+  return shouldShow;
 }
