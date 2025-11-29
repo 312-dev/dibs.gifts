@@ -24,6 +24,7 @@ Before proceeding, ensure all these secrets are configured in GitHub:
 | `DATABASE_URL` | Production database connection | Step 4 |
 | `APP_ID` | App Platform application ID | Step 8 |
 | `APP_URL` | Production URL | Step 8 |
+| `APP_URL_DIRECT` | DigitalOcean App Platform URL (bypasses Cloudflare) | Step 8 |
 | `CRON_SECRET` | Cron job authentication | Step 8 |
 
 ### Verify Secrets
@@ -418,6 +419,7 @@ GitHub Actions cron uses UTC timezone:
   - [ ] `DATABASE_URL`
   - [ ] `APP_ID`
   - [ ] `APP_URL`
+  - [ ] `APP_URL_DIRECT`
   - [ ] `CRON_SECRET`
 - [ ] Deploy workflow file exists (`.github/workflows/deploy.yml`)
 - [ ] Cron workflow file exists (`.github/workflows/cron.yml`)

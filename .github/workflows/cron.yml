@@ -13,7 +13,6 @@ on:
         type: choice
         options:
           - cleanup-deleted-accounts
-          - cleanup-birthday-wishlists
           - cleanup-rate-limits
           - send-event-reminders
           - all
@@ -46,33 +45,6 @@ jobs:
         run: |
           echo "Account cleanup job completed at $(date -u)"
 
-  cleanup-birthday-wishlists:
-    name: Cleanup Birthday Wishlists
-    runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'cleanup-birthday-wishlists' || github.event.inputs.job == 'all' }}
-
-    steps:
-      - name: Trigger birthday cleanup endpoint
-        run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-birthday-wishlists" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json")
-
-          http_code=$(echo "$response" | tail -n1)
-          body=$(echo "$response" | sed '$d')
-
-          echo "Response: $body"
-          echo "HTTP Status: $http_code"
-
-          if [ "$http_code" -ne 200 ]; then
-            echo "Birthday cleanup endpoint returned non-200 status"
-            exit 1
-          fi
-
-      - name: Log completion
-        run: |
-          echo "Birthday wishlist cleanup job completed at $(date -u)"
-
   cleanup-rate-limits:
     name: Cleanup Rate Limits
     runs-on: ubuntu-latest
@@ -81,9 +53,8 @@ jobs:
     steps:
       - name: Trigger rate limit cleanup endpoint
         run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-rate-limits" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json")
+          response=$(curl -s -w "\n%{http_code}" -X GET "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-rate-limits" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}")
 
           http_code=$(echo "$response" | tail -n1)
           body=$(echo "$response" | sed '$d')
