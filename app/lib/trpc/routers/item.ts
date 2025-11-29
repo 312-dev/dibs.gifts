@@ -12,6 +12,7 @@ import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
 import { randomUUID } from 'crypto';
+import { getActiveSupportSessionForGroup } from '../middleware/admin';
 
 // Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
 const thumbnailUrlSchema = z
@@ -277,8 +278,17 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: owner or collaborator can add
-        const canManage = await canManageWishlistItems(ctx.em, wishlist.id, currentUserId || '');
+        // Regular items: owner, collaborator, or support session with EDIT_ITEMS can add
+        const wishlistGroupId = wishlist.event?.group?.id;
+        const supportSession = wishlistGroupId
+          ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+          : null;
+        const canManage = await canManageWishlistItems(
+          ctx.em,
+          wishlist.id,
+          currentUserId || '',
+          supportSession
+        );
         if (!canManage) {
           throw new TRPCError({
             code: 'FORBIDDEN',
@@ -367,13 +377,23 @@ export const itemRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user?.id;
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner', 'wishlist.event.group', 'addedByUser'] }
+      );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
       const isGiftIdea = item.type === ItemType.GIFT_IDEA;
 
+      // Get the group ID from the wishlist's event (if any) to check for support session
+      const wishlistGroupId = item.wishlist.event?.group?.id;
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
+
       if (isGiftIdea) {
-        // Gift ideas: only creator can edit
+        // Gift ideas: only creator can edit (support sessions don't override this)
         if (item.addedByUser?.id !== currentUserId) {
           throw new TRPCError({
             code: 'FORBIDDEN',
@@ -381,8 +401,13 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: owner or collaborator can update
-        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        // Regular items: owner, collaborator, or support session with EDIT_ITEMS can update
+        const canManage = await canManageWishlistItems(
+          ctx.em,
+          item.wishlist.id,
+          currentUserId || '',
+          supportSession
+        );
         if (!canManage) {
           throw new TRPCError({
             code: 'FORBIDDEN',
@@ -525,10 +550,20 @@ export const itemRouter = router({
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user?.id;
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner', 'wishlist.event.group', 'addedByUser'] }
+      );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
       const isGiftIdea = item.type === ItemType.GIFT_IDEA;
+
+      // Get support session for authorization check
+      const wishlistGroupId = item.wishlist.event?.group?.id;
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
 
       if (isGiftIdea) {
         // Gift ideas: only creator can delete
@@ -539,8 +574,13 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: owner or collaborator can delete
-        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        // Regular items: owner, collaborator, or support session with EDIT_ITEMS can delete
+        const canManage = await canManageWishlistItems(
+          ctx.em,
+          item.wishlist.id,
+          currentUserId || '',
+          supportSession
+        );
         if (!canManage) {
           throw new TRPCError({
             code: 'FORBIDDEN',
@@ -597,10 +637,20 @@ export const itemRouter = router({
     .input(z.object({ id: z.string(), confirmedContact: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
       const currentUserId = ctx.session.user?.id;
-      const item = await ctx.em.findOne(Item, { id: input.id }, { populate: ['wishlist.owner', 'addedByUser'] });
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner', 'wishlist.event.group', 'addedByUser'] }
+      );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
       const isGiftIdea = item.type === ItemType.GIFT_IDEA;
+
+      // Get support session for authorization check
+      const wishlistGroupId = item.wishlist.event?.group?.id;
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
 
       if (isGiftIdea) {
         // Gift ideas: only creator can delete
@@ -611,8 +661,13 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: owner or collaborator can delete
-        const canManage = await canManageWishlistItems(ctx.em, item.wishlist.id, currentUserId || '');
+        // Regular items: owner, collaborator, or support session with EDIT_ITEMS can delete
+        const canManage = await canManageWishlistItems(
+          ctx.em,
+          item.wishlist.id,
+          currentUserId || '',
+          supportSession
+        );
         if (!canManage) {
           throw new TRPCError({
             code: 'FORBIDDEN',
@@ -664,7 +719,11 @@ export const itemRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       // Fetch the wishlist first for optimistic locking
-      const wishlist = await ctx.em.findOne(Wishlist, { id: input.wishlistId }, { populate: ['owner'] });
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event.group'] }
+      );
       if (!wishlist) throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
 
       // Optimistic locking for reorder
@@ -683,8 +742,19 @@ export const itemRouter = router({
       );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
 
-      // Authorization: owner or collaborator can reorder items
-      const canManage = await canManageWishlistItems(ctx.em, wishlist.id, ctx.session.user?.id || '');
+      // Get support session for authorization check
+      const wishlistGroupId = wishlist.event?.group?.id;
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
+
+      // Authorization: owner, collaborator, or support session with EDIT_ITEMS can reorder items
+      const canManage = await canManageWishlistItems(
+        ctx.em,
+        wishlist.id,
+        ctx.session.user?.id || '',
+        supportSession
+      );
       if (!canManage) {
         throw new TRPCError({
           code: 'FORBIDDEN',

@@ -208,21 +208,25 @@ export const loadActiveSupportSession = middleware(async ({ ctx, next }) => {
 
 /**
  * Helper function to check if a user has an active support session for a specific group
+ * Uses 'any' type for ctx to avoid complex type constraints with MikroORM EntityManager
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getActiveSupportSessionForGroup(
-  ctx: { em: typeof import('@mikro-orm/core').EntityManager; session?: { user?: { email?: string } } },
+  ctx: any,
   groupId: string
 ): Promise<ActiveSupportSession | null> {
   if (!ctx.session?.user?.email) {
     return null;
   }
 
-  const user = await ctx.em.findOne(User, { email: ctx.session.user.email });
+  const em = ctx.em;
+
+  const user = await em.findOne(User, { email: ctx.session.user.email });
   if (!user || !hasMinimumRole(user.systemRole, SystemRole.SUPPORT)) {
     return null;
   }
 
-  const adminSession = await ctx.em.findOne(
+  const adminSession = await em.findOne(
     AdminSession,
     {
       user,
@@ -237,7 +241,7 @@ export async function getActiveSupportSessionForGroup(
   }
 
   // Verify the support code is still valid
-  const supportCode = await ctx.em.findOne(SupportCode, {
+  const supportCode = await em.findOne(SupportCode, {
     id: adminSession.activeSupportCodeId,
     revokedAt: null,
     expiresAt: { $gt: new Date() },
