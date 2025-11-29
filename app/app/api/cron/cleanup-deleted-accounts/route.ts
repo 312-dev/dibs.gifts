@@ -227,7 +227,23 @@ export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
   const cronSecret = process.env.CRON_SECRET;
 
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret) {
+    console.error('[CRON] CRON_SECRET environment variable is not set');
+    return NextResponse.json(
+      { error: 'Server configuration error' },
+      { status: 500 }
+    );
+  }
+
+  // Use timing-safe comparison to prevent timing attacks
+  const expectedHeader = `Bearer ${cronSecret}`;
+  const authHeaderBuffer = Buffer.from(authHeader || '');
+  const expectedBuffer = Buffer.from(expectedHeader);
+
+  if (
+    authHeaderBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(authHeaderBuffer, expectedBuffer)
+  ) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

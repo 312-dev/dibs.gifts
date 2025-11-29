@@ -83,6 +83,7 @@ Required secrets for GitHub Actions:
 | `REGISTRY_NAME` | Container registry name |
 | `APP_ID` | App Platform application ID |
 | `APP_URL` | Production URL (https://yourdomain.com) |
+| `APP_URL_DIRECT` | DigitalOcean App Platform URL (bypasses Cloudflare for crons) |
 | `CRON_SECRET` | Secret for cron job authentication |
 | `DATABASE_URL` | Production database connection string |
 

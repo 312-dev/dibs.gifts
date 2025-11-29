@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { router, protectedProcedure, publicProcedure } from '../init';
 import { Item, ItemPriority, ItemType } from '../../../entities/item/Item.entity';
-import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
@@ -16,6 +16,53 @@ import { canManageWishlistItems } from './wishlistCollaborator';
 import { randomUUID } from 'crypto';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
 import { SupportPermission } from '@/shared/types/support-permission';
+import { Event } from '../../../entities/event/Event.entity';
+
+/**
+ * Check if an item's associated event date has passed.
+ * For birthday wishlists, checks the owner's last birthday.
+ * For event wishlists, checks the event's start date.
+ * Returns true if the event has passed (dibs can be deleted without warning).
+ */
+async function hasEventDatePassed(
+  item: Item & { wishlist: Wishlist & { owner: User; event?: Event | null } }
+): Promise<boolean> {
+  const now = new Date();
+  const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
+  // Check if wishlist is linked to an event
+  if (item.wishlist.event?.startDate) {
+    const eventDate = new Date(item.wishlist.event.startDate);
+    eventDate.setUTCHours(0, 0, 0, 0);
+    return todayUTC.getTime() > eventDate.getTime();
+  }
+
+  // Check if this is a birthday wishlist
+  if (item.wishlist.type === WishlistType.BIRTHDAY && item.wishlist.owner.birthDate) {
+    const birthDate = new Date(item.wishlist.owner.birthDate);
+    const birthMonth = birthDate.getUTCMonth();
+    const birthDay = birthDate.getUTCDate();
+
+    // Calculate this year's birthday
+    const thisYearBirthday = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+
+    // Calculate days since this year's birthday
+    const daysSinceBirthday = Math.floor(
+      (todayUTC.getTime() - thisYearBirthday.getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    // If birthday hasn't happened yet this year, check last year's birthday
+    if (daysSinceBirthday < 0) {
+      // Birthday is upcoming, so last year's birthday has definitely passed
+      return true;
+    }
+
+    // Birthday has passed this year
+    return daysSinceBirthday > 0;
+  }
+
+  return false;
+}
 
 // Schema for thumbnail URLs - allows both full URLs and relative paths (for local uploads)
 const thumbnailUrlSchema = z
@@ -595,10 +642,13 @@ export const itemRouter = router({
         }
       }
 
+      // Check if the event/birthday date has passed - if so, allow deletion without warnings
+      const eventPassed = await hasEventDatePassed(item);
+
       // Check if item has any dibs
       const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
 
-      if (dibs.length > 0) {
+      if (dibs.length > 0 && !eventPassed) {
         // Check if any dib has been marked as purchased - this blocks deletion entirely
         const hasPurchasedDib = dibs.some((d) => d.purchased || d.participantPurchased);
         const dibberNames = dibs.map((d) => d.user.displayName);
@@ -685,10 +735,14 @@ export const itemRouter = router({
         }
       }
 
+      // Check if the event/birthday date has passed - if so, allow deletion without warnings
+      const eventPassed = await hasEventDatePassed(item);
+
       // Check if item has any dibs
       const dibs = await ctx.em.find(Dib, { item }, { populate: ['user'] });
 
-      if (dibs.length > 0) {
+      // Only enforce dib checks if event has not passed
+      if (dibs.length > 0 && !eventPassed) {
         // Check if any dib has been marked as purchased - block deletion entirely
         const hasPurchasedDib = dibs.some((d) => d.purchased || d.participantPurchased);
         const dibberNames = dibs.map((d) => d.user.displayName);

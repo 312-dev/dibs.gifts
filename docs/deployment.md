@@ -100,7 +100,7 @@ The application uses GitHub Actions to run scheduled jobs daily at 2 AM UTC. All
 The cron workflow is located at `.github/workflows/cron.yml` and runs all jobs daily.
 
 **Required GitHub Secrets:**
-- `APP_URL` - Your production URL (e.g., `https://dib.gifts`)
+- `APP_URL_DIRECT` - Your DigitalOcean App Platform URL (bypasses Cloudflare)
 - `CRON_SECRET` - Same value as `CRON_SECRET` env var in your app
 
 ### Manual Triggering
