@@ -7,6 +7,7 @@ import {
   superAdminProcedure,
   sensitiveAdminProcedure,
   sensitiveSuperAdminProcedure,
+  getActiveSupportSessionForGroup,
 } from '../middleware/admin';
 import { User, SystemRole } from '@/entities/user/User.entity';
 import { Group } from '@/entities/group/Group.entity';
@@ -2286,7 +2287,6 @@ export const adminRouter = router({
     .input(z.object({ wishlistId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const em = ctx.em;
-      const activeSupportSession = (ctx as { activeSupportSession?: { groupId: string; permissions: string[] } }).activeSupportSession;
 
       const wishlist = await em.findOne(
         Wishlist,
@@ -2298,16 +2298,15 @@ export const adminRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      // Check support session permissions if accessing via support code
+      // Get support session for the wishlist's group
       const wishlistGroupId = wishlist.event?.group?.id;
-      if (activeSupportSession && wishlistGroupId) {
-        if (activeSupportSession.groupId !== wishlistGroupId) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Support session is not authorized for this group',
-          });
-        }
-        if (!activeSupportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
+
+      // Check support session permissions if accessing via support code
+      if (supportSession) {
+        if (!supportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'Support session does not have VIEW_WISHLISTS permission',
@@ -2339,7 +2338,7 @@ export const adminRouter = router({
         } : null,
         createdAt: wishlist.createdAt,
         updatedAt: wishlist.updatedAt,
-        canEditItems: activeSupportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
+        canEditItems: supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
       };
     }),
 
@@ -2358,7 +2357,6 @@ export const adminRouter = router({
     .query(async ({ ctx, input }) => {
       const em = ctx.em;
       const { wishlistId, cursor = 0, limit } = input;
-      const activeSupportSession = (ctx as { activeSupportSession?: { groupId: string; permissions: string[] } }).activeSupportSession;
 
       const wishlist = await em.findOne(
         Wishlist,
@@ -2370,16 +2368,15 @@ export const adminRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      // Check support session permissions if accessing via support code
+      // Get support session for the wishlist's group
       const wishlistGroupId = wishlist.event?.group?.id;
-      if (activeSupportSession && wishlistGroupId) {
-        if (activeSupportSession.groupId !== wishlistGroupId) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Support session is not authorized for this group',
-          });
-        }
-        if (!activeSupportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
+
+      // Check support session permissions if accessing via support code
+      if (supportSession) {
+        if (!supportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'Support session does not have VIEW_WISHLISTS permission',
@@ -2431,7 +2428,7 @@ export const adminRouter = router({
         items: itemsWithDibs,
         nextCursor: hasMore ? cursor + limit : undefined,
         total,
-        canEditItems: activeSupportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
+        canEditItems: supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
       };
     }),
 
