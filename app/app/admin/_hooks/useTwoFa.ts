@@ -1,92 +1,58 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
-import { trpc } from '@/lib/trpc/client';
+import { useState, useCallback } from 'react';
 
 // 2FA session timeout in milliseconds (10 minutes)
-const TWO_FA_SESSION_TIMEOUT = 10 * 60 * 1000;
+// const TWO_FA_SESSION_TIMEOUT = 10 * 60 * 1000;
 
 /**
  * Hook to manage 2FA status and verification state for admin users.
  *
  * Tracks whether 2FA is enabled, required, and currently verified.
  * Handles the 10-minute inactivity timeout for re-verification.
+ *
+ * TODO: Re-enable when 2FA is turned back on
+ * Currently disabled - returns no-op values to bypass 2FA entirely.
  */
 export function useTwoFa() {
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
 
-  const { data: status, isLoading, refetch } = trpc.admin.getTwoFaStatus.useQuery(undefined, {
-    // Refresh every 30 seconds to keep status up to date
-    refetchInterval: 30 * 1000,
-  });
+  // TODO: Re-enable when 2FA is turned back on
+  // const { data: status, isLoading, refetch } = trpc.admin.getTwoFaStatus.useQuery(undefined, {
+  //   refetchInterval: 30 * 1000,
+  // });
 
-  // Check if 2FA is enabled for this user
-  const isEnabled = status?.enabled ?? false;
+  // 2FA is disabled - return safe defaults
+  const isLoading = false;
+  const isEnabled = false;
+  const isSetupRequired = false;
+  const isVerificationRequired = false;
+  const isVerified = true;
+  const lockedUntil = null;
+  const isLocked = false;
 
-  // Check if 2FA setup is required (all admins must have 2FA)
-  const isSetupRequired = status ? !status.enabled : false;
+  // No auto-show modals since 2FA is disabled
 
-  // Check if 2FA verification is required (session expired)
-  const isVerificationRequired = status?.twoFaRequired ?? false;
-
-  // Check if currently verified (within 10 minute window)
-  const isVerified = status?.twoFaVerified ?? false;
-
-  // Lockout status
-  const lockedUntil = status?.lockedUntil ? new Date(status.lockedUntil) : null;
-  const isLocked = lockedUntil ? new Date() < lockedUntil : false;
-
-  // Show setup modal if 2FA is not enabled
-  useEffect(() => {
-    if (!isLoading && isSetupRequired && !showSetupModal) {
-      // Delay slightly to prevent flash
-      const timer = setTimeout(() => {
-        setShowSetupModal(true);
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [isLoading, isSetupRequired, showSetupModal]);
-
-  // Show verify modal if verification is required
-  useEffect(() => {
-    if (!isLoading && isEnabled && isVerificationRequired && !showVerifyModal && !showSetupModal) {
-      setShowVerifyModal(true);
-    }
-  }, [isLoading, isEnabled, isVerificationRequired, showVerifyModal, showSetupModal]);
-
-  /**
-   * Called after successful 2FA setup
-   */
   const onSetupComplete = useCallback(() => {
     setShowSetupModal(false);
-    refetch();
-  }, [refetch]);
+  }, []);
 
-  /**
-   * Called after successful 2FA verification
-   */
   const onVerified = useCallback(() => {
     setShowVerifyModal(false);
-    refetch();
-  }, [refetch]);
+  }, []);
 
-  /**
-   * Called when user cancels verification
-   * (They can't proceed without verifying, but modal can be dismissed temporarily)
-   */
   const onVerifyCancelled = useCallback(() => {
     setShowVerifyModal(false);
   }, []);
 
-  /**
-   * Manually trigger 2FA verification check
-   */
   const requireVerification = useCallback(() => {
-    if (isEnabled && !isVerified) {
-      setShowVerifyModal(true);
-    }
-  }, [isEnabled, isVerified]);
+    // No-op since 2FA is disabled
+  }, []);
+
+  const refetch = useCallback(() => {
+    // No-op since 2FA is disabled
+  }, []);
 
   return {
     // Status
