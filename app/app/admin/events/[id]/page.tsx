@@ -469,12 +469,14 @@ export default function AdminEventDetailPage() {
                           </span>
                         </td>
                         <td>
-                          <Link href={`/admin/users/${wishlist.owner.id}`}>
-                            <button className="btn btn-ghost btn-xs">
-                              <Eye className="h-3.5 w-3.5" />
-                              View Owner
-                            </button>
-                          </Link>
+                          <div className="flex items-center gap-1">
+                            <Link href={`/admin/wishlists/${wishlist.id}`}>
+                              <button className="btn btn-ghost btn-xs">
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </button>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -180,19 +180,27 @@ jobs:
 
 ## Cron Workflow
 
-The cron workflow handles scheduled tasks.
+The cron workflow handles scheduled tasks. All jobs run daily at 2 AM UTC.
+
+### Scheduled Jobs
+
+| Job | Endpoint | Purpose |
+|-----|----------|---------|
+| `cleanup-deleted-accounts` | `/api/cron/cleanup-deleted-accounts` | Permanently delete accounts after 7-day grace period |
+| `cleanup-birthday-wishlists` | `/api/cron/cleanup-birthday-wishlists` | Clean up birthday wishlists 7 days after birthday |
+| `cleanup-rate-limits` | `/api/cron/cleanup-rate-limits` | Remove expired rate limit records |
+| `send-event-reminders` | `/api/cron/send-event-reminders` | Send 7-day and 1-day event notifications |
 
 ### Workflow File
 
-Located at `.github/workflows/cron.yml`:
+Located at `.github/workflows/cron.yml`. Each job follows the same pattern:
 
 ```yaml
 name: Scheduled Jobs
 
 on:
   schedule:
-    # Run daily at 2 AM UTC
-    - cron: '0 2 * * *'
+    - cron: '0 2 * * *'  # Daily at 2 AM UTC
   workflow_dispatch:
     inputs:
       job:
@@ -202,6 +210,9 @@ on:
         type: choice
         options:
           - cleanup-deleted-accounts
+          - cleanup-birthday-wishlists
+          - cleanup-rate-limits
+          - send-event-reminders
           - all
 
 jobs:
@@ -229,6 +240,11 @@ jobs:
 
       - name: Log completion
         run: echo "Account cleanup job completed at $(date -u)"
+
+  # Additional jobs follow the same pattern:
+  # - cleanup-birthday-wishlists
+  # - cleanup-rate-limits
+  # - send-event-reminders
 ```
 
 ---
@@ -370,33 +386,11 @@ To require workflows to pass before merging:
 
 To add a new scheduled job:
 
-1. Edit `.github/workflows/cron.yml`
-2. Add new option to `workflow_dispatch`:
-
-```yaml
-options:
-  - cleanup-deleted-accounts
-  - send-reminders
-  - all
-```
-
-3. Add new job:
-
-```yaml
-send-reminders:
-  name: Send Event Reminders
-  runs-on: ubuntu-latest
-  if: ${{ github.event_name == 'schedule' || github.event.inputs.job == 'send-reminders' || github.event.inputs.job == 'all' }}
-  steps:
-    - name: Trigger reminder endpoint
-      run: |
-        curl -X POST "${{ secrets.APP_URL }}/api/cron/send-reminders" \
-          -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-          -H "Content-Type: application/json"
-```
-
-4. Create the endpoint in your application
-5. Commit and push
+1. Create the API endpoint at `app/app/api/cron/your-job-name/route.ts`
+2. Edit `.github/workflows/cron.yml`:
+   - Add the new option to `workflow_dispatch.inputs.job.options`
+   - Add a new job following the existing pattern
+3. Commit and push
 
 ---
 

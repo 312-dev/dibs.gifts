@@ -24,9 +24,18 @@ import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { TRPCError } from '@trpc/server';
 import { decryptPaymentMethods, PaymentMethods } from '@/lib/utils/encryption';
 import { AdminElevationRequest } from '@/entities/admin/AdminElevationRequest.entity';
+import { Admin2FAConfig } from '@/entities/admin/Admin2FAConfig.entity';
 import { sendAdminElevationEmail } from '@/lib/email/templates/admin-elevation-email';
 import { randomBytes } from 'crypto';
 import { enforceRateLimit, rateLimitConfigs } from '../middleware/rate-limit';
+import {
+  generateTotpSecret,
+  generateTotpQrCode,
+  validateTotpCode,
+  encryptTotpSecret,
+  decryptTotpSecret,
+  formatSecretForDisplay,
+} from '@/lib/utils/totp';
 
 /**
  * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
@@ -2261,6 +2270,163 @@ export const adminRouter = router({
         items: wishlistsWithCounts,
         nextCursor: hasMore ? cursor + limit : undefined,
         total,
+      };
+    }),
+
+  /**
+   * Get wishlist details for admin view
+   * Requires VIEW_WISHLISTS permission if accessing via support session
+   */
+  getWishlist: supportProcedure
+    .input(z.object({ wishlistId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const em = ctx.em;
+      const activeSupportSession = (ctx as { activeSupportSession?: { groupId: string; permissions: string[] } }).activeSupportSession;
+
+      const wishlist = await em.findOne(
+        Wishlist,
+        { id: input.wishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Check support session permissions if accessing via support code
+      const wishlistGroupId = wishlist.event?.group?.id;
+      if (activeSupportSession && wishlistGroupId) {
+        if (activeSupportSession.groupId !== wishlistGroupId) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Support session is not authorized for this group',
+          });
+        }
+        if (!activeSupportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Support session does not have VIEW_WISHLISTS permission',
+          });
+        }
+      }
+
+      const itemCount = await em.count(Item, { wishlist: wishlist.id });
+
+      return {
+        id: wishlist.id,
+        name: wishlist.name,
+        type: wishlist.type,
+        status: wishlist.status,
+        itemCount,
+        owner: {
+          id: wishlist.owner.id,
+          displayName: wishlist.owner.displayName,
+          maskedEmail: maskEmail(wishlist.owner.email),
+        },
+        event: wishlist.event ? {
+          id: wishlist.event.id,
+          name: wishlist.event.name,
+          icon: wishlist.event.icon,
+        } : null,
+        group: wishlist.event?.group ? {
+          id: wishlist.event.group.id,
+          name: wishlist.event.group.name,
+        } : null,
+        createdAt: wishlist.createdAt,
+        updatedAt: wishlist.updatedAt,
+        canEditItems: activeSupportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
+      };
+    }),
+
+  /**
+   * Get wishlist items for admin view
+   * Requires VIEW_WISHLISTS permission if accessing via support session
+   */
+  getWishlistItems: supportProcedure
+    .input(
+      z.object({
+        wishlistId: z.string().uuid(),
+        cursor: z.number().optional(),
+        limit: z.number().min(1).max(100).default(50),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const em = ctx.em;
+      const { wishlistId, cursor = 0, limit } = input;
+      const activeSupportSession = (ctx as { activeSupportSession?: { groupId: string; permissions: string[] } }).activeSupportSession;
+
+      const wishlist = await em.findOne(
+        Wishlist,
+        { id: wishlistId },
+        { populate: ['event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Check support session permissions if accessing via support code
+      const wishlistGroupId = wishlist.event?.group?.id;
+      if (activeSupportSession && wishlistGroupId) {
+        if (activeSupportSession.groupId !== wishlistGroupId) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Support session is not authorized for this group',
+          });
+        }
+        if (!activeSupportSession.permissions.includes(SupportPermission.VIEW_WISHLISTS)) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Support session does not have VIEW_WISHLISTS permission',
+          });
+        }
+      }
+
+      const [items, total] = await Promise.all([
+        em.find(
+          Item,
+          { wishlist: wishlistId },
+          {
+            orderBy: { sortOrder: 'asc', createdAt: 'desc' },
+            offset: cursor,
+            limit: limit + 1,
+          }
+        ),
+        em.count(Item, { wishlist: wishlistId }),
+      ]);
+
+      const hasMore = items.length > limit;
+      const itemsSlice = items.slice(0, limit);
+
+      // Get dib counts for each item
+      const itemsWithDibs = await Promise.all(
+        itemsSlice.map(async (item) => {
+          const dibs = await em.find(Dib, { item: item.id }, { populate: ['user'] });
+          const hasPurchasedDib = dibs.some((d) => d.purchased || d.participantPurchased);
+
+          return {
+            id: item.id,
+            name: item.name,
+            notes: item.notes,
+            url: item.url,
+            price: item.price,
+            quantity: item.quantity,
+            priority: item.priority,
+            thumbnailUrl: item.thumbnailUrl,
+            type: item.type,
+            dibCount: dibs.length,
+            hasPurchasedDib,
+            dibberNames: dibs.map((d) => d.user.displayName),
+            createdAt: item.createdAt,
+          };
+        })
+      );
+
+      return {
+        items: itemsWithDibs,
+        nextCursor: hasMore ? cursor + limit : undefined,
+        total,
+        canEditItems: activeSupportSession?.permissions.includes(SupportPermission.EDIT_ITEMS) ?? false,
       };
     }),
 

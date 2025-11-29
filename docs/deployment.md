@@ -84,78 +84,40 @@ npm run migration:up:direct
 
 ## 3. Scheduled Jobs (Cron)
 
-The application requires a scheduled job to permanently delete accounts after the 7-day grace period.
+The application uses GitHub Actions to run scheduled jobs daily at 2 AM UTC. All endpoints require Bearer token authentication.
 
-### Endpoint
+### Cron Endpoints
 
-```
-POST /api/cron/cleanup-deleted-accounts
-Authorization: Bearer YOUR_CRON_SECRET
-```
+| Endpoint | Purpose |
+|----------|---------|
+| `/api/cron/cleanup-deleted-accounts` | Permanently delete accounts after 7-day grace period |
+| `/api/cron/cleanup-birthday-wishlists` | Clean up birthday wishlists 7 days after birthday |
+| `/api/cron/cleanup-rate-limits` | Remove expired rate limit records |
+| `/api/cron/send-event-reminders` | Send 7-day and 1-day event notifications |
 
-### Configuration Options
+### GitHub Actions Setup
 
-#### Option A: Vercel Cron (if using Vercel)
+The cron workflow is located at `.github/workflows/cron.yml` and runs all jobs daily.
 
-Create `vercel.json` in the app directory:
+**Required GitHub Secrets:**
+- `APP_URL` - Your production URL (e.g., `https://dib.gifts`)
+- `CRON_SECRET` - Same value as `CRON_SECRET` env var in your app
 
-```json
-{
-  "crons": [
-    {
-      "path": "/api/cron/cleanup-deleted-accounts",
-      "schedule": "0 2 * * *"
-    }
-  ]
-}
-```
+### Manual Triggering
 
-Note: Vercel Cron requires the Pro plan. The cron endpoint still requires authorization - see [Vercel Cron documentation](https://vercel.com/docs/cron-jobs) for header configuration.
+1. Go to **Actions** tab in GitHub
+2. Select **Scheduled Jobs** workflow
+3. Click **Run workflow**
+4. Choose which job to run (or `all`)
 
-#### Option B: GitHub Actions
+### Health Checks
 
-Create `.github/workflows/cron-cleanup.yml`:
-
-```yaml
-name: Cleanup Deleted Accounts
-
-on:
-  schedule:
-    - cron: '0 2 * * *'  # Daily at 2 AM UTC
-  workflow_dispatch:  # Allow manual trigger
-
-jobs:
-  cleanup:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger cleanup endpoint
-        run: |
-          curl -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-deleted-accounts" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json"
-```
-
-Add `APP_URL` and `CRON_SECRET` to your GitHub repository secrets.
-
-#### Option C: External Cron Service
-
-Use a service like [cron-job.org](https://cron-job.org), [EasyCron](https://www.easycron.com), or [Render Cron](https://render.com/docs/cronjobs):
-
-- **URL**: `https://your-domain.com/api/cron/cleanup-deleted-accounts`
-- **Method**: POST
-- **Header**: `Authorization: Bearer YOUR_CRON_SECRET`
-- **Schedule**: Daily (recommended: 2 AM in your timezone)
-
-### Health Check
-
-You can verify the cron endpoint is working with a GET request:
+Each endpoint supports GET requests to check status without performing mutations:
 
 ```bash
-curl -X GET "https://your-domain.com/api/cron/cleanup-deleted-accounts" \
-  -H "Authorization: Bearer YOUR_CRON_SECRET"
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" \
+  "https://your-domain.com/api/cron/cleanup-deleted-accounts"
 ```
-
-This returns status information without performing any deletions.
 
 ## 4. GDPR Compliance
 
@@ -196,25 +158,18 @@ Before deploying to production:
 - [ ] SMTP credentials are for a production email service
 - [ ] File uploads directory is not publicly accessible (if using local storage)
 
-## 6. Hosting Platforms
+## 6. Hosting Platform
 
-### Vercel (Recommended for Next.js)
+### DigitalOcean App Platform (Current Setup)
 
-1. Connect your GitHub repository
-2. Set environment variables in Vercel dashboard
-3. Deploy automatically on push to main branch
-4. Configure Vercel Cron for scheduled jobs (Pro plan required)
+The application is deployed on DigitalOcean App Platform with:
+- **App Platform** - Container hosting ($5-12/mo)
+- **Managed PostgreSQL** - Database with connection pooling ($15/mo)
+- **Spaces** - S3-compatible object storage ($5/mo)
+- **GitHub Actions** - CI/CD and scheduled jobs (free)
+- **Cloudflare** - DNS, CDN, and DDoS protection (free)
 
-### Railway / Render / Fly.io
-
-1. Create a PostgreSQL database
-2. Create a web service from your repository
-3. Set environment variables
-4. Configure external cron service for scheduled jobs
-
-### Self-Hosted (Docker)
-
-A production Dockerfile would need to be created. The current `docker-compose.yml` is for local development only.
+See the [Setup Guide](setup/README.md) for detailed deployment instructions.
 
 ## 7. Monitoring Recommendations
 
