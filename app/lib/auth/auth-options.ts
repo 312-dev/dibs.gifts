@@ -103,7 +103,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   adapter: MikroOrmAdapter(getEM),
   providers: [
     Resend({
-      from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
+      from: process.env.EMAIL_FROM || 'Dibgifts <noreply@dibgifts.com>',
       async sendVerificationRequest({ identifier: email, url }) {
         devLog('[AUTH] Sending verification request to:', email);
         try {

@@ -46,7 +46,7 @@ export const UseCases = () => {
             Perfect for Every Occasion
           </h2>
           <p className="text-lg text-base-content/60 max-w-2xl mx-auto">
-            From birthdays to holidays, dib.gifts has you covered
+            From birthdays to holidays, Dibgifts has you covered
           </p>
         </div>
 
@@ -55,7 +55,7 @@ export const UseCases = () => {
             <Card key={index} hover className="overflow-hidden group">
               {/* Gradient header */}
               <div className={`h-24 bg-linear-to-br ${useCase.gradient} flex items-center justify-center transition-transform group-hover:scale-105`}>
-                <useCase.icon className="h-12 w-12 text-base-content opacity-70" />
+                <useCase.icon className="h-12 w-12 text-base-content/70" />
               </div>
 
               <CardContent className="pt-4">

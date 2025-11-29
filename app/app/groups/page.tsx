@@ -209,7 +209,25 @@ export default function GroupsPage() {
           homePageToggle={{ pageType: 'groups' }}
           pinnable={{ path: '/groups', title: 'My Groups' }}
           action={
-            <div className="flex gap-3">
+            groups && groups.length > 0 ? (
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowJoinDialog(true)}
+                  className="font-semibold"
+                >
+                  <Users className="h-5 w-5 mr-2" />
+                  Join
+                </Button>
+                <Button
+                  onClick={() => setShowCreateDialog(true)}
+                  className="font-black"
+                >
+                  <span className="mr-2">+</span>
+                  Create
+                </Button>
+              </div>
+            ) : (
               <Button
                 variant="outline"
                 onClick={() => setShowJoinDialog(true)}
@@ -218,14 +236,7 @@ export default function GroupsPage() {
                 <Users className="h-5 w-5 mr-2" />
                 Join
               </Button>
-              <Button
-                onClick={() => setShowCreateDialog(true)}
-                className="font-black"
-              >
-                <span className="mr-2">+</span>
-                Create
-              </Button>
-            </div>
+            )
           }
         />
 

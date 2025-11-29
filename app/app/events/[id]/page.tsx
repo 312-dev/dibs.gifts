@@ -1094,12 +1094,16 @@ export default function EventDetailPage() {
                 )}
               </div>
             )}
-            <Button variant="ghost" size="sm" onClick={() => openEditDialog()}>
-              <Settings className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="sm" className="text-error hover:bg-error/10" onClick={() => setShowDeleteDialog(true)}>
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            {isAdmin && (
+              <Button variant="ghost" size="sm" onClick={() => openEditDialog()}>
+                <Settings className="h-4 w-4" />
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="ghost" size="sm" className="text-error hover:bg-error/10" onClick={() => setShowDeleteDialog(true)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -1311,6 +1315,7 @@ export default function EventDetailPage() {
                 onHideClaimedChange={setHideClaimedItems}
                 showHideClaimedToggle={true}
                 showSortControls={true}
+                hideAddButton={!sortedItems || sortedItems.length === 0}
               />
 
               {itemsLoading || wishlistsLoading ? (
@@ -2662,6 +2667,7 @@ export default function EventDetailPage() {
                     displayName: p.displayName,
                     avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
+                    participantPurchased: p.participantPurchased,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,

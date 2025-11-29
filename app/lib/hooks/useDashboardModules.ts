@@ -14,9 +14,14 @@ export const DASHBOARD_MODULES = {
     name: 'Quick Links',
     description: 'Links to Wishlists, Groups, and Profile',
   },
+  groupDibsCarousel: {
+    id: 'groupDibsCarousel',
+    name: 'Activity Feed',
+    description: 'Group dib opportunities and activity from your groups',
+  },
   activityCarousel: {
     id: 'activityCarousel',
-    name: 'Activity Feed',
+    name: 'Activity Feed (Fallback)',
     description: 'See what your groups have been up to',
   },
   dibsChecklist: {
@@ -33,6 +38,7 @@ export const DEFAULT_MODULE_ORDER: DashboardModuleId[] = [
   'recentPages',
   'quickLinks',
   'activityCarousel',
+  'groupDibsCarousel',
   'dibsChecklist',
 ];
 
@@ -47,7 +53,7 @@ export interface DashboardModulesPreference {
 }
 
 export const DASHBOARD_MODULES_STORAGE_KEY = 'dashboard-modules';
-export const CURRENT_MODULES_VERSION = 2; // v2: merged pinnedPages into recentPages
+export const CURRENT_MODULES_VERSION = 3; // v3: added groupDibsCarousel
 
 /**
  * Get the default configuration with all modules visible in default order

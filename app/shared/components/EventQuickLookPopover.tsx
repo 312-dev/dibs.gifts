@@ -122,7 +122,7 @@ export function EventQuickLookPopover({
       {isOpen && (
         <div
           tabIndex={0}
-          className="dropdown-content z-50 w-80 rounded-lg border border-base-300 bg-base-100 shadow-lg absolute left-1/2 -translate-x-1/2 top-full mt-2"
+          className="dropdown-content z-50 w-80 rounded-lg border border-base-300 bg-base-200 shadow-lg absolute left-1/2 -translate-x-1/2 top-full mt-2"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -134,8 +134,7 @@ export function EventQuickLookPopover({
           <div
             className={cn(
               'absolute -top-2 left-1/2 -translate-x-1/2 w-3 h-3 transform rotate-45',
-              'border-l border-t',
-              styles.arrowBg,
+              'border-l border-t bg-base-200',
               styles.arrowBorder
             )}
           />
@@ -164,7 +163,7 @@ export function EventQuickLookPopover({
                 <div
                   key={detail.id || idx}
                   data-notification-id={detail.id}
-                  className="px-6 py-4 hover:bg-base-100/70 transition-colors cursor-default"
+                  className="px-6 py-4 hover:bg-base-300 transition-colors cursor-default"
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex-1 min-w-0">
@@ -177,12 +176,12 @@ export function EventQuickLookPopover({
                       {(detail.date || detail.recipient) && (
                         <div className="flex flex-wrap gap-2 mt-2">
                           {detail.date && (
-                            <span className="inline-block text-xs bg-base-200 text-base-content/60 px-2 py-0.5 rounded-full">
+                            <span className="inline-block text-xs bg-base-300 text-base-content/60 px-2 py-0.5 rounded-full">
                               {detail.date}
                             </span>
                           )}
                           {detail.recipient && (
-                            <span className="inline-block text-xs bg-base-200 text-base-content/60 px-2 py-0.5 rounded-full">
+                            <span className="inline-block text-xs bg-base-300 text-base-content/60 px-2 py-0.5 rounded-full">
                               {detail.recipient}
                             </span>
                           )}
@@ -196,7 +195,7 @@ export function EventQuickLookPopover({
           </div>
 
           {/* Footer */}
-          <div className="px-6 py-3 border-t border-base-300/30 bg-base-200/30 text-center">
+          <div className="px-6 py-3 border-t border-base-300 bg-base-200 text-center">
             <p className="text-xs text-base-content/50">
               Click to manage or view more details
             </p>

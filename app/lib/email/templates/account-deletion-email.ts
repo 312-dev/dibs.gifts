@@ -171,7 +171,7 @@ Changed your mind? Cancel the deletion here:
 ${recoveryUrl}
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 
 SECURITY NOTICE: If you didn't request this deletion, please cancel it immediately and secure your account.`;
 }
@@ -248,7 +248,7 @@ function generateDeletionCancelledHtml(params: AccountDeletionCancelledParams): 
           <p class="welcome-back-text">Welcome back! Your wishlists are waiting for you.</p>
         </div>
 
-        ${getActionButton(baseUrl, 'Go to dib.gifts', accentColor)}
+        ${getActionButton(baseUrl, 'Go to Dibgifts', accentColor)}
       </div>
 
       ${getEmailFooter()}
@@ -270,10 +270,10 @@ Good news! Your account deletion request has been successfully cancelled. Your a
 
 Welcome back! Your wishlists, items, and all your information are exactly as you left them.
 
-Visit dib.gifts: ${baseUrl}
+Visit Dibgifts: ${baseUrl}
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 Making gift-giving magical, one dib at a time`;
 }
 
@@ -283,7 +283,7 @@ export async function sendAccountDeletionScheduledEmail(params: AccountDeletionS
 
   return sendEmail({
     to: params.to,
-    subject: '⚠️ Account Deletion Scheduled - dib.gifts',
+    subject: '⚠️ Account Deletion Scheduled - Dibgifts',
     text,
     html,
   });
@@ -295,7 +295,7 @@ export async function sendAccountDeletionCancelledEmail(params: AccountDeletionC
 
   return sendEmail({
     to: params.to,
-    subject: '✅ Account Deletion Cancelled - dib.gifts',
+    subject: '✅ Account Deletion Cancelled - Dibgifts',
     text,
     html,
   });

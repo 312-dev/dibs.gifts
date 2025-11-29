@@ -91,7 +91,7 @@ const parseNotificationMessage = (
     case NotificationType.ITEM_CLAIMED:
       return {
         actor: { name: actorName },
-        action: 'called dibs on',
+        action: 'dibbed',
         subject: (metadata.itemName as string) || 'an item',
         subjectLink: wishlistUrl,
         context: metadata.ownerName ? `from ${getPossessive(metadata.ownerName as string)} wishlist` : undefined,
@@ -100,7 +100,7 @@ const parseNotificationMessage = (
       const wishlistOwnerName = metadata.wishlistOwnerName as string | undefined;
       return {
         actor: { name: actorName },
-        action: 'commented on',
+        action: 'chatted about',
         subject: (metadata.itemName as string) || 'an item',
         subjectLink: wishlistUrl,
         context: wishlistOwnerName ? `on ${getPossessive(wishlistOwnerName)} wishlist` : undefined,
@@ -142,10 +142,14 @@ const parseNotificationMessage = (
         subjectLink: wishlistUrl,
       };
     default:
+      // For default/system notifications, use a stacked layout:
+      // - actor.name = "System" (shown small at top)
+      // - subject = notification.title (shown bold in middle)
+      // - action = notification.message (shown normal at bottom)
       return {
         actor: { name: 'System' },
-        action: notification.title,
-        subject: notification.message,
+        action: notification.message,
+        subject: notification.title,
         subjectLink: actionUrl,
       };
   }
@@ -406,7 +410,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                       >
                         <IconComponent className="h-4 w-4" />
                         {item.label}
-                        <ChevronDown className="h-3 w-3 opacity-60" />
+                        <ChevronDown className="h-3 w-3 text-base-content/60" />
                         <span
                           className={cn(
                             'absolute -bottom-2 left-0 h-0.5 bg-primary-content transition-[width] duration-300',
@@ -419,7 +423,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                           }}
                         />
                       </Link>
-                      <ul className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow-lg border border-base-200 before:absolute before:-top-4 before:left-0 before:right-0 before:h-4 before:content-['']" style={{ marginTop: '1rem' }}>
+                      <ul className="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-lg border border-base-300 before:absolute before:-top-4 before:left-0 before:right-0 before:h-4 before:content-['']" style={{ marginTop: '1rem' }}>
                         {item.dropdown.map((dropdownItem) => {
                           const DropdownIcon = dropdownItem.icon;
                           const isDropdownItemActive = pathname === dropdownItem.href;
@@ -569,8 +573,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                   )}
                 </ActionIcon>
               </Popover.Target>
-              <Popover.Dropdown className="p-0 w-80 bg-base-100 border border-base-200 rounded-xl shadow-xl overflow-hidden">
-                <div className="px-4 py-3 bg-base-100">
+              <Popover.Dropdown className="p-0 w-80 bg-base-200 border border-base-300 rounded-xl shadow-xl overflow-hidden">
+                <div className="px-4 py-3 bg-base-200">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-base-content">Notifications</h3>
                     {showNotificationBadge && (
@@ -580,8 +584,8 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 </div>
                 {/* Pending Group Invites Section */}
                 {pendingInvitesCount > 0 && (
-                  <div className="border-b border-base-200">
-                    <div className="px-4 py-2 bg-primary/5">
+                  <div className="border-b border-base-300">
+                    <div className="px-4 py-2 bg-primary/10">
                       <span className="text-xs font-bold uppercase tracking-wide text-primary">
                         Pending Invites ({pendingInvitesCount})
                       </span>
@@ -591,7 +595,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                         <Link
                           key={invite.id}
                           href="/groups"
-                          className="flex items-center gap-3 px-4 py-2 hover:bg-base-200/50 transition-colors"
+                          className="flex items-center gap-3 px-4 py-2 hover:bg-base-300 transition-colors"
                           onClick={() => setNotificationsOpen(false)}
                         >
                           <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-semibold text-sm">
@@ -621,9 +625,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     onNavigate={() => setNotificationsOpen(false)}
                     onAllVisibleRead={() => setAllVisuallyRead(true)}
                     totalUnreadCount={unreadCount}
+                    isMenuOpen={notificationsOpen}
                   />
                 </div>
-                <div className="border-t border-base-200 p-2">
+                <div className="border-t border-base-300 p-2 bg-base-200">
                   <Link
                     href="/notifications"
                     className="btn btn-ghost btn-sm w-full text-primary hover:bg-primary/10"
@@ -635,31 +640,44 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
               </Popover.Dropdown>
             </Popover>
 
-            <Tooltip label="Sign Out" position="bottom">
-              <ActionIcon
-                onClick={() => signOut({ callbackUrl: '/auth/signin' })}
-                variant="ghost"
-                size="lg"
-                className="hidden sm:flex text-primary-content hover:bg-primary-content/10 hover:border-primary-content/20 transition-colors rounded-full"
-                aria-label="Sign Out"
+            {/* Profile dropdown - Desktop only */}
+            <div className="hidden md:block dropdown dropdown-end dropdown-hover dropdown-bottom">
+              <div
+                tabIndex={0}
+                role="button"
+                className="cursor-pointer transition-all hover:opacity-80 hover:bg-white/10 rounded-full p-1"
               >
-                <LogOut className="h-5 w-5" />
-              </ActionIcon>
-            </Tooltip>
-
-            <Link href="/account" className="hidden md:block">
-              <Tooltip label="Profile" position="bottom">
-                <div className="cursor-pointer transition-all hover:opacity-80 hover:bg-white/10 rounded-full p-1">
-                  <Avatar
-                    src={avatarUrl}
-                    alt={user.name || 'Profile'}
-                    fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
-                    size="sm"
-                    className="ring-2 ring-base-content/20 dark:ring-white/50"
-                  />
-                </div>
-              </Tooltip>
-            </Link>
+                <Avatar
+                  src={avatarUrl}
+                  alt={user.name || 'Profile'}
+                  fallback={user.name?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || '?'}
+                  size="sm"
+                  className="ring-2 ring-base-content/20 dark:ring-white/50"
+                />
+              </div>
+              <ul
+                tabIndex={0}
+                className="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-lg border border-base-300 before:absolute before:-top-4 before:left-0 before:right-0 before:h-4 before:content-['']"
+                style={{ marginTop: '0.5rem' }}
+              >
+                <li>
+                  <Link href="/account" className="flex items-center gap-2">
+                    <Settings className="h-4 w-4" />
+                    My Account
+                  </Link>
+                </li>
+                <li className="menu-divider" />
+                <li>
+                  <button
+                    onClick={() => signOut({ callbackUrl: '/auth/signin' })}
+                    className="flex items-center gap-2 text-error"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>

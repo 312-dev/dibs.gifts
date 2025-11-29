@@ -84,9 +84,9 @@ function generateGroupInviteEmailText(params: GroupInviteEmailParams): string {
 
   return `You're Invited to Join ${groupName}!
 
-${inviterName} wants you to join their gift group on dib.gifts.
+${inviterName} wants you to join their gift group on Dibgifts.
 
-With dib.gifts, you can:
+With Dibgifts, you can:
 - Create and share wishlists with your group
 - Coordinate gift-giving to avoid duplicates
 - Keep track of what everyone wants
@@ -97,7 +97,7 @@ ${inviteUrl}
 This invitation will expire in 30 days.
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 Making gift-giving magical, one dib at a time`;
 }
 

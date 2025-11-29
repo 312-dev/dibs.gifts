@@ -14,7 +14,7 @@ export default function PWASuccessPage() {
           </div>
           <CardTitle className="justify-center">You&apos;re signed in!</CardTitle>
           <CardDescription className="text-center">
-            You can now return to the dib.gifts app
+            You can now return to the Dibgifts app
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center">

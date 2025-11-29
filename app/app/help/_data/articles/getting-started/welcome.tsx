@@ -3,8 +3,8 @@ import { type ArticleMetadata } from '../../types';
 
 export const metadata: ArticleMetadata = {
   slug: 'welcome-to-dib-gifts',
-  title: 'Welcome to dib.gifts',
-  description: 'Learn what dib.gifts is and how it helps you share wishlists with family and friends.',
+  title: 'Welcome to Dibgifts',
+  description: 'Learn what Dibgifts is and how it helps you share wishlists with family and friends.',
   category: 'getting-started',
   tags: ['welcome', 'introduction', 'overview', 'basics'],
   lastUpdated: '2025-01-15',
@@ -16,13 +16,13 @@ export default function WelcomeArticle() {
   return (
     <>
       <p className="lead">
-        dib.gifts makes it easy for families and friends to share wishlists.
+        Dibgifts makes it easy for families and friends to share wishlists.
         No more guessing what to buy, no more duplicate gifts!
       </p>
 
-      <h2>What is dib.gifts?</h2>
+      <h2>What is Dibgifts?</h2>
       <p>
-        dib.gifts is a free app that helps groups of people share their wishlists.
+        Dibgifts is a free app that helps groups of people share their wishlists.
         Think of it like a shared gift list for your whole family.
       </p>
       <p>
@@ -95,7 +95,7 @@ export default function WelcomeArticle() {
 
       <h2>It's free!</h2>
       <p>
-        dib.gifts is completely free. No ads, no premium tiers.
+        Dibgifts is completely free. No ads, no premium tiers.
         We built this because we wanted an easy way to share wishlists with our own families.
       </p>
 

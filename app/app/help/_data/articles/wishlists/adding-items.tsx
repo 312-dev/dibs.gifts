@@ -74,7 +74,7 @@ export default function AddingItemsArticle() {
         When you're on any website, click it to quickly add that item to your wishlist.
       </p>
       <ol>
-        <li>Go to dib.gifts and set up your bookmarklet</li>
+        <li>Go to Dibgifts and set up your bookmarklet</li>
         <li>Drag it to your browser's bookmark bar</li>
         <li>When shopping online, click the bookmarklet</li>
         <li>A popup lets you add the item right there</li>

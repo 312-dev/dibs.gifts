@@ -164,7 +164,7 @@ export function DateRangePicker({
       {/* Input trigger */}
       <div ref={triggerRef} className="relative">
         <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
-          <Calendar className="h-4 w-4 opacity-60" />
+          <Calendar className="h-4 w-4 text-base-content/60" />
         </div>
         <input
           type="text"
@@ -185,7 +185,7 @@ export function DateRangePicker({
               e.stopPropagation();
               handleClear();
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 z-10 opacity-60 hover:opacity-100 transition-opacity"
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-10 text-base-content/60 hover:text-base-content transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -226,11 +226,11 @@ export function DateRangePicker({
                 month_caption: 'flex justify-center pt-1 relative items-center mb-3 px-10',
                 caption_label: 'text-sm font-medium',
                 nav: 'space-x-1 flex items-center',
-                button_previous: 'absolute left-0 h-7 w-7 bg-transparent p-0 text-base-content opacity-60 hover:opacity-100 inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
-                button_next: 'absolute right-0 h-7 w-7 bg-transparent p-0 text-base-content opacity-60 hover:opacity-100 inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
+                button_previous: 'absolute left-0 h-7 w-7 bg-transparent p-0 text-base-content/60 hover:text-base-content inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
+                button_next: 'absolute right-0 h-7 w-7 bg-transparent p-0 text-base-content/60 hover:text-base-content inline-flex items-center justify-center rounded-md hover:bg-base-200 transition-colors',
                 month_grid: 'w-full border-collapse space-y-1',
                 weekdays: 'flex justify-between',
-                weekday: 'opacity-60 rounded-md w-8 font-normal text-[0.8rem] text-center',
+                weekday: 'text-base-content/60 rounded-md w-8 font-normal text-[0.8rem] text-center',
                 week: 'flex w-full justify-between mt-1',
                 day: 'h-8 w-8 text-center text-sm p-0 relative hover:bg-base-200 rounded-md inline-flex items-center justify-center font-normal cursor-pointer',
                 day_button: 'h-8 w-8 p-0 font-normal',

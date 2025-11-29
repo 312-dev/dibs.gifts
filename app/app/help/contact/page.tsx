@@ -6,8 +6,8 @@ import { HelpBreadcrumbs } from '../_components/HelpBreadcrumbs';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Contact Support | dib.gifts Help',
-  description: 'Get in touch with the dib.gifts support team. We\'re here to help with any questions or issues.',
+  title: 'Contact Support | Dibgifts Help',
+  description: 'Get in touch with the Dibgifts support team. We\'re here to help with any questions or issues.',
 };
 
 export default async function ContactPage() {

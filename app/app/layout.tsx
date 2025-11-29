@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://dib.gifts'),
   title: {
-    default: 'dib.gifts',
+    default: 'Dibgifts',
     template: '%s',
   },
   description:
@@ -56,22 +56,22 @@ export const metadata: Metadata = {
     'wedding registry alternative',
     'baby shower registry',
   ],
-  authors: [{ name: 'dib.gifts' }],
-  creator: 'dib.gifts',
-  publisher: 'dib.gifts',
+  authors: [{ name: 'Dibgifts' }],
+  creator: 'Dibgifts',
+  publisher: 'Dibgifts',
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: 'https://dib.gifts',
-    siteName: 'dib.gifts',
-    title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+    siteName: 'Dibgifts',
+    title: 'Dibgifts - Create & Share Wishlists with Family and Friends',
     description:
       'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends to avoid duplicate gifts.',
     // Images are generated dynamically via opengraph-image.tsx
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+    title: 'Dibgifts - Create & Share Wishlists with Family and Friends',
     description:
       'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving to avoid duplicate gifts.',
     // Images are generated dynamically via twitter-image.tsx

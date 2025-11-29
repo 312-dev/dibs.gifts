@@ -21,7 +21,6 @@
   <!-- "dib" text -->
   <text x="45" y="38" text-anchor="middle" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="900" fill="#4F46E5">dib</text>
 
-  <!-- ".gifts" text -->
-  <text x="85" y="38" text-anchor="start" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="900" fill="#333333">.</text>
-  <text x="95" y="38" text-anchor="start" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="900" fill="#333333">gifts</text>
+  <!-- "gifts" text -->
+  <text x="88" y="38" text-anchor="start" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="900" fill="#333333">gifts</text>
 </svg>

@@ -22,6 +22,7 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.GROUP_DIB_PURCHASED]: true, // Notify participants when item is purchased
   [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: true, // Notify initiator when contribution changes
   [NotificationType.GROUP_DIB_DEADLINE]: true, // Notify initiator when deadline reached
+  [NotificationType.GROUP_DIB_PARTICIPANT_PAID]: true, // Notify initiator when participant marks themselves as paid
   [NotificationType.ITEM_PRICE_CHANGED]: true, // Notify initiator when item price changes
   [NotificationType.EVENT_STARTING]: true,
   [NotificationType.MAGIC_LINK]: false, // Never send extra emails for magic links
@@ -353,10 +354,13 @@ export class NotificationService {
     groupId: string,
     itemId: string,
     claimerId?: string,
-    wishlistId?: string
+    wishlistId?: string,
+    isGroupDibInitiator?: boolean
   ): Promise<Notification[]> {
-    const title = 'Item Dibbed';
-    const message = `${claimerName} dibbed "${itemName}" from ${getPossessive(wishlistOwnerName)} wishlist`;
+    const title = isGroupDibInitiator ? 'Group Dib Started' : 'Item Dibbed';
+    const message = isGroupDibInitiator
+      ? `${claimerName} is looking for help with "${itemName}" from ${getPossessive(wishlistOwnerName)} wishlist`
+      : `${claimerName} dibbed "${itemName}" from ${getPossessive(wishlistOwnerName)} wishlist`;
     const metadata = {
       groupId,
       itemId,
@@ -365,6 +369,7 @@ export class NotificationService {
       actorName: claimerName,
       wishlistId,
       wishlistOwnerName,
+      isGroupDibInitiator,
       actionUrl: wishlistId ? `/wishlists/${wishlistId}#item-${itemId}` : undefined,
     };
 
@@ -405,6 +410,7 @@ export class NotificationService {
     itemName: string,
     wishlistId: string,
     wishlistName: string,
+    itemId: string,
     groupId?: string,
     adderId?: string
   ): Promise<Notification> {
@@ -415,9 +421,10 @@ export class NotificationService {
       wishlistId,
       wishlistName,
       itemName,
+      itemId,
       actorId: adderId,
       actorName: adderName,
-      actionUrl: `/wishlists/${wishlistId}`,
+      actionUrl: `/wishlists/${wishlistId}#idea-${itemId}`,
     };
 
     const notification = await this.create({
@@ -979,6 +986,58 @@ export class NotificationService {
   }
 
   /**
+   * Notify initiator when a participant marks themselves as paid
+   */
+  static async notifyParticipantPaid(
+    em: EntityManager,
+    initiatorUserIds: string[],
+    participantName: string,
+    itemName: string,
+    contributionAmount: number,
+    wishlistId: string,
+    itemId: string,
+    participantId?: string
+  ): Promise<Notification[]> {
+    const title = 'Participant Marked Payment Complete';
+    const message = `${participantName} marked their contribution of $${contributionAmount.toFixed(2)} as paid for "${itemName}"`;
+    const metadata = {
+      wishlistId,
+      itemId,
+      itemName,
+      actorId: participantId,
+      actorName: participantName,
+      contributionAmount,
+      actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
+    };
+
+    const notifications = await this.createBulk(
+      em,
+      initiatorUserIds,
+      NotificationType.GROUP_DIB_PARTICIPANT_PAID,
+      title,
+      message,
+      NotificationPriority.MEDIUM,
+      metadata
+    );
+
+    // Create audit log entry
+    if (participantId) {
+      await this.createAuditLog(
+        em,
+        participantId,
+        NotificationType.GROUP_DIB_PARTICIPANT_PAID,
+        title,
+        message,
+        notifications.length,
+        NotificationPriority.MEDIUM,
+        metadata
+      );
+    }
+
+    return notifications;
+  }
+
+  /**
    * Notify initiator when an item's price changes
    * Note: This is a system-triggered event (price monitoring), no actor to log
    */
@@ -1242,6 +1301,7 @@ export class NotificationService {
     NotificationType.GROUP_DIB_PURCHASED,
     NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED,
     NotificationType.GROUP_DIB_DEADLINE,
+    NotificationType.GROUP_DIB_PARTICIPANT_PAID,
     NotificationType.ITEM_PRICE_CHANGED,
   ];
 

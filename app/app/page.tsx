@@ -6,7 +6,7 @@ import { LandingPage } from '@/shared/components/landing';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'dib.gifts - Create & Share Wishlists with Family and Friends',
+  title: 'Dibgifts - Create & Share Wishlists with Family and Friends',
   description:
     'The easiest way to create, share, and coordinate wishlists. Perfect for birthdays, holidays, weddings, and any gift-giving occasion. Dib items secretly to avoid duplicate gifts.',
   alternates: {
@@ -22,7 +22,7 @@ function JsonLd() {
       {
         '@type': 'WebApplication',
         '@id': 'https://dib.gifts/#app',
-        name: 'dib.gifts',
+        name: 'Dibgifts',
         url: 'https://dib.gifts',
         description:
           'Create and share wishlists for birthdays, holidays, and special occasions. Coordinate gift-giving with family and friends.',
@@ -45,7 +45,7 @@ function JsonLd() {
       {
         '@type': 'Organization',
         '@id': 'https://dib.gifts/#organization',
-        name: 'dib.gifts',
+        name: 'Dibgifts',
         url: 'https://dib.gifts',
         logo: {
           '@type': 'ImageObject',
@@ -56,7 +56,7 @@ function JsonLd() {
         '@type': 'WebSite',
         '@id': 'https://dib.gifts/#website',
         url: 'https://dib.gifts',
-        name: 'dib.gifts',
+        name: 'Dibgifts',
         publisher: {
           '@id': 'https://dib.gifts/#organization',
         },

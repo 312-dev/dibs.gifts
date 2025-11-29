@@ -170,7 +170,7 @@ export function ActivityFeed({
       {isOpen && (
         <div
           tabIndex={0}
-          className="dropdown-content z-50 w-80 rounded-lg border border-base-300 bg-base-100 shadow-lg absolute left-1/2 -translate-x-1/2 top-full mt-2"
+          className="dropdown-content z-50 w-80 rounded-lg border border-base-300 bg-base-200 shadow-lg absolute left-1/2 -translate-x-1/2 top-full mt-2"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -182,8 +182,7 @@ export function ActivityFeed({
           <div
             className={cn(
               'absolute -top-2 left-1/2 -translate-x-1/2 w-3 h-3 transform rotate-45',
-              'border-l border-t',
-              styles.arrowBg,
+              'border-l border-t bg-base-200',
               styles.arrowBorder
             )}
           />
@@ -222,7 +221,7 @@ export function ActivityFeed({
 
           {/* Pagination Footer */}
           {totalPages > 1 && (
-            <div className="px-4 py-2 border-t border-base-300/30 bg-base-200/30 flex items-center justify-between">
+            <div className="px-4 py-2 border-t border-base-300 bg-base-200 flex items-center justify-between">
               <button
                 onClick={handlePrevPage}
                 disabled={currentPage === 0}
@@ -253,7 +252,7 @@ export function ActivityFeed({
 
           {/* Footer (only show if no pagination) */}
           {totalPages <= 1 && (
-            <div className="px-6 py-3 border-t border-base-300/30 bg-base-200/30 text-center">
+            <div className="px-6 py-3 border-t border-base-300 bg-base-200 text-center">
               <p className="text-xs text-base-content/50">
                 Click to manage or view more details
               </p>

@@ -496,6 +496,21 @@ export default function WishlistDetailPage() {
     highlightCommentId || null
   );
 
+  // Active item for mobile touch interactions (only one at a time)
+  const [activeMobileItemId, setActiveMobileItemId] = useState<string | null>(null);
+
+  // Clear active item on outside click
+  useEffect(() => {
+    const handleClickOutside = () => {
+      setActiveMobileItemId(null);
+    };
+
+    if (activeMobileItemId) {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [activeMobileItemId]);
+
   // Clear highlighted comment callback
   const handleClearCommentHighlight = useCallback(() => {
     setActiveHighlightedCommentId(null);
@@ -1540,6 +1555,8 @@ export default function WishlistDetailPage() {
             isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
             onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
             subtitle={options?.subtitle}
+            isActive={activeMobileItemId === item.id}
+            onSetActive={setActiveMobileItemId}
           />
 
           {/* Expandable inline comments section */}
@@ -2467,6 +2484,7 @@ export default function WishlistDetailPage() {
               hideClaimedItems={hideClaimedItems}
               onHideClaimedChange={setHideClaimedItems}
               showHideClaimedToggle={!isOwnWishlist && !isCollaborator}
+              hideAddButton={!items || items.length === 0}
             />
           </div>
         </div>
@@ -2786,21 +2804,23 @@ export default function WishlistDetailPage() {
                 <span className="badge badge-ghost badge-sm">{sortedGiftIdeas.length}</span>
               )}
               <Tooltip label={`Hidden from ${wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || 'list owner'} – only other gift-givers can see these`}>
-                <span className="inline-flex items-center gap-1 text-xs text-base-content/50 cursor-help">
+                <span className="flex items-center gap-1 text-xs text-base-content/50 cursor-help">
                   <EyeOff className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Private</span>
                 </span>
               </Tooltip>
               <div className="flex-1" />
-              <Button
-                variant="success"
-                size="sm"
-                onClick={() => setShowAddIdeaDialog(true)}
-                className="gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline">Add Offlist</span>
-              </Button>
+              {sortedGiftIdeas && sortedGiftIdeas.length > 0 && (
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => setShowAddIdeaDialog(true)}
+                  className="gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span className="hidden sm:inline">Add Offlist</span>
+                </Button>
+              )}
             </div>
             {sortedGiftIdeas && sortedGiftIdeas.length > 0 ? (
               <div className="space-y-3">
@@ -2845,7 +2865,7 @@ export default function WishlistDetailPage() {
               </div>
             ) : (
               <div className="text-center py-8 text-base-content/60">
-                <Lightbulb className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                <Lightbulb className="h-8 w-8 mx-auto mb-2 text-base-content/40" />
                 <p className="text-sm">No offlist ideas yet</p>
                 <p className="text-xs mt-1">Have a gift idea that&apos;s not on their list? Add it here!</p>
                 <p className="text-xs mt-1 flex items-center justify-center gap-1">
@@ -4335,7 +4355,7 @@ export default function WishlistDetailPage() {
               {(!wishlist?.collaborators || wishlist.collaborators.length === 0) &&
                (!pendingInvitesQuery.data || pendingInvitesQuery.data.length === 0) && (
                 <div className="text-center py-4 text-base-content/60">
-                  <Users className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  <Users className="h-8 w-8 mx-auto mb-2 text-base-content/40" />
                   <p className="text-sm">No collaborators yet</p>
                   <p className="text-xs mt-1">Invite someone to collaborate on this list</p>
                 </div>
@@ -4490,6 +4510,7 @@ export default function WishlistDetailPage() {
                     displayName: p.displayName,
                     avatarUrl: p.avatarUrl ?? null,
                     contributionAmount: p.contributionAmount,
+                    participantPurchased: p.participantPurchased,
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,

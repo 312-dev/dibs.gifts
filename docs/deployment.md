@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-This document outlines the requirements and steps for deploying dib.gifts to production.
+This document outlines the requirements and steps for deploying Dibgifts to production.
 
 ## 1. Environment Variables
 
@@ -13,7 +13,7 @@ This document outlines the requirements and steps for deploying dib.gifts to pro
 | `NEXTAUTH_SECRET` | 32+ character random string for session encryption | Use `openssl rand -base64 32` |
 | `ENCRYPTION_KEY` | 32-character key for encrypting sensitive data (shipping addresses) | Use `openssl rand -base64 24 \| head -c 32` |
 | `RESEND_API_KEY` | Resend API key for email | `re_xxxxxxxxx` |
-| `EMAIL_FROM` | Sender email address | `dib.gifts <noreply@dib.gifts>` |
+| `EMAIL_FROM` | Sender email address | `Dibgifts <noreply@dib.gifts>` |
 | `CRON_SECRET` | Secret token for authenticating cron job requests | Use `openssl rand -base64 32` |
 
 ### Push Notifications (VAPID Keys)

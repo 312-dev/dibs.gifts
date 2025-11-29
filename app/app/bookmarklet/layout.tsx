@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Add to Wishlist Button',
-  description: 'Install the dib.gifts bookmarklet to easily add items to your wishlist from any website.',
+  description: 'Install the Dibgifts bookmarklet to easily add items to your wishlist from any website.',
 };
 
 export default function BookmarkletLayout({

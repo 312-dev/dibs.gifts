@@ -259,7 +259,7 @@ export default function AdminRolesPage() {
             </div>
           ) : admins?.length === 0 ? (
             <div className="text-center py-8 text-base-content/60">
-              <UserCog className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <UserCog className="h-12 w-12 mx-auto mb-4 text-base-content/50" />
               <p>No admin users found</p>
             </div>
           ) : (

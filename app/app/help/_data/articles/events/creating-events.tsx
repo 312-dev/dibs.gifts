@@ -100,7 +100,7 @@ export default function CreatingEventsArticle() {
 
       <h2>Event reminders</h2>
       <p>
-        Don't worry about forgetting! dib.gifts sends reminders before events:
+        Don't worry about forgetting! Dibgifts sends reminders before events:
       </p>
 
       <div className="not-prose my-6 p-4 bg-base-200 rounded-lg">

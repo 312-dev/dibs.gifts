@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { AppLayout } from '@/shared/components/AppLayout';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PageContainer } from '@/shared/components/PageContainer';
@@ -10,7 +10,7 @@ import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import { notifications } from '@/shared/lib/toast';
-import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing, ChevronDown, Send } from 'lucide-react';
+import { Gift, Users, MessageSquare, AlertCircle, Trophy, CheckCircle, UserPlus, BookOpen, Trash2, Filter, X, Bell, Activity, BellRing, ChevronDown, Send, Lightbulb } from 'lucide-react';
 import Link from 'next/link';
 import { NotificationType } from '@/shared/types/notification';
 
@@ -29,30 +29,35 @@ const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
 const MY_ACTIVITY_PAGE_SIZE = 10;
 
 // Get human-readable action text for a notification type
-const getActionText = (type: NotificationType): string => {
-  const actionMap: Record<NotificationType, string> = {
+const getActionText = (type: string, metadata?: Record<string, unknown>): string => {
+  // Check if this is a group dib initiator (looking for help)
+  if (type === NotificationType.ITEM_CLAIMED && metadata?.isGroupDibInitiator) {
+    return 'is looking for help with';
+  }
+
+  const actionMap: Record<string, string> = {
     [NotificationType.GROUP_INVITE]: 'invited someone to join',
     [NotificationType.NEW_MEMBER_JOINED]: 'joined',
-    [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested a gift idea for',
+    [NotificationType.OFFLIST_IDEA_ADDED]: 'suggested',
     [NotificationType.ITEM_CLAIMED]: 'dibbed',
-    [NotificationType.ITEM_COMMENT]: 'commented on',
+    [NotificationType.ITEM_COMMENT]: 'chatted about',
     [NotificationType.GROUP_DISBANDED]: 'disbanded',
-    [NotificationType.GROUP_DIB_FILLED]: 'completed group gift for',
+    [NotificationType.GROUP_DIB_FILLED]: 'filled group gift for',
     [NotificationType.GROUP_DIB_JOINED]: 'joined a group dib on',
     [NotificationType.GROUP_DIB_LEFT]: 'left a group dib on',
     [NotificationType.GROUP_DIB_PROMOTED]: 'was promoted to manage',
-    [NotificationType.GROUP_DIB_PURCHASED]: 'purchased group dib item',
+    [NotificationType.GROUP_DIB_PURCHASED]: 'purchased',
     [NotificationType.GROUP_DIB_CONTRIBUTION_CHANGED]: 'changed contribution on',
     [NotificationType.GROUP_DIB_DEADLINE]: 'group dib deadline for',
-    [NotificationType.ITEM_PRICE_CHANGED]: 'item price changed for',
+    [NotificationType.ITEM_PRICE_CHANGED]: 'price changed for',
     [NotificationType.EVENT_STARTING]: 'event starting',
     [NotificationType.MAGIC_LINK]: 'signed in',
-    [NotificationType.SUPER_ADMIN_ASSIGNED]: 'assigned admin role in',
-    [NotificationType.DIB_REVEALED]: 'viewed dib on',
+    [NotificationType.SUPER_ADMIN_ASSIGNED]: 'made you admin of',
+    [NotificationType.DIB_REVEALED]: 'saw that you dibbed',
     [NotificationType.WISHLIST_INVITE]: 'invited to collaborate on',
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'accepted invite to collaborate on',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added as collaborator to',
-    [NotificationType.ITEM_EDITED]: 'edited item',
+    [NotificationType.ITEM_EDITED]: 'updated',
   };
   return actionMap[type] || 'performed action';
 };
@@ -134,8 +139,6 @@ const renderNotificationMessage = (
   return message;
 };
 
-type TabType = 'notifications' | 'my-activity';
-
 export default function NotificationsPage() {
   const { data: session } = useSession({
     required: true,
@@ -143,65 +146,91 @@ export default function NotificationsPage() {
       redirect('/auth/signin');
     },
   });
-
-  const [activeTab, setActiveTab] = useState<TabType>('notifications');
   const [filterType, setFilterType] = useState<NotificationType | 'all'>('all');
   const [showUnreadOnly, setShowUnreadOnly] = useState(false);
-  const [myActivityOffset, setMyActivityOffset] = useState(0);
-  const [allMyActivityItems, setAllMyActivityItems] = useState<Array<{
-    id: string;
-    type: NotificationType;
-    title: string;
-    message: string;
-    priority: string;
-    recipientCount: number;
-    metadata?: Record<string, unknown>;
-    createdAt: Date;
-  }>>([]);
+  const [notificationsOffset, setNotificationsOffset] = useState(0);
+  const [allNotifications, setAllNotifications] = useState<any[]>([]);
 
-  const { data: notificationsList, isLoading, refetch } = trpc.notification.list.useQuery({
+  const NOTIFICATIONS_PAGE_SIZE = 20;
+
+  const { data: notificationsData, isLoading, isFetching: isFetchingNotifications, refetch } = trpc.notification.list.useQuery({
     type: filterType === 'all' ? undefined : filterType,
     unreadOnly: showUnreadOnly || undefined,
-    limit: 50,
+    limit: NOTIFICATIONS_PAGE_SIZE,
+    offset: notificationsOffset,
   });
 
-  // Query for user's own activity with pagination
-  const { data: myActivityData, isLoading: isLoadingMyActivity, isFetching: isFetchingMyActivity } = trpc.notification.getMyActivity.useQuery(
-    { limit: MY_ACTIVITY_PAGE_SIZE, offset: myActivityOffset },
-    {
-      enabled: activeTab === 'my-activity',
-    }
-  );
+  // Debug logging
+  useEffect(() => {
+    console.log('Notifications query state:', {
+      isLoading,
+      isFetching: isFetchingNotifications,
+      hasData: !!notificationsData,
+      itemsCount: notificationsData?.items?.length,
+      total: notificationsData?.total,
+      allNotificationsCount: allNotifications.length,
+    });
+  }, [isLoading, isFetchingNotifications, notificationsData, allNotifications]);
 
-  // Accumulate my activity items when new data arrives
-  useMemo(() => {
-    if (myActivityData?.items) {
-      if (myActivityOffset === 0) {
-        // Reset when offset is 0 (initial load or tab switch)
-        setAllMyActivityItems(myActivityData.items as any);
+  // Accumulate notifications when new data arrives
+  useEffect(() => {
+    if (notificationsData?.items) {
+      if (notificationsOffset === 0) {
+        // Reset when offset is 0 (initial load or filter change)
+        setAllNotifications(notificationsData.items);
       } else {
         // Append new items when loading more
-        setAllMyActivityItems(prev => {
+        setAllNotifications(prev => {
           const existingIds = new Set(prev.map(item => item.id));
-          const newItems = (myActivityData.items as any[]).filter(item => !existingIds.has(item.id));
+          const newItems = notificationsData.items.filter(item => !existingIds.has(item.id));
           return [...prev, ...newItems];
         });
       }
     }
-  }, [myActivityData, myActivityOffset]);
+  }, [notificationsData, notificationsOffset]);
 
-  // Reset offset when switching to my-activity tab
-  const handleTabChange = useCallback((tab: TabType) => {
-    setActiveTab(tab);
-    if (tab === 'my-activity') {
-      setMyActivityOffset(0);
-      setAllMyActivityItems([]);
+  // Reset notifications offset when filters change
+  useEffect(() => {
+    setNotificationsOffset(0);
+    setAllNotifications([]);
+  }, [filterType, showUnreadOnly]);
+
+  const handleLoadMoreNotifications = useCallback(() => {
+    if (!isFetchingNotifications && notificationsData?.hasMore) {
+      setNotificationsOffset(prev => prev + NOTIFICATIONS_PAGE_SIZE);
     }
-  }, []);
+  }, [isFetchingNotifications, notificationsData?.hasMore, NOTIFICATIONS_PAGE_SIZE]);
 
-  const handleLoadMore = useCallback(() => {
-    setMyActivityOffset(prev => prev + MY_ACTIVITY_PAGE_SIZE);
-  }, []);
+  // Intersection observer refs for infinite scroll
+  const notificationsObserverRef = useRef<IntersectionObserver | null>(null);
+  const notificationsLoadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  // Set up intersection observer for notifications infinite scroll
+  useEffect(() => {
+    const options = {
+      root: null,
+      rootMargin: '100px',
+      threshold: 0.1,
+    };
+
+    notificationsObserverRef.current = new IntersectionObserver((entries) => {
+      const [entry] = entries;
+      if (entry.isIntersecting && notificationsData?.hasMore && !isFetchingNotifications) {
+        handleLoadMoreNotifications();
+      }
+    }, options);
+
+    const currentRef = notificationsLoadMoreRef.current;
+    if (currentRef && notificationsObserverRef.current) {
+      notificationsObserverRef.current.observe(currentRef);
+    }
+
+    return () => {
+      if (notificationsObserverRef.current && currentRef) {
+        notificationsObserverRef.current.unobserve(currentRef);
+      }
+    };
+  }, [notificationsData?.hasMore, isFetchingNotifications, handleLoadMoreNotifications]);
 
   const utils = trpc.useUtils();
 
@@ -209,6 +238,9 @@ export default function NotificationsPage() {
   const invalidateNotificationQueries = useCallback(() => {
     utils.notification.list.invalidate();
     utils.notification.getUnreadCount.invalidate();
+    // Reset pagination state when data changes
+    setNotificationsOffset(0);
+    setAllNotifications([]);
   }, [utils]);
 
   const markAsRead = trpc.notification.markAsRead.useMutation({
@@ -334,50 +366,27 @@ export default function NotificationsPage() {
           icon={BellRing}
           pinnable={{ path: '/notifications', title: 'Notifications' }}
           action={
-            activeTab === 'notifications' ? (
-              <div className="flex gap-2">
-                {notificationsList && notificationsList.some((n) => !n.isRead) && (
-                  <Button onClick={handleMarkAllAsRead} variant="outline" size="sm">
-                    Mark All as Read
-                  </Button>
-                )}
-                {notificationsList && notificationsList.length > 0 && (
-                  <Button onClick={handleClearAll} variant="outline" size="sm" className="text-error hover:bg-error/10">
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    Clear All
-                  </Button>
-                )}
-              </div>
-            ) : null
+            <div className="flex gap-2">
+              {allNotifications && allNotifications.some((n) => !n.isRead) && (
+                <Button onClick={handleMarkAllAsRead} variant="outline" size="sm">
+                  Mark All as Read
+                </Button>
+              )}
+              {allNotifications && allNotifications.length > 0 && (
+                <Button onClick={handleClearAll} variant="outline" size="sm" className="text-error hover:bg-error/10">
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Clear All
+                </Button>
+              )}
+            </div>
           }
         />
 
-        {/* Tabs */}
-        <div role="tablist" className="tabs tabs-box mb-6">
-          <button
-            role="tab"
-            className={`tab gap-2 cursor-pointer ${activeTab === 'notifications' ? 'tab-active' : ''}`}
-            onClick={() => handleTabChange('notifications')}
-          >
-            <Bell className="h-4 w-4" />
-            Notifications
-          </button>
-          <button
-            role="tab"
-            className={`tab gap-2 cursor-pointer ${activeTab === 'my-activity' ? 'tab-active' : ''}`}
-            onClick={() => handleTabChange('my-activity')}
-          >
-            <Activity className="h-4 w-4" />
-            My Activity
-          </button>
-        </div>
+        {/* Pending Group Invites */}
+        <PendingGroupInvites variant="banner" />
 
-        {/* Pending Group Invites - only on notifications tab */}
-        {activeTab === 'notifications' && <PendingGroupInvites variant="banner" />}
-
-        {/* Notifications Tab Content */}
-        {activeTab === 'notifications' && (
-          <>
+        {/* Notifications Content */}
+        <div>
             {/* Filters */}
             <div className="mb-6 flex flex-wrap gap-3 items-center">
           <div className="flex items-center gap-2">
@@ -416,7 +425,7 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        {isLoading ? (
+        {isLoading && allNotifications.length === 0 ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
               <Card key={i}>
@@ -435,9 +444,9 @@ export default function NotificationsPage() {
               </Card>
             ))}
           </div>
-        ) : notificationsList && notificationsList.length > 0 ? (
+        ) : allNotifications.length > 0 ? (
           <div className="space-y-3">
-            {notificationsList.map((notification) => {
+            {allNotifications.map((notification) => {
               const notificationType = (notification as any).type || 'DEFAULT';
               const priority = (notification as any).priority || 'MEDIUM';
               const metadata = (notification as any).metadata as Record<string, unknown> | undefined;
@@ -461,11 +470,6 @@ export default function NotificationsPage() {
                             {!notification.isRead && (
                               <Badge variant="default" className="text-xs">
                                 New
-                              </Badge>
-                            )}
-                            {priority !== 'LOW' && (
-                              <Badge className={`text-xs border ${getNotificationBadgeColor(priority)}`}>
-                                {priority.charAt(0) + priority.slice(1).toLowerCase()}
                               </Badge>
                             )}
                             <span className="text-base-content/60 text-xs font-medium">
@@ -503,6 +507,24 @@ export default function NotificationsPage() {
                 </Card>
               );
             })}
+
+            {/* Infinite scroll trigger */}
+            {notificationsData?.hasMore && (
+              <div ref={notificationsLoadMoreRef} className="py-4">
+                {isFetchingNotifications && (
+                  <div className="flex justify-center">
+                    <span className="loading loading-spinner loading-md"></span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Show total count */}
+            {notificationsData?.total && notificationsData.total > 0 && (
+              <p className="text-center text-xs text-base-content/40 pt-4">
+                Showing {allNotifications.length} of {notificationsData.total} notifications
+              </p>
+            )}
           </div>
         ) : (
           <Card>
@@ -511,121 +533,7 @@ export default function NotificationsPage() {
             </CardContent>
           </Card>
         )}
-          </>
-        )}
-
-        {/* My Activity Tab Content */}
-        {activeTab === 'my-activity' && (
-          <>
-            <div className="mb-4">
-              <p className="text-sm text-base-content/60">
-                Your activity log - actions you&apos;ve taken that others were notified about.
-              </p>
-            </div>
-
-            {isLoadingMyActivity && allMyActivityItems.length === 0 ? (
-              <div className="space-y-3">
-                {[...Array(5)].map((_, i) => (
-                  <Card key={i}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start gap-3">
-                        <Skeleton className="h-10 w-10 rounded-full" />
-                        <div className="flex-1">
-                          <Skeleton className="h-4 w-3/4 mb-2" />
-                          <Skeleton className="h-3 w-1/2" />
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : allMyActivityItems.length > 0 ? (
-              <div className="space-y-3">
-                {allMyActivityItems.map((item) => {
-                  const metadata = item.metadata || {};
-                  const subject = (metadata.groupName as string) || (metadata.itemName as string) || '';
-
-                  return (
-                    <Card key={item.id} className="overflow-hidden">
-                      <CardContent className="p-4">
-                        <div className="flex items-start gap-3">
-                          <div className="shrink-0">
-                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                              <Send className="h-5 w-5 text-primary" />
-                            </div>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-medium text-sm">You</span>
-                              <span className="text-base-content/60 text-sm">{getActionText(item.type)}</span>
-                              {subject && (
-                                <span className="font-medium text-sm truncate">{subject}</span>
-                              )}
-                            </div>
-                            <p className="text-base-content/60 text-sm line-clamp-2">{item.message}</p>
-                            <div className="flex items-center gap-3 mt-2 text-xs text-base-content/50">
-                              <span>{formatDate(item.createdAt)}</span>
-                              {item.recipientCount > 0 && (
-                                <span className="flex items-center gap-1">
-                                  <Users className="h-3 w-3" />
-                                  Sent to {item.recipientCount} {item.recipientCount === 1 ? 'person' : 'people'}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-
-                {/* Load More Button */}
-                {myActivityData?.hasMore && (
-                  <div className="flex justify-center pt-2">
-                    <Button
-                      onClick={handleLoadMore}
-                      variant="outline"
-                      size="sm"
-                      disabled={isFetchingMyActivity}
-                      className="gap-2"
-                    >
-                      {isFetchingMyActivity ? (
-                        <>
-                          <span className="loading loading-spinner loading-xs" />
-                          Loading...
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown className="h-4 w-4" />
-                          Load more...
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-
-                {/* Total count */}
-                {myActivityData?.total && myActivityData.total > 0 && (
-                  <p className="text-center text-xs text-base-content/40 pt-2">
-                    Showing {allMyActivityItems.length} of {myActivityData.total} activities
-                  </p>
-                )}
-              </div>
-            ) : (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12">
-                  <div className="w-12 h-12 rounded-full bg-base-200 flex items-center justify-center mb-3">
-                    <Activity className="h-6 w-6 text-base-content/40" />
-                  </div>
-                  <p className="text-base-content/60">No activity yet.</p>
-                  <p className="text-sm text-base-content/40 mt-1">
-                    Your actions like dibs, comments, and invites will appear here.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-          </>
-        )}
+        </div>
       </PageContainer>
     </AppLayout>
   );

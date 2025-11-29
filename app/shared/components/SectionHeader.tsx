@@ -27,7 +27,7 @@ export function SectionHeader({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className={cn('icon-box-md', iconBoxClassName)}>
-            <Icon className={cn('h-5 w-5 text-base-content opacity-70', iconClassName)} />
+            <Icon className={cn('h-5 w-5 text-base-content/70', iconClassName)} />
           </div>
           <div>
             <CardTitle>{title}</CardTitle>

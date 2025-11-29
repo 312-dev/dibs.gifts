@@ -39,7 +39,7 @@ export async function sendEmail(options: EmailOptions) {
 
   try {
     const { data, error } = await client.emails.send({
-      from: process.env.EMAIL_FROM || 'dib.gifts <noreply@dibgifts.com>',
+      from: process.env.EMAIL_FROM || 'Dibgifts <noreply@dibgifts.com>',
       to: options.to,
       subject: options.subject,
       text: options.text,
@@ -77,8 +77,8 @@ export async function sendEmail(options: EmailOptions) {
 }
 
 export async function sendMagicLinkEmail(email: string, magicLink: string) {
-  const subject = '🔑 Sign in to dib.gifts';
-  const text = `Sign in to dib.gifts
+  const subject = '🔑 Sign in to Dibgifts';
+  const text = `Sign in to Dibgifts
 
 Click this link to sign in to your account:
 ${magicLink}
@@ -88,7 +88,7 @@ This link will expire in 24 hours.
 If you didn't request this email, you can safely ignore it.
 
 ---
-This email was sent from dib.gifts`;
+This email was sent from Dibgifts`;
 
   const baseUrl = getBaseUrl();
   const accentColor = emailColors.primary;
@@ -100,7 +100,7 @@ This email was sent from dib.gifts`;
       ${getEmailHeader()}
 
       <div class="email-body">
-        ${getEmailIconSection('🔑', 'Sign in to dib.gifts', 'there')}
+        ${getEmailIconSection('🔑', 'Sign in to Dibgifts', 'there')}
 
         <div class="message-box">
           <p class="message">
@@ -123,7 +123,7 @@ This email was sent from dib.gifts`;
     </div>
   `;
 
-  const html = wrapEmailHtml('Sign in to dib.gifts', styles, bodyContent);
+  const html = wrapEmailHtml('Sign in to Dibgifts', styles, bodyContent);
 
   return sendEmail({ to: email, subject, text, html });
 }

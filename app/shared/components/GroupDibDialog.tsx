@@ -332,9 +332,6 @@ export function JoinGroupDibDialog({
           <div className="space-y-4">
             <div className="bg-base-200 rounded-lg p-3">
               <p className="font-medium truncate">{itemName}</p>
-              {price > 0 && (
-                <p className="text-sm text-base-content/70">${price.toFixed(2)} total</p>
-              )}
             </div>
 
             {/* Pie chart showing breakdown */}
@@ -353,8 +350,14 @@ export function JoinGroupDibDialog({
             {/* Equal share info */}
             {estimatedShare > 0 && (
               <div className="text-center py-2">
-                <p className="text-sm text-base-content/70">Your share will be</p>
-                <p className="text-2xl font-bold text-primary">${estimatedShare.toFixed(2)}</p>
+                <p className="text-sm text-base-content/70 mb-1">Your share will be</p>
+                <div className="flex flex-col items-center">
+                  <div className="flex items-center justify-center gap-3">
+                    <p className="text-2xl font-bold text-primary tabular-nums">${estimatedShare.toFixed(2)}</p>
+                    <span className="text-lg text-base-content/40 self-end pb-0.5">/</span>
+                  </div>
+                  <p className="text-xl font-semibold tabular-nums">${price.toFixed(2)}</p>
+                </div>
               </div>
             )}
 
@@ -495,6 +498,7 @@ interface GroupDibSettingsDialogProps {
       displayName: string | null;
       avatarUrl: string | null;
       contributionAmount: number;
+      participantPurchased: boolean;
       participantSettled: boolean;
       isCurrentUser: boolean;
       type: string;
@@ -529,6 +533,7 @@ export function GroupDibSettingsDialog({
   const { contentRef, thumbRef, trackRef, hasOverflow } = useModalScrollbar(isOpen);
   const setContribution = trpc.dib.setContribution.useMutation();
   const markSettled = trpc.dib.markParticipantSettled.useMutation();
+  const markPaid = trpc.dib.markParticipantPaid.useMutation();
   const disbandGroupDib = trpc.dib.disbandGroupDib.useMutation();
   const leaveGroupDib = trpc.dib.leaveGroupDib.useMutation();
 
@@ -569,6 +574,18 @@ export function GroupDibSettingsDialog({
       onSuccess();
     } catch (error) {
       console.error('Failed to toggle settled status:', error);
+    }
+  };
+
+  const handleTogglePaid = async (currentlyPaid: boolean) => {
+    try {
+      await markPaid.mutateAsync({
+        itemId,
+        paid: !currentlyPaid,
+      });
+      onSuccess();
+    } catch (error) {
+      console.error('Failed to toggle paid status:', error);
     }
   };
 
@@ -627,7 +644,7 @@ export function GroupDibSettingsDialog({
           </div>
         )}
         {/* Scrollable content */}
-        <div ref={contentRef} className="overflow-y-auto max-h-[80vh] p-6 scrollbar-none">
+        <div ref={contentRef} className="overflow-y-auto max-h-[80vh] p-4 sm:p-6 scrollbar-none">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold flex items-center gap-2">
               <Settings className="h-5 w-5" />
@@ -703,9 +720,9 @@ export function GroupDibSettingsDialog({
 
             {/* Pie chart and participants side by side */}
             {price > 0 && (
-              <div className="flex gap-4 items-start">
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-start">
                 {/* Interactive pie chart */}
-                <div className="shrink-0">
+                <div className="shrink-0 mx-auto sm:mx-0">
                   <ContributionPieChart
                     totalPrice={price}
                     yourContribution={yourContribution}
@@ -719,11 +736,11 @@ export function GroupDibSettingsDialog({
                 </div>
 
                 {/* Participants list */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-0 w-full">
                   <h3 className="font-medium mb-2 text-sm">
                     Participants ({groupDibDetails.currentParticipants})
                   </h3>
-                  <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 [@media(min-width:400px)]:grid-cols-2 [@media(min-width:640px)]:grid-cols-1 gap-1.5">
                     {/* Calculate contributions and sort by amount descending */}
                     {groupDibDetails.participants
                       .map((p) => {
@@ -771,21 +788,45 @@ export function GroupDibSettingsDialog({
                                 </p>
                               </div>
                             </div>
-                            {isInitiator && !p.isCurrentUser && (
-                              <label className="flex items-center gap-1 cursor-pointer shrink-0">
-                                <span className="text-xs">Settled</span>
-                                <input
-                                  type="checkbox"
-                                  checked={p.participantSettled}
-                                  onChange={() => handleToggleSettled(p.userId, p.participantSettled)}
-                                  className="checkbox checkbox-xs checkbox-success"
-                                  disabled={markSettled.isPending}
-                                />
-                              </label>
-                            )}
-                            {!isInitiator && p.participantSettled && (
-                              <span className="badge badge-success badge-xs shrink-0">Settled</span>
-                            )}
+                            <div className="flex items-center gap-2 shrink-0">
+                              {/* Participant can mark themselves as paid */}
+                              {!isInitiator && p.isCurrentUser && (
+                                <label className="flex items-center gap-1 cursor-pointer">
+                                  <span className="text-xs">I paid</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={p.participantPurchased}
+                                    onChange={() => handleTogglePaid(p.participantPurchased)}
+                                    className="checkbox checkbox-xs checkbox-primary"
+                                    disabled={markPaid.isPending}
+                                  />
+                                </label>
+                              )}
+                              {/* Initiator can mark participants as settled */}
+                              {isInitiator && !p.isCurrentUser && (
+                                <label className="flex items-center gap-1 cursor-pointer">
+                                  <span className="text-xs">Settled</span>
+                                  <input
+                                    type="checkbox"
+                                    checked={p.participantSettled}
+                                    onChange={() => handleToggleSettled(p.userId, p.participantSettled)}
+                                    className="checkbox checkbox-xs checkbox-success"
+                                    disabled={markSettled.isPending}
+                                  />
+                                </label>
+                              )}
+                              {/* Show badges for participants to see their status */}
+                              {!isInitiator && !p.isCurrentUser && p.participantPurchased && (
+                                <span className="badge badge-primary badge-xs">Paid</span>
+                              )}
+                              {!isInitiator && p.participantSettled && (
+                                <span className="badge badge-success badge-xs">Settled</span>
+                              )}
+                              {/* Show settled badge for initiator's own row */}
+                              {isInitiator && p.isCurrentUser && p.participantSettled && (
+                                <span className="badge badge-success badge-xs">Settled</span>
+                              )}
+                            </div>
                           </div>
                         );
                       })}

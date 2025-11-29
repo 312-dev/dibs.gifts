@@ -10,6 +10,9 @@ import { RoughNotation } from 'react-rough-notation';
 import { formatCurrency } from '@/lib/utils/currency';
 import { Tooltip } from '@/shared/ui/tooltip';
 import { GroupDibSettingsDialog } from './GroupDibDialog';
+import { useDibsSync } from '@/lib/hooks/useDibsSync';
+import { usePopupWindow } from '@/lib/hooks/usePopupWindow';
+import { shouldShowPopupButton } from '@/lib/utils/device';
 
 interface UndoToast {
   dibId: string;
@@ -58,7 +61,7 @@ const getDibPrice = (dib: {
   return price * dib.quantity;
 };
 
-export function DibsChecklist() {
+export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {}) {
   const [showPurchased, setShowPurchased] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState('all');
   const [isPriceHovered, setIsPriceHovered] = useState(false);
@@ -77,10 +80,20 @@ export function DibsChecklist() {
     { itemId: selectedGroupDibItemId! },
     { enabled: !!selectedGroupDibItemId && groupDibSettingsOpen }
   );
+
+  // Sync hook for cross-window communication (both main and popup modes)
+  const { broadcastChange } = useDibsSync(mode, utils);
+
+  // Popup window management (main mode only)
+  const { openPopup, isPopupOpen } = mode === 'main'
+    ? usePopupWindow()
+    : { openPopup: () => {}, isPopupOpen: false };
+
   const markPurchased = trpc.dib.markPurchased.useMutation({
     onSuccess: () => {
       utils.dib.getMyDibs.invalidate();
       utils.dib.getActiveDibsCount.invalidate();
+      broadcastChange('PURCHASE_UPDATE');
     },
   });
 
@@ -123,10 +136,24 @@ export function DibsChecklist() {
   }, [dibs, selectedEvent]);
 
   // Dibs filtered by event AND visibility (for display)
+  // Also sorted to show unpurchased items first, then purchased items at the bottom
   const filteredDibs = useMemo(() => {
-    return eventFilteredDibs.filter((dib) => {
+    const filtered = eventFilteredDibs.filter((dib) => {
       return showPurchased || !dib.purchased;
     });
+
+    // Add original index to preserve order
+    const withIndex = filtered.map((dib, index) => ({ dib, originalIndex: index }));
+
+    // Sort: unpurchased items first (maintaining original order), then purchased items at bottom
+    return withIndex.sort((a, b) => {
+      // If both have same purchased status, maintain original order
+      if (a.dib.purchased === b.dib.purchased) {
+        return a.originalIndex - b.originalIndex;
+      }
+      // Unpurchased items come first
+      return a.dib.purchased ? 1 : -1;
+    }).map(({ dib }) => dib);
   }, [eventFilteredDibs, showPurchased]);
 
   // Calculate totals from event-filtered dibs (not visibility-filtered)
@@ -225,7 +252,8 @@ export function DibsChecklist() {
   const handleGroupDibSettingsSuccess = useCallback(() => {
     utils.dib.getMyDibs.invalidate();
     utils.dib.getGroupDibDetails.invalidate();
-  }, [utils]);
+    broadcastChange('DATA_REFRESH');
+  }, [utils, broadcastChange]);
 
   const handleShopClick = useCallback((
     e: React.MouseEvent,
@@ -278,6 +306,7 @@ export function DibsChecklist() {
 
     try {
       await markPurchased.mutateAsync({ dibId: savedToast.dibId, purchased: revertTo });
+      // Note: broadcastChange is already called in markPurchased.onSuccess
     } catch {
       // Error handled by mutation
     }
@@ -480,7 +509,7 @@ export function DibsChecklist() {
                         {copiedLine === line ? (
                           <Check className="h-3.5 w-3.5 text-success" />
                         ) : (
-                          <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-60 transition-opacity" />
+                          <Copy className="h-3.5 w-3.5 text-transparent group-hover:text-base-content/60 transition-colors" />
                         )}
                       </button>
                     ))}
@@ -574,7 +603,7 @@ export function DibsChecklist() {
                   </span>
                   <ChevronDown className="h-3 w-3" />
                 </button>
-                <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box z-50 w-52 p-2 shadow">
+                <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow border border-base-300">
                   {events.map((event) => (
                     <li key={event.id}>
                       <button
@@ -591,6 +620,18 @@ export function DibsChecklist() {
                   ))}
                 </ul>
               </div>
+            )}
+            {mode === 'main' && shouldShowPopupButton() && (
+              <Tooltip label="Open in popup window" position="bottom">
+                <button
+                  onClick={openPopup}
+                  className="btn btn-sm btn-ghost gap-1.5"
+                  aria-label="Open in popup window"
+                >
+                  <ExternalLink className={cn("h-4 w-4", isPopupOpen && "text-primary")} />
+                  <span className="text-xs hidden sm:inline">Pop Out</span>
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -696,8 +737,11 @@ export function DibsChecklist() {
                             <Link
                               href={`/events/${dib.event.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="text-xs text-base-content/80 hover:text-base-content hover:underline"
+                              className="text-xs text-base-content/80 hover:text-base-content hover:underline inline-flex items-center gap-1"
                             >
+                              {dib.event.icon && (
+                                <span className="text-sm leading-none">{dib.event.icon}</span>
+                              )}
                               {dib.event.name}
                             </Link>
                           </>
@@ -833,6 +877,7 @@ export function DibsChecklist() {
               displayName: p.displayName ?? null,
               avatarUrl: p.avatarUrl ?? null,
               contributionAmount: p.contributionAmount,
+              participantPurchased: p.participantPurchased,
               participantSettled: p.participantSettled,
               isCurrentUser: p.isCurrentUser,
               type: p.type,

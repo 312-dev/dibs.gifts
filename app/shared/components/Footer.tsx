@@ -201,7 +201,7 @@ export const Footer = () => {
             </a>
           </div>
           <p className="text-sm text-base-content/60">
-            &copy; {currentYear} dib.gifts. All rights reserved. <span className="text-base-content/50">Happy gifting!</span>
+            &copy; {currentYear} Dibgifts. All rights reserved. <span className="text-base-content/50">Happy gifting!</span>
           </p>
           <p className="text-xs text-base-content/40">
             A collaborative wishlist application for families and friends

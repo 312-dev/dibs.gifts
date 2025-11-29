@@ -418,14 +418,14 @@ export function getEmailHeader(options?: { variant?: 'simple' | 'branded' }): st
   if (variant === 'branded') {
     return `
       <div class="email-header">
-        <a href="${baseUrl}" class="logo" style="color: #ffffff !important; text-decoration: none; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700;">dib.gifts</a>
+        <a href="${baseUrl}" class="logo" style="color: #ffffff !important; text-decoration: none; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700;">Dibgifts</a>
       </div>
     `;
   }
 
   return `
     <div class="email-header-simple">
-      <a href="${baseUrl}" class="logo" style="text-decoration: none; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700; color: ${emailColors.primary};">dib.gifts</a>
+      <a href="${baseUrl}" class="logo" style="text-decoration: none; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700; color: ${emailColors.primary};">Dibgifts</a>
     </div>
   `;
 }
@@ -443,9 +443,9 @@ export function getEmailFooter(options?: {
   let footer = `
     <div class="footer">
       <div class="footer-logo" style="margin-bottom: 16px;">
-        <a href="${baseUrl}" style="text-decoration: none; font-family: ${emailFonts.heading}; font-size: 18px; font-weight: 700; color: ${emailColors.textLight};">dib.gifts</a>
+        <a href="${baseUrl}" style="text-decoration: none; font-family: ${emailFonts.heading}; font-size: 18px; font-weight: 700; color: ${emailColors.textLight};">Dibgifts</a>
       </div>
-      <p style="margin: 0 0 8px 0;">${customMessage || `Sent with care from <a href="${baseUrl}">dib.gifts</a>`}</p>
+      <p style="margin: 0 0 8px 0;">${customMessage || `Sent with care from <a href="${baseUrl}">Dibgifts</a>`}</p>
       <p style="margin: 0; color: ${emailColors.textMuted};">Making gift-giving magical, one dib at a time</p>
   `;
 
@@ -489,7 +489,7 @@ export function getEmailHeroHeader(
   const baseUrl = getBaseUrl();
   return `
     <div class="email-header">
-      <a href="${baseUrl}" style="text-decoration: none; display: block; margin-bottom: 20px; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700; color: #ffffff !important;">dib.gifts</a>
+      <a href="${baseUrl}" style="text-decoration: none; display: block; margin-bottom: 20px; font-family: ${emailFonts.heading}; font-size: 24px; font-weight: 700; color: #ffffff !important;">Dibgifts</a>
       <div style="font-size: 40px; margin-bottom: 16px;">${icon}</div>
       <h1 class="white" style="color: #ffffff !important;">${title}</h1>
       ${subtitle ? `<p class="greeting white" style="color: rgba(255,255,255,0.9) !important; margin-bottom: 0;">${subtitle}</p>` : ''}

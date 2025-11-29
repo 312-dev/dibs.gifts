@@ -71,7 +71,7 @@ function MenuDropdown({ children, className }: { children: React.ReactNode; clas
   return (
     <ul
       tabIndex={-1}
-      className={cn("dropdown-content menu bg-base-100 rounded-box z-1000 w-52 p-2 shadow-lg border border-base-300", className)}
+      className={cn("dropdown-content menu bg-base-200 rounded-box z-1000 w-52 p-2 shadow-lg border border-base-300", className)}
     >
       {children}
     </ul>

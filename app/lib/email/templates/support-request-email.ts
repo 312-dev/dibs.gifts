@@ -37,7 +37,7 @@ Message:
 ${message}
 
 ---
-This message was sent from the dib.gifts Help Center contact form.`;
+This message was sent from the Dibgifts Help Center contact form.`;
 
   const accentColor = emailColors.primary;
   const styles = getBaseEmailStyles(accentColor);
@@ -88,13 +88,13 @@ This message was sent from the dib.gifts Help Center contact form.`;
 
         <!-- Reply Button -->
         <div class="action-container">
-          <a href="mailto:${email}?subject=Re: ${subjectLabel} - dib.gifts Support" class="action-button" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, ${accentColor} 0%, ${accentColor}dd 100%); color: #ffffff !important; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 15px;">
+          <a href="mailto:${email}?subject=Re: ${subjectLabel} - Dibgifts Support" class="action-button" style="display: inline-block; padding: 14px 32px; background: linear-gradient(135deg, ${accentColor} 0%, ${accentColor}dd 100%); color: #ffffff !important; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 15px;">
             Reply to ${displayName}
           </a>
         </div>
       </div>
 
-      ${getEmailFooter({ customMessage: 'Sent from the dib.gifts Help Center' })}
+      ${getEmailFooter({ customMessage: 'Sent from the Dibgifts Help Center' })}
     </div>
   `;
 

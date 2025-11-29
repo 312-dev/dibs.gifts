@@ -163,7 +163,7 @@ export function InviteMembersDialog({
                           title="Click to copy"
                         >
                           {codeInvite.code}
-                          <Copy className="absolute -right-8 top-1/2 h-4 w-4 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-50" />
+                          <Copy className="absolute -right-8 top-1/2 h-4 w-4 -translate-y-1/2 text-transparent group-hover:text-base-content/50 transition-colors" />
                         </div>
                       </div>
                       <p className="text-base-content/60 text-xs">

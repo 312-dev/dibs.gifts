@@ -84,7 +84,7 @@ Feedback:
 ${feedback}
 
 ---
-This feedback was submitted from the dib.gifts Help Center.`;
+This feedback was submitted from the Dibgifts Help Center.`;
 
       await sendEmail({
         to: SUPPORT_EMAIL,

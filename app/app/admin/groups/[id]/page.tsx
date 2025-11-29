@@ -320,7 +320,7 @@ export default function AdminGroupDetailPage() {
                 </div>
               ) : members?.items.length === 0 ? (
                 <div className="text-center py-8 text-base-content/60">
-                  <Users2 className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <Users2 className="h-8 w-8 mx-auto mb-2 text-base-content/50" />
                   <p>No members found</p>
                 </div>
               ) : (
@@ -422,7 +422,7 @@ export default function AdminGroupDetailPage() {
                 </div>
               ) : events?.items.length === 0 ? (
                 <div className="text-center py-8 text-base-content/60">
-                  <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <Calendar className="h-8 w-8 mx-auto mb-2 text-base-content/50" />
                   <p>No events found</p>
                 </div>
               ) : (

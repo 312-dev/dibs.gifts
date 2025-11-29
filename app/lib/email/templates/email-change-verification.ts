@@ -122,7 +122,7 @@ This link will expire in ${expiresInHours} hours.
 If you didn't request this change, you can safely ignore this email. Your email address will not be changed.
 
 ---
-Sent with care from dib.gifts
+Sent with care from Dibgifts
 Making gift-giving magical, one dib at a time`;
 }
 
@@ -184,11 +184,11 @@ function generateNotificationEmailHtml(params: EmailChangeNotificationParams): s
         </div>
 
         <div class="warning-box">
-          <strong>Didn't make this change?</strong> Please contact us immediately at <a href="mailto:support@dib.gifts" style="color: ${emailColors.warningText}; font-weight: 600;">support@dib.gifts</a> to secure your account.
+          <strong>Didn't make this change?</strong> Please contact us immediately at <a href="mailto:support@dib.gifts" style="color: ${emailColors.warningText}; font-weight: 600;">Dibgifts support</a> to secure your account.
         </div>
       </div>
 
-      ${getEmailFooter({ customMessage: `This security notice was sent from <a href="${getBaseUrl()}">dib.gifts</a>` })}
+      ${getEmailFooter({ customMessage: `This security notice was sent from <a href="${getBaseUrl()}">Dibgifts</a>` })}
     </div>
   `;
 
@@ -207,7 +207,7 @@ Your email address has been successfully changed to: ${newEmail}
 If you didn't make this change, please contact us immediately at support@dib.gifts.
 
 ---
-This security notice was sent from dib.gifts`;
+This security notice was sent from Dibgifts`;
 }
 
 export async function sendEmailChangeVerificationEmail(params: EmailChangeVerificationParams) {
@@ -216,7 +216,7 @@ export async function sendEmailChangeVerificationEmail(params: EmailChangeVerifi
 
   return sendEmail({
     to: params.to,
-    subject: '✉️ Verify Your New Email Address - dib.gifts',
+    subject: '✉️ Verify Your New Email Address - Dibgifts',
     text,
     html,
   });
@@ -228,7 +228,7 @@ export async function sendEmailChangeNotificationEmail(params: EmailChangeNotifi
 
   return sendEmail({
     to: params.to,
-    subject: '🔔 Email Address Changed - dib.gifts',
+    subject: '🔔 Email Address Changed - Dibgifts',
     text,
     html,
   });

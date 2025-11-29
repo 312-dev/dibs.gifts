@@ -992,7 +992,7 @@ export default function GroupSettingsPage() {
                               {isResending ? (
                                 <span className="loading loading-spinner loading-xs" />
                               ) : (
-                                <RefreshCw className={`h-4 w-4 ${!canResend ? 'opacity-50' : ''}`} />
+                                <RefreshCw className={`h-4 w-4 ${!canResend ? 'text-base-content/50' : ''}`} />
                               )}
                             </Button>
                           </Tooltip>
@@ -1228,7 +1228,7 @@ export default function GroupSettingsPage() {
             <div className="alert alert-warning">
               <Info className="h-4 w-4" />
               <span className="text-sm">
-                Only share support codes with verified dib.gifts support staff.
+                Only share support codes with verified Dibgifts support staff.
               </span>
             </div>
             <div>

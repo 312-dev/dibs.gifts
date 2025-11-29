@@ -121,6 +121,10 @@ interface WishlistItemCardProps {
   className?: string;
   /** Optional subtitle shown after the item name (e.g., "Ideated by User") */
   subtitle?: React.ReactNode;
+  /** Whether this item is currently the active item (for mobile touch state) */
+  isActive?: boolean;
+  /** Called when user touches/clicks this item on mobile */
+  onSetActive?: (itemId: string | null) => void;
 }
 
 export function WishlistItemCard({
@@ -149,6 +153,8 @@ export function WishlistItemCard({
   onToggleComments,
   className,
   subtitle,
+  isActive = false,
+  onSetActive,
 }: WishlistItemCardProps) {
   const { data: session } = useSession();
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -279,9 +285,25 @@ export function WishlistItemCard({
   // Only dim the card if fully claimed AND current user is not involved AND not a joinable group dib
   const shouldDimCard = isItemFullyClaimed() && !isUserInGroupDib() && !isItemDibbedByCurrentUser() && !hasGroupDib();
 
+  // Determine if reactions/comments should be visible
+  // Always show if: unread comments, comments expanded, or active on mobile
+  // On desktop: show on hover (via group-hover)
+  const hasUnreadComments = unreadCount != null && unreadCount > 0;
+  const shouldAlwaysShowControls = hasUnreadComments || isCommentsExpanded || isActive;
+
+  // Handle mobile touch interactions
+  const handleTouchStart = useCallback(() => {
+    if (onSetActive) {
+      onSetActive(item.id);
+    }
+  }, [onSetActive, item.id]);
+
   // The content that renders inside the card (or standalone when renderWithoutCard=true)
   const content = (
-    <div className={cn('flex gap-3 md:gap-4', renderWithoutCard && shouldDimCard && 'opacity-60')}>
+    <div
+      className={cn('flex gap-3 md:gap-4 group/item', renderWithoutCard && shouldDimCard && 'opacity-60')}
+      onTouchStart={handleTouchStart}
+    >
       {/* Thumbnail - hidden on mobile, shown on desktop (mobile uses full-width image above card) */}
       <div className="hidden md:flex bg-base-200 relative h-24 w-24 shrink-0 items-center justify-center rounded group/thumb">
         {item.thumbnailUrl ? (
@@ -310,11 +332,12 @@ export function WishlistItemCard({
       </div>
 
       {/* Item details */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 flex gap-3">
+        <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             {/* Item name */}
-            <h3 className="text-lg md:text-xl font-medium break-words line-clamp-2">
+            <h3 className="text-lg md:text-xl font-medium wrap-break-word line-clamp-2">
               {item.quantity > 1 && (
                 <span className="text-base text-base-content/40 font-normal mr-2">×{item.quantity}</span>
               )}
@@ -394,14 +417,19 @@ export function WishlistItemCard({
         {/* Reactions + Comments row (for group context) */}
         {groupId && (
           <div className="mt-2 flex items-center gap-3 flex-wrap">
-            {/* Reaction badges */}
+            {/* Reaction badges - hidden on desktop unless active/unread/expanded, shown on hover */}
             {onToggleReaction && (
-              <ItemReactionBar
-                itemId={item.id}
-                reactionSummary={reactionSummary}
-                onToggleReaction={onToggleReaction}
-                isToggling={isTogglingReaction}
-              />
+              <div className={cn(
+                "transition-opacity duration-200",
+                !shouldAlwaysShowControls && "md:opacity-0 md:group-hover/item:opacity-100"
+              )}>
+                <ItemReactionBar
+                  itemId={item.id}
+                  reactionSummary={reactionSummary}
+                  onToggleReaction={onToggleReaction}
+                  isToggling={isTogglingReaction}
+                />
+              </div>
             )}
 
             {/* See comments link */}
@@ -411,7 +439,11 @@ export function WishlistItemCard({
                   e.stopPropagation();
                   onToggleComments();
                 }}
-                className="inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-colors"
+                className={cn(
+                  "inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-opacity duration-200",
+                  // Always show if unread comments, otherwise hide on desktop until hover
+                  !shouldAlwaysShowControls && "md:opacity-0 md:group-hover/item:opacity-100"
+                )}
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>
@@ -433,10 +465,37 @@ export function WishlistItemCard({
 
           </div>
         )}
+        </div>
+
+        {/* Join Group Dib Button - Floating Right */}
+        {canDib && hasGroupDib() && !isUserInGroupDib() && !isItemDibbedByCurrentUser() && (
+          <div className="shrink-0 self-start">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect());
+              }}
+              disabled={!onJoinGroupDib}
+              className="rounded bg-secondary px-4 py-2 flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-secondary/90 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden min-w-20"
+            >
+              {/* Corner ribbon */}
+              <div className="absolute top-0 right-0 h-12 w-12 pointer-events-none">
+                <div className="absolute transform rotate-45 bg-accent text-accent-content text-center font-bold py-0.5 right-[-26px] top-1.5 w-20 text-[10px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.4)]">
+                  join
+                </div>
+              </div>
+              <Users className="h-5 w-5 text-secondary-content" />
+              <span className="text-xs font-semibold text-secondary-content">group dib</span>
+              <span className="text-[10px] text-secondary-content/70 flex items-center gap-0.5">
+                {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" />
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Dib button section */}
-      {canDib && (
+      {canDib && !(hasGroupDib() && !isUserInGroupDib() && !isItemDibbedByCurrentUser()) && (
         <div className="shrink-0 flex flex-col items-center">
           {/* User is part of a group dib */}
           {isUserInGroupDib() ? (
@@ -476,28 +535,6 @@ export function WishlistItemCard({
               <span className="text-xs md:text-sm font-medium text-success group-hover/dib:text-error">
                 <span className="group-hover/dib:hidden">dibbed!</span>
                 <span className="hidden group-hover/dib:inline">undo</span>
-              </span>
-            </button>
-          ) : hasGroupDib() ? (
-            /* Item has an active group dib - show join button with corner ribbon */
-            <button
-              onClick={(e) => onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect())}
-              disabled={!onJoinGroupDib}
-              className={cn(
-                'rounded bg-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-secondary/90 hover:scale-105 group disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden',
-                buttonSize
-              )}
-            >
-              {/* Corner ribbon - CSS Tricks technique */}
-              <div className="absolute top-0 right-0 h-16 w-16 pointer-events-none">
-                <div className="absolute transform rotate-45 bg-accent text-accent-content text-center font-bold py-0.5 right-[-34px] top-2 w-[100px] text-[10px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.4)]">
-                  join
-                </div>
-              </div>
-              <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary-content transition-transform group-hover:scale-110" />
-              <span className="text-xs md:text-sm font-semibold text-secondary-content">group dib</span>
-              <span className="text-[10px] md:text-xs text-secondary-content/70 flex items-center gap-0.5">
-                {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" /> joined
               </span>
             </button>
           ) : !isItemDibbed ? (

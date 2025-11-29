@@ -96,7 +96,7 @@ const HOW_IT_WORKS_STEPS: IconCard[] = [
   },
   {
     title: 'Click the Button',
-    description: 'Tap “Add to dib.gifts” from your bookmarks bar',
+    description: 'Tap "Add to Dibgifts" from your bookmarks bar',
     icon: MousePointerClick,
   },
   {
@@ -307,9 +307,9 @@ export default function BookmarkletPage() {
                   draggable="true"
                   className="btn btn-lg gap-2 rounded-full bg-primary-content text-primary shadow-xl hover:bg-primary-content/90 inline-flex items-center"
                 >
-                  <GripVertical className="h-5 w-5 opacity-70 shrink-0" />
+                  <GripVertical className="h-5 w-5 text-primary/70 shrink-0" />
                   <Bookmark className="h-5 w-5 shrink-0" />
-                  <span>Add to dib.gifts</span>
+                  <span>Add to Dibgifts</span>
                 </a>
               </div>
             </div>
@@ -398,7 +398,7 @@ export default function BookmarkletPage() {
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-base-content/60">
             {HIGHLIGHTS.map(({ title, icon: Icon }) => (
               <div key={title} className="flex items-center gap-2">
-                <Icon className="h-4 w-4 text-primary opacity-70" />
+                <Icon className="h-4 w-4 text-primary/70" />
                 <span>{title}</span>
               </div>
             ))}

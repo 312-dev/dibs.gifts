@@ -2,11 +2,11 @@
 targets:
   - '*'
 root: false
-description: "This document provides guidelines for styling components and pages in dib.gifts Wishlist project."
+description: "This document provides guidelines for styling components and pages in Dibgifts Wishlist project."
 ---
 # 03: Styling Guidelines
 
-This document provides guidelines for styling components and pages in dib.gifts Wishlist project.
+This document provides guidelines for styling components and pages in Dibgifts Wishlist project.
 
 ## 1. Core Styling Philosophy
 

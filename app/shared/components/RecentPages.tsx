@@ -253,8 +253,8 @@ export function RecentPages() {
                           title="Pin to dashboard"
                           aria-label={`Pin ${page.title} to dashboard`}
                         >
-                          <Icon className={cn('h-3.5 w-3.5 group-hover:opacity-0 transition-opacity', colorClass)} />
-                          <Pin className="h-3.5 w-3.5 text-success absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          <Icon className={cn('h-3.5 w-3.5 group-hover:text-transparent transition-colors', colorClass)} />
+                          <Pin className="h-3.5 w-3.5 text-transparent group-hover:text-success absolute inset-0 transition-colors" />
                         </button>
                       ) : (
                         <Icon className={cn('h-3.5 w-3.5', colorClass)} />

@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Privacy Policy for dib.gifts - Learn how we collect, use, and protect your personal data.',
+  description: 'Privacy Policy for Dibgifts - Learn how we collect, use, and protect your personal data.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -19,13 +19,13 @@ export default function PrivacyPolicyPage() {
 
         <div className="alert alert-info mb-8">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" className="stroke-current shrink-0 w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-          <span>This policy explains how dib.gifts collects, uses, and protects your personal information in compliance with the General Data Protection Regulation (GDPR).</span>
+          <span>This policy explains how Dibgifts collects, uses, and protects your personal information in compliance with the General Data Protection Regulation (GDPR).</span>
         </div>
 
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">1. Data Controller</h2>
           <p className="text-base-content/80 mb-4">
-            dib.gifts is the data controller responsible for your personal data. If you have questions about this privacy policy or our data practices, please contact us at{' '}
+            Dibgifts is the data controller responsible for your personal data. If you have questions about this privacy policy or our data practices, please contact us at{' '}
             <a href={`mailto:${contactEmail}`} className="link link-primary">{contactEmail}</a>.
           </p>
         </section>
@@ -292,7 +292,7 @@ export default function PrivacyPolicyPage() {
 
           <h3 className="text-lg font-medium text-base-content mb-3">Service Worker & PWA</h3>
           <p className="text-base-content/80 mb-4">
-            dib.gifts can be installed as a Progressive Web App (PWA). When installed or when push notifications are enabled, a service worker is registered on your device. The service worker:
+            Dibgifts can be installed as a Progressive Web App (PWA). When installed or when push notifications are enabled, a service worker is registered on your device. The service worker:
           </p>
           <ul className="list-disc list-inside text-base-content/80 space-y-2 mb-4">
             <li>Enables push notification delivery when the app is not open</li>
@@ -313,7 +313,7 @@ export default function PrivacyPolicyPage() {
         <section className="mb-8">
           <h2 className="text-xl font-semibold text-base-content mb-4">10. Children&apos;s Privacy</h2>
           <p className="text-base-content/80">
-            dib.gifts is not intended for children under 13 years of age. We do not knowingly collect personal information from children under 13. If you believe we have collected information from a child under 13, please contact us immediately.
+            Dibgifts is not intended for children under 13 years of age. We do not knowingly collect personal information from children under 13. If you believe we have collected information from a child under 13, please contact us immediately.
           </p>
         </section>
 

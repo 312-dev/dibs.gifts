@@ -99,7 +99,7 @@ Click **Edit** next to your web service and add all required environment variabl
 | Variable | Value | Secret |
 |----------|-------|--------|
 | `RESEND_API_KEY` | Your Resend API key | Yes |
-| `EMAIL_FROM` | `dib.gifts <noreply@yourdomain.com>` | No |
+| `EMAIL_FROM` | `Dibgifts <noreply@yourdomain.com>` | No |
 
 #### File Storage (Spaces)
 

@@ -47,7 +47,7 @@ envs:
   value: EV[1:zcmp+KJLuAcNCfzYh7StCBN6WEh80G0T:nLIGQlans0GjJgIQAE1RjwFg234pxLe/0VWk3wGyHv0VYSPgvaxJ+xNnUNS9WzWvx7i1Ugw2/DCUL1Im]
 - key: SMTP_FROM
   scope: RUN_AND_BUILD_TIME
-  value: dib.gifts <noreply@dibgifts.com>
+  value: Dibgifts <noreply@dibgifts.com>
 - key: NEXT_PUBLIC_UNSPLASH_ACCESS_KEY
   scope: RUN_AND_BUILD_TIME
   value: MjSwphIsTbXkblLWnP8yxG4KmwJZgF21xxPj6auRMH0
@@ -62,7 +62,7 @@ envs:
   value: postgresql://dibgifts_app:AVNS_PF2sYcy5bQr3KHhmD95@db-postgresql-nyc3-65167-do-user-11877866-0.h.db.ondigitalocean.com:25060/dibgifts?sslmode=require
 - key: EMAIL_FROM
   scope: RUN_AND_BUILD_TIME
-  value: dib.gifts <noreply@dibgifts.com>
+  value: Dibgifts <noreply@dibgifts.com>
 - key: RESEND_API_KEY
   scope: RUN_AND_BUILD_TIME
   value: re_EdHkHqm4_GM5ZZi1CZoBmKEEbANx5fYoA

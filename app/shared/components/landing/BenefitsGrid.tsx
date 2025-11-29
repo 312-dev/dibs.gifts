@@ -62,7 +62,7 @@ export const BenefitsGrid = () => {
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-heading text-base-content mb-4">
-            Why dib.gifts?
+            Why Dibgifts?
           </h2>
           <p className="text-lg text-base-content/60 max-w-2xl mx-auto">
             Wishlists that actually work for families and friend groups.
