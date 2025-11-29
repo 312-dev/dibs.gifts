@@ -27,7 +27,7 @@ jobs:
     steps:
       - name: Trigger cleanup endpoint
         run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-deleted-accounts" \
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-deleted-accounts" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json")
 
@@ -54,7 +54,7 @@ jobs:
     steps:
       - name: Trigger birthday cleanup endpoint
         run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-birthday-wishlists" \
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-birthday-wishlists" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json")
 
@@ -81,7 +81,7 @@ jobs:
     steps:
       - name: Trigger rate limit cleanup endpoint
         run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/cleanup-rate-limits" \
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/cleanup-rate-limits" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json")
 
@@ -108,7 +108,7 @@ jobs:
     steps:
       - name: Trigger event reminders endpoint
         run: |
-          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL }}/api/cron/send-event-reminders" \
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.APP_URL_DIRECT }}/api/cron/send-event-reminders" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json")
 
