@@ -1,5 +1,8 @@
 import { lookup } from 'dns/promises';
 
+/** Enable debug logging for OpenGraph requests (disabled in production) */
+const DEBUG_OPENGRAPH = process.env.NODE_ENV === 'development' && process.env.DEBUG_OPENGRAPH === 'true';
+
 export interface OpenGraphMetadata {
   title?: string;
   description?: string;
@@ -355,34 +358,44 @@ export async function fetchOpenGraphMetadata(
     // First attempt: standard request with caching
     const { data, status } = await makeOpenGraphRequest(targetUrl, apiKey);
 
-    console.log('[OpenGraph] Response for URL:', targetUrl);
-    console.log('[OpenGraph] Status:', status);
-    console.log('[OpenGraph] Response data:', JSON.stringify(data, null, 2));
+    if (DEBUG_OPENGRAPH) {
+      console.log('[OpenGraph] Response for URL:', targetUrl);
+      console.log('[OpenGraph] Status:', status);
+      console.log('[OpenGraph] Response data:', JSON.stringify(data, null, 2));
+    }
 
     // Check for OpenGraph.io error responses
     if (data.error) {
       const errorCode = data.error.code;
       const targetCode = data.error.targetCode;
 
-      console.error('[OpenGraph] Error details:', {
-        code: errorCode,
-        message: data.error.message,
-        targetCode,
-        details: data.error.details,
-      });
+      if (DEBUG_OPENGRAPH) {
+        console.error('[OpenGraph] Error details:', {
+          code: errorCode,
+          message: data.error.message,
+          targetCode,
+          details: data.error.details,
+        });
+      }
 
       // Error code -2005 with targetCode 400/403 often means a cached bad response
       // Retry with full_render=true to bypass cache and use headless browser
       if (errorCode === -2005 && (targetCode === 400 || targetCode === 403)) {
-        console.log('[OpenGraph] Retrying with full_render=true...');
+        if (DEBUG_OPENGRAPH) {
+          console.log('[OpenGraph] Retrying with full_render=true...');
+        }
 
         const retryResult = await makeOpenGraphRequest(targetUrl, apiKey, { fullRender: true });
 
-        console.log('[OpenGraph] Retry status:', retryResult.status);
-        console.log('[OpenGraph] Retry data:', JSON.stringify(retryResult.data, null, 2));
+        if (DEBUG_OPENGRAPH) {
+          console.log('[OpenGraph] Retry status:', retryResult.status);
+          console.log('[OpenGraph] Retry data:', JSON.stringify(retryResult.data, null, 2));
+        }
 
         if (retryResult.data.error) {
-          console.error('[OpenGraph] Retry also failed:', retryResult.data.error);
+          if (DEBUG_OPENGRAPH) {
+            console.error('[OpenGraph] Retry also failed:', retryResult.data.error);
+          }
           return wasExpanded ? { expandedUrl: targetUrl } : {};
         }
 
@@ -394,17 +407,21 @@ export async function fetchOpenGraphMetadata(
     }
 
     if (status !== 200) {
-      console.error(`[OpenGraph] HTTP error: ${status}`);
+      if (DEBUG_OPENGRAPH) {
+        console.error(`[OpenGraph] HTTP error: ${status}`);
+      }
       return wasExpanded ? { expandedUrl: targetUrl } : {};
     }
 
     const metadata = extractMetadata(data);
     return wasExpanded ? { ...metadata, expandedUrl: targetUrl } : metadata;
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      console.error('[OpenGraph] Request timed out');
-    } else {
-      console.error('[OpenGraph] Error fetching metadata:', error);
+    if (DEBUG_OPENGRAPH) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.error('[OpenGraph] Request timed out');
+      } else {
+        console.error('[OpenGraph] Error fetching metadata:', error);
+      }
     }
     return wasExpanded ? { expandedUrl: targetUrl } : {};
   }
