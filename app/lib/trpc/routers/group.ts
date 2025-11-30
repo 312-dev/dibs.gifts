@@ -28,6 +28,7 @@ import { sendGroupInviteEmail } from '../../email/templates/group-invite-email';
 import { parseBase64Image } from '../../utils/image';
 import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
 import { getPossessive } from '../../utils/wishlist-name';
+import { normalizeEmail } from '../../utils/email';
 import { generateSupportCode } from '../../utils/privacy';
 import { buildEffectiveUserDisplayDTO } from '../../services/user-display.service';
 
@@ -873,7 +874,7 @@ export const groupRouter = router({
         // Use a default birth date (Jan 1, 2000) for placeholder users
         const defaultBirthDate = new Date('2000-01-01');
 
-        placeholderUser = new User(input.email.toLowerCase(), displayName, defaultBirthDate);
+        placeholderUser = new User(normalizeEmail(input.email), displayName, defaultBirthDate);
         placeholderUser.isPlaceholder = true;
         placeholderUser.placeholderCreatedAt = new Date();
         placeholderUser.shippingAddress = { encrypted: '' }; // Empty shipping address
@@ -1122,7 +1123,7 @@ export const groupRouter = router({
       }
 
       // Verify this invite is for this user
-      if (invite.emailInvitedUser?.toLowerCase() !== user.email.toLowerCase()) {
+      if (invite.emailInvitedUser && normalizeEmail(invite.emailInvitedUser) !== normalizeEmail(user.email)) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
       }
 
@@ -1233,7 +1234,7 @@ export const groupRouter = router({
       // Clear all other active invites for this user related to this group
       const otherPendingInvites = await ctx.em.find(GroupInvite, {
         group: invite.group,
-        emailInvitedUser: user.email.toLowerCase(),
+        emailInvitedUser: normalizeEmail(user.email),
         isActive: true,
         id: { $ne: invite.id },
       });
@@ -1283,7 +1284,7 @@ export const groupRouter = router({
       }
 
       // Verify this invite is for this user
-      if (invite.emailInvitedUser?.toLowerCase() !== user.email.toLowerCase()) {
+      if (invite.emailInvitedUser && normalizeEmail(invite.emailInvitedUser) !== normalizeEmail(user.email)) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
       }
 
@@ -1365,7 +1366,7 @@ export const groupRouter = router({
             message: 'Invalid invite configuration',
           });
         }
-        if (invite.emailInvitedUser.toLowerCase() !== user.email.toLowerCase()) {
+        if (normalizeEmail(invite.emailInvitedUser) !== normalizeEmail(user.email)) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'This invite was sent to a different email address',
@@ -1493,7 +1494,7 @@ export const groupRouter = router({
       // This includes any pending email invites they may have received
       const pendingInvites = await ctx.em.find(GroupInvite, {
         group: invite.group,
-        emailInvitedUser: user.email.toLowerCase(),
+        emailInvitedUser: normalizeEmail(user.email),
         isActive: true,
         id: { $ne: invite.id }, // Exclude the current invite (already handled above)
       });
@@ -2694,15 +2695,15 @@ export const groupRouter = router({
         GroupInvite,
         {
           group: { id: input.groupId },
-          emailInvitedUser: { $in: orphanedWishlists.map(w => w.owner.email.toLowerCase()) },
+          emailInvitedUser: { $in: orphanedWishlists.map(w => normalizeEmail(w.owner.email)) },
         },
         { populate: ['createdBy'] }
       );
 
-      const inviteByEmail = new Map(invites.map(inv => [inv.emailInvitedUser?.toLowerCase(), inv]));
+      const inviteByEmail = new Map(invites.map(inv => [inv.emailInvitedUser ? normalizeEmail(inv.emailInvitedUser) : null, inv]));
 
       return orphanedWishlists.map((wishlist) => {
-        const invite = inviteByEmail.get(wishlist.owner.email.toLowerCase());
+        const invite = inviteByEmail.get(normalizeEmail(wishlist.owner.email));
         return {
           id: wishlist.id,
           type: wishlist.type,
