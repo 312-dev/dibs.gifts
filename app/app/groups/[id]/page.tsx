@@ -350,7 +350,7 @@ export default function GroupDetailPage() {
 
   // Handle banner reposition
   const handleRepositionBanner = useCallback(
-    async (newPosition: number, newHeight: number, newXPosition?: number, newZoom?: number, newCropArea?: any) => {
+    async (newPosition: number, newHeight: number, newXPosition?: number, newZoom?: number, newCropArea?: { x: number; y: number; width: number; height: number }) => {
       await repositionBanner.mutateAsync({
         groupId,
         y: newPosition,
