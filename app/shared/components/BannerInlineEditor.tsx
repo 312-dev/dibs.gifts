@@ -13,7 +13,7 @@ interface BannerInlineEditorProps {
   currentZoom?: number;
   currentHeight?: number; // Height percentage (100-130)
   cropArea?: { x: number; y: number; width: number; height: number };
-  onSave: (newYPosition: number, newHeight: number, newXPosition?: number, newZoom?: number, newCropArea?: any) => Promise<void>;
+  onSave: (newYPosition: number, newHeight: number, newXPosition?: number, newZoom?: number, newCropArea?: Area) => Promise<void>;
   onCancel: () => void;
   height?: 'sm' | 'md' | 'lg';
   className?: string;
