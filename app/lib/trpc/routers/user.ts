@@ -156,11 +156,11 @@ const NOTIFICATION_CATEGORIES: Record<string, NotificationType[]> = {
 };
 
 const addressSchema = z.object({
-  street: z.string(),
-  city: z.string(),
-  state: z.string(),
-  zipCode: z.string(),
-  country: z.string(),
+  street: z.string().max(200),
+  city: z.string().max(100),
+  state: z.string().max(100),
+  zipCode: z.string().max(20),
+  country: z.string().max(100),
   specialInstructions: z.string().max(500).optional(),
 });
 
