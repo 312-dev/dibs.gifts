@@ -9,13 +9,6 @@ import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { Group } from '@/entities/group/Group.entity';
 import { Event } from '@/entities/event/Event.entity';
 import { User } from '@/entities/user/User.entity';
-import { Dib } from '@/entities/dib/Dib.entity';
-import { Loaded, Collection } from '@mikro-orm/core';
-
-/** Item with populated dibs including user and group */
-type ItemWithDibs = Loaded<Item, 'dibs' | 'dibs.user' | 'dibs.group'>;
-/** Dib with populated user and group */
-type DibWithRelations = Loaded<Dib, 'user' | 'group'>;
 
 export const wishlistLinkRouter = router({
   /**
@@ -72,12 +65,11 @@ export const wishlistLinkRouter = router({
 
       // Transform items to include dib status
       // For non-owners, hide detailed dib info but show claim status
-      const transformedItems = (items as ItemWithDibs[]).map((item) => {
-        const dibsCollection = item.dibs;
-        const dibsArray: DibWithRelations[] = dibsCollection instanceof Collection
-          ? dibsCollection.getItems()
-          : (dibsCollection as unknown as DibWithRelations[]);
-        const totalClaimed = dibsArray.reduce((sum, d) => sum + (d.quantity || 1), 0);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const transformedItems = items.map((item: any) => {
+        const dibsArray = Array.isArray(item.dibs) ? item.dibs : item.dibs?.getItems?.() || [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const totalClaimed = dibsArray.reduce((sum: number, d: any) => sum + (d.quantity || 1), 0);
 
         return {
           id: item.id,
@@ -94,7 +86,8 @@ export const wishlistLinkRouter = router({
           colorHex: item.colorHex,
           createdAt: item.createdAt,
           // Include dibs info - all viewers need to see dib details to interact
-          dibs: dibsArray.map((d) => ({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          dibs: dibsArray.map((d: any) => ({
             id: d.id,
             type: d.type,
             quantity: d.quantity,

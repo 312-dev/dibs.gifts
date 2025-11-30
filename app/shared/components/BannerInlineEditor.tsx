@@ -102,7 +102,7 @@ export function BannerInlineEditor({
         newY = currentCrop.y + currentCrop.height / 2;
       }
 
-      await onSave(newY, currentHeight, newX, zoom, currentCrop);
+      await onSave(newY, currentHeight, newX, zoom, currentCrop ?? undefined);
     } finally {
       setIsSaving(false);
     }
