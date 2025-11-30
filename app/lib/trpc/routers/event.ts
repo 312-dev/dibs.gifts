@@ -144,59 +144,75 @@ export const eventRouter = router({
       );
 
       // If includeStats is true, fetch wishlist count and wishlist owners for each event
+      // Optimized to batch queries instead of N+1 pattern
       if (input.includeStats) {
-        const eventsWithStats = await Promise.all(
-          events.map(async (event) => {
-            // Get all active wishlists for this event
-            const wishlists = await ctx.em.find(
-              Wishlist,
-              {
-                event: { id: event.id },
-                status: WishlistStatus.ACTIVE
-              },
-              { populate: ['owner'] }
-            );
+        const eventIds = events.map(e => e.id);
 
-            // Get unique owners (wishlist owners)
-            const owners = wishlists.map((wishlist) => ({
-              id: wishlist.owner.id,
-              displayName: wishlist.owner.displayName,
-              email: wishlist.owner.email,
-              avatarUrl: getAvatarUrl(wishlist.owner),
-              perGroupDisplayName: null, // Wishlists don't have per-group overrides
-              perGroupAvatarUrl: null,
-            }));
-
-            // Count total items across all active wishlists for this event
-            // EXCLUDING items from the current user's own wishlists (to not reveal dib info)
-            const itemCount = await ctx.em.count(Item, {
-              wishlist: {
-                event: { id: event.id },
-                status: WishlistStatus.ACTIVE,
-                owner: { id: { $ne: ctx.user.id } }
-              }
-            });
-
-            // Count items that have at least one dib
-            // EXCLUDING items from the current user's own wishlists (to not reveal that their items were dibbed)
-            const dibbedItemCount = await ctx.em.count(Item, {
-              wishlist: {
-                event: { id: event.id },
-                status: WishlistStatus.ACTIVE,
-                owner: { id: { $ne: ctx.user.id } }
-              },
-              dibs: { $some: {} }
-            });
-
-            return {
-              ...event,
-              listCount: wishlists.length, // Number of wishlists/lists in this event
-              wishCount: itemCount, // Total number of items/wishes across all lists
-              dibbedCount: dibbedItemCount, // Number of items that have been dibbed
-              members: owners, // All owners - AvatarStack handles display limit
-            };
-          })
+        // Batch query 1: Get all wishlists for all events at once
+        const allWishlists = await ctx.em.find(
+          Wishlist,
+          {
+            event: { id: { $in: eventIds } },
+            status: WishlistStatus.ACTIVE
+          },
+          { populate: ['owner', 'event'] }
         );
+
+        // Group wishlists by event
+        const wishlistsByEvent = new Map<string, typeof allWishlists>();
+        for (const wishlist of allWishlists) {
+          const eventId = wishlist.event!.id;
+          if (!wishlistsByEvent.has(eventId)) {
+            wishlistsByEvent.set(eventId, []);
+          }
+          wishlistsByEvent.get(eventId)!.push(wishlist);
+        }
+
+        // Batch query 2: Get all items for all events (excluding current user's items)
+        const allItems = await ctx.em.find(
+          Item,
+          {
+            wishlist: {
+              event: { id: { $in: eventIds } },
+              status: WishlistStatus.ACTIVE,
+              owner: { id: { $ne: ctx.user.id } }
+            }
+          },
+          { populate: ['wishlist.event', 'dibs'] }
+        );
+
+        // Group items by event and count dibbed items
+        const itemCountByEvent = new Map<string, number>();
+        const dibbedCountByEvent = new Map<string, number>();
+        for (const item of allItems) {
+          const eventId = item.wishlist?.event?.id;
+          if (eventId) {
+            itemCountByEvent.set(eventId, (itemCountByEvent.get(eventId) || 0) + 1);
+            if (item.dibs && item.dibs.length > 0) {
+              dibbedCountByEvent.set(eventId, (dibbedCountByEvent.get(eventId) || 0) + 1);
+            }
+          }
+        }
+
+        const eventsWithStats = events.map((event) => {
+          const wishlists = wishlistsByEvent.get(event.id) || [];
+          const owners = wishlists.map((wishlist) => ({
+            id: wishlist.owner.id,
+            displayName: wishlist.owner.displayName,
+            email: wishlist.owner.email,
+            avatarUrl: getAvatarUrl(wishlist.owner),
+            perGroupDisplayName: null,
+            perGroupAvatarUrl: null,
+          }));
+
+          return {
+            ...event,
+            listCount: wishlists.length,
+            wishCount: itemCountByEvent.get(event.id) || 0,
+            dibbedCount: dibbedCountByEvent.get(event.id) || 0,
+            members: owners,
+          };
+        });
 
         return eventsWithStats;
       }
