@@ -63,6 +63,10 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
   class: Wishlist,
   name: 'Wishlist',
   tableName: 'wishlist',
+  indexes: [
+    { properties: ['owner', 'status'] },
+    { properties: ['event', 'status'] },
+  ],
   properties: {
     id: { type: 'uuid', primary: true },
     owner: { kind: 'm:1', entity: () => User, index: true },
