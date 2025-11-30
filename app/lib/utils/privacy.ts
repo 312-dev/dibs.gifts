@@ -6,7 +6,7 @@ import { decryptPaymentMethods, PaymentMethods } from './encryption';
 /**
  * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
  */
-function getDecryptedPaymentMethods(user: User): PaymentMethods {
+export function getDecryptedPaymentMethods(user: User): PaymentMethods {
   if (!user.paymentMethods) {
     return {};
   }

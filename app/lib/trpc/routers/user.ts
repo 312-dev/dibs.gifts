@@ -18,9 +18,9 @@ import {
   encryptAddress,
   decryptAddress,
   encryptPaymentMethods,
-  decryptPaymentMethods,
   PaymentMethods,
 } from '../../utils/encryption';
+import { getDecryptedPaymentMethods } from '../../utils/privacy';
 import { generateAvatar } from '../../utils/avatar';
 import { uploadImage } from '../../storage';
 import { parseBase64Image } from '../../utils/image';
@@ -44,25 +44,6 @@ const PASSWORD_RESET_EXPIRY_HOURS = 1;
 const BCRYPT_ROUNDS = 12;
 const MIN_PASSWORD_LENGTH = 8; // GDPR compliant: 8+ characters with complexity requirements
 const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
-
-/**
- * Get decrypted payment methods from user, handling gradual migration.
- * If payment methods are not encrypted, returns them as-is.
- * If encrypted, decrypts them.
- */
-function getDecryptedPaymentMethods(user: User): PaymentMethods {
-  if (!user.paymentMethods) {
-    return {};
-  }
-
-  if (user.paymentMethodsEncrypted) {
-    // Data is encrypted, decrypt it
-    return decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
-  }
-
-  // Legacy plaintext data
-  return user.paymentMethods;
-}
 
 /**
  * Set encrypted payment methods on user, migrating from plaintext if needed.

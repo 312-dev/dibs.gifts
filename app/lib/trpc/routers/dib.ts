@@ -10,8 +10,9 @@ import { WishlistStatus, WishlistVisibility } from '../../../entities/wishlist/W
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
-import { decryptAddress, decryptPaymentMethods, PaymentMethods } from '../../utils/encryption';
+import { decryptAddress, PaymentMethods } from '../../utils/encryption';
 import { buildUserReference } from '../../services/user-display.service';
+import { getDecryptedPaymentMethods } from '../../utils/privacy';
 
 // Minimum contribution amount in dollars
 const MIN_CONTRIBUTION = 1.0;
@@ -106,22 +107,6 @@ async function scaleContributionsProportionally(
     // Keep their locked status - if they had chosen a specific amount, it's now scaled
   }
   // Caller should flush
-}
-
-/**
- * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
- */
-function getDecryptedPaymentMethods(user: User): PaymentMethods {
-  if (!user.paymentMethods) {
-    return {};
-  }
-
-  if (user.paymentMethodsEncrypted) {
-    return decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
-  }
-
-  // Legacy plaintext data
-  return user.paymentMethods;
 }
 
 export const dibRouter = router({

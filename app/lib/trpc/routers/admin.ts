@@ -20,10 +20,9 @@ import { SupportCode, SupportPermission } from '@/entities/admin/SupportCode.ent
 import { AuditLog, AuditAction } from '@/entities/admin/AuditLog.entity';
 import { AdminSession } from '@/entities/admin/AdminSession.entity';
 import { LoginHistory } from '@/entities/user/LoginHistory.entity';
-import { maskEmail, userToAdminView, generateSupportCode, groupToAdminView, eventToAdminView } from '@/lib/utils/privacy';
+import { maskEmail, userToAdminView, generateSupportCode, groupToAdminView, eventToAdminView, getDecryptedPaymentMethods } from '@/lib/utils/privacy';
 import { GroupMembership } from '@/entities/group/GroupMembership.entity';
 import { TRPCError } from '@trpc/server';
-import { decryptPaymentMethods, PaymentMethods } from '@/lib/utils/encryption';
 import { AdminElevationRequest } from '@/entities/admin/AdminElevationRequest.entity';
 import { Admin2FAConfig } from '@/entities/admin/Admin2FAConfig.entity';
 import { sendAdminElevationEmail } from '@/lib/email/templates/admin-elevation-email';
@@ -42,22 +41,6 @@ import {
   decryptTotpSecret,
   formatSecretForDisplay,
 } from '@/lib/utils/totp';
-
-/**
- * Get decrypted payment methods from a user, handling both encrypted and legacy plaintext data.
- */
-function getDecryptedPaymentMethods(user: User): PaymentMethods {
-  if (!user.paymentMethods) {
-    return {};
-  }
-
-  if (user.paymentMethodsEncrypted) {
-    return decryptPaymentMethods(user.paymentMethods as unknown as { encrypted: string });
-  }
-
-  // Legacy plaintext data
-  return user.paymentMethods;
-}
 
 // Elevation duration in minutes
 const ELEVATION_DURATION_MINUTES = 15;
