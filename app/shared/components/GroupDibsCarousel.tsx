@@ -60,6 +60,16 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
 
   const touchStartX = useRef<number>(0);
   const touchEndX = useRef<number>(0);
+  const dismissTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (dismissTimeoutRef.current) {
+        clearTimeout(dismissTimeoutRef.current);
+      }
+    };
+  }, []);
 
   // Fetch eligible group dibs
   const { data, isLoading } = trpc.dib.getEligibleGroupDibs.useQuery(
@@ -131,8 +141,13 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
   const handleDismiss = useCallback((groupDibId: string) => {
     setDismissingId(groupDibId);
 
+    // Clear any existing timeout
+    if (dismissTimeoutRef.current) {
+      clearTimeout(dismissTimeoutRef.current);
+    }
+
     // Animate out
-    setTimeout(() => {
+    dismissTimeoutRef.current = setTimeout(() => {
       saveDismissedGroupDib(groupDibId);
       setDismissedIds((prev) => [...prev, groupDibId]);
       setDismissingId(null);
