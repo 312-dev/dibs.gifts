@@ -88,6 +88,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   const [selectedGroupDibItemId, setSelectedGroupDibItemId] = useState<string | null>(null);
   const [selectedGroupDibItemName, setSelectedGroupDibItemName] = useState<string>('');
   const undoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const utils = trpc.useUtils();
   const { data: dibs, isLoading } = trpc.dib.getMyDibs.useQuery();
@@ -100,13 +101,14 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   // Sync hook for cross-window communication (both main and popup modes)
   const { broadcastChange } = useDibsSync(mode, utils);
 
-  // Popup window management (main mode only)
-  const { openPopup, isPopupOpen } = mode === 'main'
-    ? usePopupWindow()
-    : { openPopup: () => {}, isPopupOpen: false };
+  // Popup window management - always call hooks unconditionally
+  const popupWindow = usePopupWindow();
+  const shouldShowPopupButton = useShouldShowPopupButton();
 
-  // Check if popup button should be shown (main mode only)
-  const shouldShowPopup = mode === 'main' ? useShouldShowPopupButton() : false;
+  // Only use popup functionality in main mode
+  const openPopup = mode === 'main' ? popupWindow.openPopup : () => {};
+  const isPopupOpen = mode === 'main' ? popupWindow.isPopupOpen : false;
+  const shouldShowPopup = mode === 'main' ? shouldShowPopupButton : false;
 
   const markPurchased = trpc.dib.markPurchased.useMutation({
     onMutate: async ({ dibId, purchased }) => {
@@ -145,11 +147,14 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   });
 
 
-  // Cleanup timeout on unmount
+  // Cleanup timeouts on unmount
   useEffect(() => {
     return () => {
       if (undoTimeoutRef.current) {
         clearTimeout(undoTimeoutRef.current);
+      }
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current);
       }
     };
   }, []);
@@ -341,8 +346,12 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   const handleCopyAddressLine = useCallback((line: string) => {
     navigator.clipboard.writeText(line);
     setCopiedLine(line);
+    // Clear any existing timeout and set a new one
+    if (copyTimeoutRef.current) {
+      clearTimeout(copyTimeoutRef.current);
+    }
     // Reset after 2 seconds
-    setTimeout(() => setCopiedLine(null), 2000);
+    copyTimeoutRef.current = setTimeout(() => setCopiedLine(null), 2000);
   }, []);
 
   const handleConfirmShopLink = useCallback(() => {
