@@ -19,6 +19,39 @@ import { SupportPermission } from '@/shared/types/support-permission';
 import { Event } from '../../../entities/event/Event.entity';
 import { addEffectiveDisplayFields } from '../../services/user-display.service';
 
+/** Bookmarklet token expiry in days */
+const BOOKMARKLET_TOKEN_EXPIRY_DAYS = 90;
+
+/**
+ * Validates a bookmarklet token and checks if it has expired.
+ * Throws TRPCError if token is invalid or expired.
+ *
+ * @param user - The user found by the bookmarklet token (or null if not found)
+ * @throws TRPCError with UNAUTHORIZED code if token is invalid or expired
+ */
+function validateBookmarkletToken(user: User | null): asserts user is User {
+  if (!user) {
+    throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
+  }
+
+  // If bookmarkletTokenCreatedAt is null, treat as expired for security
+  if (!user.bookmarkletTokenCreatedAt) {
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: 'Bookmarklet token has expired. Please regenerate your bookmarklet.',
+    });
+  }
+
+  const expiryDate = new Date(user.bookmarkletTokenCreatedAt);
+  expiryDate.setDate(expiryDate.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+  if (expiryDate < new Date()) {
+    throw new TRPCError({
+      code: 'UNAUTHORIZED',
+      message: 'Bookmarklet token has expired',
+    });
+  }
+}
+
 /**
  * Check if an item's associated event date has passed.
  * For birthday wishlists, checks the owner's last birthday.
@@ -107,9 +140,7 @@ export const itemRouter = router({
     .input(z.object({ token: z.string().max(64), url: z.string().url().max(2000) }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
-      if (!user) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
-      }
+      validateBookmarkletToken(user);
 
       const { expandShortenedUrl, isShortenerUrl } = await import('../../utils/opengraph-client');
 
@@ -928,9 +959,7 @@ export const itemRouter = router({
     .input(z.object({ token: z.string().max(64) }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
-      if (!user) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
-      }
+      validateBookmarkletToken(user);
 
       // Import Event entity for querying
       const { Event } = await import('../../../entities/event/Event.entity');
@@ -1012,9 +1041,7 @@ export const itemRouter = router({
     .input(z.object({ token: z.string().max(64), url: z.string().url().max(2000) }))
     .query(async ({ ctx, input }) => {
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
-      if (!user) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
-      }
+      validateBookmarkletToken(user);
 
       const metadata = await fetchOpenGraphMetadata(input.url);
       return { success: true, data: metadata };
@@ -1047,9 +1074,7 @@ export const itemRouter = router({
     .mutation(async ({ ctx, input }) => {
       // Validate token and get user
       const user = await ctx.em.findOne(User, { bookmarkletToken: input.token });
-      if (!user) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid bookmarklet token' });
-      }
+      validateBookmarkletToken(user);
 
       // Find wishlist
       const wishlist = await ctx.em.findOne(
@@ -1182,25 +1207,7 @@ export const itemRouter = router({
       const user = await ctx.em.findOne(User, {
         bookmarkletToken: input.token,
       });
-
-      if (!user) {
-        throw new TRPCError({
-          code: 'UNAUTHORIZED',
-          message: 'Invalid bookmarklet token',
-        });
-      }
-
-      // Check if token is expired (90 days)
-      if (user.bookmarkletTokenCreatedAt) {
-        const expiryDate = new Date(user.bookmarkletTokenCreatedAt);
-        expiryDate.setDate(expiryDate.getDate() + 90);
-        if (expiryDate < new Date()) {
-          throw new TRPCError({
-            code: 'UNAUTHORIZED',
-            message: 'Bookmarklet token has expired',
-          });
-        }
-      }
+      validateBookmarkletToken(user);
 
       // Convert base64 to buffer
       const base64Data = input.imageData.split(',')[1];
