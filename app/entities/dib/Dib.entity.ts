@@ -51,7 +51,12 @@ export const DibSchema = new EntitySchema<Dib>({
   class: Dib,
   name: 'Dib',
   tableName: 'dib',
-  indexes: [{ properties: ['item', 'user'] }],
+  indexes: [
+    { properties: ['item', 'user'] },
+    { properties: ['groupDibId'] },
+    { properties: ['type'] },
+    { properties: ['user', 'purchased'] },
+  ],
   properties: {
     id: { type: 'uuid', primary: true },
     item: { kind: 'm:1', entity: () => Item, nullable: true, index: true },
