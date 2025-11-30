@@ -14,6 +14,7 @@ import { isValidInviteToken } from '../../utils/invite-tokens';
 import { generateAvatar } from '../../utils/avatar';
 import { getPossessive } from '../../utils/wishlist-name';
 import { NotificationService } from '../../services/notification.service';
+import { normalizeEmail } from '../../utils/email';
 
 /**
  * Invite router for handling email-specific invites with optional auto-account creation.
@@ -64,7 +65,7 @@ export const inviteRouter = router({
 
         // Check if an account exists for the invited email
         const existingUser = invite.emailInvitedUser
-          ? await ctx.em.findOne(User, { email: invite.emailInvitedUser.toLowerCase() })
+          ? await ctx.em.findOne(User, { email: normalizeEmail(invite.emailInvitedUser) })
           : null;
 
         return {
@@ -95,7 +96,7 @@ export const inviteRouter = router({
         }
 
         // Check if an account exists for the invited email
-        const existingUser = await ctx.em.findOne(User, { email: invite.invitedEmail.toLowerCase() });
+        const existingUser = await ctx.em.findOne(User, { email: normalizeEmail(invite.invitedEmail) });
 
         return {
           type: 'wishlist' as const,
@@ -163,7 +164,7 @@ export const inviteRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'This invite has already been used' });
         }
 
-        invitedEmail = invite.emailInvitedUser.toLowerCase();
+        invitedEmail = normalizeEmail(invite.emailInvitedUser);
 
         // Check if user exists
         let existingUser = await ctx.em.findOne(User, { email: invitedEmail });
@@ -396,7 +397,7 @@ export const inviteRouter = router({
           throw new TRPCError({ code: 'NOT_FOUND', message: 'Invalid or expired invite' });
         }
 
-        invitedEmail = invite.invitedEmail.toLowerCase();
+        invitedEmail = normalizeEmail(invite.invitedEmail);
 
         // Check if user exists
         let existingUser = await ctx.em.findOne(User, { email: invitedEmail });

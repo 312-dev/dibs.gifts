@@ -13,6 +13,7 @@ import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
 import { NotificationService } from '../../services/notification.service';
 import { sendCollaboratorInviteEmail } from '../../email/templates/collaborator-invite-email';
 import { getAvatarUrl } from '../../utils/avatar';
+import { normalizeEmail } from '../../utils/email';
 import type { EntityManager } from '@mikro-orm/core';
 import { ActiveSupportSession } from '../context';
 import { SupportPermission } from '@/shared/types/support-permission';
@@ -135,7 +136,7 @@ export const wishlistCollaboratorRouter = router({
       // Check for existing pending invite for this email
       const existingInvite = await ctx.em.findOne(WishlistInvite, {
         wishlist: { id: wishlist.id },
-        invitedEmail: input.email.toLowerCase(),
+        invitedEmail: normalizeEmail(input.email),
         status: WishlistInviteStatus.PENDING,
         expiresAt: { $gt: new Date() },
       });
@@ -147,7 +148,7 @@ export const wishlistCollaboratorRouter = router({
       }
 
       // Check if email is already a collaborator
-      const invitedUser = await ctx.em.findOne(User, { email: input.email.toLowerCase() });
+      const invitedUser = await ctx.em.findOne(User, { email: normalizeEmail(input.email) });
       if (invitedUser) {
         const existingCollab = await ctx.em.findOne(WishlistCollaborator, {
           wishlist: { id: wishlist.id },
@@ -162,7 +163,7 @@ export const wishlistCollaboratorRouter = router({
       }
 
       // Can't invite yourself
-      if (input.email.toLowerCase() === user.email.toLowerCase()) {
+      if (normalizeEmail(input.email) === normalizeEmail(user.email)) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'You cannot invite yourself',
@@ -186,7 +187,7 @@ export const wishlistCollaboratorRouter = router({
 
       const invite = new WishlistInvite(
         wishlist,
-        input.email.toLowerCase(),
+        normalizeEmail(input.email),
         user,
         token,
         expiresAt
@@ -202,7 +203,7 @@ export const wishlistCollaboratorRouter = router({
       // Send email invite
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://dib.gifts';
       await sendCollaboratorInviteEmail({
-        to: input.email.toLowerCase(),
+        to: normalizeEmail(input.email),
         inviterName: user.displayName || user.email,
         wishlistName: wishlist.name,
         inviteUrl: `${baseUrl}/invite/wishlist?token=${token}`,
@@ -290,7 +291,7 @@ export const wishlistCollaboratorRouter = router({
       {
         $or: [
           { invitedUser: { id: user.id } },
-          { invitedEmail: user.email.toLowerCase() },
+          { invitedEmail: normalizeEmail(user.email) },
         ],
         status: WishlistInviteStatus.PENDING,
         expiresAt: { $gt: new Date() },
@@ -353,7 +354,7 @@ export const wishlistCollaboratorRouter = router({
       // Verify the invite is for this user
       if (
         invite.invitedUser?.id !== user.id &&
-        invite.invitedEmail.toLowerCase() !== user.email.toLowerCase()
+        normalizeEmail(invite.invitedEmail) !== normalizeEmail(user.email)
       ) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
       }
@@ -448,7 +449,7 @@ export const wishlistCollaboratorRouter = router({
       // Verify the invite is for this user
       if (
         invite.invitedUser?.id !== user.id &&
-        invite.invitedEmail.toLowerCase() !== user.email.toLowerCase()
+        normalizeEmail(invite.invitedEmail) !== normalizeEmail(user.email)
       ) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'This invite is not for you' });
       }

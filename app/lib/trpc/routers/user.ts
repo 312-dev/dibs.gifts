@@ -28,6 +28,7 @@ import {
   sendEmailChangeVerificationEmail,
   sendEmailChangeNotificationEmail,
 } from '../../email/templates/email-change-verification';
+import { normalizeEmail } from '../../utils/email';
 import { sendPasswordResetEmail } from '../../email/templates/password-reset-email';
 import {
   sendAccountDeletionScheduledEmail,
@@ -283,7 +284,7 @@ export const userRouter = router({
       // 3. Pending group invites
       ctx.em.find(GroupInvite, {
         type: InviteType.EMAIL,
-        emailInvitedUser: email.toLowerCase(),
+        emailInvitedUser: normalizeEmail(email),
         isActive: true,
         expiresAt: { $gt: new Date() },
       }, { populate: ['group', 'createdBy'], orderBy: { createdAt: 'DESC' } }),
@@ -1311,7 +1312,7 @@ export const userRouter = router({
         }
       }
 
-      const newEmail = input.newEmail.toLowerCase().trim();
+      const newEmail = normalizeEmail(input.newEmail);
 
       // Check if new email is same as current
       if (user.email === newEmail) {
@@ -1691,7 +1692,7 @@ export const userRouter = router({
         rateLimitConfigs.passwordReset
       );
 
-      const email = input.email.toLowerCase().trim();
+      const email = normalizeEmail(input.email);
       const user = await ctx.em.findOne(User, { email });
 
       // Always return success to prevent email enumeration
