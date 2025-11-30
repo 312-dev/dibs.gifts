@@ -17,6 +17,7 @@ import { randomUUID } from 'crypto';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
 import { SupportPermission } from '@/shared/types/support-permission';
 import { Event } from '../../../entities/event/Event.entity';
+import { addEffectiveDisplayFields } from '../../services/user-display.service';
 
 /**
  * Check if an item's associated event date has passed.
@@ -164,14 +165,22 @@ export const itemRouter = router({
         }
       );
 
-      // Filter items based on type and visibility rules:
-      // - Owner: only sees ITEM type (never sees GIFT_IDEA)
-      // - Non-owner: sees ITEM type + GIFT_IDEA where:
+      // Filter items based on type, visibility, and draft rules:
+      // - Owner: sees ITEM type including drafts (never sees GIFT_IDEA)
+      // - Non-owner: sees ITEM type (excluding drafts) + GIFT_IDEA where:
       //   - visibleToGroup is true OR
       //   - addedByUser is current user (creator always sees their own ideas)
       const items = allItems.filter((item) => {
         if (item.type === ItemType.ITEM) {
-          return true; // Regular items visible to everyone
+          // Owner sees all items including drafts
+          if (isOwner) {
+            return true;
+          }
+          // Non-owner cannot see drafts
+          if (item.isDraft) {
+            return false;
+          }
+          return true; // Regular published items visible to everyone
         }
 
         // Gift ideas: owner NEVER sees them
@@ -216,60 +225,51 @@ export const itemRouter = router({
 
       // Add effective display names using the pre-loaded membership map (O(1) lookups)
       const itemsWithDisplay = items.map((item) => {
-        // Get effective display for addedByUser if present
-        let addedByUserDisplay;
-        if (item.addedByUser && membershipMap) {
-          const membership = membershipMap.get(item.addedByUser.id) ?? null;
-          addedByUserDisplay = getEffectiveUserDisplay(item.addedByUser, membership);
-        }
+        // PRIVACY: Owners should NOT see any dib information on their own items
+        // This prevents any "tell" that would reveal if/who dibbed their items
+        const dibsWithDisplay = isOwner
+          ? [] // Return empty array for owners - they should never see dib data
+          : item.dibs.getItems().map((dib) => {
+              const membership = membershipMap ? (membershipMap.get(dib.user.id) ?? null) : null;
 
-        // Get effective display for each dibber
-        const dibsWithDisplay = item.dibs.getItems().map((dib) => {
-          let dibberDisplay;
-          if (membershipMap) {
-            const membership = membershipMap.get(dib.user.id) ?? null;
-            dibberDisplay = getEffectiveUserDisplay(dib.user, membership);
-          }
-
-          return {
-            id: dib.id,
-            type: dib.type,
-            quantity: dib.quantity,
-            purchased: dib.purchased,
-            purchasedAt: dib.purchasedAt,
-            createdAt: dib.createdAt,
-            isAnonymousToOutsiders: dib.isAnonymousToOutsiders,
-            // Group dib fields
-            groupDibId: dib.groupDibId,
-            contributionAmount: dib.contributionAmount,
-            isContributionLocked: dib.isContributionLocked,
-            deadline: dib.deadline,
-            participantPurchased: dib.participantPurchased,
-            participantPurchasedAt: dib.participantPurchasedAt,
-            participantSettled: dib.participantSettled,
-            participantSettledAt: dib.participantSettledAt,
-            // User info
-            user: {
-              id: dib.user.id,
-              email: dib.user.email,
-              displayName: dib.user.displayName,
-            },
-            ...(dibberDisplay && {
-              userEffectiveDisplayName: dibberDisplay.effectiveDisplayName,
-              userEffectiveAvatarUrl: dibberDisplay.effectiveAvatarUrl,
-            }),
-          };
-        });
+              return {
+                id: dib.id,
+                type: dib.type,
+                quantity: dib.quantity,
+                purchased: dib.purchased,
+                purchasedAt: dib.purchasedAt,
+                createdAt: dib.createdAt,
+                isAnonymousToOutsiders: dib.isAnonymousToOutsiders,
+                // Group dib fields
+                groupDibId: dib.groupDibId,
+                contributionAmount: dib.contributionAmount,
+                isContributionLocked: dib.isContributionLocked,
+                deadline: dib.deadline,
+                participantPurchased: dib.participantPurchased,
+                participantPurchasedAt: dib.participantPurchasedAt,
+                participantSettled: dib.participantSettled,
+                participantSettledAt: dib.participantSettledAt,
+                // User info
+                user: {
+                  id: dib.user.id,
+                  email: dib.user.email,
+                  displayName: dib.user.displayName,
+                },
+                ...(membershipMap && addEffectiveDisplayFields('user', dib.user, membership)),
+              };
+            });
 
         // Determine if this is the current user's own gift idea
         const isOwnIdea = item.type === ItemType.GIFT_IDEA && item.addedByUser?.id === currentUserId;
 
+        // Get effective display for addedByUser if present
+        const addedByUserMembership = (item.addedByUser && membershipMap)
+          ? (membershipMap.get(item.addedByUser.id) ?? null)
+          : null;
+
         return {
           ...item,
-          ...(addedByUserDisplay && {
-            addedByUserEffectiveDisplayName: addedByUserDisplay.effectiveDisplayName,
-            addedByUserEffectiveAvatarUrl: addedByUserDisplay.effectiveAvatarUrl,
-          }),
+          ...(item.addedByUser && membershipMap && addEffectiveDisplayFields('addedByUser', item.addedByUser, addedByUserMembership)),
           dibs: dibsWithDisplay,
           isOwnIdea,
         };
@@ -297,6 +297,8 @@ export const itemRouter = router({
         type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
         visibleToGroup: z.boolean().optional(),
         allowGroupDibs: z.boolean().optional(),
+        // Draft support
+        isDraft: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -370,6 +372,11 @@ export const itemRouter = router({
         if (currentUser) {
           item.addedByUser = currentUser;
         }
+      }
+
+      // Draft support - only for regular items (not gift ideas)
+      if (input.isDraft && !isGiftIdea) {
+        item.isDraft = true;
       }
 
       ctx.em.persist(item);
@@ -1033,6 +1040,8 @@ export const itemRouter = router({
         type: z.enum(['ITEM', 'GIFT_IDEA']).optional(),
         visibleToGroup: z.boolean().optional(),
         allowGroupDibs: z.boolean().optional(),
+        // Draft support
+        isDraft: z.boolean().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -1098,6 +1107,11 @@ export const itemRouter = router({
         item.visibleToGroup = input.visibleToGroup ?? true;
         item.allowGroupDibs = input.allowGroupDibs ?? false;
         item.addedByUser = user;
+      }
+
+      // Draft support - only for regular items (not gift ideas)
+      if (input.isDraft && !isGiftIdea) {
+        item.isDraft = true;
       }
 
       ctx.em.persist(item);
@@ -1198,5 +1212,207 @@ export const itemRouter = router({
       return {
         url: result.url,
       };
+    }),
+
+  /**
+   * Publish a draft item - makes it visible to others and updates createdAt
+   * to the publish time (for accurate "listed for X minutes" calculations)
+   */
+  publish: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner', 'wishlist.event.group'] }
+      );
+
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Only draft items can be published
+      if (!item.isDraft) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'This item is already published',
+        });
+      }
+
+      // Only wishlist owner can publish drafts (and only regular items can be drafts)
+      const wishlistGroupId = item.wishlist.event?.group?.id;
+      const supportSession = wishlistGroupId
+        ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+        : null;
+      const canManage = await canManageWishlistItems(
+        ctx.em,
+        item.wishlist.id,
+        currentUserId || '',
+        supportSession
+      );
+
+      if (!canManage) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the wishlist owner or collaborators can publish items',
+        });
+      }
+
+      // Publish the item and reset createdAt to now
+      item.isDraft = false;
+      item.createdAt = new Date(); // Reset createdAt so the 30-minute rule starts from publish time
+
+      await ctx.em.flush();
+
+      return item;
+    }),
+
+  /**
+   * Get all draft items across all wishlists for the current user
+   * Used for the drafts page and dashboard "Unpublished items" quick link
+   * Returns full item data needed by WishlistItemCard
+   */
+  getDrafts: protectedProcedure
+    .query(async ({ ctx }) => {
+      const currentUserId = ctx.session.user?.id;
+
+      // Get all wishlists owned by the current user
+      const wishlists = await ctx.em.find(
+        Wishlist,
+        { owner: { id: currentUserId } },
+        { populate: ['event'] }
+      );
+
+      if (wishlists.length === 0) {
+        return [];
+      }
+
+      // Get all draft items from these wishlists
+      const draftItems = await ctx.em.find(
+        Item,
+        {
+          wishlist: { id: { $in: wishlists.map((w) => w.id) } },
+          isDraft: true,
+        },
+        {
+          populate: ['wishlist', 'wishlist.event'],
+          orderBy: { createdAt: 'DESC' },
+        }
+      );
+
+      return draftItems.map((item) => ({
+        // Full item data for WishlistItemCard
+        id: item.id,
+        name: item.name,
+        notes: item.notes ?? null,
+        url: item.url ?? null,
+        price: item.price?.toString() ?? null,
+        quantity: item.quantity,
+        priority: item.priority as 'HIGH' | 'MEDIUM' | 'LOW',
+        sortOrder: item.sortOrder,
+        thumbnailUrl: item.thumbnailUrl ?? null,
+        size: item.size ?? null,
+        color: item.color ?? null,
+        colorHex: item.colorHex ?? null,
+        createdAt: item.createdAt,
+        isDraft: true as const,
+        // Draft items have no dibs
+        dibs: [] as Array<{
+          id: string;
+          type: 'INDIVIDUAL' | 'GROUP_INITIATOR' | 'GROUP_PARTICIPANT';
+          quantity: number;
+          purchased: boolean;
+          userId: string;
+          groupId: string | null;
+        }>,
+        hasDibs: false as const,
+        totalClaimed: 0,
+        // Wishlist info for grouping
+        wishlistId: item.wishlist.id,
+        wishlistName: item.wishlist.event?.name || item.wishlist.name,
+      }));
+    }),
+
+  /**
+   * Check if an item should show an edit warning.
+   *
+   * PRIVACY: This endpoint intentionally does NOT reveal whether the item has
+   * been dibbed. Instead, we use a heuristic that triggers immediately if there
+   * are active dibs, but the response is always just a boolean.
+   *
+   * - Items with active dibs: warn immediately (but don't reveal why)
+   * - Items without dibs: warn after 30 minutes (standard grace period)
+   * - The result is always just { showWarning: boolean } to avoid any tell
+   */
+  checkEditWarning: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner', 'dibs'] }
+      );
+
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+
+      // Only applies to owners editing their own items
+      if (item.wishlist.owner.id !== currentUserId) {
+        return { showWarning: false };
+      }
+
+      // Draft items never show the warning
+      if (item.isDraft) {
+        return { showWarning: false };
+      }
+
+      // Calculate how long the item has been listed (in minutes)
+      const now = new Date();
+      const listedMs = now.getTime() - item.createdAt.getTime();
+      const listedMinutes = Math.floor(listedMs / (1000 * 60));
+
+      // Check if there are any active dibs (used for threshold, but NOT exposed)
+      const hasActiveDibs = item.dibs.getItems().length > 0;
+
+      // Use different thresholds to trigger warning earlier when there are dibs
+      // This protects dibbers without revealing that dibs exist
+      // - If dibbed: warn immediately (someone has committed)
+      // - If not dibbed: warn after 30 minutes (standard grace period)
+      const showWarning = hasActiveDibs || listedMinutes >= 30;
+
+      // PRIVACY: Only return the boolean, never reveal dib status or timing details
+      return { showWarning };
+    }),
+
+  /**
+   * Publish a draft item (set isDraft to false)
+   * Only the wishlist owner can publish their draft items
+   */
+  publishDraft: protectedProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const currentUserId = ctx.session.user?.id;
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        { populate: ['wishlist.owner'] }
+      );
+
+      if (!item) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+      }
+
+      // Only the wishlist owner can publish drafts
+      if (item.wishlist.owner.id !== currentUserId) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only the wishlist owner can publish items' });
+      }
+
+      if (!item.isDraft) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Item is already published' });
+      }
+
+      item.isDraft = false;
+      await ctx.em.flush();
+
+      return { success: true };
     }),
 });

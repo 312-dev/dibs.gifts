@@ -30,6 +30,7 @@ import { notifications } from '@/shared/lib/toast';
 import { Gift, Calendar as CalendarIcon, Cake, PartyPopper, Bookmark, FileText, ListChecks, AlertCircle, Users } from 'lucide-react';
 import { PendingGroupInvites } from '@/shared/components/PendingGroupInvites';
 import { PendingWishlistInvites } from '@/shared/components/PendingWishlistInvites';
+import { UnpublishedDraftsBanner } from '@/shared/components/UnpublishedDraftsBanner';
 import { getDaysUntil, getNextBirthdayDate } from '@/shared/lib/date-utils';
 
 export default function WishlistsPage() {
@@ -49,6 +50,22 @@ export default function WishlistsPage() {
   const emptyUpcomingIds = useMemo(() => {
     return new Set(emptyUpcomingWishlists?.map(w => w.id) || []);
   }, [emptyUpcomingWishlists]);
+
+  // Build titleSwitch options
+  const titleSwitchOptions = [
+    {
+      title: 'My Wishlists',
+      description: 'Create and manage your wishlists',
+      href: '/wishlists',
+      icon: ListChecks,
+    },
+    {
+      title: 'Shared Wishlists',
+      description: 'Wishlists from people in your groups',
+      href: '/wishlists/shared',
+      icon: Users,
+    },
+  ];
 
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [newWishlistName, setNewWishlistName] = useState('');
@@ -167,20 +184,7 @@ export default function WishlistsPage() {
           homePageToggle={{ pageType: 'wishlists' }}
           pinnable={{ path: '/wishlists', title: 'My Wishlists' }}
           titleSwitch={{
-            options: [
-              {
-                title: 'My Wishlists',
-                description: 'Create and manage your wishlists',
-                href: '/wishlists',
-                icon: ListChecks,
-              },
-              {
-                title: 'Shared Wishlists',
-                description: 'Wishlists from people in your groups',
-                href: '/wishlists/shared',
-                icon: Users,
-              },
-            ],
+            options: titleSwitchOptions,
           }}
           action={
             <Button onClick={() => setShowCreateDialog(true)}>+ Create</Button>
@@ -192,6 +196,9 @@ export default function WishlistsPage() {
 
         {/* Pending Wishlist Collaboration Invites Banner */}
         <PendingWishlistInvites variant="banner" />
+
+        {/* Unpublished Drafts Banner */}
+        <UnpublishedDraftsBanner variant="banner" />
 
         {/* Tabs for Upcoming vs Past */}
         {!isLoading && wishlists && wishlists.length > 0 && (upcomingWishlists.length > 0 || pastWishlists.length > 0) && (

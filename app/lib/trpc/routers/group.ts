@@ -29,6 +29,7 @@ import { parseBase64Image } from '../../utils/image';
 import { getExpiryDate, EXPIRY_DURATIONS } from '../../utils/date';
 import { getPossessive } from '../../utils/wishlist-name';
 import { generateSupportCode } from '../../utils/privacy';
+import { buildEffectiveUserDisplayDTO } from '../../services/user-display.service';
 
 export const groupRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => {
@@ -781,6 +782,18 @@ export const groupRouter = router({
       z.object({
         groupId: z.string().uuid(),
         email: z.string().email(),
+        suggestedDisplayName: z.string().min(1).max(50),
+        createWishlists: z
+          .array(
+            z.object({
+              type: z.enum(['BIRTHDAY', 'CUSTOM', 'EVENT']),
+              name: z.string().min(1).max(100),
+              description: z.string().max(500).optional(),
+              eventId: z.string().uuid().optional(),
+            })
+          )
+          .max(3)
+          .optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -845,8 +858,48 @@ export const groupRouter = router({
       invite.emailInvitedUser = input.email;
       invite.maxUses = 1; // Email invites are single-use
       invite.lastSentAt = new Date();
+      invite.suggestedDisplayName = input.suggestedDisplayName;
 
       await ctx.em.persistAndFlush(invite);
+
+      // Create placeholder user if they don't exist yet
+      let placeholderUser = existingUser;
+      if (!existingUser) {
+        const { Event, EventMembershipMode } = await import('../../../entities/event/Event.entity');
+        const { Wishlist, WishlistType } = await import('../../../entities/wishlist/Wishlist.entity');
+
+        // Create placeholder user with suggested display name or email prefix
+        const displayName = input.suggestedDisplayName || input.email.split('@')[0];
+        // Use a default birth date (Jan 1, 2000) for placeholder users
+        const defaultBirthDate = new Date('2000-01-01');
+
+        placeholderUser = new User(input.email.toLowerCase(), displayName, defaultBirthDate);
+        placeholderUser.isPlaceholder = true;
+        placeholderUser.placeholderCreatedAt = new Date();
+        placeholderUser.shippingAddress = { encrypted: '' }; // Empty shipping address
+
+        ctx.em.persist(placeholderUser);
+        await ctx.em.flush();
+
+        // Add placeholder user as a group member
+        const membership = new GroupMembership(placeholderUser, group, GroupRole.MEMBER);
+        ctx.em.persist(membership);
+
+        // Create wishlists for all active ALL_MEMBERS events
+        const activeEvents = await ctx.em.find(Event, {
+          group,
+          isActive: true,
+          membershipMode: EventMembershipMode.ALL_MEMBERS,
+        });
+
+        for (const event of activeEvents) {
+          const wishlist = new Wishlist(placeholderUser, WishlistType.EVENT, event.name);
+          wishlist.event = event;
+          ctx.em.persist(wishlist);
+        }
+
+        await ctx.em.flush();
+      }
 
       // Send the invitation email
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -965,6 +1018,62 @@ export const groupRouter = router({
           invite.group.id
         );
       }
+
+      return { success: true };
+    }),
+
+  cancelEmailInvite: protectedProcedure
+    .input(z.object({ inviteId: z.string().uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOne(User, { email: ctx.user.email });
+      if (!user) throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+
+      const invite = await ctx.em.findOne(
+        GroupInvite,
+        { id: input.inviteId },
+        { populate: ['group'] }
+      );
+
+      if (!invite) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Invite not found' });
+      }
+
+      if (invite.type !== InviteType.EMAIL) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Can only cancel email invites' });
+      }
+
+      // Check admin permission
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: invite.group,
+        role: GroupRole.ADMIN,
+      });
+
+      if (!membership) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can cancel invites' });
+      }
+
+      // Deactivate the invite
+      invite.isActive = false;
+
+      // Orphan any pending wishlists
+      if (invite.hasPendingWishlists) {
+        const { PendingWishlist, PendingWishlistStatus } = await import(
+          '../../../entities/wishlist/PendingWishlist.entity'
+        );
+
+        const pendingWishlists = await ctx.em.find(PendingWishlist, {
+          invite,
+          status: PendingWishlistStatus.PENDING,
+        });
+
+        for (const pending of pendingWishlists) {
+          pending.status = PendingWishlistStatus.ORPHANED;
+          pending.orphanedAt = new Date();
+        }
+      }
+
+      await ctx.em.flush();
 
       return { success: true };
     }),
@@ -1636,15 +1745,12 @@ export const groupRouter = router({
 
       return memberships.map((membership) => {
         // Get effective display for this user in this group context
-        const effectiveDisplay = getEffectiveUserDisplay(membership.user, membership);
+        const userDisplay = buildEffectiveUserDisplayDTO(membership.user, membership);
 
         return {
           id: membership.id,
           user: {
-            id: membership.user.id,
-            // Use effective display (per-group override or global fallback)
-            displayName: effectiveDisplay.effectiveDisplayName,
-            avatarUrl: effectiveDisplay.effectiveAvatarUrl,
+            ...userDisplay,
             birthDate: shareBirthdays ? membership.user.birthDate : undefined,
             showAge: shareBirthdays ? membership.user.showAge : undefined,
             birthdayWishlistId: shareBirthdays ? birthdayWishlistMap.get(membership.user.id) : undefined,
@@ -2522,5 +2628,243 @@ export const groupRouter = router({
       await ctx.em.persistAndFlush([supportCode, auditLog]);
 
       return { success: true };
+    }),
+
+  /**
+   * List all orphaned wishlists for a group.
+   * Orphaned wishlists are those whose owners are no longer members of the group.
+   * This includes placeholder users (unclaimed invites) and users who left or were removed.
+   * Only accessible by group admins.
+   */
+  listOrphanedWishlists: protectedProcedure
+    .input(z.object({ groupId: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const user = await ctx.em.findOneOrFail(User, { email: ctx.user.email });
+
+      // Verify admin permission
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: { id: input.groupId },
+      });
+
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can view orphaned wishlists' });
+      }
+
+      const { Wishlist } = await import('../../../entities/wishlist/Wishlist.entity');
+      const { Event } = await import('../../../entities/event/Event.entity');
+
+      // Get all events for this group
+      const events = await ctx.em.find(Event, { group: { id: input.groupId } });
+      const eventIds = events.map(e => e.id);
+
+      if (eventIds.length === 0) {
+        return [];
+      }
+
+      // Find all wishlists for events in this group
+      const allWishlists = await ctx.em.find(
+        Wishlist,
+        { event: { id: { $in: eventIds } } },
+        { populate: ['owner', 'event'], orderBy: { createdAt: 'DESC' } }
+      );
+
+      if (allWishlists.length === 0) {
+        return [];
+      }
+
+      // Get all group memberships
+      const groupMemberships = await ctx.em.find(
+        GroupMembership,
+        { group: { id: input.groupId } },
+        { populate: ['user'] }
+      );
+
+      const memberUserIds = new Set(groupMemberships.map(m => m.user.id));
+
+      // Filter to wishlists where the owner is NOT a member of the group
+      const orphanedWishlists = allWishlists.filter(w => !memberUserIds.has(w.owner.id));
+
+      if (orphanedWishlists.length === 0) {
+        return [];
+      }
+
+      // Get invite information for each orphaned wishlist owner
+      const invites = await ctx.em.find(
+        GroupInvite,
+        {
+          group: { id: input.groupId },
+          emailInvitedUser: { $in: orphanedWishlists.map(w => w.owner.email.toLowerCase()) },
+        },
+        { populate: ['createdBy'] }
+      );
+
+      const inviteByEmail = new Map(invites.map(inv => [inv.emailInvitedUser?.toLowerCase(), inv]));
+
+      return orphanedWishlists.map((wishlist) => {
+        const invite = inviteByEmail.get(wishlist.owner.email.toLowerCase());
+        return {
+          id: wishlist.id,
+          type: wishlist.type,
+          name: wishlist.name,
+          description: wishlist.description,
+          eventId: wishlist.event?.id,
+          eventName: wishlist.event?.name,
+          createdBy: invite ? {
+            id: invite.createdBy.id,
+            displayName: invite.createdBy.displayName,
+            email: invite.createdBy.email,
+          } : undefined,
+          createdAt: wishlist.createdAt,
+          orphanedAt: wishlist.owner.placeholderCreatedAt,
+          inviteEmail: wishlist.owner.email,
+        };
+      });
+    }),
+
+  /**
+   * Delete an orphaned wishlist permanently.
+   * This deletes a wishlist owned by a user who is no longer a member of the group.
+   * Only accessible by group admins.
+   */
+  deleteOrphanedWishlist: protectedProcedure
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        pendingWishlistId: z.string().uuid(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOneOrFail(User, { email: ctx.user.email });
+
+      // Verify admin permission
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: { id: input.groupId },
+      });
+
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can delete orphaned wishlists' });
+      }
+
+      // Find the orphaned wishlist
+      const { Wishlist } = await import('../../../entities/wishlist/Wishlist.entity');
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.pendingWishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Verify the wishlist belongs to an event in this group
+      if (!wishlist.event || wishlist.event.group.id !== input.groupId) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Wishlist does not belong to this group' });
+      }
+
+      // Verify the owner is NOT a member of the group
+      const ownerMembership = await ctx.em.findOne(GroupMembership, {
+        user: { id: wishlist.owner.id },
+        group: { id: input.groupId },
+      });
+
+      if (ownerMembership) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This wishlist is not orphaned - owner is still a member' });
+      }
+
+      // Delete the wishlist
+      ctx.em.remove(wishlist);
+      await ctx.em.flush();
+
+      return { success: true };
+    }),
+
+  /**
+   * Reassign an orphaned wishlist to a group member.
+   * Only accessible by group admins.
+   */
+  reassignOrphanedWishlist: protectedProcedure
+    .input(
+      z.object({
+        groupId: z.string().uuid(),
+        pendingWishlistId: z.string().uuid(),
+        newOwnerId: z.string().uuid(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const user = await ctx.em.findOneOrFail(User, { email: ctx.user.email });
+
+      // Verify admin permission
+      const membership = await ctx.em.findOne(GroupMembership, {
+        user,
+        group: { id: input.groupId },
+      });
+
+      if (!membership || membership.role !== GroupRole.ADMIN) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only group admins can reassign orphaned wishlists' });
+      }
+
+      // Find the orphaned wishlist
+      const { Wishlist } = await import('../../../entities/wishlist/Wishlist.entity');
+      const wishlist = await ctx.em.findOne(
+        Wishlist,
+        { id: input.pendingWishlistId },
+        { populate: ['owner', 'event', 'event.group'] }
+      );
+
+      if (!wishlist) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
+      }
+
+      // Verify the wishlist belongs to an event in this group
+      if (!wishlist.event || wishlist.event.group.id !== input.groupId) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Wishlist does not belong to this group' });
+      }
+
+      // Verify the owner is NOT a member of the group (i.e., it's orphaned)
+      const currentOwnerMembership = await ctx.em.findOne(GroupMembership, {
+        user: { id: wishlist.owner.id },
+        group: { id: input.groupId },
+      });
+
+      if (currentOwnerMembership) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This wishlist is not orphaned - owner is still a member' });
+      }
+
+      // Verify new owner is a group member
+      const newOwner = await ctx.em.findOne(User, { id: input.newOwnerId });
+      if (!newOwner) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'User not found' });
+      }
+
+      const newOwnerMembership = await ctx.em.findOne(GroupMembership, {
+        user: newOwner,
+        group: { id: input.groupId },
+      });
+
+      if (!newOwnerMembership) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'User is not a member of this group' });
+      }
+
+      // Reassign the wishlist to the new owner
+      wishlist.owner = newOwner;
+
+      await ctx.em.flush();
+
+      // Notify the new owner
+      await NotificationService.notifyWishlistReassigned(
+        ctx.em,
+        newOwner.id,
+        wishlist.name,
+        wishlist.id
+      );
+
+      return {
+        success: true,
+        wishlistId: wishlist.id,
+        wishlistName: wishlist.name,
+      };
     }),
 });

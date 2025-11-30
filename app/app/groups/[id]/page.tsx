@@ -623,8 +623,8 @@ export default function GroupDetailPage() {
           </div>
         </div>
 
-        {/* Sticky Navigation */}
-        <nav className="sticky top-20 z-30 bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
+        {/* Navigation */}
+        <nav className="bg-base-100 border-b border-base-300" role="navigation" aria-label="Group navigation">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <ScrollFade className="-mb-px">
               <div className="flex gap-1 whitespace-nowrap">
@@ -799,7 +799,7 @@ export default function GroupDetailPage() {
                                       <span className="font-bold text-accent">{event.wishCount || 0}</span>
                                       <span>{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
                                       {(event.wishCount || 0) > 0 && (
-                                        <span className="text-base-content/50">
+                                        <span className="dib-percentage-badge text-base-content/50">
                                           · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}%
                                         </span>
                                       )}
@@ -943,7 +943,7 @@ export default function GroupDetailPage() {
                       <div className="space-y-0">
                         <div className="space-y-4">
                           {activity.map((item) => (
-                            <div key={item.id} className="flex items-start gap-4">
+                            <div key={item.id} className="flex items-start gap-4" data-activity-type={item.type}>
                               <Avatar
                                 src={item.actor?.avatarUrl || undefined}
                                 alt={item.actor?.displayName || 'User'}
@@ -1270,7 +1270,7 @@ export default function GroupDetailPage() {
                                     <span className="font-bold text-accent">{event.wishCount || 0}</span>
                                     <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
                                     {(event.wishCount || 0) > 0 && (
-                                      <span className="text-base-content/50 text-sm">
+                                      <span className="dib-percentage-badge text-base-content/50 text-sm">
                                         · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
                                       </span>
                                     )}
@@ -1443,7 +1443,7 @@ export default function GroupDetailPage() {
                                   <span className="font-bold">{event.wishCount || 0}</span>
                                   <span className="text-sm">{event.wishCount === 1 ? 'gift' : 'gifts'}</span>
                                   {(event.wishCount || 0) > 0 && (
-                                    <span className="text-sm">
+                                    <span className="dib-percentage-badge text-sm">
                                       · {Math.round(((event.dibbedCount || 0) / (event.wishCount || 1)) * 100)}% dibbed
                                     </span>
                                   )}
@@ -1771,7 +1771,7 @@ export default function GroupDetailPage() {
                   <Label>Select Members (Optional - can add later)</Label>
                   {members && members.length > 0 ? (
                     <>
-                      <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
+                      <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
                         {members.map((member: any) => (
                           <Checkbox
                             key={member.user.id}
@@ -1826,7 +1826,7 @@ export default function GroupDetailPage() {
                     const otherMembers = members?.filter((member: any) => member.user.id !== session?.user?.id) ?? [];
                     return otherMembers.length > 0 ? (
                       <>
-                        <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
+                        <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
                           {otherMembers.map((member: any) => (
                             <Checkbox
                               key={member.user.id}

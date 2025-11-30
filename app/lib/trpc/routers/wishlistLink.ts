@@ -12,41 +12,48 @@ import { User } from '@/entities/user/User.entity';
 
 export const wishlistLinkRouter = router({
   /**
-   * Get the linked list for a parent wishlist
+   * Get the linked list for a wishlist (symmetric - looks in both directions)
    * Returns the linked wishlist's items with dib information
-   * Anyone who can view the parent wishlist can see its linked items
+   * Anyone who can view the wishlist can see its linked items
    */
   getLinkedList: protectedProcedure
     .input(z.object({ wishlistId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const { em, user } = ctx;
 
-      // Get the parent wishlist (visibility check is done at the page level)
-      const parentWishlist = await em.findOne(
+      // Get the wishlist (visibility check is done at the page level)
+      const wishlist = await em.findOne(
         Wishlist,
         { id: input.wishlistId },
         { populate: ['owner'] }
       );
 
-      if (!parentWishlist) {
+      if (!wishlist) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      const isOwner = parentWishlist.owner.id === user?.id;
+      const isOwner = wishlist.owner.id === user?.id;
 
-      // Get the link with the linked wishlist
+      // Get the link - check both sides (symmetric)
       const link = await em.findOne(
         WishlistLink,
-        { parentWishlist: { id: input.wishlistId } },
-        { populate: ['linkedWishlist', 'linkedWishlist.owner'] }
+        {
+          $or: [
+            { wishlistA: { id: input.wishlistId } },
+            { wishlistB: { id: input.wishlistId } },
+          ],
+        },
+        { populate: ['wishlistA', 'wishlistA.owner', 'wishlistB', 'wishlistB.owner'] }
       );
 
       if (!link) {
         return null;
       }
 
-      // Get all items from the linked wishlist with dibs
-      const linkedWishlist = link.linkedWishlist;
+      // Determine which wishlist is the "other" one (the linked one)
+      const linkedWishlist = link.wishlistA.id === input.wishlistId
+        ? link.wishlistB
+        : link.wishlistA;
       const items = await em.find(
         Item,
         { wishlist: { id: linkedWishlist.id } },
@@ -109,72 +116,80 @@ export const wishlistLinkRouter = router({
     }),
 
   /**
-   * Get available wishlists that can be linked to the parent wishlist
-   * Returns personal wishlists owned by the user that are not archived and not already linked
+   * Get available wishlists that can be linked to this wishlist (symmetric)
+   * Returns wishlists owned by the user that are not archived and not already linked
    */
   getAvailableToLink: protectedProcedure
     .input(z.object({ wishlistId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const { em, user } = ctx;
 
-      // Get the parent wishlist to verify ownership
-      const parentWishlist = await em.findOne(
+      // Get the wishlist to verify ownership
+      const wishlist = await em.findOne(
         Wishlist,
         { id: input.wishlistId },
         { populate: ['owner'] }
       );
 
-      if (!parentWishlist) {
+      if (!wishlist) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      if (parentWishlist.owner.id !== user?.id) {
+      if (wishlist.owner.id !== user?.id) {
         return [];
       }
 
-      // Check if parent wishlist has collaborators (linking not allowed on collaborative lists)
-      const parentHasCollaborators = await em.count(WishlistCollaborator, {
+      // Check if wishlist has collaborators (linking not allowed on collaborative lists)
+      const hasCollaborators = await em.count(WishlistCollaborator, {
         wishlist: { id: input.wishlistId },
       });
-      if (parentHasCollaborators > 0) {
+      if (hasCollaborators > 0) {
         return []; // Cannot link to a collaborative list
       }
 
-      // Check if parent already has a linked list
+      // Check if already has a linked list (check both sides - symmetric)
       const existingLink = await em.findOne(WishlistLink, {
-        parentWishlist: { id: input.wishlistId },
+        $or: [
+          { wishlistA: { id: input.wishlistId } },
+          { wishlistB: { id: input.wishlistId } },
+        ],
       });
 
       if (existingLink) {
         return []; // Already has a linked list
       }
 
-      // Get all personal wishlists owned by user that:
+      // Get all wishlists owned by user that:
       // 1. Are not archived
-      // 2. Are PERSONAL type (BIRTHDAY or CUSTOM, not EVENT)
-      // 3. Are not the parent wishlist itself
-      // 4. Are not already linked as a child somewhere else (only for current user's wishlists)
-      // 5. Would not create a circular link
+      // 2. Are not the current wishlist itself
+      // 3. Are not already linked to something else
 
-      // Only exclude wishlists owned by the current user that are already linked elsewhere
-      const linkedAsChildIds = await em
-        .createQueryBuilder(WishlistLink, 'wl')
-        .select('wl.linked_wishlist_id')
-        .join('wl.linkedWishlist', 'lw')
-        .where({ 'lw.owner': user?.id })
-        .getResultList();
+      // Find all wishlists owned by user that are part of ANY link
+      const userLinks = await em.find(
+        WishlistLink,
+        {
+          $or: [
+            { wishlistA: { owner: { id: user?.id } } },
+            { wishlistB: { owner: { id: user?.id } } },
+          ],
+        },
+        { populate: ['wishlistA', 'wishlistB'] }
+      );
 
-      const excludeIds = [
-        input.wishlistId,
-        ...linkedAsChildIds.map((l: any) => l.linked_wishlist_id),
-      ];
+      // Collect all wishlist IDs that are already linked
+      const linkedIds = new Set<string>();
+      for (const link of userLinks) {
+        if (link.wishlistA.owner?.id === user?.id) linkedIds.add(link.wishlistA.id);
+        if (link.wishlistB.owner?.id === user?.id) linkedIds.add(link.wishlistB.id);
+      }
+
+      const excludeIds = [input.wishlistId, ...linkedIds];
 
       const availableWishlists = await em.find(
         Wishlist,
         {
           owner: { id: user?.id },
           status: WishlistStatus.ACTIVE,
-          type: { $in: [WishlistType.BIRTHDAY, WishlistType.CUSTOM] },
           id: { $nin: excludeIds },
         },
         {
@@ -182,21 +197,12 @@ export const wishlistLinkRouter = router({
         }
       );
 
-      // Also exclude any wishlist that has this parent as a linked list (prevent circular)
-      const parentAsLinked = await em.findOne(WishlistLink, {
-        linkedWishlist: { id: input.wishlistId },
-      });
-
-      let filteredWishlists = parentAsLinked
-        ? availableWishlists.filter((w) => w.id !== parentAsLinked.parentWishlist.id)
-        : availableWishlists;
-
       // Exclude wishlists that have collaborators
       const wishlistsWithCollaborators = await em.find(WishlistCollaborator, {
-        wishlist: { id: { $in: filteredWishlists.map((w) => w.id) } },
+        wishlist: { id: { $in: availableWishlists.map((w) => w.id) } },
       });
       const collaborativeWishlistIds = new Set(wishlistsWithCollaborators.map((c) => c.wishlist.id));
-      filteredWishlists = filteredWishlists.filter((w) => !collaborativeWishlistIds.has(w.id));
+      const filteredWishlists = availableWishlists.filter((w) => !collaborativeWishlistIds.has(w.id));
 
       // Get item counts for all wishlists
       const wishlistsWithCounts = await Promise.all(
@@ -215,110 +221,95 @@ export const wishlistLinkRouter = router({
     }),
 
   /**
-   * Link a wishlist to a parent wishlist
+   * Link two wishlists together (symmetric)
+   * Either wishlist can initiate the link, either can unlink
    */
   linkWishlist: protectedProcedure
     .input(
       z.object({
-        parentWishlistId: z.string().uuid(),
-        linkedWishlistId: z.string().uuid(),
+        wishlistAId: z.string().uuid(),
+        wishlistBId: z.string().uuid(),
       })
     )
     .mutation(async ({ ctx, input }) => {
       const { em, user } = ctx;
 
-      // Verify parent wishlist ownership
-      const parentWishlist = await em.findOne(
+      // Verify first wishlist ownership
+      const wishlistA = await em.findOne(
         Wishlist,
-        { id: input.parentWishlistId },
+        { id: input.wishlistAId },
         { populate: ['owner'] }
       );
 
-      if (!parentWishlist) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Parent wishlist not found' });
+      if (!wishlistA) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'First wishlist not found' });
       }
 
-      if (parentWishlist.owner.id !== user?.id) {
+      if (wishlistA.owner.id !== user?.id) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
       }
 
-      // Verify linked wishlist ownership and type
-      const linkedWishlist = await em.findOne(
+      // Verify second wishlist ownership
+      const wishlistB = await em.findOne(
         Wishlist,
-        { id: input.linkedWishlistId },
+        { id: input.wishlistBId },
         { populate: ['owner'] }
       );
 
-      if (!linkedWishlist) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Linked wishlist not found' });
+      if (!wishlistB) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Second wishlist not found' });
       }
 
-      if (linkedWishlist.owner.id !== user?.id) {
+      if (wishlistB.owner.id !== user?.id) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'You can only link your own wishlists' });
       }
 
-      // Verify it's a personal list (not EVENT type)
-      if (linkedWishlist.type === WishlistType.EVENT) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Cannot link event wishlists. Only personal lists can be linked.',
-        });
-      }
-
       // Check if either wishlist has collaborators (linking not allowed on collaborative lists)
-      const parentHasCollaborators = await em.count(WishlistCollaborator, {
-        wishlist: { id: input.parentWishlistId },
+      const aHasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.wishlistAId },
       });
-      const linkedHasCollaborators = await em.count(WishlistCollaborator, {
-        wishlist: { id: input.linkedWishlistId },
+      const bHasCollaborators = await em.count(WishlistCollaborator, {
+        wishlist: { id: input.wishlistBId },
       });
 
-      if (parentHasCollaborators > 0 || linkedHasCollaborators > 0) {
+      if (aHasCollaborators > 0 || bHasCollaborators > 0) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Cannot link wishlists that have collaborators. Remove collaborators first.',
         });
       }
 
-      // Check for existing link on parent
-      const existingLink = await em.findOne(WishlistLink, {
-        parentWishlist: { id: input.parentWishlistId },
+      // Check if either wishlist is already linked to something (check both sides)
+      const existingLinkA = await em.findOne(WishlistLink, {
+        $or: [
+          { wishlistA: { id: input.wishlistAId } },
+          { wishlistB: { id: input.wishlistAId } },
+        ],
       });
 
-      if (existingLink) {
+      if (existingLinkA) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'This wishlist already has a linked list. Unlink it first.',
         });
       }
 
-      // Check if linked wishlist is already linked elsewhere
-      const alreadyLinked = await em.findOne(WishlistLink, {
-        linkedWishlist: { id: input.linkedWishlistId },
+      const existingLinkB = await em.findOne(WishlistLink, {
+        $or: [
+          { wishlistA: { id: input.wishlistBId } },
+          { wishlistB: { id: input.wishlistBId } },
+        ],
       });
 
-      if (alreadyLinked) {
+      if (existingLinkB) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'This list is already linked to another wishlist.',
-        });
-      }
-
-      // Check for circular reference
-      const wouldCreateCircle = await em.findOne(WishlistLink, {
-        parentWishlist: { id: input.linkedWishlistId },
-        linkedWishlist: { id: input.parentWishlistId },
-      });
-
-      if (wouldCreateCircle) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Cannot create circular link.',
+          message: 'The target wishlist is already linked to another wishlist.',
         });
       }
 
       // Prevent self-linking
-      if (input.parentWishlistId === input.linkedWishlistId) {
+      if (input.wishlistAId === input.wishlistBId) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Cannot link a wishlist to itself.',
@@ -327,8 +318,8 @@ export const wishlistLinkRouter = router({
 
       // Create the link
       const link = em.create(WishlistLink, {
-        parentWishlist: em.getReference(Wishlist, input.parentWishlistId),
-        linkedWishlist: em.getReference(Wishlist, input.linkedWishlistId),
+        wishlistA: em.getReference(Wishlist, input.wishlistAId),
+        wishlistB: em.getReference(Wishlist, input.wishlistBId),
         createdAt: new Date(),
       });
 
@@ -338,35 +329,35 @@ export const wishlistLinkRouter = router({
     }),
 
   /**
-   * Unlink a wishlist from its parent
+   * Unlink a wishlist (symmetric - either owner can unlink)
    */
   unlinkWishlist: protectedProcedure
-    .input(z.object({ parentWishlistId: z.string().uuid() }))
+    .input(z.object({ wishlistId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const { em, user } = ctx;
 
-      // Verify parent wishlist ownership
-      const parentWishlist = await em.findOne(
-        Wishlist,
-        { id: input.parentWishlistId },
-        { populate: ['owner'] }
+      // Find the link (check both sides - symmetric)
+      const link = await em.findOne(
+        WishlistLink,
+        {
+          $or: [
+            { wishlistA: { id: input.wishlistId } },
+            { wishlistB: { id: input.wishlistId } },
+          ],
+        },
+        { populate: ['wishlistA', 'wishlistA.owner', 'wishlistB', 'wishlistB.owner'] }
       );
-
-      if (!parentWishlist) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
-      }
-
-      if (parentWishlist.owner.id !== user?.id) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
-      }
-
-      // Find and delete the link
-      const link = await em.findOne(WishlistLink, {
-        parentWishlist: { id: input.parentWishlistId },
-      });
 
       if (!link) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'No linked list found' });
+      }
+
+      // Verify ownership of either wishlist (either owner can unlink)
+      const isOwnerA = link.wishlistA.owner.id === user?.id;
+      const isOwnerB = link.wishlistB.owner.id === user?.id;
+
+      if (!isOwnerA && !isOwnerB) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not authorized' });
       }
 
       await em.removeAndFlush(link);
@@ -375,7 +366,7 @@ export const wishlistLinkRouter = router({
     }),
 
   /**
-   * Get birthday-to-event wishlist links for a group
+   * Get birthday-to-event wishlist links for a group (symmetric)
    * Returns which birthday wishlists are linked to which event wishlists
    * Used to show nested birthday cards under event cards on the group page
    */
@@ -397,46 +388,67 @@ export const wishlistLinkRouter = router({
         });
       }
 
-      // Find all WishlistLinks where:
-      // - parentWishlist is an EVENT wishlist for an event in this group
-      // - linkedWishlist is a BIRTHDAY wishlist
-      const links = await em.find(
+      // Find all WishlistLinks where one side is an EVENT wishlist in this group
+      // and the other is a BIRTHDAY wishlist (check both directions)
+      const allLinks = await em.find(
         WishlistLink,
         {
-          parentWishlist: {
-            type: WishlistType.EVENT,
-            event: { group: { id: input.groupId }, isActive: true },
-            status: WishlistStatus.ACTIVE,
-          },
-          linkedWishlist: {
-            type: WishlistType.BIRTHDAY,
-            status: WishlistStatus.ACTIVE,
-          },
+          $or: [
+            // wishlistA is EVENT, wishlistB is BIRTHDAY
+            {
+              wishlistA: {
+                type: WishlistType.EVENT,
+                event: { group: { id: input.groupId }, isActive: true },
+                status: WishlistStatus.ACTIVE,
+              },
+              wishlistB: {
+                type: WishlistType.BIRTHDAY,
+                status: WishlistStatus.ACTIVE,
+              },
+            },
+            // wishlistB is EVENT, wishlistA is BIRTHDAY
+            {
+              wishlistB: {
+                type: WishlistType.EVENT,
+                event: { group: { id: input.groupId }, isActive: true },
+                status: WishlistStatus.ACTIVE,
+              },
+              wishlistA: {
+                type: WishlistType.BIRTHDAY,
+                status: WishlistStatus.ACTIVE,
+              },
+            },
+          ],
         },
         {
-          populate: ['parentWishlist.event', 'linkedWishlist.owner'],
+          populate: ['wishlistA', 'wishlistA.event', 'wishlistA.owner', 'wishlistB', 'wishlistB.event', 'wishlistB.owner'],
         }
       );
 
-      // Return mapping: birthdayOwnerId -> eventId
-      return links.map((link) => ({
-        birthdayWishlistId: link.linkedWishlist.id,
-        birthdayOwnerId: link.linkedWishlist.owner.id,
-        eventId: link.parentWishlist.event!.id,
-      }));
+      // Normalize results - determine which is EVENT and which is BIRTHDAY
+      return allLinks.map((link) => {
+        const isAEvent = link.wishlistA.type === WishlistType.EVENT;
+        const eventWishlist = isAEvent ? link.wishlistA : link.wishlistB;
+        const birthdayWishlist = isAEvent ? link.wishlistB : link.wishlistA;
+
+        return {
+          birthdayWishlistId: birthdayWishlist.id,
+          birthdayOwnerId: birthdayWishlist.owner.id,
+          eventId: eventWishlist.event!.id,
+        };
+      });
     }),
 
   /**
-   * Get available event wishlists that a birthday/custom list can be linked to
+   * Get available event wishlists that a wishlist can be linked to (symmetric)
    * Returns events grouped by group, with info about whether birthdays are enabled
-   * Used when linking FROM a birthday list TO an event
    */
   getAvailableEventsToLinkTo: protectedProcedure
     .input(z.object({ wishlistId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const { em, user } = ctx;
 
-      // Get the wishlist to verify ownership and type
+      // Get the wishlist to verify ownership
       const wishlist = await em.findOne(
         Wishlist,
         { id: input.wishlistId },
@@ -452,11 +464,6 @@ export const wishlistLinkRouter = router({
         return { groups: [] };
       }
 
-      // Only BIRTHDAY or CUSTOM wishlists can be linked to events
-      if (wishlist.type === WishlistType.EVENT) {
-        return { groups: [] };
-      }
-
       // Check if wishlist has collaborators (linking not allowed on collaborative lists)
       const hasCollaborators = await em.count(WishlistCollaborator, {
         wishlist: { id: input.wishlistId },
@@ -465,9 +472,12 @@ export const wishlistLinkRouter = router({
         return { groups: [] };
       }
 
-      // Check if already linked somewhere
+      // Check if already linked somewhere (check both sides - symmetric)
       const existingLink = await em.findOne(WishlistLink, {
-        linkedWishlist: { id: input.wishlistId },
+        $or: [
+          { wishlistA: { id: input.wishlistId } },
+          { wishlistB: { id: input.wishlistId } },
+        ],
       });
       if (existingLink) {
         return { groups: [], alreadyLinked: true };
@@ -522,12 +532,21 @@ export const wishlistLinkRouter = router({
           }
         );
 
-        // Filter out wishlists that already have a linked list
+        // Filter out wishlists that already have a link (check both sides)
         const wishlistIds = userEventWishlists.map((w) => w.id);
         const existingLinks = await em.find(WishlistLink, {
-          parentWishlist: { id: { $in: wishlistIds } },
+          $or: [
+            { wishlistA: { id: { $in: wishlistIds } } },
+            { wishlistB: { id: { $in: wishlistIds } } },
+          ],
         });
-        const linkedWishlistIds = new Set(existingLinks.map((l) => l.parentWishlist.id));
+
+        // Collect IDs of wishlists that are already linked
+        const linkedWishlistIds = new Set<string>();
+        for (const link of existingLinks) {
+          if (wishlistIds.includes(link.wishlistA.id)) linkedWishlistIds.add(link.wishlistA.id);
+          if (wishlistIds.includes(link.wishlistB.id)) linkedWishlistIds.add(link.wishlistB.id);
+        }
 
         const availableWishlists = userEventWishlists.filter(
           (w) => !linkedWishlistIds.has(w.id)
@@ -554,92 +573,4 @@ export const wishlistLinkRouter = router({
       return result;
     }),
 
-  /**
-   * Get parent wishlists that link to this wishlist as a child
-   * Returns minimal data needed for display (parent wishlist names and IDs)
-   * Used to show contextual banner on child wishlist pages
-   * Only returns parent wishlists the viewer has access to
-   */
-  getParentLinks: publicProcedure
-    .input(z.object({ wishlistId: z.string().uuid() }))
-    .query(async ({ ctx, input }) => {
-      const { em, user } = ctx;
-
-      // Find all WishlistLinks where this wishlist is the linkedWishlist (child)
-      const links = await em.find(
-        WishlistLink,
-        { linkedWishlist: { id: input.wishlistId } },
-        { populate: ['parentWishlist', 'parentWishlist.owner', 'parentWishlist.event', 'parentWishlist.event.group'] }
-      );
-
-      if (links.length === 0) {
-        return [];
-      }
-
-      // Get the viewer
-      const viewer = user?.email ? await em.findOne(User, { email: user.email }) : null;
-
-      // Get viewer's group memberships for access control
-      const viewerGroupIds = new Set<string>();
-      if (viewer) {
-        const viewerMemberships = await em.find(GroupMembership, { user: viewer }, { populate: ['group'] });
-        viewerMemberships.forEach((m) => viewerGroupIds.add(m.group.id));
-      }
-
-      // Filter links to only those the viewer can access
-      const accessibleLinks = links.filter((link) => {
-        const parent = link.parentWishlist;
-        const isOwner = viewer?.id === parent.owner.id;
-
-        // Owner can always see their own wishlists
-        if (isOwner) return true;
-
-        // Check visibility rules
-        if (parent.visibility === WishlistVisibility.PUBLIC) {
-          return true;
-        }
-
-        if (parent.visibility === WishlistVisibility.PRIVATE) {
-          // For EVENT wishlists, allow group members
-          if (parent.type === WishlistType.EVENT && parent.event?.group) {
-            return viewerGroupIds.has(parent.event.group.id);
-          }
-          return false;
-        }
-
-        if (parent.visibility === WishlistVisibility.ALL_MY_GROUPS || parent.visibility === WishlistVisibility.GROUPS_AND_LINK) {
-          // For EVENT wishlists, check if viewer is in the event's group
-          if (parent.type === WishlistType.EVENT && parent.event?.group) {
-            return viewerGroupIds.has(parent.event.group.id);
-          }
-          // For non-event wishlists, would need to check shared groups with owner
-          // but parent wishlists are typically EVENT type, so this is rare
-          return false;
-        }
-
-        return false;
-      });
-
-      if (accessibleLinks.length === 0) {
-        return [];
-      }
-
-      // Get item counts for each accessible parent wishlist
-      const parentIds = accessibleLinks.map((link) => link.parentWishlist.id);
-      const itemCounts = await Promise.all(
-        parentIds.map(async (parentId) => {
-          const count = await em.count(Item, { wishlist: { id: parentId } });
-          return { parentId, count };
-        })
-      );
-      const countMap = new Map(itemCounts.map((ic) => [ic.parentId, ic.count]));
-
-      // Return minimal data: parent wishlist ID, name, event name, and item count
-      return accessibleLinks.map((link) => ({
-        id: link.parentWishlist.id,
-        name: link.parentWishlist.name,
-        eventName: link.parentWishlist.event?.name || null,
-        itemCount: countMap.get(link.parentWishlist.id) || 0,
-      }));
-    }),
 });

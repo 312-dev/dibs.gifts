@@ -69,6 +69,7 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'member_joined',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'member_joined',
     [NotificationType.ITEM_EDITED]: 'action',
+    [NotificationType.WISHLIST_REASSIGNED]: 'action',
   };
 
   // Check if this is a group dib initiator (looking for help)
@@ -98,6 +99,7 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_INVITE_ACCEPTED]: 'accepted your invite to',
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added you as collaborator to',
     [NotificationType.ITEM_EDITED]: 'updated',
+    [NotificationType.WISHLIST_REASSIGNED]: 'assigned to you',
   };
 
   // For DIB_REVEALED, show "Owner saw that you dibbed Item" format

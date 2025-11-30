@@ -27,6 +27,28 @@
 
 @layer base, components, utilities;
 
+/* Dropdown menus - ensure good contrast against app background */
+/* Outside @layer for higher specificity to override component-level bg classes */
+.dropdown-content {
+  background-color: var(--color-base-200) !important;
+  border: 1px solid var(--color-base-300);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+/* Dark mode: make dropdowns lighter for contrast against dark background */
+[data-theme="dark"] .dropdown-content,
+:root:has(input.theme-controller[value=dark]:checked) .dropdown-content {
+  background-color: oklch(30% 0.016 252) !important;
+  border-color: oklch(35% 0.016 252);
+}
+
+/* Light mode: ensure dropdowns are white for contrast against tinted background */
+[data-theme="light"] .dropdown-content,
+:root:not([data-theme="dark"]) .dropdown-content {
+  background-color: oklch(100% 0 0) !important;
+  border-color: var(--color-base-300);
+}
+
 @layer components {
   /* Icon box containers - for section headers, stats, etc. */
   .icon-box {
@@ -676,5 +698,191 @@ p {
 
 .help-article .not-prose li {
   margin-bottom: 0.125rem;
+}
+
+/* ===========================================
+   PEEK-PROOF MODE
+   Hides all dib information to prevent shoulder-surfers
+   from seeing what items have been claimed.
+   =========================================== */
+
+:root.peek-proof-mode {
+  --peek-proof-banner-height: 44px;
+}
+
+/* Push body content down to make room for fixed banner */
+:root.peek-proof-mode body {
+  padding-top: var(--peek-proof-banner-height);
+}
+
+/* Adjust sticky navbar position to account for banner */
+:root.peek-proof-mode nav.sticky.top-0 {
+  top: var(--peek-proof-banner-height);
+}
+
+/* ----- DIB BUTTONS: Make dibbed items look undibbed ----- */
+/* Reset ALL styles to exactly match .dib-button-standard: bg-primary, no border, no hover effects */
+
+/* "Dibbed by me" button -> looks like standard "dib gift" with same hover effects */
+:root.peek-proof-mode .dib-button-dibbed {
+  background-color: var(--color-primary) !important;
+  background: var(--color-primary) !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+:root.peek-proof-mode .dib-button-dibbed:hover {
+  background-color: oklch(from var(--color-primary) l c h / 0.9) !important;
+  background: oklch(from var(--color-primary) l c h / 0.9) !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  transform: scale(1.05) rotate(2deg) !important;
+}
+:root.peek-proof-mode .dib-button-dibbed .dib-icon-check {
+  display: none !important;
+}
+:root.peek-proof-mode .dib-button-dibbed .dib-icon-gift {
+  display: flex !important;
+  color: var(--color-primary-content) !important;
+  transition: transform 0.15s ease !important;
+}
+:root.peek-proof-mode .dib-button-dibbed:hover .dib-icon-gift {
+  transform: scale(1.1) !important;
+}
+:root.peek-proof-mode .dib-button-dibbed .dib-text-dibbed {
+  display: none !important;
+}
+:root.peek-proof-mode .dib-button-dibbed .dib-text-standard {
+  display: inline !important;
+  color: var(--color-primary-content) !important;
+}
+/* Hide the X icon that shows on hover */
+:root.peek-proof-mode .dib-button-dibbed .lucide-x {
+  display: none !important;
+}
+
+/* "Dibbed by someone else" -> looks like standard "dib gift" with same hover effects */
+:root.peek-proof-mode .dib-button-claimed {
+  background-color: var(--color-primary) !important;
+  background: var(--color-primary) !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+:root.peek-proof-mode .dib-button-claimed:hover {
+  background-color: oklch(from var(--color-primary) l c h / 0.9) !important;
+  background: oklch(from var(--color-primary) l c h / 0.9) !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  transform: scale(1.05) rotate(2deg) !important;
+}
+:root.peek-proof-mode .dib-button-claimed .dib-icon-check {
+  display: none !important;
+}
+:root.peek-proof-mode .dib-button-claimed .dib-icon-gift {
+  display: flex !important;
+  color: var(--color-primary-content) !important;
+  transition: transform 0.15s ease !important;
+}
+:root.peek-proof-mode .dib-button-claimed:hover .dib-icon-gift {
+  transform: scale(1.1) !important;
+}
+:root.peek-proof-mode .dib-button-claimed .dib-text-dibbed {
+  display: none !important;
+}
+:root.peek-proof-mode .dib-button-claimed .dib-text-standard {
+  display: inline !important;
+  color: var(--color-primary-content) !important;
+}
+
+/* Standard dib button - we now handle clicks via JavaScript toast */
+/* (pointer-events enabled so clicking shows "Peek-Proof Mode is on" toast) */
+
+/* ----- GROUP DIB UI: Hide entirely ----- */
+:root.peek-proof-mode .group-dib-button,
+:root.peek-proof-mode .group-dib-join-button,
+:root.peek-proof-mode .group-dib-settings,
+:root.peek-proof-mode .group-dib-participants,
+:root.peek-proof-mode .group-dib-info {
+  display: none !important;
+}
+
+/* ----- CARD DIMMING: Normalize so all cards look the same ----- */
+:root.peek-proof-mode [data-item-claimed="true"],
+:root.peek-proof-mode .item-card-dimmed {
+  opacity: 1 !important;
+}
+
+/* Standard dimming class (used outside peek-proof mode) */
+.item-card-dimmed {
+  opacity: 0.6;
+}
+
+/* ----- SECTIONS: Hide entirely ----- */
+:root.peek-proof-mode .dibs-checklist-section {
+  display: none !important;
+}
+:root.peek-proof-mode .group-dibs-carousel {
+  display: none !important;
+}
+:root.peek-proof-mode .my-dibs-badge {
+  display: none !important;
+}
+/* Hide activity carousel (Latest Buzz) since it primarily shows dib activity */
+:root.peek-proof-mode .activity-carousel-section {
+  display: none !important;
+}
+
+/* ----- ACTIVITY FEEDS: Filter dib activities ----- */
+:root.peek-proof-mode [data-activity-type="dib"],
+:root.peek-proof-mode [data-activity-type="dib_revealed"],
+:root.peek-proof-mode [data-activity-type="group_dib"] {
+  display: none !important;
+}
+
+/* ----- NOTIFICATIONS: Filter dib-related notifications -----
+   Note: Notifications use ActivityItem components which have data-activity-type.
+   The rules above for [data-activity-type="dib"] etc. handle filtering notifications.
+*/
+
+/* ----- QUANTITY CLAIMED INDICATOR: Hide ----- */
+:root.peek-proof-mode .claimed-quantity-indicator {
+  display: none !important;
+}
+
+/* ----- DIB STATS: Hide dib percentages and counts ----- */
+:root.peek-proof-mode .dib-stats-section,
+:root.peek-proof-mode .dib-percentage-badge,
+:root.peek-proof-mode .dib-progress-ring,
+:root.peek-proof-mode .dib-count-display {
+  display: none !important;
+}
+
+/* ----- WISHLIST GRID CARD: Hide progress ring around avatar ----- */
+:root.peek-proof-mode .wishlist-card-progress-ring {
+  display: none !important;
+}
+
+/* ----- WISHLIST GRID CARD: Hide fully claimed indicator ----- */
+:root.peek-proof-mode .wishlist-card-fully-claimed {
+  display: none !important;
+}
+
+/* ----- COMMENTS: Hide comments section and toggle button ----- */
+:root.peek-proof-mode .inline-comments-section {
+  display: none !important;
+}
+:root.peek-proof-mode .comments-toggle-button {
+  display: none !important;
 }
 

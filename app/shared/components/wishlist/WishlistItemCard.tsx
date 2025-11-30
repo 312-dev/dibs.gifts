@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useSession } from 'next-auth/react';
+import toast from 'react-hot-toast';
 import {
   Gift,
   Check,
@@ -18,12 +19,33 @@ import {
   ExternalLink,
   Expand,
   Infinity,
+  EyeOff,
 } from 'lucide-react';
 import { Badge, Tooltip, Card, CardContent, Button, Menu, ImageLightbox } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
 import type { ReactionSummary } from '@/shared/hooks/useItemReactions';
+
+// Check if peek-proof mode is active by checking DOM class
+// (avoids hook call that would break Rules of Hooks when rendered in lists)
+function isPeekProofModeActive(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.classList.contains('peek-proof-mode');
+}
+
+// Show toast when trying to dib in peek-proof mode
+function showPeekProofToast() {
+  toast('Peek-Proof Mode is on. Turn it off to dib items.', {
+    icon: <EyeOff className="h-5 w-5 text-info" />,
+    duration: 4000,
+    style: {
+      background: 'oklch(var(--in))',
+      color: 'oklch(var(--inc))',
+      border: 'none',
+    },
+  });
+}
 
 // Helper to determine text color for colored badges
 function getContrastColor(hexColor: string): string {
@@ -49,6 +71,7 @@ export interface WishlistItemData {
   color: string | null;
   colorHex: string | null;
   createdAt: Date;
+  isDraft?: boolean;
   dibs: Array<{
     id: string;
     type: 'INDIVIDUAL' | 'GROUP_INITIATOR' | 'GROUP_PARTICIPANT';
@@ -159,59 +182,59 @@ export function WishlistItemCard({
   const { data: session } = useSession();
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  // Dib helper functions
+  // Dib helper functions (plain functions to avoid hook count issues when rendered in lists)
   const dibsArray = item.dibs || [];
 
   const isItemDibbed = dibsArray.length > 0;
 
-  const isItemFullyClaimed = useCallback(() => {
+  const isItemFullyClaimed = () => {
     const claimedQuantity = dibsArray.reduce((sum, dib) => sum + (dib.quantity || 1), 0);
     return claimedQuantity >= item.quantity;
-  }, [dibsArray, item.quantity]);
+  };
 
-  const isItemDibbedByCurrentUser = useCallback(() => {
+  const isItemDibbedByCurrentUser = () => {
     return dibsArray.some(
       (dib) => dib.type === 'INDIVIDUAL' && dib.user?.email === session?.user?.email
     );
-  }, [dibsArray, session?.user?.email]);
+  };
 
-  const hasGroupDib = useCallback(() => {
+  const hasGroupDib = () => {
     return dibsArray.some(
       (dib) => dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
     );
-  }, [dibsArray]);
+  };
 
-  const isUserInGroupDib = useCallback(() => {
+  const isUserInGroupDib = () => {
     return dibsArray.some(
       (dib) =>
         (dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT') &&
         dib.user?.email === session?.user?.email
     );
-  }, [dibsArray, session?.user?.email]);
+  };
 
-  const isUserGroupDibInitiator = useCallback(() => {
+  const isUserGroupDibInitiator = () => {
     return dibsArray.some(
       (dib) => dib.type === 'GROUP_INITIATOR' && dib.user?.email === session?.user?.email
     );
-  }, [dibsArray, session?.user?.email]);
+  };
 
-  const getGroupDibInitiator = useCallback(() => {
+  const getGroupDibInitiator = () => {
     return dibsArray.find((dib) => dib.type === 'GROUP_INITIATOR');
-  }, [dibsArray]);
+  };
 
-  const getGroupDibParticipantCount = useCallback(() => {
+  const getGroupDibParticipantCount = () => {
     return dibsArray.filter(
       (dib) => dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
     ).length;
-  }, [dibsArray]);
+  };
 
-  const isGroupDibEligible = useCallback(() => {
+  const isGroupDibEligible = () => {
     const price = item.price ? Number(item.price) : 0;
     return price > 30 || price === 0;
-  }, [item.price]);
+  };
 
   // Get single dibber's display name (for non-group dibs)
-  const getSingleDibberDisplayName = useCallback(() => {
+  const getSingleDibberDisplayName = () => {
     // Only show for single individual dibs (not group dibs)
     const individualDibs = dibsArray.filter((dib) => dib.type === 'INDIVIDUAL');
     if (individualDibs.length === 1) {
@@ -225,7 +248,7 @@ export function WishlistItemCard({
     }
     // Multiple individual dibs or no dibs
     return null;
-  }, [dibsArray]);
+  };
 
   // Badge rendering
   const colorHex = item.colorHex;
@@ -292,16 +315,16 @@ export function WishlistItemCard({
   const shouldAlwaysShowControls = hasUnreadComments || isCommentsExpanded || isActive;
 
   // Handle mobile touch interactions
-  const handleTouchStart = useCallback(() => {
+  const handleTouchStart = () => {
     if (onSetActive) {
       onSetActive(item.id);
     }
-  }, [onSetActive, item.id]);
+  };
 
   // The content that renders inside the card (or standalone when renderWithoutCard=true)
   const content = (
     <div
-      className={cn('flex gap-3 md:gap-4 group/item', renderWithoutCard && shouldDimCard && 'opacity-60')}
+      className={cn('flex gap-3 md:gap-4 group/item', renderWithoutCard && shouldDimCard && 'item-card-dimmed')}
       onTouchStart={handleTouchStart}
     >
       {/* Thumbnail - hidden on mobile, shown on desktop (mobile uses full-width image above card) */}
@@ -420,7 +443,7 @@ export function WishlistItemCard({
             {/* Reaction badges - hidden on desktop unless active/unread/expanded, shown on hover */}
             {onToggleReaction && (
               <div className={cn(
-                "transition-opacity duration-200",
+                "flex items-center transition-opacity duration-200",
                 !shouldAlwaysShowControls && "md:opacity-0 md:group-hover/item:opacity-100"
               )}>
                 <ItemReactionBar
@@ -440,7 +463,7 @@ export function WishlistItemCard({
                   onToggleComments();
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-opacity duration-200",
+                  "comments-toggle-button inline-flex items-center gap-1.5 text-sm text-base-content/60 hover:text-base-content transition-opacity duration-200",
                   // Always show if unread comments, otherwise hide on desktop until hover
                   !shouldAlwaysShowControls && "md:opacity-0 md:group-hover/item:opacity-100"
                 )}
@@ -469,11 +492,15 @@ export function WishlistItemCard({
 
         {/* Join Group Dib Button - Floating Right */}
         {canDib && hasGroupDib() && !isUserInGroupDib() && !isItemDibbedByCurrentUser() && (
-          <div className="shrink-0 self-start">
+          <div className="group-dib-join-button shrink-0 self-start">
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect());
+                if (isPeekProofModeActive()) {
+                  showPeekProofToast();
+                } else {
+                  onJoinGroupDib?.(item, e.currentTarget.getBoundingClientRect());
+                }
               }}
               disabled={!onJoinGroupDib}
               className="rounded bg-secondary px-4 py-2 flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-secondary/90 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden min-w-20"
@@ -486,7 +513,7 @@ export function WishlistItemCard({
               </div>
               <Users className="h-5 w-5 text-secondary-content" />
               <span className="text-xs font-semibold text-secondary-content">group dib</span>
-              <span className="text-[10px] text-secondary-content/70 flex items-center gap-0.5">
+              <span className="group-dib-participants text-[10px] text-secondary-content/70 flex items-center gap-0.5">
                 {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" />
               </span>
             </button>
@@ -507,33 +534,35 @@ export function WishlistItemCard({
                 onGroupDibSettings?.(item);
               }}
               className={cn(
-                'rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 relative transition-all hover:bg-secondary/30',
+                'group-dib-button rounded bg-secondary/20 border-2 border-secondary flex flex-col items-center justify-center gap-0.5 md:gap-1 relative transition-all hover:bg-secondary/30',
                 buttonSize
               )}
             >
               <Users className="h-5 w-5 md:h-6 md:w-6 text-secondary" />
               <span className="text-xs md:text-sm font-medium text-secondary">group dib!</span>
-              <span className="text-[10px] md:text-xs text-base-content/60 flex items-center gap-0.5">
+              <span className="group-dib-participants text-[10px] md:text-xs text-base-content/60 flex items-center gap-0.5">
                 {getGroupDibParticipantCount()} / <Infinity className="h-3 w-3 inline" />
               </span>
-              <div data-group-dib-settings className="absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/30 transition-colors">
+              <div className="group-dib-settings absolute top-1 right-1 p-1 rounded-full hover:bg-secondary/30 transition-colors">
                 <Settings className="h-3 w-3 md:h-3.5 md:w-3.5 text-secondary" />
               </div>
             </button>
           ) : isItemDibbedByCurrentUser() ? (
             /* User dibbed individually */
             <button
-              onClick={() => onUndoDibs?.(item)}
+              onClick={() => isPeekProofModeActive() ? showPeekProofToast() : onUndoDibs?.(item)}
               disabled={isDibPending || !onUndoDibs}
               className={cn(
-                'rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-error/20 hover:border-error disabled:opacity-50 group/dib',
+                'dib-button-dibbed rounded bg-success/20 border-2 border-success flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-error/20 hover:border-error disabled:opacity-50 group/dib',
                 buttonSize
               )}
             >
-              <Check className="h-6 w-6 md:h-8 md:w-8 text-success group-hover/dib:hidden" />
+              <Check className="dib-icon-check h-6 w-6 md:h-8 md:w-8 text-success group-hover/dib:hidden" />
+              <Gift className="dib-icon-gift hidden h-6 w-6 md:h-8 md:w-8 text-primary" />
               <X className="h-6 w-6 md:h-8 md:w-8 text-error hidden group-hover/dib:block" />
               <span className="text-xs md:text-sm font-medium text-success group-hover/dib:text-error">
-                <span className="group-hover/dib:hidden">dibbed!</span>
+                <span className="dib-text-dibbed group-hover/dib:hidden">dibbed!</span>
+                <span className="dib-text-standard hidden text-primary">dib gift</span>
                 <span className="hidden group-hover/dib:inline">undo</span>
               </span>
             </button>
@@ -543,16 +572,16 @@ export function WishlistItemCard({
               /* Single quantity eligible item - show dib button + group dib row */
               <div className={cn('flex flex-col gap-0.5 md:gap-1', buttonSize)}>
                 <button
-                  onClick={(e) => onCallDibs?.(item, e.currentTarget.getBoundingClientRect())}
+                  onClick={(e) => isPeekProofModeActive() ? showPeekProofToast() : onCallDibs?.(item, e.currentTarget.getBoundingClientRect())}
                   disabled={isDibPending || !onCallDibs}
-                  className="flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group disabled:opacity-50"
+                  className="dib-button-standard flex-1 rounded bg-primary flex flex-col items-center justify-center gap-0.5 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group disabled:opacity-50"
                 >
                   <Gift className="h-5 w-5 md:h-6 md:w-6 text-primary-content transition-transform group-hover:scale-110" />
                   <span className="text-xs md:text-sm font-semibold text-primary-content">dib gift</span>
                 </button>
-                <div className="flex flex-row gap-1 md:gap-1.5 h-6 md:h-7 items-center">
+                <div className="group-dib-info flex flex-row gap-1 md:gap-1.5 h-6 md:h-7 items-center">
                   <button
-                    onClick={(e) => onStartGroupDib?.(item, e.currentTarget.getBoundingClientRect())}
+                    onClick={(e) => isPeekProofModeActive() ? showPeekProofToast() : onStartGroupDib?.(item, e.currentTarget.getBoundingClientRect())}
                     disabled={!onStartGroupDib}
                     className="flex-1 h-full rounded bg-secondary/80 flex items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -569,10 +598,10 @@ export function WishlistItemCard({
             ) : (
               /* Multi-quantity or ineligible - regular dib button */
               <button
-                onClick={(e) => onCallDibs?.(item, e.currentTarget.getBoundingClientRect())}
+                onClick={(e) => isPeekProofModeActive() ? showPeekProofToast() : onCallDibs?.(item, e.currentTarget.getBoundingClientRect())}
                 disabled={isDibPending || !onCallDibs}
                 className={cn(
-                  'rounded bg-primary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group disabled:opacity-50',
+                  'dib-button-standard rounded bg-primary flex flex-col items-center justify-center gap-0.5 md:gap-1 transition-all hover:bg-primary/90 hover:scale-105 hover:rotate-2 group disabled:opacity-50',
                   buttonSize
                 )}
               >
@@ -584,12 +613,24 @@ export function WishlistItemCard({
             /* Already claimed by someone else */
             (() => {
               const tooltipLabel = getSingleDibberDisplayName() || 'Dibbed';
-              return (
+              const isPeekProof = isPeekProofModeActive();
+              const buttonContent = (
+                <div
+                  className={cn('dib-button-claimed rounded border-2 border-base-300 bg-base-200 flex flex-col items-center justify-center gap-0.5 md:gap-1 cursor-default', buttonSize)}
+                  onClick={isPeekProof ? showPeekProofToast : undefined}
+                  role={isPeekProof ? 'button' : undefined}
+                  tabIndex={isPeekProof ? 0 : undefined}
+                >
+                  <Check className="dib-icon-check h-6 w-6 md:h-8 md:w-8 text-base-content/40" />
+                  <Gift className="dib-icon-gift hidden h-6 w-6 md:h-8 md:w-8 text-primary" />
+                  <span className="dib-text-dibbed text-xs md:text-sm text-base-content/50">dibbed</span>
+                  <span className="dib-text-standard hidden text-xs md:text-sm font-semibold text-primary">dib gift</span>
+                </div>
+              );
+              // Don't show tooltip in peek-proof mode to avoid revealing who dibbed
+              return isPeekProof ? buttonContent : (
                 <Tooltip label={tooltipLabel} position="left">
-                  <div className={cn('rounded bg-base-200 flex flex-col items-center justify-center gap-0.5 md:gap-1 cursor-default', buttonSize)}>
-                    <Check className="h-6 w-6 md:h-8 md:w-8 text-base-content/40" />
-                    <span className="text-xs md:text-sm text-base-content/50">dibbed</span>
-                  </div>
+                  {buttonContent}
                 </Tooltip>
               );
             })()
@@ -600,7 +641,7 @@ export function WishlistItemCard({
             const claimedQuantity = dibsArray.reduce((sum, dib) => sum + (dib.quantity || 1), 0);
             if (claimedQuantity > 0 && item.quantity > 1) {
               return (
-                <span className="mt-1 text-xs md:text-sm text-base-content/50">
+                <span className="claimed-quantity-indicator mt-1 text-xs md:text-sm text-base-content/50">
                   {claimedQuantity}/{item.quantity}
                 </span>
               );
@@ -638,9 +679,10 @@ export function WishlistItemCard({
       <Card
         className={cn(
           'border border-base-300',
-          shouldDimCard && 'opacity-60',
+          shouldDimCard && 'item-card-dimmed',
           className
         )}
+        data-item-claimed={shouldDimCard}
       >
         <CardContent className="p-4 sm:p-6">
           {content}

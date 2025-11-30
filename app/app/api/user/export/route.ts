@@ -85,10 +85,14 @@ export async function GET() {
       wishlist: { $in: wishlists.map((w) => w.id) },
     });
 
-    // Get wishlist links for user's wishlists
+    // Get wishlist links for user's wishlists (symmetric - check both sides)
+    const wishlistIds = wishlists.map((w) => w.id);
     const wishlistLinks = await em.find(WishlistLink, {
-      parentWishlist: { $in: wishlists.map((w) => w.id) },
-    }, { populate: ['linkedWishlist'] });
+      $or: [
+        { wishlistA: { $in: wishlistIds } },
+        { wishlistB: { $in: wishlistIds } },
+      ],
+    }, { populate: ['wishlistA', 'wishlistB'] });
 
     // Decrypt shipping address if present
     let shippingAddress = null;
@@ -167,9 +171,10 @@ export async function GET() {
       })),
       wishlistLinks: wishlistLinks.map((link) => ({
         id: link.id,
-        parentWishlistId: link.parentWishlist.id,
-        linkedWishlistId: link.linkedWishlist.id,
-        linkedWishlistName: link.linkedWishlist.name,
+        wishlistAId: link.wishlistA.id,
+        wishlistAName: link.wishlistA.name,
+        wishlistBId: link.wishlistB.id,
+        wishlistBName: link.wishlistB.name,
         createdAt: link.createdAt?.toISOString(),
       })),
       items: items.map((item) => ({

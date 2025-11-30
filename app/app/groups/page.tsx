@@ -380,7 +380,7 @@ export default function GroupsPage() {
                 <Card
                   key={group.id}
                   hover={true}
-                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 ${config.border}`}
+                  className={`card-border p-0 cursor-pointer transition-all duration-300 hover:shadow-lg bg-base-100 overflow-visible ${config.border}`}
                   onClick={() => router.push(`/groups/${group.id}`)}
                   role="button"
                   tabIndex={0}
@@ -431,7 +431,7 @@ export default function GroupsPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-stretch">
+                  <div className="flex flex-col sm:flex-row items-stretch overflow-visible">
                     {/* Left section - Avatar and Name */}
                     <div className="flex-1 px-6 py-5 flex items-center gap-4">
                       <Avatar
@@ -485,7 +485,7 @@ export default function GroupsPage() {
                       </Button>
 
                       {/* Dropdown Menu */}
-                      <Menu position="bottom-end" shadow="md" withinPortal zIndex={300}>
+                      <Menu position="top-end" shadow="md" withinPortal zIndex={300}>
                         <Menu.Target>
                           <Button
                             variant="outline"

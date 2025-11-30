@@ -11,6 +11,7 @@ import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
 import { NotificationService } from '../../services/notification.service';
+import { addEffectiveDisplayFields } from '../../services/user-display.service';
 
 export const commentRouter = router({
   // Get comment previews for multiple items (most recent comment + count)
@@ -103,7 +104,6 @@ export const commentRouter = router({
         if (latestComment) {
           // Get membership from pre-loaded map
           const membership = membershipMap.get(latestComment.user.id) || null;
-          const userDisplay = getEffectiveUserDisplay(latestComment.user, membership);
 
           result[itemId] = {
             count,
@@ -111,8 +111,7 @@ export const commentRouter = router({
               id: latestComment.id,
               content: latestComment.content,
               createdAt: latestComment.createdAt,
-              userEffectiveDisplayName: userDisplay.effectiveDisplayName,
-              userEffectiveAvatarUrl: userDisplay.effectiveAvatarUrl,
+              ...addEffectiveDisplayFields('user', latestComment.user, membership),
               visibleToOwner: latestComment.visibleToOwner,
             },
           };
@@ -180,7 +179,6 @@ export const commentRouter = router({
       const commentsWithDisplay = filteredComments.map((comment) => {
         // Get membership from pre-loaded map
         const membership = membershipMap.get(comment.user.id) || null;
-        const userDisplay = getEffectiveUserDisplay(comment.user, membership);
 
         // Process replies (no async needed anymore)
         const repliesWithDisplay = comment.replies
@@ -192,14 +190,13 @@ export const commentRouter = router({
           })
           .map((reply) => {
             const replyMembership = membershipMap.get(reply.user.id) || null;
-            const replyUserDisplay = getEffectiveUserDisplay(reply.user, replyMembership);
 
             // Get the display name for who this reply is directed at (if any)
             let replyToDisplayName: string | null = null;
             if (reply.replyToUser) {
               const replyToMembership = membershipMap.get(reply.replyToUser.id) || null;
-              const replyToDisplay = getEffectiveUserDisplay(reply.replyToUser, replyToMembership);
-              replyToDisplayName = replyToDisplay.effectiveDisplayName;
+              const replyToDisplay = addEffectiveDisplayFields('replyTo', reply.replyToUser, replyToMembership);
+              replyToDisplayName = replyToDisplay.replyToEffectiveDisplayName;
             }
 
             return {
@@ -208,8 +205,7 @@ export const commentRouter = router({
               createdAt: reply.createdAt,
               updatedAt: reply.updatedAt,
               visibleToOwner: reply.visibleToOwner,
-              userEffectiveDisplayName: replyUserDisplay.effectiveDisplayName,
-              userEffectiveAvatarUrl: replyUserDisplay.effectiveAvatarUrl,
+              ...addEffectiveDisplayFields('user', reply.user, replyMembership),
               isOwnComment: reply.user.email === ctx.user.email,
               isEdited: reply.updatedAt.getTime() > reply.createdAt.getTime() + 1000,
               replyToDisplayName,
@@ -222,8 +218,7 @@ export const commentRouter = router({
           createdAt: comment.createdAt,
           updatedAt: comment.updatedAt,
           visibleToOwner: comment.visibleToOwner,
-          userEffectiveDisplayName: userDisplay.effectiveDisplayName,
-          userEffectiveAvatarUrl: userDisplay.effectiveAvatarUrl,
+          ...addEffectiveDisplayFields('user', comment.user, membership),
           isOwnComment: comment.user.email === ctx.user.email,
           isEdited: comment.updatedAt.getTime() > comment.createdAt.getTime() + 1000,
           isFromOwner: item.wishlist.owner?.email === comment.user.email,

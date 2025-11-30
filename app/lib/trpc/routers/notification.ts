@@ -442,7 +442,7 @@ export const notificationRouter = router({
                 ? 'is starting a group gift of'
                 : creatorHasDibbed
                   ? 'is going offlist with'
-                  : 'has an idea up for dibs for';
+                  : 'suggested';
 
               allActivities.push({
                 id: `gift-idea-${idea.id}`,
@@ -731,7 +731,7 @@ export const notificationRouter = router({
           ? 'is starting a group gift of'  // "Help out X with Y for Z" handled in frontend
           : creatorHasDibbed
             ? 'is going offlist with'
-            : 'has an idea up for dibs for';
+            : 'suggested';
 
         rawActivities.push({
           id: `gift-idea-${idea.id}`,

@@ -52,7 +52,7 @@ function AddItemContent() {
   const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string; hasShippingAddress?: boolean } | null>(null);
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
-  const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number } | null>(null);
+  const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number; isDraft?: boolean } | null>(null);
 
   // Suggestion state for metadata that differs from user input
   const [suggestedName, setSuggestedName] = useState<string | null>(null);
@@ -138,11 +138,14 @@ function AddItemContent() {
     return wishlist.name;
   };
 
+  // Track if the last submission was a draft (for success message)
+  const [lastSubmissionWasDraft, setLastSubmissionWasDraft] = useState(false);
+
   // Create item mutation (session-based)
   const createItem = trpc.item.create.useMutation({
     onSuccess: () => {
       const wishlistName = getSelectedWishlistName();
-      setSuccessState({ wishlistName, countdown: 5 });
+      setSuccessState({ wishlistName, countdown: 5, isDraft: lastSubmissionWasDraft });
     },
     onError: (error) => {
       notifications.error(error.message || 'Failed to add item');
@@ -152,7 +155,7 @@ function AddItemContent() {
   // Create item mutation (token-based)
   const createItemByToken = trpc.item.createByToken.useMutation({
     onSuccess: (data) => {
-      setSuccessState({ wishlistName: data.item.wishlistName, countdown: 5 });
+      setSuccessState({ wishlistName: data.item.wishlistName, countdown: 5, isDraft: lastSubmissionWasDraft });
     },
     onError: (error) => {
       notifications.error(error.message || 'Failed to add item');
@@ -260,7 +263,7 @@ function AddItemContent() {
     return tokenWishlistsData.giftIdeaWishlists.some((w) => w.id === selectedWishlistId);
   })();
 
-  const handleSubmit = async (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: React.FormEvent, isDraft = false) => {
     e?.preventDefault();
 
     if (!selectedWishlistId) {
@@ -272,6 +275,9 @@ function AddItemContent() {
       notifications.error('Please enter an item name');
       return;
     }
+
+    // Track if this submission is a draft for success message
+    setLastSubmissionWasDraft(isDraft);
 
     // Map visibility to visibleToGroup for gift ideas
     const visibleToGroup = itemFormData.visibility === 'visible' || itemFormData.visibility === 'chip-in';
@@ -293,6 +299,7 @@ function AddItemContent() {
 
     if (isTokenMode) {
       // For gift ideas on someone else's wishlist, add type and visibility
+      // Gift ideas cannot be drafts (they're always published)
       const tokenItemData = isGiftIdeaTarget
         ? {
             ...itemData,
@@ -304,10 +311,10 @@ function AddItemContent() {
               allowGroupDibs: true,
             }),
           }
-        : { ...itemData, token: tokenParam };
+        : { ...itemData, token: tokenParam, isDraft };
       await createItemByToken.mutateAsync(tokenItemData);
     } else {
-      await createItem.mutateAsync(itemData);
+      await createItem.mutateAsync({ ...itemData, isDraft });
     }
   };
 
@@ -615,6 +622,7 @@ function AddItemContent() {
 
   // Success state - show success message with countdown
   if (successState) {
+    const isDraftSuccess = successState.isDraft;
     return (
       <PageContainer size="sm">
         <div className="py-16 space-y-8">
@@ -622,14 +630,25 @@ function AddItemContent() {
             <div className="flex justify-center mb-4">
               <LogoWithCursor />
             </div>
-            <div className="bg-success/10 p-6 rounded-full w-fit mx-auto">
-              <Check className="w-16 h-16 text-success" />
+            <div className={`${isDraftSuccess ? 'bg-warning/10' : 'bg-success/10'} p-6 rounded-full w-fit mx-auto`}>
+              <Check className={`w-16 h-16 ${isDraftSuccess ? 'text-warning' : 'text-success'}`} />
             </div>
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold text-base-content">Item Added!</h1>
+              <h1 className="text-2xl font-bold text-base-content">
+                {isDraftSuccess ? 'Draft Saved!' : 'Item Added!'}
+              </h1>
               <p className="text-lg text-base-content/70">
-                Successfully added to <span className="font-semibold text-primary">{successState.wishlistName}</span>
+                {isDraftSuccess ? (
+                  <>Draft saved to <span className="font-semibold text-warning">{successState.wishlistName}</span></>
+                ) : (
+                  <>Successfully added to <span className="font-semibold text-primary">{successState.wishlistName}</span></>
+                )}
               </p>
+              {isDraftSuccess && (
+                <p className="text-sm text-base-content/60">
+                  This item won&apos;t be visible to others until you publish it.
+                </p>
+              )}
             </div>
             <div className="pt-4">
               <p className="text-base-content/60">
@@ -860,7 +879,6 @@ function AddItemContent() {
             <Button
               type="button"
               variant="ghost"
-              className="flex-1"
               onClick={() => {
                 if (isTokenMode) {
                   window.close();
@@ -871,28 +889,56 @@ function AddItemContent() {
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              className="flex-1 btn-primary"
-              disabled={!selectedWishlistId || !itemFormData.name.trim() || isPending}
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Adding...
-                </>
-              ) : isGiftIdeaTarget ? (
-                <>
-                  <Lightbulb className="w-4 h-4" />
-                  Add Offlist Idea
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4" />
-                  Add to Wishlist
-                </>
-              )}
-            </Button>
+            {isGiftIdeaTarget ? (
+              /* Gift ideas don't support drafts - just show single add button */
+              <Button
+                type="submit"
+                className="flex-1 btn-primary"
+                disabled={!selectedWishlistId || !itemFormData.name.trim() || isPending}
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  <>
+                    <Lightbulb className="w-4 h-4" />
+                    Add Offlist Idea
+                  </>
+                )}
+              </Button>
+            ) : (
+              /* Own items: show Save Draft and Publish buttons */
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={(e) => handleSubmit(e, true)}
+                  disabled={!selectedWishlistId || !itemFormData.name.trim() || isPending}
+                  title="Save as draft without publishing to your list"
+                >
+                  Save Draft
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1 btn-primary"
+                  disabled={!selectedWishlistId || !itemFormData.name.trim() || isPending}
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Adding...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Publish
+                    </>
+                  )}
+                </Button>
+              </>
+            )}
           </div>
         </form>
       </div>

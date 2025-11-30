@@ -17,14 +17,12 @@ export default function JoiningGroupArticle() {
   return (
     <>
       <p className="lead">
-        Groups let you share wishlists with your family or friends.
-        Here's how to join one when you get an invite.
+        Groups are how you connect with family or friends. Here’s how to join when someone invites you.
       </p>
 
       <h2>Getting an invite</h2>
       <p>
-        Someone in the group needs to invite you. They'll use your email address.
-        When they do, you'll get an email that looks like this:
+        A current member sends an invite using your email. You’ll receive a message that looks like this:
       </p>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg border border-base-300/50">
@@ -47,22 +45,22 @@ export default function JoiningGroupArticle() {
       <h2>How to accept</h2>
       <ol>
         <li>
-          <strong>Check your email</strong> - Look for an email from Dibgifts.
+          <strong>Check email</strong> – Look for the Dibgifts invite.
         </li>
         <li>
-          <strong>Click the link</strong> - The email has a button or link to accept.
+          <strong>Click the button</strong> – Use the “Accept Invite” button or link.
         </li>
         <li>
-          <strong>Sign in if needed</strong> - You might need to sign in or create an account first.
+          <strong>Sign in or create account</strong> – We’ll guide you if you’re new.
         </li>
         <li>
-          <strong>You're in!</strong> - You can now see everyone's wishlists in that group.
+          <strong>You’re in</strong> – You can now see wishlists shared to that group.
         </li>
       </ol>
 
-      <h2>Already signed in?</h2>
+      <h2>If you’re already signed in</h2>
       <p>
-        If you're already using Dibgifts, you'll see pending invites in two places:
+        Pending invites appear:
       </p>
       <ul>
         <li>The notification bell at the top of the page</li>
@@ -85,9 +83,9 @@ export default function JoiningGroupArticle() {
         </div>
       </div>
 
-      <h2>What happens next?</h2>
+      <h2>After joining</h2>
       <p>
-        Once you join a group, you can:
+        In the group you can:
       </p>
       <ul>
         <li>See everyone else's wishlists</li>
@@ -98,7 +96,7 @@ export default function JoiningGroupArticle() {
 
       <div className="alert alert-info mt-4">
         <span>
-          <strong>Can't find the invite email?</strong> Check your spam folder, or ask the person who invited you to send it again.
+          <strong>Didn’t get it?</strong> Check spam/junk or ask them to resend.
         </span>
       </div>
     </>

@@ -74,7 +74,7 @@ export function WishlistGridCard({
           {/* Large Avatar with progress ring */}
           <div className="relative">
             {/* Progress ring around avatar */}
-            <svg className="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90">
+            <svg className="wishlist-card-progress-ring dib-progress-ring absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90">
               {/* Background circle */}
               <circle
                 cx="50%"
@@ -108,7 +108,7 @@ export function WishlistGridCard({
               className="relative z-10"
             />
             {isFullyClaimed && (
-              <div className="absolute -bottom-1 -right-1 z-20 bg-success text-success-content rounded-full p-1 ring-2 ring-base-100">
+              <div className="wishlist-card-fully-claimed absolute -bottom-1 -right-1 z-20 bg-success text-success-content rounded-full p-1 ring-2 ring-base-100">
                 <Sparkles className="h-3.5 w-3.5" />
               </div>
             )}
@@ -144,7 +144,7 @@ export function WishlistGridCard({
 
             {/* Dib stats for non-owners */}
             {!isCurrentUser && totalItems > 0 && (
-              <div className="flex items-center gap-2 text-sm mt-2">
+              <div className="dib-count-display flex items-center gap-2 text-sm mt-2">
                 <span className={`font-semibold ${isFullyClaimed ? 'text-success' : claimedItems > 0 ? 'text-primary' : 'text-base-content/50'}`}>
                   {claimedItems} dibbed
                 </span>

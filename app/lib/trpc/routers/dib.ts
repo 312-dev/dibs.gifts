@@ -11,6 +11,7 @@ import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
 import { decryptAddress, decryptPaymentMethods, PaymentMethods } from '../../utils/encryption';
+import { buildUserReference } from '../../services/user-display.service';
 
 // Minimum contribution amount in dollars
 const MIN_CONTRIBUTION = 1.0;
@@ -480,6 +481,58 @@ export const dibRouter = router({
   }),
 
   /**
+   * Get group dib payment totals for the current user
+   * Returns:
+   * - owing: Amount the user owes to group dib initiators (unsettled participant contributions)
+   * - owed: Amount owed to the user from group dib participants (unsettled participant contributions where user is initiator)
+   */
+  getGroupDibPaymentTotals: protectedProcedure.query(async ({ ctx }) => {
+    const user = await ctx.em.findOne(User, { email: ctx.user.email });
+    if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
+
+    // Get all user's dibs that are group dibs
+    const userDibs = await ctx.em.find(
+      Dib,
+      { user, type: { $in: [DibType.GROUP_INITIATOR, DibType.GROUP_PARTICIPANT] } },
+      { populate: ['item'] }
+    );
+
+    // Calculate "owing" - unsettled participant contributions (where user is participant, not yet settled)
+    let owing = 0;
+    const participantDibs = userDibs.filter((d) => d.type === DibType.GROUP_PARTICIPANT && !d.participantSettled);
+    for (const dib of participantDibs) {
+      if (dib.contributionAmount != null) {
+        owing += Number(dib.contributionAmount);
+      }
+    }
+
+    // Calculate "owed" - unsettled contributions from other participants in group dibs where user is initiator
+    let owed = 0;
+    const initiatorDibs = userDibs.filter((d) => d.type === DibType.GROUP_INITIATOR);
+    for (const initiatorDib of initiatorDibs) {
+      if (!initiatorDib.groupDibId) continue;
+
+      // Find all participants in this group dib (excluding the initiator)
+      const participantsInGroup = await ctx.em.find(
+        Dib,
+        {
+          groupDibId: initiatorDib.groupDibId,
+          type: DibType.GROUP_PARTICIPANT,
+          participantSettled: false,
+        }
+      );
+
+      for (const participant of participantsInGroup) {
+        if (participant.contributionAmount != null) {
+          owed += Number(participant.contributionAmount);
+        }
+      }
+    }
+
+    return { owing, owed };
+  }),
+
+  /**
    * Get all dibs for the current user with item, wishlist, and event info
    */
   getMyDibs: protectedProcedure.query(async ({ ctx }) => {
@@ -677,11 +730,7 @@ export const dibRouter = router({
           wishlist: {
             id: item.wishlist.id,
             name: item.wishlist.name,
-            owner: {
-              id: item.wishlist.owner.id,
-              displayName: item.wishlist.owner.displayName,
-              avatarUrl: item.wishlist.owner.customAvatarUrl || item.wishlist.owner.generatedAvatarUrl,
-            },
+            owner: buildUserReference(item.wishlist.owner),
           },
           shippingAddress,
           event: event
@@ -760,6 +809,7 @@ export const dibRouter = router({
 
   /**
    * Mark a dib as purchased or unpurchased
+   * For group dib participants, this also sets participantPurchased (their "I paid" status)
    */
   markPurchased: protectedProcedure
     .input(z.object({ dibId: z.string(), purchased: z.boolean() }))
@@ -772,6 +822,13 @@ export const dibRouter = router({
 
       dib.purchased = input.purchased;
       dib.purchasedAt = input.purchased ? new Date() : undefined;
+
+      // For group dib participants, also update their participantPurchased status
+      // This keeps the "I paid" checkbox in sync with their settled status
+      if (dib.type === DibType.GROUP_PARTICIPANT) {
+        dib.participantPurchased = input.purchased;
+        dib.participantPurchasedAt = input.purchased ? new Date() : undefined;
+      }
 
       await ctx.em.flush();
 
@@ -1193,9 +1250,7 @@ export const dibRouter = router({
 
       // Get dibber information
       const dibbers = dibs.map((dib) => ({
-        id: dib.user.id,
-        displayName: dib.user.displayName,
-        avatarUrl: dib.user.customAvatarUrl || dib.user.generatedAvatarUrl,
+        ...buildUserReference(dib.user),
         quantity: dib.quantity,
         type: dib.type,
       }));
@@ -1505,10 +1560,11 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      const item = await ctx.em.findOne(Item, { id: input.itemId });
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
 
       const price = item.price ? Number(item.price) : 0;
+      const recipient = buildUserReference(item.wishlist.owner);
 
       // Find all dibs for this item
       const allDibs = await ctx.em.find(
@@ -1541,12 +1597,14 @@ export const dibRouter = router({
           ? (d.contributionAmount ? Number(d.contributionAmount) : 0)
           : dynamicEqualShare;
 
+        const userRef = buildUserReference(d.user);
+
         return {
           id: d.id,
           visibleToUser: true,
-          userId: d.user.id,
-          displayName: d.user.displayName,
-          avatarUrl: d.user.customAvatarUrl || d.user.generatedAvatarUrl,
+          userId: userRef.id,
+          displayName: userRef.displayName,
+          avatarUrl: userRef.avatarUrl,
           type: d.type,
           contributionAmount: effectiveContribution,
           isContributionLocked: d.isContributionLocked,
@@ -1580,6 +1638,11 @@ export const dibRouter = router({
         itemId: item.id,
         itemName: item.name,
         itemPrice: price,
+        recipient: {
+          id: recipient.id,
+          displayName: recipient.displayName,
+          avatarUrl: recipient.avatarUrl,
+        },
         currentParticipants: groupDibs.length,
         // Dynamic split values (replacing fixed headcount model)
         dynamicEqualShare,
@@ -1668,6 +1731,10 @@ export const dibRouter = router({
       dib.participantPurchased = input.paid;
       dib.participantPurchasedAt = input.paid ? new Date() : undefined;
 
+      // Also sync the main purchased status so strikethrough shows in DibsChecklist
+      dib.purchased = input.paid;
+      dib.purchasedAt = input.paid ? new Date() : undefined;
+
       // If marking as paid, notify the group dib initiator
       if (input.paid) {
         // Find the initiator
@@ -1751,11 +1818,10 @@ export const dibRouter = router({
         initiatorDib.contributionAmount = initiatorFinalAmount;
       }
 
-      // Mark all dibs as purchased/unpurchased
-      for (const dib of allDibs) {
-        dib.purchased = input.purchased;
-        dib.purchasedAt = input.purchased ? new Date() : undefined;
-      }
+      // Mark only the initiator's dib as purchased
+      // Participants should mark themselves as settled/paid separately
+      initiatorDib.purchased = input.purchased;
+      initiatorDib.purchasedAt = input.purchased ? new Date() : undefined;
 
       await ctx.em.flush();
 

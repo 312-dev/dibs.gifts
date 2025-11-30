@@ -36,6 +36,7 @@ export class Item {
   visibleToGroup: boolean = true;
   viewCount: number = 0;
   version: number = 1;
+  isDraft: boolean = false;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
   dibs = new Collection<Dib>(this);
@@ -78,6 +79,7 @@ export const ItemSchema = new EntitySchema<Item>({
     visibleToGroup: { type: 'boolean', default: true },
     viewCount: { type: 'integer', default: 0 },
     version: { type: 'integer', default: 1 },
+    isDraft: { type: 'boolean', default: false, index: true },
     createdAt: { type: 'datetime', onCreate: () => new Date(), index: true },
     updatedAt: { type: 'datetime', onUpdate: () => new Date(), index: true },
     dibs: { kind: '1:m', entity: 'Dib', mappedBy: 'item' },

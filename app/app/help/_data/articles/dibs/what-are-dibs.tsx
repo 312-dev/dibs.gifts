@@ -124,7 +124,7 @@ export default function WhatAreDibsArticle() {
 
       <div className="alert alert-info mt-4">
         <span>
-          <strong>Changed your mind?</strong> You can always remove your dib if you decide not to buy something.
+          <strong>Changed your mind?</strong> You can always remove your dib if you decide not to buy something. The wishlist owner will never see who dibbed or how many have dibbed — surprises are preserved.
         </span>
       </div>
     </>

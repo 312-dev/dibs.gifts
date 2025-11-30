@@ -8,7 +8,9 @@ import { ToastProvider } from '@/shared/components/ToastProvider';
 import { CookieConsent } from '@/shared/components/CookieConsent';
 import { PendingDeletionGuard } from '@/shared/components/PendingDeletionGuard';
 import { ZoomProvider } from '@/lib/hooks/useZoom';
+import { PeekProofProvider } from '@/lib/hooks/usePeekProofMode';
 import { ServiceWorkerProvider } from '@/shared/components/ServiceWorkerProvider';
+import { PeekProofBanner } from '@/shared/components/PeekProofBanner';
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -142,12 +144,15 @@ export default function RootLayout({
           <TRPCProvider>
             <ServiceWorkerProvider>
               <ZoomProvider>
-                <ToastProvider>
-                  <PendingDeletionGuard>
-                    {children}
-                  </PendingDeletionGuard>
-                  <CookieConsent />
-                </ToastProvider>
+                <PeekProofProvider>
+                  <ToastProvider>
+                    <PeekProofBanner />
+                    <PendingDeletionGuard>
+                      {children}
+                    </PendingDeletionGuard>
+                    <CookieConsent />
+                  </ToastProvider>
+                </PeekProofProvider>
               </ZoomProvider>
             </ServiceWorkerProvider>
           </TRPCProvider>

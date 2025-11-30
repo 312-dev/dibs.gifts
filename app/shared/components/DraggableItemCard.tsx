@@ -12,6 +12,7 @@ import { ItemPriority } from '@/shared/types/item-priority';
 interface ReorderableItem {
   id: string;
   priority?: ItemPriority | null;
+  isDraft?: boolean;
 }
 
 interface DraggableItemCardProps {
@@ -77,9 +78,21 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
           // Dragging state
           isDragging && 'scale-[0.98] shadow-lg',
           // Highlight state (from anchor link navigation)
-          isHighlighted && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100 animate-pulse'
+          isHighlighted && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100 animate-pulse',
+          // Draft state - subtle visual distinction
+          item.isDraft && 'border-warning/50',
+          // Mobile image needs overflow-hidden for rounded corners
+          mobileImage && 'overflow-hidden'
         )}
       >
+        {/* Draft ribbon badge - top left corner, self-clipping */}
+        {item.isDraft && (
+          <div className="absolute top-0 left-0 h-16 w-16 pointer-events-none z-10 overflow-hidden rounded-tl-2xl">
+            <div className="absolute transform -rotate-45 bg-warning text-warning-content text-center font-bold py-0.5 left-[-30px] top-3 w-24 text-[10px] shadow-[0_4px_6px_-1px_rgba(0,0,0,0.4)]">
+              draft
+            </div>
+          </div>
+        )}
         {/* Mobile image - displays above card content on small screens */}
         {mobileImage && (
           <div className="md:hidden overflow-hidden rounded-t-2xl">

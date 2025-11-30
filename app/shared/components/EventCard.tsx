@@ -104,7 +104,7 @@ export function EventCard({
                     {wishCount} {wishCount === 1 ? 'gift' : 'gifts'}
                   </span>
                   {wishCount > 0 && (
-                    <span className="badge badge-soft badge-success badge-sm">
+                    <span className="dib-percentage-badge badge badge-soft badge-success badge-sm">
                       {Math.round((dibbedCount / wishCount) * 100)}% dibbed
                     </span>
                   )}

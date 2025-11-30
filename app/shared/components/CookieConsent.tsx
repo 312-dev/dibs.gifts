@@ -3,22 +3,29 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/shared/ui/button';
-import { X, Cookie } from 'lucide-react';
+import { Cookie } from 'lucide-react';
 
-const COOKIE_CONSENT_KEY = 'cookie-consent';
+const COOKIE_NOTICE_KEY = 'cookie-notice-dismissed';
 
 interface CookieConsentProps {
   className?: string;
 }
 
+/**
+ * Informational cookie notice banner.
+ *
+ * Since we only use essential cookies (NextAuth session) and localStorage
+ * for user preferences, no consent is legally required under GDPR.
+ * This banner simply informs users about our cookie usage.
+ */
 export function CookieConsent({ className }: CookieConsentProps) {
   const [showBanner, setShowBanner] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
   useEffect(() => {
-    // Check if user has already given consent
-    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-    if (!consent) {
+    // Check if user has already dismissed the notice
+    const dismissed = localStorage.getItem(COOKIE_NOTICE_KEY);
+    if (!dismissed) {
       // Small delay to prevent flash on page load
       const timer = setTimeout(() => {
         setShowBanner(true);
@@ -27,22 +34,8 @@ export function CookieConsent({ className }: CookieConsentProps) {
     }
   }, []);
 
-  const handleAccept = () => {
-    localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({
-      accepted: true,
-      timestamp: new Date().toISOString(),
-    }));
-    setIsAnimating(true);
-    setTimeout(() => setShowBanner(false), 300);
-  };
-
-  const handleDecline = () => {
-    // Store that user declined but essential cookies are still used
-    localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({
-      accepted: false,
-      essentialOnly: true,
-      timestamp: new Date().toISOString(),
-    }));
+  const handleDismiss = () => {
+    localStorage.setItem(COOKIE_NOTICE_KEY, new Date().toISOString());
     setIsAnimating(true);
     setTimeout(() => setShowBanner(false), 300);
   };
@@ -56,15 +49,15 @@ export function CookieConsent({ className }: CookieConsentProps) {
       } ${className || ''}`}
     >
       <div className="mx-auto max-w-5xl">
-        <div className="bg-base-200 border border-base-300 rounded-lg shadow-xl p-4 sm:p-6">
+        <div className="bg-neutral text-neutral-content border border-neutral-content/20 rounded-lg shadow-2xl p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
             <div className="flex gap-3 flex-1">
               <Cookie className="h-6 w-6 text-primary shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-sm font-medium text-base-content mb-1">
+                <p className="text-sm font-medium mb-1">
                   We use cookies
                 </p>
-                <p className="text-sm text-base-content/70">
+                <p className="text-sm opacity-80">
                   We use essential cookies to make this site work. We do not use any third-party tracking or analytics cookies.{' '}
                   <Link href="/privacy#cookies" className="link link-primary">
                     Learn more
@@ -72,23 +65,13 @@ export function CookieConsent({ className }: CookieConsentProps) {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2 w-full sm:w-auto">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDecline}
-                className="flex-1 sm:flex-initial"
-              >
-                Essential only
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleAccept}
-                className="flex-1 sm:flex-initial"
-              >
-                Accept all
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              onClick={handleDismiss}
+              className="w-full sm:w-auto"
+            >
+              Got it
+            </Button>
           </div>
         </div>
       </div>
@@ -96,27 +79,8 @@ export function CookieConsent({ className }: CookieConsentProps) {
   );
 }
 
-// Helper function to check if user has consented
-export function hasAcceptedCookies(): boolean {
-  if (typeof window === 'undefined') return false;
-  const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-  if (!consent) return false;
-  try {
-    const parsed = JSON.parse(consent);
-    return parsed.accepted === true;
-  } catch {
-    return false;
-  }
-}
-
-// Helper function to check if user has made any choice
-export function hasMadeCookieChoice(): boolean {
-  if (typeof window === 'undefined') return false;
-  return localStorage.getItem(COOKIE_CONSENT_KEY) !== null;
-}
-
-// Helper function to reset cookie consent (for testing)
-export function resetCookieConsent(): void {
+// Helper function to reset cookie notice (for testing)
+export function resetCookieNotice(): void {
   if (typeof window === 'undefined') return;
-  localStorage.removeItem(COOKIE_CONSENT_KEY);
+  localStorage.removeItem(COOKIE_NOTICE_KEY);
 }

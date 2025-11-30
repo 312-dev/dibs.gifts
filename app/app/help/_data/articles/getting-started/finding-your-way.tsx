@@ -16,12 +16,12 @@ export default function FindingYourWayArticle() {
   return (
     <>
       <p className="lead">
-        Let's take a quick tour of Dibgifts so you know where to find everything.
+        Here’s a quick tour so you know where everything lives.
       </p>
 
-      <h2>The main menu</h2>
+      <h2>Main menu</h2>
       <p>
-        At the top of every page, you'll see the main menu. Here's what each section does:
+        The top bar appears on every page. Each section:
       </p>
 
       <div className="not-prose space-y-4 my-6">
@@ -32,8 +32,7 @@ export default function FindingYourWayArticle() {
           <div>
             <h3 className="font-bold text-base-content">Dashboard</h3>
             <p className="text-sm text-base-content/70">
-              Your home base. See what's happening across all your groups -
-              recent activity, upcoming events, and quick links to everything important.
+              Your home base: recent activity, upcoming events, helpful shortcuts.
             </p>
           </div>
         </div>
@@ -45,8 +44,7 @@ export default function FindingYourWayArticle() {
           <div>
             <h3 className="font-bold text-base-content">Groups</h3>
             <p className="text-sm text-base-content/70">
-              See all the groups you belong to. Each group has its own members,
-              events, and shared wishlists. This is where you go to manage your family or friend circles.
+              Lists the groups you belong to. Each group has members, events, and shared wishlists.
             </p>
           </div>
         </div>
@@ -58,16 +56,15 @@ export default function FindingYourWayArticle() {
           <div>
             <h3 className="font-bold text-base-content">Wishlists</h3>
             <p className="text-sm text-base-content/70">
-              All your wishlists live here. Create new ones, add items, and see
-              wishlists that others have shared with you.
+              All of your wishlists plus those shared to you.
             </p>
           </div>
         </div>
       </div>
 
-      <h2>The icons at the top</h2>
+      <h2>Top‑right icons</h2>
       <p>
-        In the top right corner, you'll see a few helpful icons:
+        These quick tools sit on the right side:
       </p>
 
       <div className="not-prose space-y-3 my-6">
@@ -77,9 +74,7 @@ export default function FindingYourWayArticle() {
           </div>
           <div>
             <p className="font-medium text-base-content">My Dibs</p>
-            <p className="text-sm text-base-content/60">
-              Shows items you've claimed to buy. A number shows how many you have.
-            </p>
+            <p className="text-sm text-base-content/60">Shows items you’ve claimed (“dibbed”). Number = how many.</p>
           </div>
         </div>
 
@@ -89,9 +84,7 @@ export default function FindingYourWayArticle() {
           </div>
           <div>
             <p className="font-medium text-base-content">Notifications</p>
-            <p className="text-sm text-base-content/60">
-              See when someone joins your group, dibs an item, or invites you somewhere.
-            </p>
+            <p className="text-sm text-base-content/60">Alerts for joins, dibs, invites, and reminders.</p>
           </div>
         </div>
 
@@ -101,33 +94,27 @@ export default function FindingYourWayArticle() {
           </div>
           <div>
             <p className="font-medium text-base-content">Your Profile</p>
-            <p className="text-sm text-base-content/60">
-              Click your picture to go to your account settings.
-            </p>
+            <p className="text-sm text-base-content/60">Click your picture for account settings.</p>
           </div>
         </div>
       </div>
 
       <h2>On your phone</h2>
       <p>
-        Dibgifts works great on your phone too! On smaller screens, you'll see a
-        menu icon (three lines) that opens the navigation.
+        On small screens a menu (three lines) replaces the top bar. Tap it for navigation.
       </p>
       <p>
-        You can even add Dibgifts to your home screen like an app. Just use
-        your browser's "Add to Home Screen" option.
+        You can add Dibgifts to your home screen via your browser’s “Add to Home Screen”.
       </p>
 
       <h2>Need help?</h2>
       <p>
-        Every page has a little help button in the corner. Click it to quickly
-        search our help articles or contact us.
+        A help button appears on every page—use it to search articles or reach support.
       </p>
 
       <div className="alert alert-success mt-6">
         <span>
-          <strong>Tip:</strong> If you're ever lost, the Dibgifts logo in the top left always
-          takes you back to your dashboard.
+          <strong>Tip:</strong> Lost? Click the Dibgifts logo to return to the dashboard.
         </span>
       </div>
     </>

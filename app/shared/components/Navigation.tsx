@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
-import { Bell, ShoppingCart, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users } from 'lucide-react';
+import { Bell, ShoppingCart, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users, FileEdit, EyeOff, Eye } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -18,6 +18,7 @@ import { NotificationType } from '@/shared/types/notification';
 import { formatDistanceToNow } from 'date-fns';
 import { useZoom } from '@/lib/hooks/useZoom';
 import { usePageVisibility } from '@/lib/hooks/usePageVisibility';
+import { usePeekProofMode } from '@/lib/hooks/usePeekProofMode';
 
 interface NavigationProps {
   user: {
@@ -163,6 +164,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   const [allVisuallyRead, setAllVisuallyRead] = useState(false);
   const { zoom, increaseZoom, decreaseZoom, canIncrease, canDecrease } = useZoom();
   const isPageVisible = usePageVisibility();
+  const { isPeekProofActive, togglePeekProof } = usePeekProofMode();
 
   // Fetch all navigation data in a single aggregated query (reduces 4 API calls to 1)
   const { data: navigationData } = trpc.user.getNavigationData.useQuery(
@@ -170,6 +172,10 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     // Only poll when page is visible to reduce unnecessary API calls
     { refetchInterval: isPageVisible ? 30000 : false }
   );
+
+  // Fetch drafts count for dynamic Wishlists dropdown
+  const { data: drafts } = trpc.item.getDrafts.useQuery();
+  const draftCount = drafts?.length ?? 0;
 
   // Extract data from aggregated response
   const notificationsData = navigationData?.notifications;
@@ -215,20 +221,42 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
   // Get consistent avatar URL using the same utility as account page
   const avatarUrl = user.id ? getAvatarUrl({ ...user, id: user.id }) : user.image || '';
 
-  const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
-    { href: '/groups', label: 'Groups', icon: GroupIcon, alsoMatchPaths: ['/events'] },
-    {
-      href: '/wishlists',
-      label: 'Wishlists',
-      icon: WishlistIcon,
-      alsoMatchPaths: ['/wishlists/shared'],
-      dropdown: [
-        { href: '/wishlists', label: 'My Wishlists', icon: WishlistIcon },
-        { href: '/wishlists/shared', label: 'Shared Wishlists', icon: Users },
-      ],
-    },
-  ];
+  // Build nav items with dynamic Wishlists dropdown based on draft count
+  const navItems = useMemo(() => {
+    const wishlistDropdown: Array<{
+      href: string;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      badge?: number;
+      className?: string;
+    }> = [
+      { href: '/wishlists', label: 'My Wishlists', icon: WishlistIcon },
+      { href: '/wishlists/shared', label: 'Shared Wishlists', icon: Users },
+    ];
+
+    // Add Drafts option when there are drafts
+    if (draftCount > 0) {
+      wishlistDropdown.push({
+        href: '/wishlists/drafts',
+        label: 'Drafts',
+        icon: FileEdit,
+        badge: draftCount,
+        className: 'text-warning',
+      });
+    }
+
+    return [
+      { href: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
+      { href: '/groups', label: 'Groups', icon: GroupIcon, alsoMatchPaths: ['/events'] },
+      {
+        href: '/wishlists',
+        label: 'Wishlists',
+        icon: WishlistIcon,
+        alsoMatchPaths: ['/wishlists/shared', '/wishlists/drafts'],
+        dropdown: wishlistDropdown,
+      },
+    ];
+  }, [draftCount]);
 
   // Helper to check if a nav item is active
   const isNavItemActive = (item: typeof navItems[0]) => {
@@ -336,12 +364,16 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                                     'flex items-center gap-3 px-5 py-3.5 text-sm font-medium transition-colors active:bg-base-200',
                                     isDropdownActive
                                       ? 'text-primary bg-primary/10 border-l-4 border-primary'
-                                      : 'text-base-content hover:bg-base-200'
+                                      : 'text-base-content hover:bg-base-200',
+                                    !isDropdownActive && dropdownItem.className
                                   )}
                                   onClick={() => setMobileMenuOpen(false)}
                                 >
-                                  <DropdownIcon className={cn('h-5 w-5', isDropdownActive ? 'text-primary' : 'text-base-content/70')} />
-                                  <span>{dropdownItem.label}</span>
+                                  <DropdownIcon className={cn('h-5 w-5', isDropdownActive ? 'text-primary' : dropdownItem.className || 'text-base-content/70')} />
+                                  <span className="flex-1">{dropdownItem.label}</span>
+                                  {dropdownItem.badge && (
+                                    <span className="badge badge-warning badge-sm">{dropdownItem.badge}</span>
+                                  )}
                                 </Link>
                               );
                             })}
@@ -370,8 +402,29 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
 
                 </nav>
 
-                {/* Sign out at bottom - always visible */}
-                <div className="border-t border-base-200 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-base-100">
+                {/* Footer actions - always visible */}
+                <div className="border-t border-base-200 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-base-100 space-y-2">
+                  {/* Peek-Proof Mode toggle */}
+                  <button
+                    onClick={togglePeekProof}
+                    className={cn(
+                      'flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg text-sm font-medium transition-colors',
+                      isPeekProofActive
+                        ? 'text-info bg-info/10 active:bg-info/20'
+                        : 'text-base-content bg-base-200 active:bg-base-300'
+                    )}
+                  >
+                    {isPeekProofActive ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                    Peek-Proof Mode
+                    {isPeekProofActive && (
+                      <span className="badge badge-info badge-xs">On</span>
+                    )}
+                  </button>
+                  {/* Sign out */}
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
@@ -433,11 +486,15 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                                 href={dropdownItem.href}
                                 className={cn(
                                   'flex items-center gap-2',
-                                  isDropdownItemActive && 'menu-active'
+                                  isDropdownItemActive && 'menu-active',
+                                  !isDropdownItemActive && dropdownItem.className
                                 )}
                               >
-                                <DropdownIcon className="h-4 w-4" />
-                                {dropdownItem.label}
+                                <DropdownIcon className={cn('h-4 w-4', !isDropdownItemActive && dropdownItem.className)} />
+                                <span className="flex-1">{dropdownItem.label}</span>
+                                {dropdownItem.badge && (
+                                  <span className="badge badge-warning badge-sm">{dropdownItem.badge}</span>
+                                )}
                               </Link>
                             </li>
                           );
@@ -541,7 +598,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                 >
                   <ShoppingCart className="h-5 w-5" />
                   {activeDibsCount > 0 && (
-                    <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
+                    <span className="my-dibs-badge absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-error text-[10px] font-bold text-error-content">
                       {activeDibsCount > 99 ? '99+' : activeDibsCount}
                     </span>
                   )}
@@ -665,6 +722,26 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
                     <Settings className="h-4 w-4" />
                     My Account
                   </Link>
+                </li>
+                <li className="menu-divider" />
+                <li>
+                  <button
+                    onClick={togglePeekProof}
+                    className={cn(
+                      'flex items-center gap-2',
+                      isPeekProofActive && 'text-info'
+                    )}
+                  >
+                    {isPeekProofActive ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                    Peek-Proof Mode
+                    {isPeekProofActive && (
+                      <span className="badge badge-info badge-xs ml-auto">On</span>
+                    )}
+                  </button>
                 </li>
                 <li className="menu-divider" />
                 <li>

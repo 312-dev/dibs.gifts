@@ -4,14 +4,15 @@ import { Wishlist } from './Wishlist.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
 
 /**
- * WishlistLink entity represents a link between two wishlists.
- * The parentWishlist displays items from the linkedWishlist at the bottom.
- * Only one linked list per parent is allowed (enforced by unique constraint).
+ * WishlistLink entity represents a symmetric link between two wishlists.
+ * Both wishlists display each other's items at the bottom.
+ * Either wishlist owner can unlink. Links can be created from either direction.
+ * The unique constraint ensures only one link per pair (regardless of order).
  */
 export class WishlistLink {
   id: string = randomUUID();
-  parentWishlist!: Wishlist;
-  linkedWishlist!: Wishlist;
+  wishlistA!: Wishlist;
+  wishlistB!: Wishlist;
   createdAt: Date = new Date();
 }
 
@@ -23,14 +24,15 @@ export const WishlistLinkSchema = new EntitySchema<WishlistLink>({
   tableName: 'wishlist_link',
   properties: {
     id: { type: 'uuid', primary: true },
-    parentWishlist: {
+    wishlistA: {
       kind: 'm:1',
       entity: () => Wishlist,
-      unique: true, // Ensures only one linked list per parent
+      fieldName: 'wishlist_a_id',
     },
-    linkedWishlist: {
+    wishlistB: {
       kind: 'm:1',
       entity: () => Wishlist,
+      fieldName: 'wishlist_b_id',
     },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
   },

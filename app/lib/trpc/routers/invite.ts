@@ -8,6 +8,7 @@ import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembers
 import { GroupBlock } from '../../../entities/group_block/GroupBlock.entity';
 import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
+import { PendingWishlist, PendingWishlistStatus } from '../../../entities/wishlist/PendingWishlist.entity';
 import { Event, EventMembershipMode } from '../../../entities/event/Event.entity';
 import { isValidInviteToken } from '../../utils/invite-tokens';
 import { generateAvatar } from '../../utils/avatar';
@@ -73,6 +74,7 @@ export const inviteRouter = router({
           groupAvatar: invite.group.avatarUrl,
           inviterName: invite.createdBy.displayName || invite.createdBy.email,
           invitedEmail: invite.emailInvitedUser,
+          suggestedDisplayName: invite.suggestedDisplayName,
           accountExists: !!existingUser,
           expiresAt: invite.expiresAt,
         };
@@ -167,7 +169,7 @@ export const inviteRouter = router({
         let existingUser = await ctx.em.findOne(User, { email: invitedEmail });
 
         if (!existingUser) {
-          // Create new account - requires privacy consent
+          // No user found - create new account
           if (!input.privacyConsent) {
             throw new TRPCError({
               code: 'BAD_REQUEST',
@@ -176,7 +178,7 @@ export const inviteRouter = router({
           }
 
           isNewAccount = true;
-          const displayName = input.displayName || invitedEmail.split('@')[0];
+          const displayName = input.displayName || invite.suggestedDisplayName || invitedEmail.split('@')[0];
           const birthDate = new Date('2000-01-01'); // Placeholder
 
           existingUser = new User(invitedEmail, displayName, birthDate);
@@ -195,6 +197,42 @@ export const inviteRouter = router({
             `${getPossessive(displayName)} Birthday Wishlist`
           );
           ctx.em.persist(birthdayWishlist);
+        } else if (existingUser.isPlaceholder) {
+          // Convert placeholder user to real account
+          if (!input.privacyConsent) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: 'Privacy consent is required to create an account',
+            });
+          }
+
+          isNewAccount = true;
+
+          // Update placeholder user to real user
+          if (input.displayName) {
+            existingUser.displayName = input.displayName;
+          }
+          existingUser.isPlaceholder = false;
+          existingUser.placeholderCreatedAt = undefined;
+          existingUser.emailVerified = new Date(); // Auto-verify since they clicked the email link
+          existingUser.generatedAvatarUrl = generateAvatar(existingUser.id, existingUser.avatarStyle);
+          existingUser.privacyConsentTimestamp = new Date();
+          existingUser.hasCompletedOnboarding = false; // Will need to complete onboarding
+
+          // Create birthday wishlist for the user (wishlists from events already exist)
+          const existingBirthdayWishlist = await ctx.em.findOne(Wishlist, {
+            owner: existingUser,
+            type: WishlistType.BIRTHDAY,
+          });
+
+          if (!existingBirthdayWishlist) {
+            const birthdayWishlist = new Wishlist(
+              existingUser,
+              WishlistType.BIRTHDAY,
+              `${getPossessive(existingUser.displayName)} Birthday Wishlist`
+            );
+            ctx.em.persist(birthdayWishlist);
+          }
         }
 
         user = existingUser;
@@ -241,52 +279,58 @@ export const inviteRouter = router({
         }
 
         // Check user group limit (only if not a new account, as new accounts have 0 groups)
-        if (!isNewAccount) {
+        // Skip for placeholder users since they already have the membership
+        if (!isNewAccount && !user.isPlaceholder) {
           const userGroupCount = await ctx.em.count(GroupMembership, { user });
           if (userGroupCount >= 10) {
             throw new TRPCError({ code: 'BAD_REQUEST', message: 'You have reached the maximum number of groups (10)' });
           }
         }
 
-        // Create membership
-        const membership = new GroupMembership(user, invite.group, GroupRole.MEMBER);
-        ctx.em.persist(membership);
+        // Create membership (only if not already a member - placeholder users already have membership)
+        if (!existingMembership) {
+          const membership = new GroupMembership(user, invite.group, GroupRole.MEMBER);
+          ctx.em.persist(membership);
+        }
 
-        // Create wishlists for active events with ALL_MEMBERS mode
-        const activeEvents = await ctx.em.find(Event, {
-          group: invite.group,
-          isActive: true,
-          membershipMode: EventMembershipMode.ALL_MEMBERS,
-        });
-
+        // Create wishlists for active events with ALL_MEMBERS mode (only if not a placeholder user)
+        // Placeholder users already have their wishlists created during invite
         const wishlists: Wishlist[] = [];
 
-        if (activeEvents.length > 0) {
-          // Batch fetch all existing wishlists for this user and these events (fixes N+1)
-          const eventIds = activeEvents.map(e => e.id);
-          const existingWishlists = await ctx.em.find(Wishlist, {
-            owner: user,
-            event: { id: { $in: eventIds } },
-            type: WishlistType.EVENT,
+        if (!user.isPlaceholder) {
+          const activeEvents = await ctx.em.find(Event, {
+            group: invite.group,
+            isActive: true,
+            membershipMode: EventMembershipMode.ALL_MEMBERS,
           });
-          const wishlistByEventId = new Map(
-            existingWishlists.map(w => [w.event!.id, w])
-          );
 
-          for (const event of activeEvents) {
-            const existingWishlist = wishlistByEventId.get(event.id);
+          if (activeEvents.length > 0) {
+            // Batch fetch all existing wishlists for this user and these events (fixes N+1)
+            const eventIds = activeEvents.map(e => e.id);
+            const existingWishlists = await ctx.em.find(Wishlist, {
+              owner: user,
+              event: { id: { $in: eventIds } },
+              type: WishlistType.EVENT,
+            });
+            const wishlistByEventId = new Map(
+              existingWishlists.map(w => [w.event!.id, w])
+            );
 
-            if (existingWishlist) {
-              if (existingWishlist.status === WishlistStatus.ARCHIVED) {
-                existingWishlist.status = WishlistStatus.ACTIVE;
-                existingWishlist.archivedAt = undefined;
-                wishlists.push(existingWishlist);
+            for (const event of activeEvents) {
+              const existingWishlist = wishlistByEventId.get(event.id);
+
+              if (existingWishlist) {
+                if (existingWishlist.status === WishlistStatus.ARCHIVED) {
+                  existingWishlist.status = WishlistStatus.ACTIVE;
+                  existingWishlist.archivedAt = undefined;
+                  wishlists.push(existingWishlist);
+                }
+              } else {
+                const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
+                wishlist.event = event;
+                wishlists.push(wishlist);
+                ctx.em.persist(wishlist);
               }
-            } else {
-              const wishlist = new Wishlist(user, WishlistType.EVENT, event.name);
-              wishlist.event = event;
-              wishlists.push(wishlist);
-              ctx.em.persist(wishlist);
             }
           }
         }

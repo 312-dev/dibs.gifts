@@ -24,6 +24,8 @@ export class GroupInvite {
   createdAt: Date = new Date();
   lastUsedAt?: Date;
   lastSentAt?: Date;
+  suggestedDisplayName?: string;
+  hasPendingWishlists: boolean = false;
 
   constructor(
     group: Group,
@@ -60,5 +62,7 @@ export const GroupInviteSchema = new EntitySchema<GroupInvite>({
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     lastUsedAt: { type: 'datetime', nullable: true },
     lastSentAt: { type: 'datetime', nullable: true },
+    suggestedDisplayName: { type: 'string', length: 50, nullable: true },
+    hasPendingWishlists: { type: 'boolean', default: false },
   },
 });

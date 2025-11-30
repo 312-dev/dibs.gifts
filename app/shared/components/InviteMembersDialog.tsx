@@ -33,6 +33,7 @@ export function InviteMembersDialog({
   const sendEmailInvite = trpc.group.sendEmailInvite.useMutation();
 
   const [emailToInvite, setEmailToInvite] = useState('');
+  const [suggestedDisplayName, setSuggestedDisplayName] = useState('');
 
   const codeInvite = invites?.find((inv) => inv.type === 'CODE');
   const linkInvite = invites?.find((inv) => inv.type === 'LINK');
@@ -96,9 +97,14 @@ export function InviteMembersDialog({
     }
 
     try {
-      await sendEmailInvite.mutateAsync({ groupId, email: emailToInvite });
+      await sendEmailInvite.mutateAsync({
+        groupId,
+        email: emailToInvite,
+        suggestedDisplayName: suggestedDisplayName.trim(),
+      });
       notifications.success('Invitation sent!', `An email has been sent to ${emailToInvite}`);
       setEmailToInvite('');
+      setSuggestedDisplayName('');
       refetch();
     } catch (error) {
       notifications.error('Failed to send invite', error);
@@ -269,28 +275,39 @@ export function InviteMembersDialog({
               </div>
 
               <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <Input
-                      type="email"
-                      value={emailToInvite}
-                      onChange={(e) => setEmailToInvite(e.target.value)}
-                      placeholder="Enter email address"
-                      leftIcon={<Mail className="h-4 w-4" />}
-                      onEnterSubmit={handleSendEmailInvite}
-                    />
-                  </div>
+                <div className="space-y-3">
+                  <Input
+                    type="email"
+                    value={emailToInvite}
+                    onChange={(e) => setEmailToInvite(e.target.value)}
+                    placeholder="Enter email address"
+                    leftIcon={<Mail className="h-4 w-4" />}
+                    onEnterSubmit={handleSendEmailInvite}
+                  />
+
+                  <Input
+                    type="text"
+                    value={suggestedDisplayName}
+                    onChange={(e) => setSuggestedDisplayName(e.target.value)}
+                    placeholder="Display name for invitee"
+                    maxLength={50}
+                    required
+                  />
+                  <Text size="xs" variant="muted" className="mt-1">
+                    If they don&apos;t have an account, this name will be pre-filled (they can change it).
+                  </Text>
+
                   <Button
                     onClick={handleSendEmailInvite}
-                    disabled={sendEmailInvite.isPending || !emailToInvite.trim()}
-                    className="shrink-0"
+                    disabled={sendEmailInvite.isPending || !emailToInvite.trim() || !suggestedDisplayName.trim()}
+                    className="w-full"
                   >
                     {sendEmailInvite.isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
                         <Send className="mr-2 h-4 w-4" />
-                        Send
+                        Send Invitation
                       </>
                     )}
                   </Button>

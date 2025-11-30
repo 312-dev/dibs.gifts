@@ -52,10 +52,10 @@ export function LinkToEventModal({
 
   const handleLink = () => {
     if (!selectedEventWishlistId) return;
-    // When linking FROM birthday TO event, the event wishlist is the parent
+    // Link the current wishlist to the selected event wishlist (symmetric)
     linkMutation.mutate({
-      parentWishlistId: selectedEventWishlistId,
-      linkedWishlistId: wishlistId,
+      wishlistAId: wishlistId,
+      wishlistBId: selectedEventWishlistId,
     });
   };
 
@@ -101,7 +101,7 @@ export function LinkToEventModal({
         )}
 
         {/* Events list grouped by group */}
-        <div className="max-h-80 overflow-y-auto rounded-lg border border-base-300">
+        <div className="max-h-80 overflow-y-auto rounded-lg border border-base-300 scrollbar-none">
           {isLoading ? (
             <div className="p-8 text-center">
               <div className="loading loading-spinner loading-md" />

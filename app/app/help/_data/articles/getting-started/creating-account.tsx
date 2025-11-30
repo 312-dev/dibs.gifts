@@ -17,12 +17,12 @@ export default function CreatingAccountArticle() {
   return (
     <>
       <p className="lead">
-        Creating an account is quick and easy. You can sign up with just your email address.
+        Signing up takes under a minute. All you need is an email address.
       </p>
 
       <h2>Two ways to sign in</h2>
       <p>
-        You can choose how you want to sign in to Dibgifts:
+        Choose whichever feels easiest:
       </p>
 
       <div className="not-prose grid gap-2 sm:grid-cols-2 my-4">
@@ -31,11 +31,11 @@ export default function CreatingAccountArticle() {
             <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center">
               <Mail className="h-3.5 w-3.5 text-primary" />
             </div>
-            <h3 className="text-base-content">Magic Link</h3>
+            <h3 className="text-base-content">Email Link</h3>
             <span className="badge badge-success badge-xs">Recommended</span>
           </div>
           <p className="text-base-content/65">
-            We send you an email with a special link. Click it to sign in—no password needed!
+            We email you a one‑time link. Click it and you’re in—no password to remember.
           </p>
         </div>
 
@@ -44,10 +44,10 @@ export default function CreatingAccountArticle() {
             <div className="w-7 h-7 rounded-lg bg-neutral/15 flex items-center justify-center">
               <Lock className="h-3.5 w-3.5 text-neutral" />
             </div>
-            <h3 className="text-base-content">Password</h3>
+            <h3 className="text-base-content">Password Login</h3>
           </div>
           <p className="text-base-content/65">
-            Create a password and use it to sign in. Good if you prefer traditional logins.
+            Create a password and use it each time. Good if you prefer a familiar sign‑in.
           </p>
         </div>
       </div>
@@ -55,19 +55,19 @@ export default function CreatingAccountArticle() {
       <h2>How to sign up</h2>
       <ol>
         <li>
-          <strong>Go to the sign in page</strong> - Click "Sign In" in the top corner.
+          <strong>Open the sign in page</strong> – Click “Sign In” in the top corner.
         </li>
         <li>
-          <strong>Enter your email</strong> - Type in the email address you want to use.
+          <strong>Enter your email</strong> – Type the address you’ll use.
         </li>
         <li>
-          <strong>Choose your method</strong> - Click "Send Magic Link" or set a password.
+          <strong>Pick a method</strong> – Click “Send Link” or choose “Use Password”.
         </li>
         <li>
-          <strong>Check your email</strong> - If you chose magic link, click the link in your email.
+          <strong>Check your email</strong> – If you chose the email link option, click the link we sent.
         </li>
         <li>
-          <strong>You're in!</strong> - Start setting up your profile.
+          <strong>You’re in</strong> – Finish your profile or make a wishlist.
         </li>
       </ol>
 
@@ -80,18 +80,18 @@ export default function CreatingAccountArticle() {
 
       <h2>After you sign up</h2>
       <p>
-        Once you're signed in, you'll see a welcome screen. From there you can:
+        After your first sign‑in you can immediately:
       </p>
       <ul>
-        <li>Add your name and profile picture</li>
-        <li>Set your birthday (for birthday wishlists)</li>
+        <li>Set your name and profile picture</li>
+        <li>Add your birthday (enables birthday wishlists)</li>
         <li>Create your first wishlist</li>
-        <li>Join a group if someone invited you</li>
+        <li>Accept any pending group invites</li>
       </ul>
 
       <div className="alert alert-warning mt-4">
         <span>
-          <strong>Can't find the magic link email?</strong> Check your spam folder. The email comes from noreply@dibgifts.com.
+          <strong>Didn’t get the email link?</strong> Check spam/junk. It’s sent from noreply@dibgifts.com.
         </span>
       </div>
     </>

@@ -16,18 +16,16 @@ export default function WelcomeArticle() {
   return (
     <>
       <p className="lead">
-        Dibgifts makes it easy for families and friends to share wishlists.
-        No more guessing what to buy, no more duplicate gifts!
+        Dibgifts helps families and friends share gift ideas without guesswork.
+        No more duplicate presents or “what do you want?” texts.
       </p>
 
       <h2>What is Dibgifts?</h2>
       <p>
-        Dibgifts is a free app that helps groups of people share their wishlists.
-        Think of it like a shared gift list for your whole family.
+        It’s a free place to keep and share the things you’d like to receive. Think of it as a shared gift list for the people you care about.
       </p>
       <p>
-        When someone in your group wants something, they add it to their wishlist.
-        Then, anyone else in the group can "dib" it - that means they're going to buy it.
+        You add items to your wishlist. Someone else can “dib” an item to quietly claim it so nobody else buys the same thing.
       </p>
 
       <h2>What can you do here?</h2>
@@ -77,31 +75,30 @@ export default function WelcomeArticle() {
       <h2>How does it work?</h2>
       <ol>
         <li>
-          <strong>Create an account</strong> - Sign up with your email. It takes less than a minute.
+          <strong>Create an account</strong> – Sign up with your email. It takes under a minute.
         </li>
         <li>
-          <strong>Join or create a group</strong> - A group is your family or friend circle.
+          <strong>Join or create a group</strong> – A group is your family or friend circle.
         </li>
         <li>
-          <strong>Make your wishlist</strong> - Add things you'd like to receive as gifts.
+          <strong>Make your wishlist</strong> – Add things you’d like as gifts.
         </li>
         <li>
-          <strong>Share it</strong> - Your group members can see your list and dib items.
+          <strong>Share it</strong> – Your group can now view and interact with your list.
         </li>
         <li>
-          <strong>Dib others' items</strong> - See something you want to buy? Dib it so no one else does!
+          <strong>Dib others' items</strong> – See something you want to give? Dib it so nobody duplicates it.
         </li>
       </ol>
 
-      <h2>It's free!</h2>
+      <h2>It’s free</h2>
       <p>
-        Dibgifts is completely free. No ads, no premium tiers.
-        We built this because we wanted an easy way to share wishlists with our own families.
+        Dibgifts is completely free—no ads, no paid plans. We built it for our own families and decided to share.
       </p>
 
       <div className="alert alert-info mt-4">
         <span>
-          <strong>Ready to start?</strong> Create your account and make your first wishlist in just a few minutes.
+          <strong>Ready to start?</strong> Create your account and make your first wishlist now.
         </span>
       </div>
     </>
