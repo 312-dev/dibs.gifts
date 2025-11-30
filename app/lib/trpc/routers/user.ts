@@ -1890,13 +1890,16 @@ export const userRouter = router({
       }
 
       // Check if token has expired (90 days)
-      if (user.bookmarkletTokenCreatedAt) {
-        const expiresAt = new Date(user.bookmarkletTokenCreatedAt);
-        expiresAt.setDate(expiresAt.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+      // If bookmarkletTokenCreatedAt is null, treat as expired for security
+      if (!user.bookmarkletTokenCreatedAt) {
+        return { valid: false, expired: true, user: null };
+      }
 
-        if (new Date() > expiresAt) {
-          return { valid: false, expired: true, user: null };
-        }
+      const expiresAt = new Date(user.bookmarkletTokenCreatedAt);
+      expiresAt.setDate(expiresAt.getDate() + BOOKMARKLET_TOKEN_EXPIRY_DAYS);
+
+      if (new Date() > expiresAt) {
+        return { valid: false, expired: true, user: null };
       }
 
       return {
