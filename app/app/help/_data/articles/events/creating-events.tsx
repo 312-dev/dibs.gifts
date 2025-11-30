@@ -98,6 +98,12 @@ export default function CreatingEventsArticle() {
         linking them shows your wishlist on the event page.
       </p>
 
+      <h2>Visibility and editing for event wishlists</h2>
+      <p>
+        Event-linked wishlists are always visible to members of the event’s group.
+        Some special fields on shared event wishlists — like shipping address and gift preferences — can be updated only by the event creator or a group admin.
+      </p>
+
       <h2>Event reminders</h2>
       <p>
         Don't worry about forgetting! Dibgifts sends reminders before events:

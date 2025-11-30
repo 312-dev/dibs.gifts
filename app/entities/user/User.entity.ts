@@ -90,6 +90,10 @@ export class User {
   suspendedReason?: string;
   suspendedBy?: string;
 
+  // Placeholder user fields
+  isPlaceholder: boolean = false;
+  placeholderCreatedAt?: Date;
+
   constructor(email: string, displayName: string, birthDate: Date) {
     this.email = email;
     this.displayName = displayName;
@@ -143,5 +147,8 @@ export const UserSchema = new EntitySchema<User>({
     suspendedAt: { type: 'timestamp', nullable: true, index: true },
     suspendedReason: { type: 'text', nullable: true },
     suspendedBy: { type: 'string', nullable: true },
+    // Placeholder user fields
+    isPlaceholder: { type: 'boolean', default: false, index: true },
+    placeholderCreatedAt: { type: 'timestamp', nullable: true },
   },
 });

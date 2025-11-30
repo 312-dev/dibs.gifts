@@ -14,10 +14,11 @@ import { Dib } from '../../../entities/dib/Dib.entity';
 import { Comment } from '../../../entities/comment/Comment.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
+import { WishlistLink } from '../../../entities/wishlist/WishlistLink.entity';
 import { TRPCError } from '@trpc/server';
-import { getEffectiveUserDisplay } from '../../utils/identity';
 import { decryptAddress } from '../../utils/encryption';
 import { getAvatarUrl } from '../../utils/avatar';
+import { addEffectiveDisplayFields, buildCollaboratorDisplay, buildMemberDisplayFromMembership } from '../../services/user-display.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
 import { SupportPermission } from '@/shared/types/support-permission';
@@ -136,8 +137,6 @@ export const wishlistRouter = router({
       // PUBLIC visibility allows anyone to view - no check needed
     }
 
-    const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
-
     // Get the most recent item activity (created or updated)
     const mostRecentItem = await ctx.em.findOne(
       Item,
@@ -179,14 +178,7 @@ export const wishlistRouter = router({
         { populate: ['user'] }
       );
 
-      members = memberships.map((m) => ({
-        id: m.user.id,
-        displayName: m.user.displayName ?? null,
-        email: m.user.email,
-        avatarUrl: m.user.customAvatarUrl || m.user.generatedAvatarUrl || null,
-        perGroupDisplayName: m.perGroupDisplayName ?? null,
-        perGroupAvatarUrl: m.perGroupAvatarUrl ?? null,
-      }));
+      members = memberships.map(buildMemberDisplayFromMembership);
     }
 
     // Check if viewer is a collaborator
@@ -215,12 +207,7 @@ export const wishlistRouter = router({
         { populate: ['user'] }
       );
 
-      collaborators = wishlistCollaborators.map((c) => ({
-        id: c.user.id,
-        displayName: c.user.displayName ?? c.user.email,
-        avatarUrl: getAvatarUrl(c.user),
-        addedAt: c.addedAt,
-      }));
+      collaborators = wishlistCollaborators.map((c) => buildCollaboratorDisplay(c.user, c.addedAt));
     }
 
     // SECURITY: Shipping address should only be shown to:
@@ -244,8 +231,7 @@ export const wishlistRouter = router({
 
     return {
       ...wishlist,
-      ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-      ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+      ...addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership),
       ownerGiftPreferences: wishlist.owner.giftPreferences ?? null,
       ownerShippingAddress,
       ownerBirthDate: wishlist.owner.birthDate ?? null,
@@ -323,13 +309,10 @@ export const wishlistRouter = router({
           ownerMembership = membershipMap.get(`${wishlist.owner.id}-${wishlist.event.group.id}`) ?? null;
         }
 
-        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
-
         return {
           ...wishlist,
           itemCount,
-          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          ...addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership),
         };
       });
 
@@ -339,6 +322,10 @@ export const wishlistRouter = router({
   listByEvent: protectedProcedure
     .input(z.object({ eventId: z.string() }))
     .query(async ({ ctx, input }) => {
+      // Get current user to check ownership (for hiding dib counts on own wishlists)
+      const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      const currentUserId = currentUser?.id;
+
       const wishlists = await ctx.em.find(
         Wishlist,
         { event: { id: input.eventId }, status: WishlistStatus.ACTIVE },
@@ -352,9 +339,33 @@ export const wishlistRouter = router({
       const wishlistIds = wishlists.map((w) => w.id);
       const groupId = wishlists[0]?.event?.group?.id;
 
-      // Batch query 1: Get all items for these wishlists at once
+      // Batch query: Get all linked wishlists for these wishlists (symmetric - check both sides)
+      const wishlistLinks = await ctx.em.find(WishlistLink, {
+        $or: [
+          { wishlistA: { id: { $in: wishlistIds } } },
+          { wishlistB: { id: { $in: wishlistIds } } },
+        ],
+      });
+      const linkedWishlistIdsByWishlist = new Map<string, string>();
+      const linkedWishlistIds: string[] = [];
+      for (const link of wishlistLinks) {
+        // For each link, find which of our wishlists is in it and what the linked one is
+        if (wishlistIds.includes(link.wishlistA.id)) {
+          linkedWishlistIdsByWishlist.set(link.wishlistA.id, link.wishlistB.id);
+          linkedWishlistIds.push(link.wishlistB.id);
+        }
+        if (wishlistIds.includes(link.wishlistB.id)) {
+          linkedWishlistIdsByWishlist.set(link.wishlistB.id, link.wishlistA.id);
+          linkedWishlistIds.push(link.wishlistA.id);
+        }
+      }
+
+      // Combine all wishlist IDs (parent + linked) for item queries
+      const allWishlistIdsForItems = [...wishlistIds, ...linkedWishlistIds];
+
+      // Batch query 1: Get all items for these wishlists (including linked) at once
       const allItems = await ctx.em.find(Item, {
-        wishlist: { id: { $in: wishlistIds } },
+        wishlist: { id: { $in: allWishlistIdsForItems } },
       });
       const itemCountByWishlist = new Map<string, number>();
       const itemIdsByWishlist = new Map<string, string[]>();
@@ -417,15 +428,27 @@ export const wishlistRouter = router({
       // Build results using pre-computed maps
       const wishlistsWithStats = wishlists.map((wishlist) => {
         const ownerMembership = membershipMap.get(wishlist.owner.id) ?? null;
-        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+        const isOwnWishlist = wishlist.owner.id === currentUserId;
 
-        const totalItems = itemCountByWishlist.get(wishlist.id) || 0;
-        const claimedItems = claimedCountByWishlist.get(wishlist.id) || 0;
+        // Get counts from parent wishlist
+        let totalItems = itemCountByWishlist.get(wishlist.id) || 0;
+        let claimedItems = claimedCountByWishlist.get(wishlist.id) || 0;
+
+        // Add counts from linked wishlist if one exists
+        const linkedWishlistId = linkedWishlistIdsByWishlist.get(wishlist.id);
+        if (linkedWishlistId) {
+          totalItems += itemCountByWishlist.get(linkedWishlistId) || 0;
+          claimedItems += claimedCountByWishlist.get(linkedWishlistId) || 0;
+        }
+
+        // PRIVACY: Don't reveal claimed counts to wishlist owners - this would tell them items have been dibbed
+        if (isOwnWishlist) {
+          claimedItems = 0;
+        }
 
         return {
           ...wishlist,
-          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          ...addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership),
           totalItems,
           claimedItems,
           remainingItems: totalItems - claimedItems,
@@ -721,6 +744,10 @@ export const wishlistRouter = router({
   listByGroup: protectedProcedure
     .input(z.object({ groupId: z.string() }))
     .query(async ({ ctx, input }) => {
+      // Get current user to check ownership (for hiding dib counts on own wishlists)
+      const currentUser = await ctx.em.findOne(User, { email: ctx.user.email });
+      const currentUserId = currentUser?.id;
+
       // Get all wishlists for events in this group
       const wishlists = await ctx.em.find(
         Wishlist,
@@ -790,17 +817,19 @@ export const wishlistRouter = router({
       // Build results using pre-computed maps
       const wishlistsWithStats = wishlists.map((wishlist) => {
         const ownerMembership = membershipMap.get(wishlist.owner.id) ?? null;
-        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
+        const effectiveDisplay = addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership);
+        const isOwnWishlist = wishlist.owner.id === currentUserId;
 
         return {
           id: wishlist.id,
           name: wishlist.name,
           itemCount: itemCountByWishlist.get(wishlist.id) || 0,
-          claimedCount: claimedCountByWishlist.get(wishlist.id) || 0,
+          // PRIVACY: Don't reveal claimed counts to wishlist owners - this would tell them items have been dibbed
+          claimedCount: isOwnWishlist ? 0 : (claimedCountByWishlist.get(wishlist.id) || 0),
           owner: {
             id: wishlist.owner.id,
-            displayName: ownerDisplay.effectiveDisplayName,
-            avatarUrl: ownerDisplay.effectiveAvatarUrl,
+            displayName: effectiveDisplay.ownerEffectiveDisplayName,
+            avatarUrl: effectiveDisplay.ownerEffectiveAvatarUrl,
           },
           event: wishlist.event ? {
             id: wishlist.event.id,
@@ -956,13 +985,16 @@ export const wishlistRouter = router({
       wishlist.status = WishlistStatus.ARCHIVED;
       wishlist.archivedAt = new Date();
 
-      // Auto-unlink: Remove any links where this wishlist was linked as a child
+      // Auto-unlink: Remove any links involving this wishlist (symmetric - check both sides)
       const { WishlistLink } = await import('@/entities/wishlist/WishlistLink.entity');
-      const linksAsChild = await ctx.em.find(WishlistLink, {
-        linkedWishlist: { id: input.wishlistId },
+      const links = await ctx.em.find(WishlistLink, {
+        $or: [
+          { wishlistA: { id: input.wishlistId } },
+          { wishlistB: { id: input.wishlistId } },
+        ],
       });
 
-      for (const link of linksAsChild) {
+      for (const link of links) {
         ctx.em.remove(link);
       }
 
@@ -1301,8 +1333,6 @@ export const wishlistRouter = router({
           }
         }
 
-        const ownerDisplay = getEffectiveUserDisplay(wishlist.owner, ownerMembership);
-
         // Calculate event date
         let eventDate: Date | null = null;
         let daysUntil: number | null = null;
@@ -1323,8 +1353,7 @@ export const wishlistRouter = router({
           id: wishlist.id,
           name: wishlist.name,
           type: wishlist.type,
-          ownerEffectiveDisplayName: ownerDisplay.effectiveDisplayName,
-          ownerEffectiveAvatarUrl: ownerDisplay.effectiveAvatarUrl,
+          ...addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership),
           ownerId: wishlist.owner.id,
           event: event ? {
             id: event.id,

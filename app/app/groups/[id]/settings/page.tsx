@@ -1150,6 +1150,33 @@ export default function GroupSettingsPage() {
             </Card>
           )}
 
+          {/* Orphaned Wishlists - Admin Only */}
+          {isAdmin && (
+            <Card id="orphaned-wishlists" className="scroll-mt-24">
+              <SectionHeader
+                icon={AlertTriangle}
+                title="Orphaned Wishlists"
+                description="Manage wishlists from cancelled or expired invites"
+              />
+              <CardContent>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-medium">View Orphaned Wishlists</p>
+                    <p className="text-muted text-sm">
+                      Delete or reassign wishlists that were created for invites that never completed
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push(`/groups/${groupId}/settings/orphaned-wishlists`)}
+                  >
+                    Manage Wishlists
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Danger Zone - Super Admin Only */}
           {isSuperAdmin && (
             <Card id="danger-zone" className="scroll-mt-24 border-error">

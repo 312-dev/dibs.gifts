@@ -117,8 +117,10 @@ function InviteAcceptPageContent() {
     }
 
     if (inviteData) {
-      // Set default display name from email
-      if (inviteData.invitedEmail) {
+      // Set default display name from suggested name or email
+      if (inviteData.type === 'group' && inviteData.suggestedDisplayName) {
+        setDisplayName(inviteData.suggestedDisplayName);
+      } else if (inviteData.invitedEmail) {
         setDisplayName(inviteData.invitedEmail.split('@')[0]);
       }
 
@@ -321,7 +323,11 @@ function InviteAcceptPageContent() {
                   maxLength={50}
                 />
                 <Text className="text-xs text-base-content/50 mt-1">
-                  You can change this later in settings
+                  {inviteData.type === 'group' && inviteData.suggestedDisplayName ? (
+                    <>Suggested by {inviteData.inviterName} • You can change this anytime</>
+                  ) : (
+                    <>You can change this later in settings</>
+                  )}
                 </Text>
               </div>
             </div>

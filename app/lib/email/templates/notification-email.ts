@@ -46,6 +46,7 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: '✅',
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: '🤝',
   [NotificationType.ITEM_EDITED]: '✏️',
+  [NotificationType.WISHLIST_REASSIGNED]: '🔄',
 };
 
 // Map notification types to colors using branding constants
@@ -73,6 +74,7 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: emailColors.success,
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success,
   [NotificationType.ITEM_EDITED]: emailColors.primary,
+  [NotificationType.WISHLIST_REASSIGNED]: emailColors.primary,
 };
 
 // Friendly descriptions for notification types

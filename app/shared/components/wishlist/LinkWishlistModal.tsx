@@ -11,25 +11,26 @@ import { getWishlistDisplayName } from '@/lib/utils/wishlist-name';
 interface LinkWishlistModalProps {
   opened: boolean;
   onClose: () => void;
-  parentWishlistId: string;
+  /** The current wishlist initiating the link */
+  wishlistId: string;
   onLinked?: () => void;
 }
 
-export function LinkWishlistModal({ opened, onClose, parentWishlistId, onLinked }: LinkWishlistModalProps) {
+export function LinkWishlistModal({ opened, onClose, wishlistId, onLinked }: LinkWishlistModalProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWishlistId, setSelectedWishlistId] = useState<string | null>(null);
   const utils = trpc.useUtils();
 
   const { data: availableWishlists, isLoading } = trpc.wishlistLink.getAvailableToLink.useQuery(
-    { wishlistId: parentWishlistId },
+    { wishlistId },
     { enabled: opened }
   );
 
   const linkMutation = trpc.wishlistLink.linkWishlist.useMutation({
     onSuccess: () => {
       notifications.success('List linked successfully');
-      utils.wishlistLink.getLinkedList.invalidate({ wishlistId: parentWishlistId });
-      utils.wishlistLink.getAvailableToLink.invalidate({ wishlistId: parentWishlistId });
+      utils.wishlistLink.getLinkedList.invalidate({ wishlistId });
+      utils.wishlistLink.getAvailableToLink.invalidate({ wishlistId });
       onLinked?.();
       handleClose();
     },
@@ -47,8 +48,8 @@ export function LinkWishlistModal({ opened, onClose, parentWishlistId, onLinked 
   const handleLink = () => {
     if (!selectedWishlistId) return;
     linkMutation.mutate({
-      parentWishlistId,
-      linkedWishlistId: selectedWishlistId,
+      wishlistAId: wishlistId,
+      wishlistBId: selectedWishlistId,
     });
   };
 
@@ -85,7 +86,7 @@ export function LinkWishlistModal({ opened, onClose, parentWishlistId, onLinked 
         />
 
         {/* Wishlists list */}
-        <div className="max-h-64 overflow-y-auto rounded-lg border border-base-300">
+        <div className="max-h-64 overflow-y-auto rounded-lg border border-base-300 scrollbar-none">
           {isLoading ? (
             <div className="p-8 text-center">
               <div className="loading loading-spinner loading-md" />

@@ -190,7 +190,7 @@ export function ActivityCarousel() {
 
   return (
     <div
-      className="card bg-base-200 shadow-sm border border-base-300 mb-8 overflow-hidden"
+      className="activity-carousel-section card bg-base-200 shadow-sm border border-base-300 mb-8 overflow-hidden"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -253,6 +253,7 @@ export function ActivityCarousel() {
                 <div
                   key={activity.id}
                   className="flex items-center gap-4 w-full min-w-full shrink-0 pr-10"
+                  data-activity-type={activity.type}
                 >
                   {/* Avatar */}
                   <Avatar
@@ -311,11 +312,11 @@ export function ActivityCarousel() {
                             }}
                             className="text-base-content"
                           >
-                            {activity.wishlistName} list
+                            {activity.wishlistName}
                           </Link>
                         </>
                       ) : (activity.type === 'gift_idea') ? (
-                        // Format: "X is going offlist with Y for Z from their [list name] list" or "X has an idea up for dibs for Y for Z from their [list name] list"
+                        // Format: "X is going offlist with Y for Z from their [list name]" or "X suggested Y for Z from their [list name]"
                         <>
                           <Link
                             href={`/wishlists/${activity.wishlistId}#idea-${activity.itemId}`}
@@ -366,7 +367,7 @@ export function ActivityCarousel() {
                             }}
                             className="text-base-content"
                           >
-                            {activity.wishlistName} list
+                            {activity.wishlistName}
                           </Link>
                         </>
                       ) : (
@@ -412,7 +413,7 @@ export function ActivityCarousel() {
                                 }}
                                 className="text-base-content"
                               >
-                                {activity.wishlistName} list
+                                {activity.wishlistName}
                               </Link>
                             </>
                           )}
@@ -431,7 +432,7 @@ export function ActivityCarousel() {
                                   }}
                                   className="text-base-content"
                                 >
-                                  {activity.wishlistName} list
+                                  {activity.wishlistName}
                                 </Link>
                               </span>
                             </>
@@ -451,7 +452,7 @@ export function ActivityCarousel() {
                                   }}
                                   className="text-base-content"
                                 >
-                                  {activity.wishlistName} list
+                                  {activity.wishlistName}
                                 </Link>
                               </span>
                             </>

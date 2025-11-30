@@ -19,17 +19,16 @@ export default function FirstWishlistArticle() {
   return (
     <>
       <p className="lead">
-        A wishlist is where you keep all the things you'd like to receive as gifts.
-        Let's create your first one!
+        A wishlist is simply a list of things you’d be happy to receive. Let’s make your first one now.
       </p>
 
       <div className="not-prose">
         <WishlistCreateDemo />
       </div>
 
-      <h2>Step 1: Click "Create"</h2>
+      <h2>Step 1: Click “Create”</h2>
       <p>
-        From the Wishlists page, look for the create button in the header.
+        On the Wishlists page, tap the Create button at the top.
       </p>
 
       <div className="not-prose my-4 p-3 bg-base-200/60 rounded-lg">
@@ -41,7 +40,7 @@ export default function FirstWishlistArticle() {
 
       <h2>Step 2: Pick a type</h2>
       <p>
-        You'll choose what kind of wishlist you want. There are three types:
+        Choose the kind of wishlist you need. There are three:
       </p>
 
       <div className="not-prose grid gap-2 my-4">
@@ -82,26 +81,22 @@ export default function FirstWishlistArticle() {
         </div>
       </div>
 
-      <h2>Step 3: Give it a name</h2>
+      <h2>Step 3: Name it</h2>
       <p>
-        Type a name for your wishlist. Keep it simple so others know what it's for.
+        Use a clear name so others instantly know the purpose.
       </p>
-      <p>
-        Good examples:
-      </p>
+      <p>Examples:</p>
       <ul>
         <li>"Sarah's Birthday 2025"</li>
         <li>"Christmas Wishlist"</li>
         <li>"Books I Want to Read"</li>
       </ul>
 
-      <h2>Step 4: Add your first item</h2>
+      <h2>Step 4: Add an item</h2>
       <p>
-        Now the fun part! Add something you'd like to receive.
+        Click “Add Item” and enter something you’d like.
       </p>
-      <p>
-        For each item, you can add:
-      </p>
+      <p>Each item can include:</p>
       <ul>
         <li><strong>Name</strong> - What is it?</li>
         <li><strong>Link</strong> - Where can someone buy it? (optional)</li>
@@ -120,13 +115,12 @@ export default function FirstWishlistArticle() {
 
       <h2>Step 5: Share it</h2>
       <p>
-        Once your wishlist has items, you can share it with your group.
-        Go to your wishlist settings to choose who can see it.
+        After adding a few items, open Share in the wishlist settings to choose who can view it.
       </p>
 
       <div className="alert alert-success mt-4">
         <span>
-          <strong>Pro tip:</strong> Paste a link from any online store, and we'll try to fill in the name and price automatically!
+          <strong>Tip:</strong> Paste a product link and we’ll try to auto‑fill the name, price, and image.
         </span>
       </div>
     </>

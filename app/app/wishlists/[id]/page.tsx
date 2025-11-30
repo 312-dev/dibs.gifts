@@ -18,7 +18,6 @@ import { MobileItemImage } from '@/shared/components/wishlist/MobileItemImage';
 import { LinkWishlistModal } from '@/shared/components/wishlist/LinkWishlistModal';
 import { LinkToEventModal } from '@/shared/components/wishlist/LinkToEventModal';
 import { LinkListPrompt } from '@/shared/components/wishlist/LinkListPrompt';
-import { ParentWishlistBanner } from '@/shared/components/wishlist/ParentWishlistBanner';
 import {
   StartGroupDibDialog,
   JoinGroupDibDialog,
@@ -112,6 +111,7 @@ import { DeleteItemDialog } from '@/shared/components/DeleteItemDialog';
 import { ItemForm, type ItemFormData, EMPTY_IDEA_FORM_DATA } from '@/shared/components/wishlist/ItemForm';
 import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
 import { useUrlMetadata } from '@/shared/hooks/useUrlMetadata';
+import { useRelativeTime } from '@/shared/hooks/useRelativeTime';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { ItemPriority } from '@/shared/types/item-priority';
 
@@ -157,6 +157,8 @@ export default function WishlistDetailPage() {
   // URL params for comment expansion from notifications
   const expandCommentsItemId = searchParams.get('expandComments') || undefined;
   const highlightCommentId = searchParams.get('highlightComment') || undefined;
+  // URL param for auto-opening edit dialog (e.g., from drafts page)
+  const editItemId = searchParams.get('edit') || undefined;
 
   const { data: session } = useSession({
     required: true,
@@ -185,12 +187,6 @@ export default function WishlistDetailPage() {
     refetch: refetchItems,
   } = trpc.item.listByWishlist.useQuery({ wishlistId });
   const { data: spendingData } = trpc.spend.getSpendingByWishlistOwner.useQuery(
-    { wishlistId },
-    { enabled: !!wishlistId }
-  );
-
-  // Get parent wishlists that link to this one (for the contextual banner)
-  const { data: parentLinks } = trpc.wishlistLink.getParentLinks.useQuery(
     { wishlistId },
     { enabled: !!wishlistId }
   );
@@ -226,6 +222,9 @@ export default function WishlistDetailPage() {
     onSuccess: invalidateWishlistQueries,
   });
   const updateItem = trpc.item.update.useMutation({
+    onSuccess: invalidateWishlistQueries,
+  });
+  const publishItem = trpc.item.publish.useMutation({
     onSuccess: invalidateWishlistQueries,
   });
   const uploadItemImage = trpc.item.uploadItemImage.useMutation();
@@ -349,6 +348,11 @@ export default function WishlistDetailPage() {
     colorHex: '',
     shipDirectlyToOwner: false,
   });
+  // Auto-save draft tracking
+  const [autoSaveDraftId, setAutoSaveDraftId] = useState<string | null>(null);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [lastAutoSaveTime, setLastAutoSaveTime] = useState<Date | null>(null);
+  const autoSaveRelativeTime = useRelativeTime(lastAutoSaveTime);
   // isFetchingMetadata state is now managed by useUrlMetadata hook (isFetchingNewItemMetadata)
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
   const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
@@ -418,8 +422,8 @@ export default function WishlistDetailPage() {
 
   // Note: Confetti state (showConfetti, confettiKey, confettiButtonRect) is now managed by useDibActions hook
 
-  // Dib acknowledgment state for editing items with active dibs
-  const [dibAcknowledged, setDibAcknowledged] = useState(false);
+  // Edit warning acknowledgment state for items listed for 30+ minutes
+  const [editWarningAcknowledged, setEditWarningAcknowledged] = useState(false);
 
   // Check if sensitive fields have been modified (fields that would affect a dibber's purchase)
   // Safe changes: quantity increase, priority, thumbnail
@@ -443,6 +447,16 @@ export default function WishlistDetailPage() {
 
     return nameChanged || priceChanged || urlChanged || notesChanged || sizeChanged || colorChanged || isQuantityDecrease;
   }, [editingItem, editItemData]);
+
+  // Query to check if item should show edit warning (uses server-side logic with privacy-aware thresholds)
+  const { data: editWarningData } = trpc.item.checkEditWarning.useQuery(
+    { id: editingItem?.id || '' },
+    { enabled: !!editingItem && !((editingItem as { isDraft?: boolean }).isDraft) }
+  );
+
+  // Use server response for warning (the server uses different time thresholds based on dib status,
+  // but only returns a boolean to avoid revealing whether items have been dibbed)
+  const shouldShowEditWarning = editWarningData?.showWarning ?? false;
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<WishlistItem | null>(null);
@@ -561,6 +575,9 @@ export default function WishlistDetailPage() {
       }, 200);
     }
   }, [itemsLoading, items?.length, expandCommentsItemId]);
+
+  // State for tracking if edit URL param has been handled
+  const [editUrlHandled, setEditUrlHandled] = useState(false);
 
   // Gift preferences ref and shake state
   const giftPreferencesRef = useRef<HTMLDivElement>(null);
@@ -1034,6 +1051,93 @@ export default function WishlistDetailPage() {
     }
   }, [editingIdeaId, sortedGiftIdeas]);
 
+  // Auto-save draft effect - saves after 5 seconds of inactivity when user has started entering data
+  useEffect(() => {
+    // Only auto-save when the add dialog is open and there's meaningful content
+    if (!showAddItemDialog) return;
+    if (!newItem.name.trim()) return; // Need at least a name to save
+
+    // If we already have an auto-saved draft for this item, update it instead of creating new
+    const timeoutId = setTimeout(async () => {
+      try {
+        setIsAutoSaving(true);
+
+        if (autoSaveDraftId) {
+          // Update existing draft
+          await updateItem.mutateAsync({
+            id: autoSaveDraftId,
+            name: newItem.name,
+            notes: newItem.notes || null,
+            url: newItem.url || null,
+            price: newItem.price ? parseFloat(newItem.price) : null,
+            priority: newItem.priority,
+            quantity: newItem.quantity ? parseInt(newItem.quantity) : 1,
+            thumbnailUrl: newItem.thumbnailUrl || null,
+            size: newItem.size || null,
+            color: newItem.color || null,
+            colorHex: newItem.colorHex || null,
+            shipDirectlyToOwner: newItem.shipDirectlyToOwner,
+          });
+        } else {
+          // Create new draft
+          const result = await createItem.mutateAsync({
+            wishlistId,
+            name: newItem.name,
+            notes: newItem.notes || undefined,
+            url: newItem.url || undefined,
+            price: newItem.price ? parseFloat(newItem.price) : undefined,
+            priority: newItem.priority,
+            quantity: newItem.quantity ? parseInt(newItem.quantity) : 1,
+            thumbnailUrl: newItem.thumbnailUrl || undefined,
+            size: newItem.size || undefined,
+            color: newItem.color || undefined,
+            colorHex: newItem.colorHex || undefined,
+            shipDirectlyToOwner: newItem.shipDirectlyToOwner,
+            isDraft: true,
+          });
+          if (result?.id) {
+            setAutoSaveDraftId(result.id);
+          }
+        }
+
+        setLastAutoSaveTime(new Date());
+        refetchItems();
+      } catch {
+        // Silent fail for auto-save - user can still manually save
+      } finally {
+        setIsAutoSaving(false);
+      }
+    }, 5000); // 5 seconds of inactivity
+
+    return () => clearTimeout(timeoutId);
+  }, [
+    showAddItemDialog,
+    newItem.name,
+    newItem.notes,
+    newItem.url,
+    newItem.price,
+    newItem.priority,
+    newItem.quantity,
+    newItem.thumbnailUrl,
+    newItem.size,
+    newItem.color,
+    newItem.colorHex,
+    newItem.shipDirectlyToOwner,
+    autoSaveDraftId,
+    wishlistId,
+    createItem,
+    updateItem,
+    refetchItems,
+  ]);
+
+  // Reset auto-save state when dialog closes
+  useEffect(() => {
+    if (!showAddItemDialog) {
+      setAutoSaveDraftId(null);
+      setLastAutoSaveTime(null);
+    }
+  }, [showAddItemDialog]);
+
   // URL field handlers for new item - auto-fetch on blur
   // IMPORTANT: These useCallback hooks must be called before any early returns to satisfy React's Rules of Hooks
   const handleNewItemUrlFocus = useCallback(() => {
@@ -1084,8 +1188,6 @@ export default function WishlistDetailPage() {
       }, 100);
     }
   }, [editItemData.url, isFetchingEditItemMetadata, fetchEditItemMetadata]);
-
-  if (!session?.user) return null;
 
   // Helper: Convert file to base64 data URL
   const fileToDataUrl = (file: File): Promise<string> => {
@@ -1159,22 +1261,49 @@ export default function WishlistDetailPage() {
     }
   };
 
-  const handleAddItem = async () => {
+  const handleAddItem = async (isDraft = false) => {
     try {
-      await createItem.mutateAsync({
-        wishlistId,
-        name: newItem.name,
-        notes: newItem.notes || undefined,
-        url: newItem.url || undefined,
-        price: newItem.price ? parseFloat(newItem.price) : undefined,
-        priority: newItem.priority,
-        quantity: newItem.quantity ? parseInt(newItem.quantity) : 1,
-        thumbnailUrl: newItem.thumbnailUrl || undefined,
-        size: newItem.size || undefined,
-        color: newItem.color || undefined,
-        colorHex: newItem.colorHex || undefined,
-        shipDirectlyToOwner: newItem.shipDirectlyToOwner,
-      });
+      // If we have an auto-saved draft, update it and optionally publish
+      if (autoSaveDraftId) {
+        // Update the draft with latest changes
+        await updateItem.mutateAsync({
+          id: autoSaveDraftId,
+          name: newItem.name,
+          notes: newItem.notes || null,
+          url: newItem.url || null,
+          price: newItem.price ? parseFloat(newItem.price) : null,
+          priority: newItem.priority,
+          quantity: newItem.quantity ? parseInt(newItem.quantity) : 1,
+          thumbnailUrl: newItem.thumbnailUrl || null,
+          size: newItem.size || null,
+          color: newItem.color || null,
+          colorHex: newItem.colorHex || null,
+          shipDirectlyToOwner: newItem.shipDirectlyToOwner,
+        });
+
+        // If not saving as draft, publish it
+        if (!isDraft) {
+          await publishItem.mutateAsync({ id: autoSaveDraftId });
+        }
+      } else {
+        // No auto-saved draft, create a new item
+        await createItem.mutateAsync({
+          wishlistId,
+          name: newItem.name,
+          notes: newItem.notes || undefined,
+          url: newItem.url || undefined,
+          price: newItem.price ? parseFloat(newItem.price) : undefined,
+          priority: newItem.priority,
+          quantity: newItem.quantity ? parseInt(newItem.quantity) : 1,
+          thumbnailUrl: newItem.thumbnailUrl || undefined,
+          size: newItem.size || undefined,
+          color: newItem.color || undefined,
+          colorHex: newItem.colorHex || undefined,
+          shipDirectlyToOwner: newItem.shipDirectlyToOwner,
+          isDraft,
+        });
+      }
+
       setShowAddItemDialog(false);
       setNewItem({
         name: '',
@@ -1189,8 +1318,10 @@ export default function WishlistDetailPage() {
         colorHex: '',
         shipDirectlyToOwner: false,
       });
+      setAutoSaveDraftId(null);
+      setLastAutoSaveTime(null);
       refetchItems();
-      notifications.success('Item added!');
+      notifications.success(isDraft ? 'Item saved as draft!' : 'Item added!');
     } catch (error) {
       notifications.error('Failed to add item', error);
     }
@@ -1339,7 +1470,7 @@ export default function WishlistDetailPage() {
     }
   };
 
-  const handleOpenEditDialog = (item: WishlistItem & { shipDirectlyToOwner?: boolean }) => {
+  const handleOpenEditDialog = useCallback((item: WishlistItem & { shipDirectlyToOwner?: boolean }) => {
     setEditingItem(item);
     setEditItemData({
       name: item.name,
@@ -1354,10 +1485,35 @@ export default function WishlistDetailPage() {
       colorHex: (item as { colorHex?: string }).colorHex || '',
       shipDirectlyToOwner: item.shipDirectlyToOwner || false,
     });
-    // Reset dib acknowledgment state
-    setDibAcknowledged(false);
+    // Reset edit warning acknowledgment state
+    setEditWarningAcknowledged(false);
     setShowEditItemDialog(true);
-  };
+  }, []);
+
+  // Handle auto-opening edit dialog from URL param (e.g., from drafts page)
+  useEffect(() => {
+    if (typeof window === 'undefined' || itemsLoading || !items?.length || !editItemId || editUrlHandled) return;
+
+    const itemToEdit = items.find(item => item.id === editItemId);
+    if (itemToEdit) {
+      // Open the edit dialog for this item
+      handleOpenEditDialog(itemToEdit as WishlistItem & { shipDirectlyToOwner?: boolean });
+      setEditUrlHandled(true);
+
+      // Clear the URL param without triggering navigation
+      const url = new URL(window.location.href);
+      url.searchParams.delete('edit');
+      window.history.replaceState(null, '', url.pathname + url.search);
+
+      // Scroll to the item
+      setTimeout(() => {
+        const element = document.getElementById(`item-${editItemId}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 100);
+    }
+  }, [itemsLoading, items, editItemId, editUrlHandled, handleOpenEditDialog]);
 
   const handleEditItem = async () => {
     if (!editingItem) return;
@@ -1383,6 +1539,36 @@ export default function WishlistDetailPage() {
       notifications.success('Item updated!');
     } catch (error) {
       notifications.error('Failed to update item', error);
+    }
+  };
+
+  const handlePublishItem = async () => {
+    if (!editingItem) return;
+
+    try {
+      // First save any changes
+      await updateItem.mutateAsync({
+        id: editingItem.id,
+        name: editItemData.name,
+        notes: editItemData.notes || null,
+        url: editItemData.url || null,
+        price: editItemData.price ? parseFloat(editItemData.price) : null,
+        priority: editItemData.priority,
+        quantity: editItemData.quantity ? parseInt(editItemData.quantity) : 1,
+        thumbnailUrl: editItemData.thumbnailUrl || null,
+        size: editItemData.size || null,
+        color: editItemData.color || null,
+        colorHex: editItemData.colorHex || null,
+        shipDirectlyToOwner: editItemData.shipDirectlyToOwner,
+      });
+      // Then publish
+      await publishItem.mutateAsync({ id: editingItem.id });
+      setShowEditItemDialog(false);
+      setEditingItem(null);
+      refetchItems();
+      notifications.success('Item published!');
+    } catch (error) {
+      notifications.error('Failed to publish item', error);
     }
   };
 
@@ -1885,6 +2071,8 @@ export default function WishlistDetailPage() {
     return then.toLocaleDateString();
   };
 
+  // Early return if no session - must be after all hooks are called
+  if (!session?.user) return null;
 
   if (wishlistLoading) {
     return (
@@ -2468,11 +2656,6 @@ export default function WishlistDetailPage() {
           )}
         </div>
 
-        {/* Parent Wishlist Link Banner - shows when this list is linked to parent lists */}
-        {parentLinks && parentLinks.length > 0 && (
-          <ParentWishlistBanner parentWishlists={parentLinks} />
-        )}
-
         {/* Items Section Header */}
         <div className="flex items-center gap-2">
           <div className="flex-1">
@@ -2915,10 +3098,10 @@ export default function WishlistDetailPage() {
           </div>
         )}
 
-        {/* Linked List Section */}
+        {/* Linked List Section (symmetric - either wishlist can unlink) */}
         {linkedListData && (
           <LinkedListSection
-            parentWishlistId={wishlistId}
+            wishlistId={wishlistId}
             linkedListData={linkedListData}
             sortBy={sortBy}
             hideClaimedItems={hideClaimedItems}
@@ -2951,9 +3134,27 @@ export default function WishlistDetailPage() {
           size="xl"
         >
           <Stack gap="md">
-            <Text size="sm" variant="muted">
-              Add an item to your wishlist
-            </Text>
+            <div className="flex items-center justify-between">
+              <Text size="sm" variant="muted">
+                Add an item to your wishlist
+              </Text>
+              {/* Auto-save indicator */}
+              {(isAutoSaving || lastAutoSaveTime) && (
+                <div className="flex items-center gap-1.5 text-xs text-base-content/50">
+                  {isAutoSaving ? (
+                    <>
+                      <RefreshCw className="h-3 w-3 animate-spin" />
+                      <span>Saving draft...</span>
+                    </>
+                  ) : autoSaveRelativeTime ? (
+                    <>
+                      <Check className="h-3 w-3 text-success" />
+                      <span>Saved as draft {autoSaveRelativeTime}</span>
+                    </>
+                  ) : null}
+                </div>
+              )}
+            </div>
 
 
             <div className="space-y-3">
@@ -3225,8 +3426,19 @@ export default function WishlistDetailPage() {
                 <Button variant="outline" onClick={() => setShowAddItemDialog(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleAddItem} disabled={!newItem.name.trim()}>
-                  Add Item
+                <Button
+                  variant="outline"
+                  onClick={() => handleAddItem(true)}
+                  disabled={!newItem.name.trim() || createItem.isPending}
+                  title="Save as draft without publishing to your list"
+                >
+                  Save Draft
+                </Button>
+                <Button
+                  onClick={() => handleAddItem(false)}
+                  disabled={!newItem.name.trim() || createItem.isPending}
+                >
+                  Publish
                 </Button>
               </Group>
             </div>
@@ -3376,7 +3588,7 @@ export default function WishlistDetailPage() {
         >
           <div className="flex h-[500px] flex-col">
             {/* Comments list - scrollable */}
-            <div className="flex-1 space-y-3 overflow-y-auto pb-4">
+            <div className="flex-1 space-y-3 overflow-y-auto pb-4 scrollbar-none">
               {comments && comments.length > 0 ? (
                 comments.map((comment) => (
                   <div key={comment.id}>
@@ -3690,7 +3902,7 @@ export default function WishlistDetailPage() {
               Group reactions to this item
             </Text>
 
-            <div className="max-h-96 space-y-4 overflow-y-auto">
+            <div className="max-h-96 space-y-4 overflow-y-auto scrollbar-none">
               {reactions && reactions.length > 0 ? (
                 reactions.map((reaction: ReactionData) => {
                   const ReactionIcon = getReactionIcon(reaction.emoji);
@@ -3749,31 +3961,34 @@ export default function WishlistDetailPage() {
               Update the details of this item
             </Text>
 
-            {/* Form container with overlay for dibbed items */}
+            {/* Form container with overlay for items that may have been seen */}
             <div className="relative">
-              {/* Warning overlay - shown when user makes sensitive changes to a dibbed item (but not if they're the only one who dibbed it) */}
-              {editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged && (
+              {/* Warning overlay - shown when user makes sensitive changes to an item that may have been seen */}
+              {editingItem && shouldShowEditWarning && hasSensitiveChanges && !editWarningAcknowledged && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-base-100/80 backdrop-blur-sm">
-                  <div className="rounded-lg border border-info/30 bg-info/10 p-4 mx-4 max-w-md shadow-lg">
+                  <div className="rounded-lg border border-warning/30 bg-warning/10 p-4 mx-4 max-w-md shadow-lg">
                     <div className="flex items-start gap-3">
-                      <Info className="h-5 w-5 text-info flex-shrink-0 mt-0.5" />
+                      <Info className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
                       <div className="flex-1 space-y-3">
                         <div>
-                          <p className="font-medium text-info">This item has been dibbed</p>
+                          <p className="font-medium text-warning">This item may have been seen</p>
                           <p className="text-sm text-base-content/70 mt-1">
-                            When you save, dibbers will be automatically notified of your changes so they can adjust their plans if needed.
+                            This item has been on your list long enough that someone may have already seen it or made plans around it. Changing it now could cause confusion.
+                          </p>
+                          <p className="text-sm text-base-content/60 mt-2">
+                            Tip: Use the draft feature to prepare items before publishing to avoid this in the future.
                           </p>
                         </div>
 
                         <label className="flex items-start gap-3 cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={dibAcknowledged}
-                            onChange={(e) => setDibAcknowledged(e.target.checked)}
-                            className="checkbox checkbox-sm checkbox-info mt-0.5"
+                            checked={editWarningAcknowledged}
+                            onChange={(e) => setEditWarningAcknowledged(e.target.checked)}
+                            className="checkbox checkbox-sm checkbox-warning mt-0.5"
                           />
                           <span className="text-sm">
-                            I understand that dibbers will be notified of these changes
+                            I understand and want to proceed
                           </span>
                         </label>
                       </div>
@@ -3783,7 +3998,7 @@ export default function WishlistDetailPage() {
               )}
 
               <div
-                className={`space-y-3 ${editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
+                className={`space-y-3 ${editingItem && shouldShowEditWarning && hasSensitiveChanges && !editWarningAcknowledged ? 'blur-sm pointer-events-none select-none' : ''}`}
               >
               {/* Thumbnail - horizontal rectangle */}
               <div
@@ -4061,16 +4276,35 @@ export default function WishlistDetailPage() {
               <Button variant="outline" onClick={() => setShowEditItemDialog(false)}>
                 Cancel
               </Button>
-              <Button
-                onClick={handleEditItem}
-                disabled={
-                  !editItemData.name.trim() ||
-                  updateItem.isPending ||
-                  !!(editingItem && isItemDibbed(editingItem) && !isItemOnlyDibbedByCurrentUser(editingItem) && hasSensitiveChanges && !dibAcknowledged)
-                }
-              >
-                Save Changes
-              </Button>
+              {/* Show different buttons for draft vs published items */}
+              {editingItem && (editingItem as { isDraft?: boolean }).isDraft ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={handleEditItem}
+                    disabled={!editItemData.name.trim() || updateItem.isPending}
+                  >
+                    Save Draft
+                  </Button>
+                  <Button
+                    onClick={handlePublishItem}
+                    disabled={!editItemData.name.trim() || updateItem.isPending || publishItem.isPending}
+                  >
+                    {publishItem.isPending ? 'Publishing...' : 'Publish'}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  onClick={handleEditItem}
+                  disabled={
+                    !editItemData.name.trim() ||
+                    updateItem.isPending ||
+                    !!(editingItem && shouldShowEditWarning && hasSensitiveChanges && !editWarningAcknowledged)
+                  }
+                >
+                  Save Changes
+                </Button>
+              )}
             </Group>
           </Stack>
         </Modal>
@@ -4478,6 +4712,9 @@ export default function WishlistDetailPage() {
             }
             return sum;
           }, 0) || 0}
+          currentParticipants={selectedGroupDibItem?.dibs?.filter(
+            (dib) => dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
+          ).length || 0}
           onSuccess={handleGroupDibSuccess}
         />
 
@@ -4505,6 +4742,7 @@ export default function WishlistDetailPage() {
               ? {
                   currentParticipants: groupDibDetails.currentParticipants,
                   deadline: groupDibDetails.deadline ?? null,
+                  recipient: groupDibDetails.recipient,
                   participants: groupDibDetails.participants.map((p) => ({
                     userId: p.userId,
                     displayName: p.displayName,
@@ -4514,6 +4752,7 @@ export default function WishlistDetailPage() {
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
+                    paymentMethods: p.paymentMethods,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
                   yourMinContribution: groupDibDetails.yourMinContribution,
@@ -4536,7 +4775,7 @@ export default function WishlistDetailPage() {
         <LinkWishlistModal
           opened={showLinkWishlistModal}
           onClose={() => setShowLinkWishlistModal(false)}
-          parentWishlistId={wishlistId}
+          wishlistId={wishlistId}
         />
 
         {/* Link to Event Modal - for birthday/custom wishlists to link TO events */}

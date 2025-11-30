@@ -32,6 +32,7 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.WISHLIST_INVITE_ACCEPTED]: true, // Notify owner when invite is accepted
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true, // Notify when added as a collaborator (for events)
   [NotificationType.ITEM_EDITED]: true, // Notify dibbers when an item they dibbed is edited
+  [NotificationType.WISHLIST_REASSIGNED]: true, // Notify user when an orphaned wishlist is assigned to them
 };
 
 export interface NotificationMetadata {
@@ -415,7 +416,7 @@ export class NotificationService {
     adderId?: string
   ): Promise<Notification> {
     const title = 'New Offlist Idea';
-    const message = `${adderName} suggested "${itemName}" for your ${wishlistName}`;
+    const message = `${adderName} suggested "${itemName}" for your "${wishlistName}" wishlist`;
     const metadata = {
       groupId,
       wishlistId,
@@ -1356,5 +1357,29 @@ export class NotificationService {
     }
 
     return { notificationsRemoved, auditLogRemoved };
+  }
+
+  /**
+   * Notify user when an orphaned wishlist is reassigned to them
+   */
+  static async notifyWishlistReassigned(
+    em: EntityManager,
+    userId: string,
+    wishlistName: string,
+    wishlistId: string
+  ): Promise<Notification> {
+    return this.create({
+      em,
+      userId,
+      type: NotificationType.WISHLIST_REASSIGNED,
+      title: 'Wishlist Assigned to You',
+      message: `A wishlist "${wishlistName}" has been assigned to you by a group admin.`,
+      priority: NotificationPriority.MEDIUM,
+      metadata: {
+        wishlistId,
+        wishlistName,
+        actionUrl: `/wishlists/${wishlistId}`,
+      },
+    });
   }
 }

@@ -141,6 +141,19 @@ export default function ManagingProfileArticle() {
         You can sign in with either a magic link (sent to your email) or a password.
         In the Email & Security section, you can set, change, or remove your password.
       </p>
+
+      <h2>Who can see your shipping address?</h2>
+      <p>
+        Your shipping address is private by default. It’s shown on a wishlist only when:
+      </p>
+      <ul>
+        <li>You are viewing your own wishlist</li>
+        <li>There are items marked “ship directly to me” and the viewer is in one of your shared groups</li>
+        <li>There are items marked “ship directly to me” and the viewer is a collaborator on that wishlist</li>
+      </ul>
+      <p>
+        People with just a share link (not in your groups) cannot see your address.
+      </p>
     </>
   );
 }

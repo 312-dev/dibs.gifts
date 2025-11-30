@@ -145,17 +145,17 @@ export function WishlistRow({
             <div className="flex items-center gap-1 text-sm sm:text-base text-base-content/60 flex-wrap">
               <span className="whitespace-nowrap">{items} {items === 1 ? 'item' : 'items'}</span>
               {showClaimProgress && !isCurrentUser && items > 0 && (
-                <>
+                <span className="dib-count-display flex items-center gap-1">
                   <span>·</span>
                   <span className="text-success whitespace-nowrap">{claimedItems} dibbed</span>
-                </>
+                </span>
               )}
             </div>
           </div>
 
           {/* Progress indicator (for non-owners) */}
           {showClaimProgress && !isCurrentUser && items > 0 && (
-            <div className="hidden sm:block w-12 mx-2 text-right">
+            <div className="dib-percentage-badge hidden sm:block w-12 mx-2 text-right">
               <span className="text-sm font-medium text-base-content/50">{claimedPercentage}%</span>
             </div>
           )}

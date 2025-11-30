@@ -170,13 +170,13 @@ export const wishlistCollaboratorRouter = router({
       }
 
       // Auto-unlink any linked lists (collaboration and linking are mutually exclusive)
-      const linksAsParent = await ctx.em.find(WishlistLink, {
-        parentWishlist: { id: wishlist.id },
+      const links = await ctx.em.find(WishlistLink, {
+        $or: [
+          { wishlistA: { id: wishlist.id } },
+          { wishlistB: { id: wishlist.id } },
+        ],
       });
-      const linksAsChild = await ctx.em.find(WishlistLink, {
-        linkedWishlist: { id: wishlist.id },
-      });
-      for (const link of [...linksAsParent, ...linksAsChild]) {
+      for (const link of links) {
         ctx.em.remove(link);
       }
 

@@ -121,7 +121,7 @@ export function ItemReactionBar({
 
   // When there are no reactions, show smile icon that expands to picker
   return (
-    <div ref={containerRef} className="group/react relative inline-flex w-fit">
+    <div ref={containerRef} className="group/react relative inline-flex items-center w-fit">
       <button
         onClick={handleToggleOpen}
         className={cn(

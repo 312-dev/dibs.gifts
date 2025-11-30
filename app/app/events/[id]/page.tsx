@@ -1284,8 +1284,8 @@ export default function EventDetailPage() {
                 <span className="font-semibold text-secondary">{stats.totalWishes}</span>
                 <span className="text-base-content/60">{stats.totalWishes === 1 ? 'item' : 'items'}</span>
               </div>
-              <div className="text-base-content/30">•</div>
-              <div className="flex items-center gap-1.5">
+              <div className="dib-stats-section flex items-center gap-1.5">
+                <div className="text-base-content/30">•</div>
                 <CheckCircle2 className="h-4 w-4 text-success" />
                 <span className="font-semibold text-success">{stats.totalClaimed}</span>
                 <span className="text-base-content/60">dibbed</span>
@@ -1948,7 +1948,7 @@ export default function EventDetailPage() {
             {/* Current Wishlists Section */}
             <div className="space-y-3 border-t border-base-300 pt-4">
               <Label>Current Wishlists ({wishlists?.length || 0})</Label>
-              <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-base-300 p-3">
+              <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border border-base-300 p-3 scrollbar-none">
                 {wishlists && wishlists.length > 0 ? (
                   wishlists.map((wishlist: any) => (
                     <div
@@ -2563,7 +2563,7 @@ export default function EventDetailPage() {
                 const collaboratorIds = new Set(event?.collaborators?.map((c: any) => c.id) || []);
 
                 return otherMembers.length > 0 ? (
-                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3">
+                  <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
                     {otherMembers.map((member: any) => {
                       const isCollaborator = collaboratorIds.has(member.id);
                       return (
@@ -2641,6 +2641,9 @@ export default function EventDetailPage() {
             }
             return sum;
           }, 0) || 0}
+          currentParticipants={selectedGroupDibItem?.dibs?.filter(
+            (dib) => dib.type === 'GROUP_INITIATOR' || dib.type === 'GROUP_PARTICIPANT'
+          ).length || 0}
           onSuccess={handleGroupDibSuccess}
         />
 
@@ -2662,6 +2665,7 @@ export default function EventDetailPage() {
               ? {
                   currentParticipants: groupDibDetails.currentParticipants,
                   deadline: groupDibDetails.deadline ?? null,
+                  recipient: groupDibDetails.recipient,
                   participants: groupDibDetails.participants.map((p: any) => ({
                     userId: p.userId,
                     displayName: p.displayName,
@@ -2671,6 +2675,7 @@ export default function EventDetailPage() {
                     participantSettled: p.participantSettled,
                     isCurrentUser: p.isCurrentUser,
                     type: p.type,
+                    paymentMethods: p.paymentMethods,
                   })),
                   dynamicEqualShare: groupDibDetails.dynamicEqualShare,
                   yourMinContribution: groupDibDetails.yourMinContribution,

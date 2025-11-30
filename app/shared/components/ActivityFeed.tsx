@@ -66,11 +66,14 @@ export function ActivityFeed({
   const [markedAsRead, setMarkedAsRead] = useState<Set<string>>(new Set());
 
   const utils = trpc.useUtils();
+  // Track whether any notifications were marked as read during this session
+  const [hasMarkedAny, setHasMarkedAny] = useState(false);
+
   const markManyAsRead = trpc.notification.markManyAsRead.useMutation({
     onSuccess: () => {
-      utils.notification.getRecentActivity.invalidate();
-      utils.notification.getUnreadCount.invalidate();
-      onNotificationsRead?.();
+      // Don't invalidate queries immediately - we'll do it when the dropdown closes
+      // This prevents the dropdown from disappearing while the user is still reading
+      setHasMarkedAny(true);
     },
   });
 
@@ -116,12 +119,19 @@ export function ActivityFeed({
     }
   }, [isOpen, notificationIds, markVisibleAsRead]);
 
-  // Reset marked state when popover closes
+  // Invalidate queries and reset state when popover closes
   useEffect(() => {
     if (!isOpen) {
+      // Only invalidate if we actually marked something as read
+      if (hasMarkedAny) {
+        utils.notification.getRecentActivity.invalidate();
+        utils.notification.getUnreadCount.invalidate();
+        onNotificationsRead?.();
+        setHasMarkedAny(false);
+      }
       setMarkedAsRead(new Set());
     }
-  }, [isOpen]);
+  }, [isOpen, hasMarkedAny, utils, onNotificationsRead]);
 
   // Group activities by user
   const groupedActivities = useMemo(

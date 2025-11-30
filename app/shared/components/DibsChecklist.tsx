@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Check, ChevronDown, Copy, Download, Eye, EyeOff, ExternalLink, Package, ShoppingCart, Undo2, Users } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Eye, EyeOff, ExternalLink, Package, Settings, ShoppingCart, Undo2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { trpc } from '@/lib/trpc/client';
 import { formatDistanceToNow, format } from 'date-fns';
@@ -17,7 +17,7 @@ import { useShouldShowPopupButton } from '@/lib/utils/device';
 interface UndoToast {
   dibId: string;
   itemName: string;
-  action: 'purchased' | 'unpurchased';
+  action: 'purchased' | 'unpurchased' | 'settled' | 'unsettled';
   timeoutId: NodeJS.Timeout;
 }
 
@@ -25,6 +25,7 @@ interface PendingPurchase {
   dibId: string;
   itemName: string;
   isGroupDib: boolean;
+  isGroupDibParticipant: boolean;
 }
 
 interface PendingShopLink {
@@ -42,6 +43,20 @@ interface PendingShopLink {
 // Helper to check if a dib is a group dib
 const isGroupDib = (dibType?: string | null): boolean => {
   return dibType === 'GROUP_INITIATOR' || dibType === 'GROUP_PARTICIPANT';
+};
+
+// Helper to check if a dib is "completed" (crossed out in the list)
+// For group dib participants: settled with the initiator
+// For initiators and individual dibs: item purchased
+const isDibCompleted = (dib: {
+  dibType?: string | null;
+  purchased: boolean;
+  participantSettled?: boolean;
+}): boolean => {
+  if (dib.dibType === 'GROUP_PARTICIPANT') {
+    return dib.participantSettled ?? false;
+  }
+  return dib.purchased;
 };
 
 // Get effective price for a dib - uses contribution amount for group dibs
@@ -76,6 +91,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
 
   const utils = trpc.useUtils();
   const { data: dibs, isLoading } = trpc.dib.getMyDibs.useQuery();
+  const { data: groupDibPaymentTotals } = trpc.dib.getGroupDibPaymentTotals.useQuery();
   const { data: groupDibDetails } = trpc.dib.getGroupDibDetails.useQuery(
     { itemId: selectedGroupDibItemId! },
     { enabled: !!selectedGroupDibItemId && groupDibSettingsOpen }
@@ -93,9 +109,37 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   const shouldShowPopup = mode === 'main' ? useShouldShowPopupButton() : false;
 
   const markPurchased = trpc.dib.markPurchased.useMutation({
-    onSuccess: () => {
+    onMutate: async ({ dibId, purchased }) => {
+      // Cancel outgoing refetches to prevent race condition
+      await utils.dib.getMyDibs.cancel();
+
+      // Snapshot the previous value
+      const previousDibs = utils.dib.getMyDibs.getData();
+
+      // Optimistically update the cache
+      utils.dib.getMyDibs.setData(undefined, (old) => {
+        if (!old) return old;
+        return old.map((dib) =>
+          dib.id === dibId
+            ? { ...dib, purchased, purchasedAt: purchased ? new Date() : undefined }
+            : dib
+        );
+      });
+
+      return { previousDibs };
+    },
+    onError: (_err, _variables, context) => {
+      // Rollback on error
+      if (context?.previousDibs) {
+        utils.dib.getMyDibs.setData(undefined, context.previousDibs);
+      }
+    },
+    onSettled: () => {
+      // Always refetch after error or success to ensure consistency
       utils.dib.getMyDibs.invalidate();
       utils.dib.getActiveDibsCount.invalidate();
+      utils.dib.getGroupDibDetails.invalidate();
+      utils.dib.getGroupDibPaymentTotals.invalidate();
       broadcastChange('PURCHASE_UPDATE');
     },
   });
@@ -139,23 +183,26 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   }, [dibs, selectedEvent]);
 
   // Dibs filtered by event AND visibility (for display)
-  // Also sorted to show unpurchased items first, then purchased items at the bottom
+  // Also sorted to show incomplete items first, then completed items at the bottom
   const filteredDibs = useMemo(() => {
     const filtered = eventFilteredDibs.filter((dib) => {
-      return showPurchased || !dib.purchased;
+      // Use isDibCompleted to determine if dib should be hidden when showPurchased is false
+      return showPurchased || !isDibCompleted(dib);
     });
 
     // Add original index to preserve order
     const withIndex = filtered.map((dib, index) => ({ dib, originalIndex: index }));
 
-    // Sort: unpurchased items first (maintaining original order), then purchased items at bottom
+    // Sort: incomplete items first (maintaining original order), then completed items at bottom
     return withIndex.sort((a, b) => {
-      // If both have same purchased status, maintain original order
-      if (a.dib.purchased === b.dib.purchased) {
+      const aCompleted = isDibCompleted(a.dib);
+      const bCompleted = isDibCompleted(b.dib);
+      // If both have same completed status, maintain original order
+      if (aCompleted === bCompleted) {
         return a.originalIndex - b.originalIndex;
       }
-      // Unpurchased items come first
-      return a.dib.purchased ? 1 : -1;
+      // Incomplete items come first
+      return aCompleted ? 1 : -1;
     }).map(({ dib }) => dib);
   }, [eventFilteredDibs, showPurchased]);
 
@@ -164,28 +211,28 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   // Uses contribution amount for group dibs, full price for regular dibs
   const purchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => dib.purchased && (dib.item || dib.giftIdea))
+      .filter((dib) => isDibCompleted(dib) && (dib.item || dib.giftIdea))
       .reduce((sum, dib) => sum + getDibPrice(dib), 0);
   }, [eventFilteredDibs]);
 
   const unpurchasedTotal = useMemo(() => {
     return eventFilteredDibs
-      .filter((dib) => !dib.purchased && (dib.item || dib.giftIdea))
+      .filter((dib) => !isDibCompleted(dib) && (dib.item || dib.giftIdea))
       .reduce((sum, dib) => sum + getDibPrice(dib), 0);
   }, [eventFilteredDibs]);
 
   const grandTotal = purchasedTotal + unpurchasedTotal;
 
   const purchasedCount = useMemo(() => {
-    return eventFilteredDibs.filter((dib) => dib.purchased).length;
+    return eventFilteredDibs.filter((dib) => isDibCompleted(dib)).length;
   }, [eventFilteredDibs]);
 
   const unpurchasedCount = useMemo(() => {
-    return eventFilteredDibs.filter((dib) => !dib.purchased).length;
+    return eventFilteredDibs.filter((dib) => !isDibCompleted(dib)).length;
   }, [eventFilteredDibs]);
 
   const executePurchase = useCallback(
-    async (dibId: string, itemName: string, newPurchased: boolean) => {
+    async (dibId: string, itemName: string, newPurchased: boolean, isGroupDibParticipant: boolean = false) => {
       // Clear any existing undo timeout
       if (undoTimeoutRef.current) {
         clearTimeout(undoTimeoutRef.current);
@@ -202,10 +249,18 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
 
         undoTimeoutRef.current = timeoutId;
 
+        // Use "settled/unsettled" for group dib participants, "purchased/unpurchased" for others
+        let action: UndoToast['action'];
+        if (isGroupDibParticipant) {
+          action = newPurchased ? 'settled' : 'unsettled';
+        } else {
+          action = newPurchased ? 'purchased' : 'unpurchased';
+        }
+
         setUndoToast({
           dibId,
           itemName,
-          action: newPurchased ? 'purchased' : 'unpurchased',
+          action,
           timeoutId,
         });
       } catch {
@@ -221,19 +276,25 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
 
       // If marking as purchased, show confirmation dialog
       if (newPurchased) {
-        setPendingPurchase({ dibId, itemName, isGroupDib: isGroupDib(dibType) });
+        setPendingPurchase({
+          dibId,
+          itemName,
+          isGroupDib: isGroupDib(dibType),
+          isGroupDibParticipant: dibType === 'GROUP_PARTICIPANT',
+        });
         return;
       }
 
       // If unmarking, just execute immediately
-      await executePurchase(dibId, itemName, newPurchased);
+      const isParticipant = dibType === 'GROUP_PARTICIPANT';
+      await executePurchase(dibId, itemName, newPurchased, isParticipant);
     },
     [executePurchase]
   );
 
   const handleConfirmPurchase = useCallback(async () => {
     if (!pendingPurchase) return;
-    await executePurchase(pendingPurchase.dibId, pendingPurchase.itemName, true);
+    await executePurchase(pendingPurchase.dibId, pendingPurchase.itemName, true, pendingPurchase.isGroupDibParticipant);
     setPendingPurchase(null);
   }, [pendingPurchase, executePurchase]);
 
@@ -255,6 +316,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   const handleGroupDibSettingsSuccess = useCallback(() => {
     utils.dib.getMyDibs.invalidate();
     utils.dib.getGroupDibDetails.invalidate();
+    utils.dib.getGroupDibPaymentTotals.invalidate();
     broadcastChange('DATA_REFRESH');
   }, [utils, broadcastChange]);
 
@@ -305,7 +367,8 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
     const savedToast = undoToast;
     setUndoToast(null);
 
-    const revertTo = savedToast.action === 'purchased' ? false : true;
+    // Revert: 'purchased'/'settled' -> false, 'unpurchased'/'unsettled' -> true
+    const revertTo = savedToast.action === 'purchased' || savedToast.action === 'settled' ? false : true;
 
     try {
       await markPurchased.mutateAsync({ dibId: savedToast.dibId, purchased: revertTo });
@@ -428,7 +491,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
 
   return (
     <div className={cn(
-      "relative bg-base-200",
+      "dibs-checklist-section relative bg-base-200",
       mode === 'main' && "card shadow-sm",
       mode === 'popup' && "flex flex-col h-full overflow-hidden"
     )}>
@@ -436,9 +499,15 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
       {pendingPurchase && (
         <div className="modal modal-open px-4">
           <div className="modal-box max-w-sm w-full">
-            <h3 className="font-bold text-lg">Mark as Purchased?</h3>
+            <h3 className="font-bold text-lg">
+              {pendingPurchase.isGroupDibParticipant ? 'Mark as Settled?' : 'Mark as Purchased?'}
+            </h3>
             <p className="py-4 text-base-content/80">
-              {pendingPurchase.isGroupDib ? (
+              {pendingPurchase.isGroupDibParticipant ? (
+                <>
+                  Marking <strong>{pendingPurchase.itemName}</strong> as settled confirms you&apos;ve paid your share to the group dib organizer.
+                </>
+              ) : pendingPurchase.isGroupDib ? (
                 <>
                   Marking <strong>{pendingPurchase.itemName}</strong> as purchased will notify all participants in this group dib.
                 </>
@@ -462,6 +531,8 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
               >
                 {markPurchased.isPending ? (
                   <span className="loading loading-spinner loading-sm"></span>
+                ) : pendingPurchase.isGroupDibParticipant ? (
+                  'Mark Settled'
                 ) : (
                   'Mark Purchased'
                 )}
@@ -680,10 +751,11 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
             </div>
           ) : (
             filteredDibs.map((dib) => {
-              const isChecked = dib.purchased;
               const itemName = dib.item?.name || dib.giftIdea?.name || 'Unknown Item';
               const itemIsGroupDib = isGroupDib(dib.dibType);
               const isGroupDibInitiator = dib.dibType === 'GROUP_INITIATOR';
+              const isGroupDibParticipant = dib.dibType === 'GROUP_PARTICIPANT';
+              const isChecked = isDibCompleted(dib);
               const effectivePrice = getDibPrice(dib);
               const itemPrice = dib.item?.price ?? dib.giftIdea?.price ?? null;
               const itemUrl = dib.item?.url || dib.giftIdea?.url;
@@ -795,6 +867,19 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                           </button>
                         </Tooltip>
                       )}
+                      {isGroupDibParticipant && itemId && (
+                        <Tooltip label="Group dib settings" position="bottom">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenGroupDibSettings(itemId, itemName);
+                            }}
+                            className="btn btn-outline btn-sm text-secondary"
+                          >
+                            <Settings className="h-4 w-4" />
+                          </button>
+                        </Tooltip>
+                      )}
                       {itemUrl && (
                         <Tooltip
                           label={shipDirectlyToOwner && shippingAddress ? "Shop (special shipping)" : "Open product link"}
@@ -860,6 +945,33 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                       {formatCurrency(grandTotal)}
                     </span>
                   </p>
+                  {/* Group Dib Payment Totals */}
+                  {groupDibPaymentTotals && (groupDibPaymentTotals.owed > 0 || groupDibPaymentTotals.owing > 0) && (
+                    <div className="border-t border-base-content/20 mt-2 pt-2 space-y-0.5">
+                      {groupDibPaymentTotals.owed > 0 && (
+                        <p className="text-success">
+                          <span className="text-base-content/60">Owed to you:</span>{' '}
+                          <span
+                            style={{ filter: shouldBlurPrice ? 'blur(6px)' : 'none' }}
+                            className="font-semibold transition-all duration-200"
+                          >
+                            {formatCurrency(groupDibPaymentTotals.owed)}
+                          </span>
+                        </p>
+                      )}
+                      {groupDibPaymentTotals.owing > 0 && (
+                        <p className="text-warning">
+                          <span className="text-base-content/60">You owe:</span>{' '}
+                          <span
+                            style={{ filter: shouldBlurPrice ? 'blur(6px)' : 'none' }}
+                            className="font-semibold transition-all duration-200"
+                          >
+                            {formatCurrency(groupDibPaymentTotals.owing)}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <button
                     onClick={handleExportCSV}
                     className="btn btn-sm btn-ghost gap-1.5 text-base-content/60 hover:text-base-content mt-2"
@@ -884,6 +996,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
           groupDibDetails={groupDibDetails ? {
             currentParticipants: groupDibDetails.currentParticipants,
             deadline: groupDibDetails.deadline ?? null,
+            recipient: groupDibDetails.recipient,
             participants: groupDibDetails.participants.map((p) => ({
               userId: p.userId,
               displayName: p.displayName ?? null,
@@ -893,6 +1006,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
               participantSettled: p.participantSettled,
               isCurrentUser: p.isCurrentUser,
               type: p.type,
+              paymentMethods: p.paymentMethods,
             })),
             dynamicEqualShare: groupDibDetails.dynamicEqualShare,
             yourMinContribution: groupDibDetails.yourMinContribution,

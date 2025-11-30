@@ -333,6 +333,7 @@ export function ActivityItem({
           isRead === false && 'border-l-4 border-l-primary bg-primary/5'
         )}
         onClick={onNavigate}
+        data-activity-type={type}
       >
         {content}
       </Link>
@@ -340,11 +341,14 @@ export function ActivityItem({
   }
 
   return (
-    <div className={cn(
-      'px-4 py-3 hover:bg-base-300 transition-colors cursor-default',
-      // Unread indicator: primary color left border bar
-      isRead === false && 'border-l-4 border-l-primary bg-primary/5'
-    )}>
+    <div
+      className={cn(
+        'px-4 py-3 hover:bg-base-300 transition-colors cursor-default',
+        // Unread indicator: primary color left border bar
+        isRead === false && 'border-l-4 border-l-primary bg-primary/5'
+      )}
+      data-activity-type={type}
+    >
       {content}
     </div>
   );

@@ -79,11 +79,12 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
   const groupDibs = data?.groupDibs.filter((gd) => !dismissedIds.includes(gd.groupDibId)) || [];
 
   // Notify parent about content availability
+  // Only notify when we're done loading - don't report "no content" while still fetching
   useEffect(() => {
-    if (onHasContent) {
+    if (onHasContent && !isLoading) {
       onHasContent(groupDibs.length > 0);
     }
-  }, [groupDibs.length, onHasContent]);
+  }, [groupDibs.length, onHasContent, isLoading]);
 
   // Track page visibility for auto-rotation
   useEffect(() => {
@@ -193,7 +194,7 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
 
   return (
     <div
-      className="relative"
+      className="group-dibs-carousel relative"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -244,10 +245,10 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
                 <CardHeader className="pb-6">
                   {/* Card Title */}
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 shrink-0">
-                      <Hand className="h-5 w-5 text-primary" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary/20 shrink-0">
+                      <Users className="h-5 w-5 text-secondary" />
                     </div>
-                    <h3 className="text-base font-medium text-base-content">
+                    <h3 className="text-base font-medium text-base-content/70">
                       {groupDib.initiatorDisplayName} started a group dib on {groupDib.wishlistOwnerDisplayName}'s{' '}
                       <Link
                         href={`/wishlists/${groupDib.wishlistId}`}
@@ -402,6 +403,7 @@ export function GroupDibsCarousel({ onHasContent }: GroupDibsCarouselProps = {})
               ? selectedGroupDib.itemPrice - selectedGroupDib.estimatedShare
               : 0
           }
+          currentParticipants={selectedGroupDib.participantCount}
           onSuccess={handleJoinSuccess}
         />
       )}

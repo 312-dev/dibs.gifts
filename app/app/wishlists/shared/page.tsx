@@ -40,6 +40,22 @@ export default function SharedWishlistsPage() {
     return { upcomingWishlists: upcoming, pastWishlists: past };
   }, [wishlists]);
 
+  // Build titleSwitch options
+  const titleSwitchOptions = [
+    {
+      title: 'My Wishlists',
+      description: 'Create and manage your wishlists',
+      href: '/wishlists',
+      icon: ListChecks,
+    },
+    {
+      title: 'Shared Wishlists',
+      description: 'Wishlists from people in your groups',
+      href: '/wishlists/shared',
+      icon: Users,
+    },
+  ];
+
   // Determine which tab to show by default
   const shouldShowPastByDefault = upcomingWishlists.length === 0 && pastWishlists.length > 0;
   const currentTab = shouldShowPastByDefault ? 'past' : activeTab;
@@ -57,20 +73,7 @@ export default function SharedWishlistsPage() {
           icon={Users}
           pinnable={{ path: '/wishlists/shared', title: 'Shared Wishlists' }}
           titleSwitch={{
-            options: [
-              {
-                title: 'My Wishlists',
-                description: 'Create and manage your wishlists',
-                href: '/wishlists',
-                icon: ListChecks,
-              },
-              {
-                title: 'Shared Wishlists',
-                description: 'Wishlists from people in your groups',
-                href: '/wishlists/shared',
-                icon: Users,
-              },
-            ],
+            options: titleSwitchOptions,
           }}
         />
 

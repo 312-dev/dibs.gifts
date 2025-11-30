@@ -124,7 +124,7 @@ export function InlineCommentsSection({
   };
 
   return (
-    <div className="mt-3 rounded-lg bg-base-100 p-4 border border-base-300">
+    <div className="inline-comments-section mt-3 rounded-lg bg-base-100 p-4 border border-base-300">
       {/* Comments list */}
       <div className="space-y-3 mb-3">
         {visibleComments.length > 0 ? (
@@ -196,8 +196,8 @@ export function InlineCommentsSection({
                         {comment.isEdited && (
                           <span className="text-sm text-base-content/40">· edited</span>
                         )}
-                        {/* Reply/Edit/Delete actions */}
-                        <div className="opacity-0 group-hover/comment:opacity-100 transition-opacity flex gap-1.5">
+                        {/* Reply/Edit/Delete actions - always visible on mobile, hover on desktop */}
+                        <div className="md:opacity-0 md:group-hover/comment:opacity-100 transition-opacity flex gap-1.5">
                           {/* Reply button - not shown to owner viewing their own wishlist */}
                           {!isWishlistOwner && (
                             <>
@@ -284,8 +284,8 @@ export function InlineCommentsSection({
                                   {reply.isEdited && (
                                     <span className="text-sm text-base-content/40">· edited</span>
                                   )}
-                                  {/* Reply/Edit/Delete actions for replies */}
-                                  <div className="opacity-0 group-hover/reply:opacity-100 transition-opacity flex gap-1.5">
+                                  {/* Reply/Edit/Delete actions for replies - always visible on mobile, hover on desktop */}
+                                  <div className="md:opacity-0 md:group-hover/reply:opacity-100 transition-opacity flex gap-1.5">
                                     {!isWishlistOwner && (
                                       <>
                                         <button

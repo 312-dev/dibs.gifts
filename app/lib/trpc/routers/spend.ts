@@ -9,6 +9,7 @@ import { GroupMembership } from '../../../entities/group/GroupMembership.entity'
 import { Event } from '../../../entities/event/Event.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
+import { addEffectiveDisplayFields } from '../../services/user-display.service';
 
 /**
  * Calculate the spending amount for a dib, accounting for group dibs
@@ -262,12 +263,12 @@ export const spendRouter = router({
 
           if (!spendingByRecipient[owner.id]) {
             const membership = membershipMap.get(owner.id);
-            const effectiveDisplay = getEffectiveUserDisplay(owner, membership);
+            const displayFields = addEffectiveDisplayFields('', owner, membership);
 
             spendingByRecipient[owner.id] = {
               userId: owner.id,
-              displayName: effectiveDisplay.effectiveDisplayName,
-              avatarUrl: effectiveDisplay.effectiveAvatarUrl,
+              displayName: displayFields.EffectiveDisplayName,
+              avatarUrl: displayFields.EffectiveAvatarUrl,
               totalSpent: 0,
               itemCount: 0,
               wishlistId: wishlist.id,

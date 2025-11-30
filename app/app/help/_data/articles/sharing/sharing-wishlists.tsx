@@ -109,8 +109,7 @@ export default function SharingWishlistsArticle() {
 
       <div className="alert alert-info my-6">
         <span>
-          <strong>Note:</strong> People with the link can view your wishlist
-          but may not be able to dib items unless they're signed in.
+          <strong>Note:</strong> Link viewers must use the exact share link (token) to view. To dib items, they need to be signed in — and some lists may require being in one of your shared groups.
         </span>
       </div>
 
@@ -143,10 +142,10 @@ export default function SharingWishlistsArticle() {
               <td>
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4" />
-                  Group
+                  Group (Event lists)
                 </div>
               </td>
-              <td>Group members</td>
+              <td>Group members (event wishlists are always visible to the event's group)</td>
               <td>Group members</td>
             </tr>
             <tr>
@@ -156,8 +155,8 @@ export default function SharingWishlistsArticle() {
                   Link
                 </div>
               </td>
-              <td>Anyone with link</td>
-              <td>Signed-in users</td>
+              <td>Anyone with the exact share link</td>
+              <td>Signed-in users; some lists may additionally require group membership</td>
             </tr>
           </tbody>
         </table>
@@ -178,8 +177,7 @@ export default function SharingWishlistsArticle() {
 
       <div className="alert alert-success mt-6">
         <span>
-          <strong>Remember:</strong> The wishlist owner never sees who dibbed their items.
-          That way, gifts stay a surprise!
+          <strong>Remember:</strong> The wishlist owner never sees who dibbed their items. Owners also don’t see dib counts on event pages — gifts stay a surprise!
         </span>
       </div>
     </>

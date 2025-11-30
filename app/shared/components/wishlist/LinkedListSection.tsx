@@ -29,6 +29,7 @@ interface LinkedListData {
     ownerId: string;
     ownerDisplayName?: string | null;
     ownerEmail?: string;
+    eventName?: string | null;
   };
   items: LinkedItem[];
   createdAt: Date;
@@ -36,7 +37,8 @@ interface LinkedListData {
 }
 
 interface LinkedListSectionProps {
-  parentWishlistId: string;
+  /** The current wishlist being viewed */
+  wishlistId: string;
   linkedListData: LinkedListData | null;
   sortBy: 'priority' | 'price-low' | 'price-high';
   hideClaimedItems: boolean;
@@ -58,7 +60,7 @@ interface LinkedListSectionProps {
 }
 
 export function LinkedListSection({
-  parentWishlistId,
+  wishlistId,
   linkedListData,
   sortBy,
   hideClaimedItems,
@@ -79,7 +81,7 @@ export function LinkedListSection({
   const unlinkMutation = trpc.wishlistLink.unlinkWishlist.useMutation({
     onSuccess: () => {
       notifications.success('List unlinked successfully');
-      utils.wishlistLink.getLinkedList.invalidate({ wishlistId: parentWishlistId });
+      utils.wishlistLink.getLinkedList.invalidate({ wishlistId });
       onUnlink?.();
     },
     onError: (error: { message: string }) => {
@@ -95,6 +97,10 @@ export function LinkedListSection({
 
   // Check if current user owns the linked wishlist (they can't dib their own items)
   const isLinkedWishlistOwner = linkedWishlist.ownerEmail === session?.user?.email;
+
+  // With symmetric links, owner of either wishlist can unlink
+  // isOwner here means the user owns the current wishlist being viewed
+  const canUnlink = isOwner;
 
   // Get display name for the linked list
   // Owner sees "My Birthday" etc, viewers see the owner's name
@@ -138,7 +144,7 @@ export function LinkedListSection({
       <div className="flex items-center gap-3 mb-4">
         <div className="flex-1 h-px bg-gradient-to-r from-transparent via-base-300 to-base-300" />
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-base-200">
-          {isOwner ? (
+          {canUnlink ? (
             <Tooltip label="Unlink list">
               <button
                 onClick={() => setShowUnlinkConfirm(true)}
@@ -149,9 +155,11 @@ export function LinkedListSection({
               </button>
             </Tooltip>
           ) : (
-            <Link2 className="h-3.5 w-3.5 text-base-content/60" />
+            <>
+              <Link2 className="h-3.5 w-3.5 text-base-content/60" />
+              <span className="text-sm text-base-content/60">Also in</span>
+            </>
           )}
-          {!isOwner && <span className="text-sm text-base-content/60">Also in</span>}
           <Link
             href={`/wishlists/${linkedWishlist.id}`}
             className="text-sm font-medium text-primary hover:underline flex items-center gap-1"
@@ -236,19 +244,21 @@ export function LinkedListSection({
       )}
 
       {/* Unlink confirmation modal */}
-      <ConfirmModal
-        opened={showUnlinkConfirm}
-        onClose={() => setShowUnlinkConfirm(false)}
-        onConfirm={() => {
-          unlinkMutation.mutate({ parentWishlistId });
-          setShowUnlinkConfirm(false);
-        }}
-        title="Unlink List"
-        message={`Are you sure you want to unlink "${linkedListDisplayName}"? The items will no longer appear on this wishlist.`}
-        confirmLabel="Unlink"
-        confirmVariant="destructive"
-        loading={unlinkMutation.isPending}
-      />
+      {canUnlink && (
+        <ConfirmModal
+          opened={showUnlinkConfirm}
+          onClose={() => setShowUnlinkConfirm(false)}
+          onConfirm={() => {
+            unlinkMutation.mutate({ wishlistId });
+            setShowUnlinkConfirm(false);
+          }}
+          title="Unlink List"
+          message={`Are you sure you want to unlink "${linkedListDisplayName}"? The items will no longer appear on either wishlist.`}
+          confirmLabel="Unlink"
+          confirmVariant="destructive"
+          loading={unlinkMutation.isPending}
+        />
+      )}
     </div>
   );
 }
