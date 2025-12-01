@@ -28,6 +28,9 @@ export enum NotificationType {
   WISHLIST_COLLABORATOR_ADDED = 'WISHLIST_COLLABORATOR_ADDED',
   ITEM_EDITED = 'ITEM_EDITED',
   WISHLIST_REASSIGNED = 'WISHLIST_REASSIGNED',
+  // Anonymous public wishlist activity (owner notifications only)
+  PUBLIC_WISHLIST_ITEM_DIBBED = 'PUBLIC_WISHLIST_ITEM_DIBBED',
+  PUBLIC_WISHLIST_FOLLOWED = 'PUBLIC_WISHLIST_FOLLOWED',
 }
 
 export enum NotificationPriority {

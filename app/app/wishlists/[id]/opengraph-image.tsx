@@ -163,9 +163,10 @@ export default async function Image() {
               fontWeight: 700,
               fontSize: 32,
               color: '#1a1a2e',
+              paddingLeft: 4,
             }}
           >
-            .gifts
+            gifts
           </span>
         </div>
       </div>

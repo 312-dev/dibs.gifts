@@ -52,7 +52,7 @@ function MenuRoot({ children, position = 'bottom-end' }: MenuProps) {
 
   return (
     <MenuContext.Provider value={{ opened: false, close }}>
-      <div ref={dropdownRef} className={cn('dropdown', positionClasses[position])}>
+      <div ref={dropdownRef} className={cn('dropdown overflow-visible', positionClasses[position])}>
         {children}
       </div>
     </MenuContext.Provider>

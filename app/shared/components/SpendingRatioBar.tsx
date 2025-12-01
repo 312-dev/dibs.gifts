@@ -1,7 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@/shared/ui';
 import { cn } from '@/lib/utils/cn';
 import { formatCurrency } from '@/lib/utils/currency';
 
@@ -27,7 +25,7 @@ interface SpendingRatioBarProps {
 /**
  * SpendingRatioBar - Visualizes the current user's spending distribution across recipients
  * Shows a horizontal stacked bar with segments for each person they've bought gifts for.
- * Hovering reveals the person's name and amount; clicking navigates to their wishlist.
+ * Hovering/tapping reveals the person's name and amount via tooltip.
  */
 export function SpendingRatioBar({
   totalEventSpending,
@@ -36,13 +34,7 @@ export function SpendingRatioBar({
   compact = false,
   className,
 }: SpendingRatioBarProps) {
-  const router = useRouter();
-
   const isEmpty = spendingByRecipient.length === 0;
-
-  const handleSegmentClick = (wishlistId: string) => {
-    router.push(`/wishlists/${wishlistId}`);
-  };
 
   // Helper to format currency with cents for spending display
   const formatSpending = (amount: number) => formatCurrency(amount, { showCents: true });
@@ -62,24 +54,19 @@ export function SpendingRatioBar({
               spendingByRecipient.map((recipient, index) => (
                 <div
                   key={recipient.userId}
-                  className="tooltip tooltip-top h-full"
+                  className={cn(
+                    'tooltip tooltip-top h-full transition-opacity hover:opacity-80',
+                    index === 0 && 'rounded-l-full',
+                    index === spendingByRecipient.length - 1 && 'rounded-r-full'
+                  )}
                   data-tip={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
                   style={{
                     width: `${recipient.percentage}%`,
                     minWidth: recipient.percentage > 0 ? '4px' : '0',
+                    backgroundColor: recipient.color,
                   }}
-                >
-                  <button
-                    onClick={() => handleSegmentClick(recipient.wishlistId)}
-                    className={cn(
-                      'h-full w-full transition-opacity hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
-                      index === 0 && 'rounded-l-full',
-                      index === spendingByRecipient.length - 1 && 'rounded-r-full'
-                    )}
-                    style={{ backgroundColor: recipient.color }}
-                    aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
-                  />
-                </div>
+                  aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
+                />
               ))
             )}
           </div>
@@ -106,24 +93,19 @@ export function SpendingRatioBar({
             {spendingByRecipient.map((recipient, index) => (
               <div
                 key={recipient.userId}
-                className="tooltip tooltip-top h-full"
+                className={cn(
+                  'tooltip tooltip-top h-full transition-opacity hover:opacity-80',
+                  index === 0 && 'rounded-l-full',
+                  index === spendingByRecipient.length - 1 && 'rounded-r-full'
+                )}
                 data-tip={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)} (${recipient.itemCount} ${recipient.itemCount === 1 ? 'item' : 'items'})`}
                 style={{
                   width: `${recipient.percentage}%`,
                   minWidth: recipient.percentage > 0 ? '8px' : '0',
+                  backgroundColor: recipient.color,
                 }}
-              >
-                <button
-                  onClick={() => handleSegmentClick(recipient.wishlistId)}
-                  className={cn(
-                    'h-full w-full transition-all hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1',
-                    index === 0 && 'rounded-l-full',
-                    index === spendingByRecipient.length - 1 && 'rounded-r-full'
-                  )}
-                  style={{ backgroundColor: recipient.color }}
-                  aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
-                />
-              </div>
+                aria-label={`${recipient.displayName}: ${formatSpending(recipient.totalSpent)}`}
+              />
             ))}
           </div>
         </div>

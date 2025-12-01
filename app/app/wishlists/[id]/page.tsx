@@ -1,14 +1,17 @@
 'use client';
 
 import { AppLayout } from '@/shared/components/AppLayout';
+import { GuestLayout } from '@/shared/components/GuestLayout';
 import { SpendOMeter } from '@/shared/components/SpendOMeter';
 import { PriorityRegion } from '@/shared/components/PriorityRegion';
 import { DraggableItemCard } from '@/shared/components/DraggableItemCard';
 import { BookmarkletTip } from '@/shared/components/BookmarkletTip';
 import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
+import { ConfettiStyleSelector } from '@/shared/components/ConfettiStyleSelector';
 import { AnimatedCountdown } from '@/shared/components/AnimatedCountdown';
 import { NotFound } from '@/shared/components/NotFound';
 import { PagePinButton } from '@/shared/components/PagePinButton';
+import { FollowButton } from '@/shared/components/FollowButton';
 import { AutoPanScroll } from '@/shared/components/AutoPanScroll';
 import { LinkedListSection } from '@/shared/components/wishlist/LinkedListSection';
 import { GiftInfoSection } from '@/shared/components/GiftInfoSection';
@@ -80,6 +83,7 @@ import {
   UserCheck,
   Gift,
   Users,
+  User,
   UserPlus,
   Settings,
   Calendar,
@@ -101,6 +105,7 @@ import {
   Lightbulb,
   Plus,
   Expand,
+  Heart,
 } from 'lucide-react';
 import { useItemReactions } from '@/shared/hooks/useItemReactions';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -108,12 +113,14 @@ import { useItemComments } from '@/shared/hooks/useItemComments';
 import { InlineCommentsSection } from '@/shared/components/comments';
 import { useDibActions, type WishlistItemWithDibs } from '@/shared/hooks/useDibActions';
 import { DeleteItemDialog } from '@/shared/components/DeleteItemDialog';
+import { AuthDibModal } from '@/shared/components/AuthDibModal';
 import { ItemForm, type ItemFormData, EMPTY_IDEA_FORM_DATA } from '@/shared/components/wishlist/ItemForm';
 import { useDragAndDrop } from '@/shared/hooks/useDragAndDrop';
 import { useUrlMetadata } from '@/shared/hooks/useUrlMetadata';
 import { useRelativeTime } from '@/shared/hooks/useRelativeTime';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { ItemPriority } from '@/shared/types/item-priority';
+import { ConfettiStyle, ConfettiStyleType } from '@/shared/types/confetti';
 
 // Type for items returned from trpc queries with populated relations
 // Note: dibs is typed as unknown because it comes from MikroORM as a Collection
@@ -160,12 +167,23 @@ export default function WishlistDetailPage() {
   // URL param for auto-opening edit dialog (e.g., from drafts page)
   const editItemId = searchParams.get('edit') || undefined;
 
-  const { data: session } = useSession({
-    required: true,
-    onUnauthenticated() {
-      redirect('/auth/signin');
-    },
-  });
+  const { data: session, status: sessionStatus } = useSession();
+  const isAuthenticated = sessionStatus === 'authenticated';
+  const isGuest = sessionStatus === 'unauthenticated';
+
+  // State for auth modal when guest tries to dib
+  const [showAuthDibModal, setShowAuthDibModal] = useState(false);
+  const [pendingDibItemId, setPendingDibItemId] = useState<string | null>(null);
+
+  // State for auth modal when guest tries to follow
+  const [showAuthFollowModal, setShowAuthFollowModal] = useState(false);
+
+  // State for auth modal when guest tries to add offlist idea
+  const [showAuthOfflistModal, setShowAuthOfflistModal] = useState(false);
+
+  // Check for auth completion from magic link return
+  const authComplete = searchParams.get('authComplete');
+  const pendingItemIdFromUrl = searchParams.get('pendingItemId');
 
   const utils = trpc.useUtils();
 
@@ -177,6 +195,21 @@ export default function WishlistDetailPage() {
     }
   }, [wishlistId, recordVisit]);
 
+  // Handle auth completion from magic link return
+  // When user returns from clicking magic link, re-open the modal to continue
+  useEffect(() => {
+    if (authComplete && pendingItemIdFromUrl && isAuthenticated) {
+      setPendingDibItemId(pendingItemIdFromUrl);
+      setShowAuthDibModal(true);
+      // Clean up URL params
+      const url = new URL(window.location.href);
+      url.searchParams.delete('authComplete');
+      url.searchParams.delete('pendingItemId');
+      url.searchParams.delete('authSessionId');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, [authComplete, pendingItemIdFromUrl, isAuthenticated]);
+
   const { data: wishlist, isLoading: wishlistLoading } = trpc.wishlist.getById.useQuery({
     id: wishlistId,
     shareToken,
@@ -185,7 +218,7 @@ export default function WishlistDetailPage() {
     data: items,
     isLoading: itemsLoading,
     refetch: refetchItems,
-  } = trpc.item.listByWishlist.useQuery({ wishlistId });
+  } = trpc.item.listByWishlist.useQuery({ wishlistId, shareToken });
   const { data: spendingData } = trpc.spend.getSpendingByWishlistOwner.useQuery(
     { wishlistId },
     { enabled: !!wishlistId }
@@ -1720,8 +1753,8 @@ export default function WishlistDetailPage() {
               handleDibButtonClick(item, buttonRect);
             } : undefined}
             onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
-            onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
-            onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
+            onStartGroupDib={showDibs && isGroupContext ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
+            onJoinGroupDib={showDibs && isGroupContext ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
             onGroupDibSettings={showDibs ? () => {
               hookOpenGroupDibSettings(item as WishlistItemWithDibs);
             } : undefined}
@@ -1736,17 +1769,17 @@ export default function WishlistDetailPage() {
             reactionSummary={isGroupContext && !isOwnWishlist ? reactionSummaries?.[item.id] : undefined}
             onToggleReaction={isGroupContext && !isOwnWishlist ? (emoji) => handleToggleReaction(item.id, emoji) : undefined}
             isTogglingReaction={isTogglingReaction}
-            commentCount={isGroupContext ? (commentPreviews?.[item.id]?.count || 0) : undefined}
-            unreadCount={isGroupContext ? getUnreadCount(item.id) : undefined}
-            isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
-            onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
+            commentCount={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? (commentPreviews?.[item.id]?.count || 0) : undefined}
+            unreadCount={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? getUnreadCount(item.id) : undefined}
+            isCommentsExpanded={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? (expandedComments[item.id] || false) : undefined}
+            onToggleComments={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? () => handleToggleExpandComments(item.id) : undefined}
             subtitle={options?.subtitle}
             isActive={activeMobileItemId === item.id}
             onSetActive={setActiveMobileItemId}
           />
 
-          {/* Expandable inline comments section */}
-          {isGroupContext && (
+          {/* Expandable inline comments section - hidden for public wishlists */}
+          {isGroupContext && wishlist?.visibility !== 'PUBLIC' && (
             <InlineCommentsSection
               itemId={item.id}
               isExpanded={expandedComments[item.id] || false}
@@ -1805,10 +1838,14 @@ export default function WishlistDetailPage() {
       setSelectedDibQuantity(1);
 
       // Trigger confetti celebration
-      // Use event's confetti style if set, otherwise default to rainbow for owner-based lists (like birthday)
+      // Use event's confetti style if linked to event, otherwise use wishlist's confetti style
       const eventConfettiStyle = (wishlist?.event as any)?.confettiStyle;
+      const wishlistConfettiStyle = wishlist?.confettiStyle;
       const isOwnerBasedList = wishlist?.type === 'BIRTHDAY';
-      const shouldShowConfetti = (eventConfettiStyle && eventConfettiStyle !== 'none') || isOwnerBasedList;
+      const shouldShowConfetti =
+        (eventConfettiStyle && eventConfettiStyle !== 'none') ||
+        (wishlistConfettiStyle && wishlistConfettiStyle !== 'none') ||
+        isOwnerBasedList;
 
       if (shouldShowConfetti) {
         // Trigger confetti with button position for explosive types
@@ -1821,6 +1858,13 @@ export default function WishlistDetailPage() {
 
   // Handle dib button click - show selector for multi-quantity items
   const handleDibButtonClick = (item: WishlistItem, buttonRect?: DOMRect) => {
+    // If user is not authenticated, show auth modal
+    if (isGuest) {
+      setPendingDibItemId(item.id);
+      setShowAuthDibModal(true);
+      return;
+    }
+
     const availableQty = getAvailableQuantity(item);
     if (availableQty === 1) {
       // Single item or only 1 remaining - dib immediately
@@ -1886,7 +1930,29 @@ export default function WishlistDetailPage() {
 
   // Open start group dib dialog
   const handleStartGroupDib = (item: WishlistItem, buttonRect?: DOMRect) => {
+    // If user is not authenticated, show auth modal
+    if (isGuest) {
+      setPendingDibItemId(item.id);
+      setShowAuthDibModal(true);
+      return;
+    }
     hookOpenStartGroupDib(item as WishlistItemWithDibs, buttonRect);
+  };
+
+  // Handle Add Offlist click - requires authentication
+  const handleAddOfflistClick = () => {
+    if (isGuest) {
+      // For guests, show the offlist-specific auth modal
+      setShowAuthOfflistModal(true);
+      return;
+    }
+    // For public lists without a group, force visibility to 'hidden'
+    if (!eventGroupId) {
+      setNewIdea({ ...EMPTY_IDEA_FORM_DATA, visibility: 'hidden' });
+    } else {
+      setNewIdea({ ...EMPTY_IDEA_FORM_DATA });
+    }
+    setShowAddIdeaDialog(true);
   };
 
   // Handle clicking on "group dibbed!" button
@@ -2071,12 +2137,28 @@ export default function WishlistDetailPage() {
     return then.toLocaleDateString();
   };
 
-  // Early return if no session - must be after all hooks are called
-  if (!session?.user) return null;
+  // Build callback URL for auth modal/redirect
+  const currentUrl = typeof window !== 'undefined'
+    ? window.location.pathname + window.location.search
+    : `/wishlists/${wishlistId}${shareToken ? `?token=${shareToken}` : ''}`;
+
+  // Helper to get the appropriate layout wrapper
+  const Layout = isAuthenticated && session?.user
+    ? ({ children }: { children: React.ReactNode }) => <AppLayout user={session.user}>{children}</AppLayout>
+    : ({ children }: { children: React.ReactNode }) => <GuestLayout callbackUrl={currentUrl}>{children}</GuestLayout>;
+
+  // Show loading during session check
+  if (sessionStatus === 'loading') {
+    return (
+      <div className="bg-base-100 min-h-screen flex items-center justify-center">
+        <div className="loading loading-spinner loading-lg text-primary" />
+      </div>
+    );
+  }
 
   if (wishlistLoading) {
     return (
-      <AppLayout user={session.user}>
+      <Layout>
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           {/* Header skeleton */}
           <div className="mb-8">
@@ -2122,26 +2204,26 @@ export default function WishlistDetailPage() {
             ))}
           </div>
         </div>
-      </AppLayout>
+      </Layout>
     );
   }
 
   if (!wishlist) {
     return (
-      <AppLayout user={session.user}>
+      <Layout>
         <NotFound
           icon={ListX}
           title="Wishlist not found"
           description="This wishlist may have been deleted or you don't have access to it."
-          backHref="/wishlists"
-          backLabel="Back to Wishlists"
-          userEmail={session.user.email}
+          backHref={isAuthenticated ? '/wishlists' : '/'}
+          backLabel={isAuthenticated ? 'Back to Wishlists' : 'Go Home'}
+          userEmail={session?.user?.email}
         />
-      </AppLayout>
+      </Layout>
     );
   }
 
-  const isOwnWishlist = wishlist?.owner?.email === session?.user?.email;
+  const isOwnWishlist = isAuthenticated && wishlist?.owner?.email === session?.user?.email;
   const isCollaborator = wishlist?.isCollaborator ?? false;
   const canManageItems = wishlist?.canManageItems ?? isOwnWishlist;
   const isGroupContext = !!groupId;
@@ -2182,19 +2264,19 @@ export default function WishlistDetailPage() {
   };
 
   return (
-    <AppLayout user={session.user}>
+    <Layout>
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Navigation Bar: Back Link + Actions */}
         <div className="mb-4 flex items-center justify-between">
           {/* Back Navigation - Simple back link */}
           <Link
-            href={eventInfo ? `/events/${eventInfo.id}` : '/wishlists'}
+            href={isAuthenticated && eventInfo ? `/events/${eventInfo.id}` : isAuthenticated ? '/wishlists' : '/'}
             className="flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="sm:hidden">Back</span>
             <span className="hidden sm:inline">
-              {eventInfo ? `Back to ${eventInfo.icon ? `${eventInfo.icon} ` : ''}${eventInfo.name}` : 'Back'}
+              {isAuthenticated && eventInfo ? `Back to ${eventInfo.icon ? `${eventInfo.icon} ` : ''}${eventInfo.name}` : isAuthenticated ? 'Back' : 'Home'}
             </span>
           </Link>
 
@@ -2223,7 +2305,7 @@ export default function WishlistDetailPage() {
                 <Settings className="h-4 w-4" />
               </Button>
             )}
-            {/* Share Button */}
+            {/* Share Button - Color coded by visibility for owners only */}
             <div className="relative">
               <Button
                 size="sm"
@@ -2235,8 +2317,32 @@ export default function WishlistDetailPage() {
                   setShowShareDropdown(true);
                   setTimeout(() => setCopiedShareLink(false), 2000);
                 }}
+                className={isOwnWishlist ? (() => {
+                  // Blue = Private, Purple = Groups (ALL_MY_GROUPS, MUTUAL_GROUP_MEMBERS, SPECIFIC_GROUPS, or group event), Orange = Public
+                  if (wishlist.event?.group || wishlist.visibility === 'ALL_MY_GROUPS' || wishlist.visibility === 'SPECIFIC_GROUPS' || wishlist.visibility === 'MUTUAL_GROUP_MEMBERS' || wishlist.visibility === 'GROUPS_AND_LINK') {
+                    // Group/event wishlist or groups visibility - Purple
+                    return '!bg-purple-500 hover:!bg-purple-600 !text-white !border-purple-500 gap-1.5';
+                  }
+                  if (wishlist.visibility === 'PUBLIC') {
+                    // Public - Orange
+                    return '!bg-orange-500 hover:!bg-orange-600 !text-white !border-orange-500 gap-1.5';
+                  }
+                  // Private - Blue
+                  return '!bg-blue-500 hover:!bg-blue-600 !text-white !border-blue-500 gap-1.5';
+                })() : undefined}
               >
                 <Share2 className="h-4 w-4" />
+                {isOwnWishlist && (
+                  <span className="text-xs font-medium">
+                    {wishlist.event?.group
+                      ? 'Group'
+                      : wishlist.visibility === 'PUBLIC'
+                        ? 'Public'
+                        : wishlist.visibility === 'ALL_MY_GROUPS' || wishlist.visibility === 'SPECIFIC_GROUPS' || wishlist.visibility === 'MUTUAL_GROUP_MEMBERS' || wishlist.visibility === 'GROUPS_AND_LINK'
+                          ? 'Groups'
+                          : 'Private'}
+                  </span>
+                )}
               </Button>
               {showShareDropdown && (
                 <>
@@ -2259,22 +2365,13 @@ export default function WishlistDetailPage() {
                       <input
                         type="text"
                         readOnly
-                        value={(() => {
-                          const base = typeof window !== 'undefined' ? window.location.origin : '';
-                          if (wishlist.visibility === 'GROUPS_AND_LINK' && wishlist.shareToken) {
-                            return `${base}/wishlists/${wishlistId}?token=${wishlist.shareToken}`;
-                          }
-                          return `${base}/wishlists/${wishlistId}`;
-                        })()}
+                        value={`${typeof window !== 'undefined' ? window.location.origin : ''}/wishlists/${wishlistId}`}
                         className="input input-sm input-bordered flex-1 text-xs bg-base-200/50"
                         onClick={(e) => (e.target as HTMLInputElement).select()}
                       />
                       <button
                         onClick={() => {
-                          const base = window.location.origin;
-                          const url = wishlist.visibility === 'GROUPS_AND_LINK' && wishlist.shareToken
-                            ? `${base}/wishlists/${wishlistId}?token=${wishlist.shareToken}`
-                            : `${base}/wishlists/${wishlistId}`;
+                          const url = `${window.location.origin}/wishlists/${wishlistId}`;
                           navigator.clipboard.writeText(url);
                           setCopiedShareLink(true);
                           setTimeout(() => setCopiedShareLink(false), 2000);
@@ -2303,10 +2400,39 @@ export default function WishlistDetailPage() {
                               type="radio"
                               name="visibility"
                               className="radio radio-sm radio-primary"
-                              checked={wishlist.visibility === 'ALL_MY_GROUPS'}
+                              checked={wishlist.visibility === 'PRIVATE'}
                               onChange={() => {
                                 updateVisibility.mutate(
-                                  { wishlistId, visibility: 'ALL_MY_GROUPS' },
+                                  { wishlistId, visibility: 'PRIVATE' },
+                                  {
+                                    onSuccess: () => {
+                                      utils.wishlist.getById.invalidate({ id: wishlistId });
+                                      notifications.success('Visibility updated');
+                                    },
+                                    onError: (error) => {
+                                      notifications.error(error.message);
+                                    },
+                                  }
+                                );
+                              }}
+                            />
+                            <div className="flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <Lock className="h-3.5 w-3.5 text-base-content/70" />
+                                <span className="text-sm font-medium">Private</span>
+                              </div>
+                              <p className="text-xs text-base-content/50">Only you can view this list</p>
+                            </div>
+                          </label>
+                          <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="visibility"
+                              className="radio radio-sm radio-primary"
+                              checked={wishlist.visibility === 'MUTUAL_GROUP_MEMBERS' || wishlist.visibility === 'GROUPS_AND_LINK' || wishlist.visibility === 'ALL_MY_GROUPS'}
+                              onChange={() => {
+                                updateVisibility.mutate(
+                                  { wishlistId, visibility: 'MUTUAL_GROUP_MEMBERS' },
                                   {
                                     onSuccess: () => {
                                       utils.wishlist.getById.invalidate({ id: wishlistId });
@@ -2322,38 +2448,9 @@ export default function WishlistDetailPage() {
                             <div className="flex-1">
                               <div className="flex items-center gap-1.5">
                                 <Users className="h-3.5 w-3.5 text-base-content/70" />
-                                <span className="text-sm font-medium">My groups only</span>
+                                <span className="text-sm font-medium">Mutual group members</span>
                               </div>
-                              <p className="text-xs text-base-content/50">Only people in your groups can view</p>
-                            </div>
-                          </label>
-                          <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="visibility"
-                              className="radio radio-sm radio-primary"
-                              checked={wishlist.visibility === 'GROUPS_AND_LINK'}
-                              onChange={() => {
-                                updateVisibility.mutate(
-                                  { wishlistId, visibility: 'GROUPS_AND_LINK' },
-                                  {
-                                    onSuccess: () => {
-                                      utils.wishlist.getById.invalidate({ id: wishlistId });
-                                      notifications.success('Visibility updated');
-                                    },
-                                    onError: (error) => {
-                                      notifications.error(error.message);
-                                    },
-                                  }
-                                );
-                              }}
-                            />
-                            <div className="flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <LinkIcon className="h-3.5 w-3.5 text-base-content/70" />
-                                <span className="text-sm font-medium">My groups + anyone with link</span>
-                              </div>
-                              <p className="text-xs text-base-content/50">Groups and anyone with the special link</p>
+                              <p className="text-xs text-base-content/50">Only people who share a group with you</p>
                             </div>
                           </label>
                           <label className="flex items-center gap-3 p-2 rounded-lg hover:bg-base-200/50 cursor-pointer">
@@ -2386,39 +2483,6 @@ export default function WishlistDetailPage() {
                             </div>
                           </label>
                         </div>
-                        {/* Regenerate link button - only shown for GROUPS_AND_LINK */}
-                        {wishlist.visibility === 'GROUPS_AND_LINK' && (
-                          <div className="mt-3 pt-3 border-t border-base-300">
-                            <button
-                              onClick={() => {
-                                regenerateShareLink.mutate(
-                                  { wishlistId },
-                                  {
-                                    onSuccess: () => {
-                                      utils.wishlist.getById.invalidate({ id: wishlistId });
-                                      notifications.success('Share link regenerated. Old links will no longer work.');
-                                    },
-                                    onError: (error) => {
-                                      notifications.error(error.message);
-                                    },
-                                  }
-                                );
-                              }}
-                              disabled={regenerateShareLink.isPending}
-                              className="btn btn-sm btn-ghost w-full gap-2 text-warning"
-                            >
-                              {regenerateShareLink.isPending ? (
-                                <span className="loading loading-spinner loading-xs" />
-                              ) : (
-                                <RefreshCw className="h-3.5 w-3.5" />
-                              )}
-                              Regenerate link
-                            </button>
-                            <p className="text-xs text-base-content/50 mt-1 text-center">
-                              This will invalidate all previous shared links
-                            </p>
-                          </div>
-                        )}
                         {(updateVisibility.isPending) && (
                           <div className="flex items-center justify-center py-2">
                             <span className="loading loading-spinner loading-xs" />
@@ -2513,6 +2577,16 @@ export default function WishlistDetailPage() {
           })()}
 
           <div className="relative flex items-start gap-4 sm:gap-5">
+            {/* Follow button - floated to top right for non-owners */}
+            {!isOwnWishlist && (
+              <div className="absolute top-0 right-0">
+                <FollowButton
+                  wishlistId={wishlist.id}
+                  initialIsFollowing={wishlist.isFollowing ?? false}
+                  onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
+                />
+              </div>
+            )}
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
               alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
@@ -2562,13 +2636,22 @@ export default function WishlistDetailPage() {
                     Collaborator
                   </Badge>
                 )}
-                {pageTitle && (
+                {pageTitle && isAuthenticated && (
                   <PagePinButton
                     path={`/wishlists/${wishlist.id}`}
                     title={pageTitle}
                   />
                 )}
               </div>
+              {/* Show owner info for custom wishlists where the title doesn't include owner name */}
+              {!wishlist.event && wishlist.type !== 'BIRTHDAY' && (
+                <div className="flex items-center gap-1.5 mt-1 text-sm text-base-content/70">
+                  <User className="h-3.5 w-3.5" />
+                  <span>
+                    {isOwnWishlist ? 'You' : (wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User')}
+                  </span>
+                </div>
+              )}
               {wishlist.lastItemActivity && (
                 <p className="mt-1 text-sm text-base-content/70">
                   Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
@@ -2806,8 +2889,8 @@ export default function WishlistDetailPage() {
                                   handleDibButtonClick(item, buttonRect);
                                 } : undefined}
                                 onUndoDibs={showDibs ? () => handleUndoDibsClick(item) : undefined}
-                                onStartGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
-                                onJoinGroupDib={showDibs ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
+                                onStartGroupDib={showDibs && isGroupContext ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleStartGroupDib(item, buttonRect) : undefined}
+                                onJoinGroupDib={showDibs && isGroupContext ? (_cardItem: WishlistItemData, buttonRect?: DOMRect) => handleJoinGroupDib(item, buttonRect) : undefined}
                                 onGroupDibSettings={showDibs ? () => {
                                   hookOpenGroupDibSettings(item as WishlistItemWithDibs);
                                 } : undefined}
@@ -2822,16 +2905,16 @@ export default function WishlistDetailPage() {
                                 reactionSummary={isGroupContext && !isOwnWishlist ? reactionSummaries?.[item.id] : undefined}
                                 onToggleReaction={isGroupContext && !isOwnWishlist ? (emoji) => handleToggleReaction(item.id, emoji) : undefined}
                                 isTogglingReaction={isTogglingReaction}
-                                commentCount={isGroupContext ? (commentPreviews?.[item.id]?.count || 0) : undefined}
-                                unreadCount={isGroupContext ? getUnreadCount(item.id) : undefined}
-                                isCommentsExpanded={isGroupContext ? (expandedComments[item.id] || false) : undefined}
-                                onToggleComments={isGroupContext ? () => handleToggleExpandComments(item.id) : undefined}
+                                commentCount={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? (commentPreviews?.[item.id]?.count || 0) : undefined}
+                                unreadCount={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? getUnreadCount(item.id) : undefined}
+                                isCommentsExpanded={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? (expandedComments[item.id] || false) : undefined}
+                                onToggleComments={isGroupContext && wishlist?.visibility !== 'PUBLIC' ? () => handleToggleExpandComments(item.id) : undefined}
                               />
                             );
                           })()}
 
-                          {/* Expandable inline comments section - now using component */}
-                          {isGroupContext && (
+                          {/* Expandable inline comments section - hidden for public wishlists */}
+                          {isGroupContext && wishlist?.visibility !== 'PUBLIC' && (
                             <InlineCommentsSection
                               itemId={item.id}
                               isExpanded={expandedComments[item.id] || false}
@@ -2997,7 +3080,7 @@ export default function WishlistDetailPage() {
                 <Button
                   variant="success"
                   size="sm"
-                  onClick={() => setShowAddIdeaDialog(true)}
+                  onClick={handleAddOfflistClick}
                   className="gap-1.5"
                 >
                   <Plus className="h-4 w-4" />
@@ -3058,7 +3141,7 @@ export default function WishlistDetailPage() {
                 <Button
                   variant="success"
                   size="sm"
-                  onClick={() => setShowAddIdeaDialog(true)}
+                  onClick={handleAddOfflistClick}
                   className="mt-3 gap-1.5"
                 >
                   <Plus className="h-4 w-4" />
@@ -3110,12 +3193,12 @@ export default function WishlistDetailPage() {
             }}
             onCallDibs={handleLinkedItemDib}
             onUndoDibs={handleLinkedItemUndoDib}
-            onStartGroupDib={(item) => {
+            onStartGroupDib={isGroupContext ? (item) => {
               hookOpenStartGroupDib(item as WishlistItemWithDibs);
-            }}
-            onJoinGroupDib={(item) => {
+            } : undefined}
+            onJoinGroupDib={isGroupContext ? (item) => {
               hookOpenJoinGroupDib(item as WishlistItemWithDibs);
-            }}
+            } : undefined}
             onGroupDibSettings={(item) => {
               hookOpenGroupDibSettings(item as WishlistItemWithDibs);
             }}
@@ -3473,6 +3556,7 @@ export default function WishlistDetailPage() {
               hasShippingAddress={false}
               imageInputId="newIdeaImageUpload"
               mode="idea"
+              isPublicList={!eventGroupId}
             />
 
             <Group justify="end" className="mt-4">
@@ -4457,6 +4541,30 @@ export default function WishlistDetailPage() {
                 />
               </div>
 
+              {/* Confetti Style - for personal wishlists not linked to an event */}
+              {!wishlist?.event && (
+                <div className="pt-2 border-t border-base-200">
+                  <ConfettiStyleSelector
+                    value={(wishlist?.confettiStyle as ConfettiStyleType) || ConfettiStyle.CONFETTI_MULTI}
+                    onChange={(value) => {
+                      updateWishlistSettings.mutate({
+                        wishlistId,
+                        confettiStyle: value,
+                        settings: {},
+                      }, {
+                        onSuccess: () => {
+                          utils.wishlist.getById.invalidate({ id: wishlistId });
+                          notifications.success('Dibs effect updated');
+                        },
+                        onError: (error) => {
+                          notifications.error(error.message);
+                        },
+                      });
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Link to Event - for BIRTHDAY and CUSTOM wishlists without an event */}
               {(wishlist?.type === 'BIRTHDAY' || wishlist?.type === 'CUSTOM') && !wishlist?.event && (
                 <div className="flex items-start justify-between gap-4 pt-2 border-t border-base-200">
@@ -4790,6 +4898,65 @@ export default function WishlistDetailPage() {
           }}
         />
 
+        {/* Auth Dib Modal - for guests trying to dib */}
+        {(() => {
+          const pendingItem = items?.find((item) => item.id === pendingDibItemId);
+          return (
+            <AuthDibModal
+              isOpen={showAuthDibModal}
+              onClose={() => {
+                setShowAuthDibModal(false);
+                setPendingDibItemId(null);
+              }}
+              itemId={pendingDibItemId || ''}
+              itemName={pendingItem?.name || ''}
+              itemPrice={pendingItem?.price ?? null}
+              wishlistId={wishlistId}
+              shareToken={shareToken}
+              onComplete={() => {
+                refetchItems();
+                setShowAuthDibModal(false);
+                setPendingDibItemId(null);
+              }}
+            />
+          );
+        })()}
+
+        {/* Auth Follow Modal - for guests trying to follow */}
+        <AuthDibModal
+          isOpen={showAuthFollowModal}
+          onClose={() => setShowAuthFollowModal(false)}
+          mode="follow"
+          wishlistId={wishlistId}
+          wishlistOwnerName={wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || undefined}
+          shareToken={shareToken}
+          onComplete={() => {
+            setShowAuthFollowModal(false);
+            // Refresh wishlist data to show updated follow status
+            utils.wishlist.getById.invalidate({ id: wishlistId });
+          }}
+        />
+
+        {/* Auth Offlist Modal - for guests trying to add offlist ideas */}
+        <AuthDibModal
+          isOpen={showAuthOfflistModal}
+          onClose={() => setShowAuthOfflistModal(false)}
+          mode="offlist"
+          wishlistId={wishlistId}
+          wishlistOwnerName={wishlist?.ownerEffectiveDisplayName || wishlist?.owner?.displayName || undefined}
+          shareToken={shareToken}
+          onComplete={() => {
+            setShowAuthOfflistModal(false);
+            // Open the add idea dialog after successful auth
+            if (!eventGroupId) {
+              setNewIdea({ ...EMPTY_IDEA_FORM_DATA, visibility: 'hidden' });
+            } else {
+              setNewIdea({ ...EMPTY_IDEA_FORM_DATA });
+            }
+            setShowAddIdeaDialog(true);
+          }}
+        />
+
         {/* Undo Dib Confirmation Dialog */}
         {showUndoDibConfirm && pendingUndoDibItem && (() => {
           const isPrivateOfflistIdea = pendingUndoDibItem.type === 'GIFT_IDEA' && !pendingUndoDibItem.visibleToGroup;
@@ -4851,14 +5018,20 @@ export default function WishlistDetailPage() {
 
       {/* Confetti celebration effect for dibs */}
       {showConfetti && (() => {
-        // Use event's confetti style if set, otherwise default to rainbow for owner-based lists (like birthday)
+        // Use event's confetti style if linked to event, otherwise use wishlist's confetti style
         const eventConfettiStyle = (wishlist?.event as any)?.confettiStyle;
-        const isOwnerBasedList = wishlist?.type === 'BIRTHDAY';
-        const style = (eventConfettiStyle && eventConfettiStyle !== 'none')
-          ? eventConfettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves'
-          : isOwnerBasedList
-            ? 'confetti-multi' as const  // Default rainbow confetti for birthday lists
-            : null;
+        const wishlistConfettiStyle = wishlist?.confettiStyle;
+
+        // Priority: event confetti > wishlist confetti > default for birthday lists
+        let style: 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves' | null = null;
+
+        if (eventConfettiStyle && eventConfettiStyle !== 'none') {
+          style = eventConfettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves';
+        } else if (wishlistConfettiStyle && wishlistConfettiStyle !== 'none') {
+          style = wishlistConfettiStyle as 'confetti-pink' | 'confetti-blue' | 'confetti-multi' | 'snowfall' | 'leaves';
+        } else if (wishlist?.type === 'BIRTHDAY') {
+          style = 'confetti-multi'; // Default rainbow confetti for birthday lists
+        }
 
         if (!style) return null;
 
@@ -4873,6 +5046,6 @@ export default function WishlistDetailPage() {
           />
         );
       })()}
-    </AppLayout>
+    </Layout>
   );
 }

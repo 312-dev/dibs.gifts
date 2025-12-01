@@ -34,9 +34,8 @@ export const LandingFooter = () => {
               <GiftBow />
               <span className="relative z-20 text-primary">dib</span>
             </div>
-            <span className="text-lg font-black">
-              <span className="text-primary-content">.</span>
-              <span className="text-primary-content">gifts</span>
+            <span className="text-lg font-black text-primary-content pl-1">
+              gifts
             </span>
           </div>
 

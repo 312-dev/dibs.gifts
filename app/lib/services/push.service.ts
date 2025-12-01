@@ -53,6 +53,9 @@ const DEFAULT_PUSH_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true,
   [NotificationType.ITEM_EDITED]: true,
   [NotificationType.WISHLIST_REASSIGNED]: true,
+  // Anonymous public wishlist activity - disabled by default to reduce noise
+  [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: false,
+  [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: false,
 };
 
 export class PushService {

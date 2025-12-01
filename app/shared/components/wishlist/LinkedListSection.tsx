@@ -34,6 +34,8 @@ interface LinkedListData {
   items: LinkedItem[];
   createdAt: Date;
   isOwner: boolean;
+  /** When true, identity information has been scrubbed from the linked list data for privacy */
+  isPrivacyProtected?: boolean;
 }
 
 interface LinkedListSectionProps {
@@ -104,15 +106,18 @@ export function LinkedListSection({
 
   // Get display name for the linked list
   // Owner sees "My Birthday" etc, viewers see the owner's name
-  const linkedListDisplayName = getWishlistDisplayName(
-    {
-      name: linkedWishlist.name,
-      type: linkedWishlist.type,
-      ownerDisplayName: linkedWishlist.ownerDisplayName,
-      ownerEmail: linkedWishlist.ownerEmail,
-    },
-    { isOwnWishlist: isOwner }
-  );
+  // When privacy protected, just show the list name without owner info
+  const linkedListDisplayName = linkedListData.isPrivacyProtected
+    ? linkedWishlist.name
+    : getWishlistDisplayName(
+        {
+          name: linkedWishlist.name,
+          type: linkedWishlist.type,
+          ownerDisplayName: linkedWishlist.ownerDisplayName,
+          ownerEmail: linkedWishlist.ownerEmail,
+        },
+        { isOwnWishlist: isOwner }
+      );
 
   // Sort items based on parent's sort mode
   const sortedItems = [...items].sort((a, b) => {

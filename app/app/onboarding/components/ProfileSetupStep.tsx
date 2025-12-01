@@ -14,9 +14,11 @@ interface ProfileSetupStepProps {
   };
   onComplete: (data: Partial<ProfileSetupStepProps['initialData']>) => void;
   onBack: () => void;
+  /** Compact mode for use in modals */
+  compact?: boolean;
 }
 
-export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSetupStepProps) {
+export function ProfileSetupStep({ initialData, onComplete, onBack, compact = false }: ProfileSetupStepProps) {
   const [displayName, setDisplayName] = useState(initialData.displayName);
   const [birthDateInput, setBirthDateInput] = useState(
     initialData.birthDate ? dateToInputValue(initialData.birthDate) : ''
@@ -60,7 +62,7 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-2">
-        <h2 className="text-3xl font-bold">Set Up Your Profile</h2>
+        <h2 className={compact ? 'text-xl font-bold' : 'text-3xl font-bold'}>Set Up Your Profile</h2>
         <p className="text-base-content/60">Tell us a bit about yourself</p>
       </div>
 
@@ -108,13 +110,13 @@ export function ProfileSetupStep({ initialData, onComplete, onBack }: ProfileSet
             value={giftPreferences}
             onChange={(e) => setGiftPreferences(e.target.value)}
             placeholder="What kinds of gifts do you enjoy? Any preferences or things to avoid?"
-            rows={4}
+            rows={compact ? 3 : 4}
           />
-          <p className="text-base-content/60 text-xs">Help others choose great gifts for you</p>
+          {!compact && <p className="text-base-content/60 text-xs">Help others choose great gifts for you</p>}
         </div>
       </div>
 
-      <div className="flex gap-3 pt-4">
+      <div className="flex gap-3">
         <Button type="button" variant="outline" onClick={onBack}>
           Back
         </Button>

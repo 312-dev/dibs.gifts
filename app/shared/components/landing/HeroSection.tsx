@@ -177,7 +177,7 @@ export const HeroSection = () => {
                 <GiftBow className="absolute w-16 h-16 -top-6 left-1/2 -translate-x-1/2 z-10 text-primary" />
                 <span className="relative z-20 text-primary tracking-tighter">dib</span>
               </div>
-              <span className="text-6xl md:text-7xl font-black tracking-tighter text-base-content">.gifts</span>
+              <span className="text-6xl md:text-7xl font-black tracking-tighter text-base-content pl-2">gifts</span>
             </div>
           </div>
 

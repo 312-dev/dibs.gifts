@@ -5,6 +5,7 @@ import { eventRouter } from './event';
 import { wishlistRouter } from './wishlist';
 import { wishlistLinkRouter } from './wishlistLink';
 import { wishlistCollaboratorRouter } from './wishlistCollaborator';
+import { wishlistFollowerRouter } from './wishlistFollower';
 import { itemRouter } from './item';
 import { dibRouter } from './dib';
 import { commentRouter } from './comment';
@@ -24,6 +25,7 @@ export const appRouter = router({
   wishlist: wishlistRouter,
   wishlistLink: wishlistLinkRouter,
   wishlistCollaborator: wishlistCollaboratorRouter,
+  wishlistFollower: wishlistFollowerRouter,
   item: itemRouter,
   dib: dibRouter,
   comment: commentRouter,

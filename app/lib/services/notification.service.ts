@@ -33,6 +33,9 @@ const DEFAULT_EMAIL_PREFERENCES: Record<NotificationType, boolean> = {
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: true, // Notify when added as a collaborator (for events)
   [NotificationType.ITEM_EDITED]: true, // Notify dibbers when an item they dibbed is edited
   [NotificationType.WISHLIST_REASSIGNED]: true, // Notify user when an orphaned wishlist is assigned to them
+  // Anonymous public wishlist activity - disabled by default to avoid spam
+  [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: false,
+  [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: false,
 };
 
 export interface NotificationMetadata {
@@ -1380,6 +1383,70 @@ export class NotificationService {
         wishlistName,
         actionUrl: `/wishlists/${wishlistId}`,
       },
+    });
+  }
+
+  // ============================================
+  // Anonymous Public Wishlist Notifications
+  // ============================================
+
+  /**
+   * Notify wishlist owner when someone dibs an item on their PUBLIC wishlist.
+   * ANONYMOUS: No actor information is stored - fully private.
+   * No audit log is created for anonymous activity.
+   */
+  static async notifyPublicWishlistItemDibbed(
+    em: EntityManager,
+    wishlistOwnerId: string,
+    itemName: string,
+    wishlistId: string,
+    wishlistName: string,
+    itemId: string
+  ): Promise<Notification> {
+    return this.create({
+      em,
+      userId: wishlistOwnerId,
+      type: NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED,
+      title: 'Someone dibbed your item!',
+      message: `Someone dibbed "${itemName}" from your wishlist`,
+      priority: NotificationPriority.MEDIUM,
+      metadata: {
+        wishlistId,
+        wishlistName,
+        itemId,
+        itemName,
+        actionUrl: `/wishlists/${wishlistId}#item-${itemId}`,
+        isAnonymousBuzz: true,
+      },
+      sendEmail: false, // Don't spam with public activity emails
+    });
+  }
+
+  /**
+   * Notify wishlist owner when someone follows their PUBLIC wishlist.
+   * ANONYMOUS: No actor information is stored - fully private.
+   * No audit log is created for anonymous activity.
+   */
+  static async notifyPublicWishlistFollowed(
+    em: EntityManager,
+    wishlistOwnerId: string,
+    wishlistId: string,
+    wishlistName: string
+  ): Promise<Notification> {
+    return this.create({
+      em,
+      userId: wishlistOwnerId,
+      type: NotificationType.PUBLIC_WISHLIST_FOLLOWED,
+      title: 'Someone followed your wishlist!',
+      message: `Someone started following your "${wishlistName}" wishlist`,
+      priority: NotificationPriority.LOW,
+      metadata: {
+        wishlistId,
+        wishlistName,
+        actionUrl: `/wishlists/${wishlistId}`,
+        isAnonymousBuzz: true,
+      },
+      sendEmail: false, // Don't spam with public activity emails
     });
   }
 }

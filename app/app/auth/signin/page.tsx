@@ -87,7 +87,12 @@ function SignInPageContent() {
         await updateSession();
         // Small delay to show success state
         setTimeout(() => {
-          router.push('/auth/redirect');
+          // Preserve callback URL if provided, otherwise use auth/redirect for home page preference
+          if (callbackUrlParam) {
+            router.push(callbackUrlParam);
+          } else {
+            router.push('/auth/redirect');
+          }
         }, 1000);
       } else if (data.status === 'expired') {
         stopPolling();

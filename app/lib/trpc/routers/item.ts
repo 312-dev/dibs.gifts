@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { router, protectedProcedure, publicProcedure } from '../init';
 import { Item, ItemPriority, ItemType } from '../../../entities/item/Item.entity';
-import { Wishlist, WishlistType } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType, WishlistVisibility } from '../../../entities/wishlist/Wishlist.entity';
+import { WishlistFollower } from '../../../entities/wishlist/WishlistFollower.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
@@ -168,12 +169,12 @@ export const itemRouter = router({
       };
     }),
 
-  listByWishlist: protectedProcedure
-    .input(z.object({ wishlistId: z.string() }))
+  listByWishlist: publicProcedure
+    .input(z.object({ wishlistId: z.string(), shareToken: z.string().optional() }))
     .query(async ({ ctx, input }) => {
-      const currentUserId = ctx.session.user?.id;
+      const currentUserId = ctx.session?.user?.id;
 
-      // First, get the wishlist to check ownership
+      // First, get the wishlist to check ownership and visibility
       const wishlist = await ctx.em.findOne(
         Wishlist,
         { id: input.wishlistId },
@@ -184,7 +185,78 @@ export const itemRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Wishlist not found' });
       }
 
-      const isOwner = wishlist.owner.id === currentUserId;
+      // Get viewer if authenticated
+      const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
+      const isOwner = viewer?.id === wishlist.owner.id;
+
+      // Visibility check for unauthenticated users and non-owners
+      if (!isOwner) {
+        const eventGroupId = wishlist.event?.group?.id;
+        let viewerMembershipInEventGroup: GroupMembership | null = null;
+        let viewerSharesGroup = false;
+
+        // Check viewer's group memberships if authenticated
+        if (viewer) {
+          // Check if viewer is in the event's group
+          if (eventGroupId) {
+            viewerMembershipInEventGroup = await ctx.em.findOne(GroupMembership, {
+              user: viewer,
+              group: { id: eventGroupId },
+            });
+          }
+
+          // Check if viewer shares any group with owner (for ALL_MY_GROUPS, MUTUAL_GROUP_MEMBERS, and deprecated GROUPS_AND_LINK)
+          if (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
+              wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS ||
+              wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) {
+            const ownerMemberships = await ctx.em.find(GroupMembership, { user: wishlist.owner }, { populate: ['group'] });
+            if (ownerMemberships.length > 0) {
+              const ownerGroupIds = ownerMemberships.map(m => m.group.id);
+              const viewerInSharedGroup = await ctx.em.findOne(GroupMembership, {
+                user: viewer,
+                group: { id: { $in: ownerGroupIds } },
+              });
+              viewerSharesGroup = !!viewerInSharedGroup;
+            }
+          }
+        }
+
+        // Check for support session
+        const supportSession = eventGroupId
+          ? await getActiveSupportSessionForGroup(ctx, eventGroupId)
+          : null;
+        const hasValidSupportSession = supportSession?.permissions.includes(SupportPermission.VIEW_WISHLISTS) ||
+          supportSession?.permissions.includes(SupportPermission.EDIT_ITEMS);
+
+        // Apply visibility rules
+        if (hasValidSupportSession) {
+          // Support session grants access
+        } else if (wishlist.visibility === WishlistVisibility.PRIVATE) {
+          // For event wishlists, allow group members
+          if (wishlist.type === WishlistType.EVENT && eventGroupId && viewer) {
+            if (!viewerMembershipInEventGroup) {
+              throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this wishlist' });
+            }
+          } else {
+            throw new TRPCError({ code: 'FORBIDDEN', message: 'This wishlist is private' });
+          }
+        } else if (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS) {
+          if (!viewerSharesGroup) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this wishlist' });
+          }
+        } else if (wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS) {
+          // Allow only if viewer shares a group with the owner (no link-based access)
+          if (!viewerSharesGroup) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this wishlist' });
+          }
+        } else if (wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) {
+          // DEPRECATED: Treat the same as MUTUAL_GROUP_MEMBERS (no link-based access)
+          if (!viewerSharesGroup) {
+            throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this wishlist' });
+          }
+        }
+        // PUBLIC visibility allows anyone to view - no check needed
+      }
 
       // Fetch all items for this wishlist
       const allItems = await ctx.em.find(
@@ -255,11 +327,14 @@ export const itemRouter = router({
       }
 
       // Add effective display names using the pre-loaded membership map (O(1) lookups)
+      const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
       const itemsWithDisplay = items.map((item) => {
         // PRIVACY: Owners should NOT see any dib information on their own items
         // This prevents any "tell" that would reveal if/who dibbed their items
-        const dibsWithDisplay = isOwner
-          ? [] // Return empty array for owners - they should never see dib data
+        // PRIVACY: PUBLIC wishlists should NOT expose dibber identities to anyone
+        // to maintain anonymity for public wishlist interactions
+        const dibsWithDisplay = (isOwner || isPublicWishlist)
+          ? [] // Return empty array - owners never see dibs, public wishlists keep dibbers anonymous
           : item.dibs.getItems().map((dib) => {
               const membership = membershipMap ? (membershipMap.get(dib.user.id) ?? null) : null;
 
@@ -1030,9 +1105,48 @@ export const itemRouter = router({
         }
       }
 
+      // Get followed wishlists that allow offlist ideas (not user's own)
+      const followedWishlists: Array<{
+        id: string;
+        name: string;
+        type: typeof ownWishlistResults[0]['type'];
+        eventName: string | undefined;
+        isOwn: false;
+        ownerName: string | null;
+        allowsGiftIdeas: boolean;
+      }> = [];
+
+      // Query active follows (unfollowedAt is null)
+      const follows = await ctx.em.find(
+        WishlistFollower,
+        { user, unfollowedAt: null },
+        { populate: ['wishlist', 'wishlist.owner', 'wishlist.event'] }
+      );
+
+      for (const follow of follows) {
+        const wishlist = follow.wishlist;
+        // Skip user's own wishlists (shouldn't happen, but be safe)
+        if (wishlist.owner.id === user.id) continue;
+        // Only include wishlists that allow offlist ideas
+        if (wishlist.settings.allowOfflistIdeas === false) continue;
+        // Skip wishlists already in giftIdeaWishlists (to avoid duplicates)
+        if (giftIdeaWishlists.some((w) => w.id === wishlist.id)) continue;
+
+        followedWishlists.push({
+          id: wishlist.id,
+          name: wishlist.name,
+          type: wishlist.type,
+          eventName: wishlist.event?.name,
+          isOwn: false as const,
+          ownerName: wishlist.owner.displayName,
+          allowsGiftIdeas: true,
+        });
+      }
+
       return {
         ownWishlists: ownWishlistResults,
         giftIdeaWishlists,
+        followedWishlists,
       };
     }),
 

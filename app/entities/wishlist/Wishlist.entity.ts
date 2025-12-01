@@ -3,10 +3,14 @@ import { randomUUID } from 'crypto';
 import { User } from '../user/User.entity';
 import { Event } from '../event/Event.entity';
 import { preserveEntityName } from '../_helpers/preserve-entity-name';
+import { ConfettiStyle } from '../event/Event.entity';
 
 // Re-export from shared types to maintain backwards compatibility
 export { WishlistType, WishlistStatus, WishlistVisibility } from '@/shared/types/wishlist-types';
 import { WishlistType, WishlistStatus, WishlistVisibility } from '@/shared/types/wishlist-types';
+
+// Re-export ConfettiStyle for convenience
+export { ConfettiStyle };
 
 export interface WishlistSettings {
   allowOfflistIdeas?: boolean;
@@ -45,6 +49,8 @@ export class Wishlist {
   giftPreferences?: string;
   /** Shipping address for shared event lists */
   shippingAddress?: WishlistShippingAddress;
+  /** Confetti style for personal wishlists when items are dibbed */
+  confettiStyle?: ConfettiStyle;
   itemsVersion: number = 1;
   createdAt: Date = new Date();
   updatedAt: Date = new Date();
@@ -90,6 +96,11 @@ export const WishlistSchema = new EntitySchema<Wishlist>({
     settings: { type: 'jsonb' },
     giftPreferences: { type: 'text', nullable: true },
     shippingAddress: { type: 'jsonb', nullable: true },
+    confettiStyle: {
+      enum: true,
+      items: () => ConfettiStyle,
+      nullable: true,
+    },
     itemsVersion: { type: 'integer', default: 1 },
     createdAt: { type: 'datetime', onCreate: () => new Date() },
     updatedAt: { type: 'datetime', onUpdate: () => new Date() },

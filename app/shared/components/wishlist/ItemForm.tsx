@@ -9,6 +9,7 @@ import {
   Button,
   Select,
   ColorPicker,
+  Tooltip,
 } from '@/shared/ui';
 import {
   RefreshCw,
@@ -84,6 +85,8 @@ interface ItemFormProps {
   mode?: 'item' | 'idea';
   /** Hide visibility options in idea mode (used when editing existing offlist items - visibility managed through dib interface) */
   hideVisibilityOptions?: boolean;
+  /** If true, this is a public list not part of a group - only 'hidden' visibility is available */
+  isPublicList?: boolean;
   /** Suggested name from metadata (shown as "Replace with..." link) */
   suggestedName?: string | null;
   /** Callback when user accepts the suggested name */
@@ -106,6 +109,7 @@ export function ItemForm({
   onCancelFetch,
   mode = 'item',
   hideVisibilityOptions = false,
+  isPublicList = false,
   suggestedName,
   onAcceptSuggestedName,
   suggestedImage,
@@ -401,40 +405,85 @@ export function ItemForm({
         <div className="space-y-2">
           <Label>Who can see this item?</Label>
           <div className="space-y-2">
-            <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
-              data.visibility === 'visible' ? 'border-info bg-info/10' : 'border-base-300 hover:border-info/50'
-            }`}>
-              <input
-                type="radio"
-                name="ideaVisibility"
-                checked={data.visibility === 'visible'}
-                onChange={() => onChange({ ...data, visibility: 'visible' })}
-                className="radio radio-info radio-sm"
-              />
-              <div className="flex-1">
-                <span className="text-sm font-medium">Group members can see</span>
-                <p className="text-xs text-base-content/60">Others will see this as dibbed by you</p>
-              </div>
-              <Eye className="h-5 w-5 text-info shrink-0" />
-            </label>
+            {/* Group members can see - disabled for public lists */}
+            {isPublicList ? (
+              <Tooltip label="Not available on public lists without a group">
+                <label className="flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-not-allowed opacity-50 border-base-300">
+                  <input
+                    type="radio"
+                    name="ideaVisibility"
+                    checked={false}
+                    disabled
+                    className="radio radio-info radio-sm"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Group members can see</span>
+                    <p className="text-xs text-base-content/60">Others will see this as dibbed by you</p>
+                  </div>
+                  <Eye className="h-5 w-5 text-info shrink-0" />
+                </label>
+              </Tooltip>
+            ) : (
+              <label className={`flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
+                data.visibility === 'visible'
+                  ? 'border-info bg-info/10'
+                  : 'border-base-300 hover:border-info/50'
+              }`}>
+                <input
+                  type="radio"
+                  name="ideaVisibility"
+                  checked={data.visibility === 'visible'}
+                  onChange={() => onChange({ ...data, visibility: 'visible' })}
+                  className="radio radio-info radio-sm"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-medium">Group members can see</span>
+                  <p className="text-xs text-base-content/60">Others will see this as dibbed by you</p>
+                </div>
+                <Eye className="h-5 w-5 text-info shrink-0" />
+              </label>
+            )}
 
-            <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
-              data.visibility === 'chip-in' ? 'border-success bg-success/10' : 'border-base-300 hover:border-success/50'
-            }`}>
-              <input
-                type="radio"
-                name="ideaVisibility"
-                checked={data.visibility === 'chip-in'}
-                onChange={() => onChange({ ...data, visibility: 'chip-in' })}
-                className="radio radio-success radio-sm"
-              />
-              <div className="flex-1">
-                <span className="text-sm font-medium">Group members can chip in</span>
-                <p className="text-xs text-base-content/60">Start a group gift others can join</p>
-              </div>
-              <Users className="h-5 w-5 text-success shrink-0" />
-            </label>
+            {/* Group members can chip in - disabled for public lists */}
+            {isPublicList ? (
+              <Tooltip label="Not available on public lists without a group">
+                <label className="flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-not-allowed opacity-50 border-base-300">
+                  <input
+                    type="radio"
+                    name="ideaVisibility"
+                    checked={false}
+                    disabled
+                    className="radio radio-success radio-sm"
+                  />
+                  <div className="flex-1">
+                    <span className="text-sm font-medium">Group members can chip in</span>
+                    <p className="text-xs text-base-content/60">Start a group gift others can join</p>
+                  </div>
+                  <Users className="h-5 w-5 text-success shrink-0" />
+                </label>
+              </Tooltip>
+            ) : (
+              <label className={`flex items-center gap-3 p-3 rounded-lg border transition-colors cursor-pointer ${
+                data.visibility === 'chip-in'
+                  ? 'border-success bg-success/10'
+                  : 'border-base-300 hover:border-success/50'
+              }`}>
+                <input
+                  type="radio"
+                  name="ideaVisibility"
+                  checked={data.visibility === 'chip-in'}
+                  onChange={() => onChange({ ...data, visibility: 'chip-in' })}
+                  className="radio radio-success radio-sm"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-medium">Group members can chip in</span>
+                  <p className="text-xs text-base-content/60">Start a group gift others can join</p>
+                </div>
+                <Users className="h-5 w-5 text-success shrink-0" />
+              </label>
+            )}
 
+            {/* Hidden - always available */}
             <label className={`flex items-center gap-3 cursor-pointer p-3 rounded-lg border transition-colors ${
               data.visibility === 'hidden' ? 'border-warning bg-warning/10' : 'border-base-300 hover:border-warning/50'
             }`}>
@@ -446,15 +495,15 @@ export function ItemForm({
                 className="radio radio-warning radio-sm"
               />
               <div className="flex-1">
-                <span className="text-sm font-medium">Hide from group members</span>
-                <p className="text-xs text-base-content/60">Only you can see this item</p>
+                <span className="text-sm font-medium">Only you can see</span>
+                <p className="text-xs text-base-content/60">Private to you - no one else can see this idea</p>
               </div>
               <EyeOff className="h-5 w-5 text-warning shrink-0" />
             </label>
           </div>
 
           {/* Info when chip-in selected */}
-          {data.visibility === 'chip-in' && (
+          {data.visibility === 'chip-in' && !isPublicList && (
             <div className="flex items-start gap-2 text-xs text-info bg-info/10 rounded-lg p-3">
               <Info className="h-4 w-4 shrink-0 mt-0.5" />
               <span>Others can join and split the cost. As more people join, each share decreases. Price is optional.</span>
