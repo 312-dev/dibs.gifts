@@ -314,6 +314,7 @@ export function ActivityCarousel() {
                           >
                             {activity.wishlistName}
                           </Link>
+                          {!activity.wishlistName?.toLowerCase().endsWith('list') && ' list'}
                         </>
                       ) : (activity.type === 'gift_idea') ? (
                         // Format: "X is going offlist with Y for Z from their [list name]" or "X suggested Y for Z from their [list name]"
@@ -369,6 +370,7 @@ export function ActivityCarousel() {
                           >
                             {activity.wishlistName}
                           </Link>
+                          {!activity.wishlistName?.toLowerCase().endsWith('list') && ' list'}
                         </>
                       ) : (
                         // Default format for other activity types
@@ -415,6 +417,7 @@ export function ActivityCarousel() {
                               >
                                 {activity.wishlistName}
                               </Link>
+                              {!activity.wishlistName?.toLowerCase().endsWith('list') && ' list'}
                             </>
                           )}
                           {activity.type === 'dib' && activity.wishlistOwnerName && (
