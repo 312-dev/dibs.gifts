@@ -14,12 +14,13 @@ import {
   Stack,
   Text,
   Group,
+  Menu,
 } from '@/shared/ui';
 import { trpc } from '@/lib/trpc/client';
 import { useSession } from 'next-auth/react';
 import { redirect, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { FileEdit, AlertCircle, ExternalLink, Trash2 } from 'lucide-react';
+import { FileEdit, AlertCircle, ExternalLink, Trash2, MoreVertical, Pencil } from 'lucide-react';
 import { notifications } from '@/shared/lib/toast';
 
 export default function DraftsPage() {
@@ -175,21 +176,11 @@ export default function DraftsPage() {
                       <WishlistItemCard
                         item={draft}
                         canDib={false}
-                        canManageItem={true}
-                        onEdit={() => handleEdit(draft, group.wishlistId)}
-                        onDelete={() => handleDelete(draft)}
-                        className="border-warning/50"
+                        canManageItem={false}
+                        className="border-warning/50 [&>div]:pl-8 md:[&>div]:pl-6"
                       />
                       {/* Action buttons - bottom right */}
                       <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleDelete(draft)}
-                          className="text-error hover:bg-error/10"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
                         <Button
                           size="sm"
                           onClick={() => publishItem.mutate({ id: draft.id })}
@@ -197,6 +188,28 @@ export default function DraftsPage() {
                         >
                           Publish
                         </Button>
+                        <Menu shadow="md" position="bottom-end">
+                          <Menu.Target>
+                            <Button variant="ghost" size="sm" className="px-2" title="Item actions">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </Menu.Target>
+                          <Menu.Dropdown className="min-w-[150px]">
+                            <Menu.Item onClick={() => handleEdit(draft, group.wishlistId)}>
+                              <div className="flex items-center gap-2">
+                                <Pencil className="h-4 w-4" />
+                                <span>Edit</span>
+                              </div>
+                            </Menu.Item>
+                            <Menu.Divider />
+                            <Menu.Item onClick={() => handleDelete(draft)} color="red">
+                              <div className="flex items-center gap-2">
+                                <Trash2 className="h-4 w-4" />
+                                <span>Delete</span>
+                              </div>
+                            </Menu.Item>
+                          </Menu.Dropdown>
+                        </Menu>
                       </div>
                     </div>
                   ))}
