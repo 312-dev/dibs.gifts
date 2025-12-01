@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { router, protectedProcedure, publicProcedure } from '../init';
 import { Item, ItemPriority, ItemType } from '../../../entities/item/Item.entity';
-import { Wishlist, WishlistType, WishlistVisibility } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistType, WishlistVisibility, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { WishlistFollower } from '../../../entities/wishlist/WishlistFollower.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
@@ -1041,8 +1041,8 @@ export const itemRouter = router({
 
       // Run independent queries in parallel for better performance
       const [ownWishlists, memberships] = await Promise.all([
-        // Get user's own wishlists (for adding regular items)
-        ctx.em.find(Wishlist, { owner: user }, { populate: ['event'], orderBy: { name: 'ASC' } }),
+        // Get user's own wishlists (for adding regular items) - exclude archived
+        ctx.em.find(Wishlist, { owner: user, status: WishlistStatus.ACTIVE }, { populate: ['event'], orderBy: { name: 'ASC' } }),
         // Get groups the user is a member of
         ctx.em.find(GroupMembership, { user }, { populate: ['group'] }),
       ]);
@@ -1078,12 +1078,13 @@ export const itemRouter = router({
         const eventIds = events.map((e) => e.id);
 
         if (eventIds.length > 0) {
-          // Get all wishlists from these events (excluding user's own)
+          // Get all wishlists from these events (excluding user's own and archived)
           const wishlists = await ctx.em.find(
             Wishlist,
             {
               event: { id: { $in: eventIds } },
               owner: { id: { $ne: user.id } },
+              status: WishlistStatus.ACTIVE,
             },
             { populate: ['owner', 'event'] }
           );
@@ -1127,6 +1128,8 @@ export const itemRouter = router({
         const wishlist = follow.wishlist;
         // Skip user's own wishlists (shouldn't happen, but be safe)
         if (wishlist.owner.id === user.id) continue;
+        // Skip archived wishlists
+        if (wishlist.status === WishlistStatus.ARCHIVED) continue;
         // Only include wishlists that allow offlist ideas
         if (wishlist.settings.allowOfflistIdeas === false) continue;
         // Skip wishlists already in giftIdeaWishlists (to avoid duplicates)
