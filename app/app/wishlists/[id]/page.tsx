@@ -754,6 +754,26 @@ export default function WishlistDetailPage() {
   }, [wishlist, isOwnWishlistCheck]);
   useTrackPageVisit(pageTitle);
 
+  // Title for pinning - includes event context for better identification
+  const pinTitle = useMemo(() => {
+    if (!wishlist) return null;
+    // For EVENT wishlists, use the event icon and name
+    if (wishlist.event) {
+      const icon = wishlist.event.icon ? `${wishlist.event.icon} ` : '';
+      return `${icon}${wishlist.event.name}`;
+    }
+    // For other types, use the standard display name
+    return getWishlistDisplayName(
+      {
+        name: wishlist.name,
+        type: wishlist.type,
+        ownerDisplayName: wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName,
+        ownerEmail: wishlist.owner?.email,
+      },
+      { isOwnWishlist: isOwnWishlistCheck }
+    );
+  }, [wishlist, isOwnWishlistCheck]);
+
   // Reactions hook (only in group context and not own wishlist)
   const {
     reactionSummaries,
@@ -2576,17 +2596,7 @@ export default function WishlistDetailPage() {
             );
           })()}
 
-          <div className="relative flex items-start gap-4 sm:gap-5">
-            {/* Follow button - floated to top right for non-owners */}
-            {!isOwnWishlist && (
-              <div className="absolute top-0 right-0">
-                <FollowButton
-                  wishlistId={wishlist.id}
-                  initialIsFollowing={wishlist.isFollowing ?? false}
-                  onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
-                />
-              </div>
-            )}
+          <div className="flex items-start gap-4 sm:gap-5">
             <Avatar
               src={wishlist.ownerEffectiveAvatarUrl || wishlist.owner?.customAvatarUrl || wishlist.owner?.generatedAvatarUrl}
               alt={wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email || 'User'}
@@ -2636,10 +2646,10 @@ export default function WishlistDetailPage() {
                     Collaborator
                   </Badge>
                 )}
-                {pageTitle && isAuthenticated && (
+                {pinTitle && isAuthenticated && (
                   <PagePinButton
                     path={`/wishlists/${wishlist.id}`}
-                    title={pageTitle}
+                    title={pinTitle}
                   />
                 )}
               </div>
@@ -2657,8 +2667,18 @@ export default function WishlistDetailPage() {
                   Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
                 </p>
               )}
+              {/* Follow button - mobile only */}
+              {!isOwnWishlist && (
+                <div className="mt-2 sm:hidden">
+                  <FollowButton
+                    wishlistId={wishlist.id}
+                    initialIsFollowing={wishlist.isFollowing ?? false}
+                    onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
+                  />
+                </div>
+              )}
             </div>
-            {/* Calendar Widget - Desktop only */}
+            {/* Calendar Widget and Follow button - Desktop only */}
             {(() => {
               let targetDate: Date | null = null;
 
@@ -2677,7 +2697,19 @@ export default function WishlistDetailPage() {
                   : thisYearBirthday;
               }
 
-              if (!targetDate) return null;
+              // If no target date but not owner, still show Follow button
+              if (!targetDate) {
+                if (isOwnWishlist) return null;
+                return (
+                  <div className="hidden sm:flex flex-col items-center gap-2 shrink-0">
+                    <FollowButton
+                      wishlistId={wishlist.id}
+                      initialIsFollowing={wishlist.isFollowing ?? false}
+                      onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
+                    />
+                  </div>
+                );
+              }
 
               const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
               const day = targetDate.getUTCDate();
@@ -2692,18 +2724,28 @@ export default function WishlistDetailPage() {
               }
 
               return (
-                <div className="hidden sm:block shrink-0 rounded-xl bg-primary/20 border-2 border-primary px-4 py-3 text-center min-w-16 shadow-md">
-                  <div className="text-3xl font-black leading-none text-primary">
-                    {day}
-                  </div>
-                  <div className="text-xs font-semibold text-primary leading-tight mt-0.5">
-                    {month}{!isCurrentYear && ` '${year}`}
-                  </div>
-                  {turningAge !== null && (
-                    <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/50">
-                      Turning {turningAge}
-                    </div>
+                <div className="hidden sm:flex flex-col items-center gap-2 shrink-0">
+                  {/* Follow button - stacked above date for non-owners */}
+                  {!isOwnWishlist && (
+                    <FollowButton
+                      wishlistId={wishlist.id}
+                      initialIsFollowing={wishlist.isFollowing ?? false}
+                      onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
+                    />
                   )}
+                  <div className="rounded-xl bg-primary/20 border-2 border-primary px-4 py-3 text-center min-w-16 shadow-md">
+                    <div className="text-3xl font-black leading-none text-primary">
+                      {day}
+                    </div>
+                    <div className="text-xs font-semibold text-primary leading-tight mt-0.5">
+                      {month}{!isCurrentYear && ` '${year}`}
+                    </div>
+                    {turningAge !== null && (
+                      <div className="text-xs font-bold text-accent mt-1.5 pt-1.5 border-t border-primary/50">
+                        Turning {turningAge}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })()}
