@@ -21,6 +21,47 @@ import { Button } from '@/shared/ui/button';
 import { notifications } from '@/shared/lib/toast';
 import Link from 'next/link';
 
+function CountdownRedirect({
+  initialCount,
+  onComplete,
+  isTokenMode,
+}: {
+  initialCount: number;
+  onComplete: () => void;
+  isTokenMode: boolean;
+}) {
+  const [countdown, setCountdown] = useState(initialCount);
+
+  useEffect(() => {
+    if (countdown <= 0) {
+      onComplete();
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [countdown, onComplete]);
+
+  return (
+    <p className="text-base-content/60">
+      {isTokenMode ? (
+        <>
+          You may now close this window or it will close in{' '}
+          <span className="font-mono font-bold text-primary">{countdown}</span> seconds
+        </>
+      ) : (
+        <>
+          Redirecting to your wishlist in{' '}
+          <span className="font-mono font-bold text-primary">{countdown}</span> seconds...
+        </>
+      )}
+    </p>
+  );
+}
+
 function AddItemContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -52,7 +93,7 @@ function AddItemContent() {
   const [tokenUser, setTokenUser] = useState<{ id: string; displayName: string; hasShippingAddress?: boolean } | null>(null);
   const [isTokenValid, setIsTokenValid] = useState<boolean | null>(null);
   const [isTokenExpired, setIsTokenExpired] = useState<boolean>(false);
-  const [successState, setSuccessState] = useState<{ wishlistName: string; countdown: number; isDraft?: boolean } | null>(null);
+  const [successState, setSuccessState] = useState<{ wishlistName: string; isDraft?: boolean } | null>(null);
 
   // Suggestion state for metadata that differs from user input
   const [suggestedName, setSuggestedName] = useState<string | null>(null);
@@ -145,7 +186,7 @@ function AddItemContent() {
   const createItem = trpc.item.create.useMutation({
     onSuccess: () => {
       const wishlistName = getSelectedWishlistName();
-      setSuccessState({ wishlistName, countdown: 5, isDraft: lastSubmissionWasDraft });
+      setSuccessState({ wishlistName, isDraft: lastSubmissionWasDraft });
     },
     onError: (error) => {
       notifications.error(error.message || 'Failed to add item');
@@ -155,32 +196,12 @@ function AddItemContent() {
   // Create item mutation (token-based)
   const createItemByToken = trpc.item.createByToken.useMutation({
     onSuccess: (data) => {
-      setSuccessState({ wishlistName: data.item.wishlistName, countdown: 5, isDraft: lastSubmissionWasDraft });
+      setSuccessState({ wishlistName: data.item.wishlistName, isDraft: lastSubmissionWasDraft });
     },
     onError: (error) => {
       notifications.error(error.message || 'Failed to add item');
     },
   });
-
-  // Countdown and auto-close/redirect on success
-  useEffect(() => {
-    if (!successState) return;
-
-    if (successState.countdown <= 0) {
-      if (isTokenMode) {
-        window.close();
-      } else {
-        router.push(`/wishlists/${selectedWishlistId}`);
-      }
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      setSuccessState((prev) => (prev ? { ...prev, countdown: prev.countdown - 1 } : null));
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [successState, isTokenMode, router, selectedWishlistId]);
 
   // Auto-enrich metadata when URL is provided
   useEffect(() => {
@@ -654,13 +675,17 @@ function AddItemContent() {
               )}
             </div>
             <div className="pt-4">
-              <p className="text-base-content/60">
-                {isTokenMode ? (
-                  <>You may now close this window or it will close in <span className="font-mono font-bold text-primary">{successState.countdown}</span> seconds</>
-                ) : (
-                  <>Redirecting to your wishlist in <span className="font-mono font-bold text-primary">{successState.countdown}</span> seconds...</>
-                )}
-              </p>
+              <CountdownRedirect
+                initialCount={5}
+                isTokenMode={isTokenMode}
+                onComplete={() => {
+                  if (isTokenMode) {
+                    window.close();
+                  } else {
+                    router.push(`/wishlists/${selectedWishlistId}`);
+                  }
+                }}
+              />
             </div>
             <div className="flex justify-center gap-3 pt-4">
               {isTokenMode ? (
