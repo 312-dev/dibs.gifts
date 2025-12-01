@@ -155,6 +155,35 @@ type ReactionData = {
   };
 };
 
+// Isolated component to prevent parent re-renders from relative time updates
+function AutoSaveIndicator({
+  isAutoSaving,
+  lastAutoSaveTime,
+}: {
+  isAutoSaving: boolean;
+  lastAutoSaveTime: Date | null;
+}) {
+  const relativeTime = useRelativeTime(lastAutoSaveTime);
+
+  if (!isAutoSaving && !lastAutoSaveTime) return null;
+
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-base-content/50">
+      {isAutoSaving ? (
+        <>
+          <RefreshCw className="h-3 w-3 animate-spin" />
+          <span>Saving draft...</span>
+        </>
+      ) : relativeTime ? (
+        <>
+          <Check className="h-3 w-3 text-success" />
+          <span>Saved as draft {relativeTime}</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default function WishlistDetailPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -385,7 +414,6 @@ export default function WishlistDetailPage() {
   const [autoSaveDraftId, setAutoSaveDraftId] = useState<string | null>(null);
   const [isAutoSaving, setIsAutoSaving] = useState(false);
   const [lastAutoSaveTime, setLastAutoSaveTime] = useState<Date | null>(null);
-  const autoSaveRelativeTime = useRelativeTime(lastAutoSaveTime);
   // isFetchingMetadata state is now managed by useUrlMetadata hook (isFetchingNewItemMetadata)
   const [isDraggingNewItem, setIsDraggingNewItem] = useState(false);
   const [newItemLightboxOpen, setNewItemLightboxOpen] = useState(false);
@@ -3263,22 +3291,8 @@ export default function WishlistDetailPage() {
               <Text size="sm" variant="muted">
                 Add an item to your wishlist
               </Text>
-              {/* Auto-save indicator */}
-              {(isAutoSaving || lastAutoSaveTime) && (
-                <div className="flex items-center gap-1.5 text-xs text-base-content/50">
-                  {isAutoSaving ? (
-                    <>
-                      <RefreshCw className="h-3 w-3 animate-spin" />
-                      <span>Saving draft...</span>
-                    </>
-                  ) : autoSaveRelativeTime ? (
-                    <>
-                      <Check className="h-3 w-3 text-success" />
-                      <span>Saved as draft {autoSaveRelativeTime}</span>
-                    </>
-                  ) : null}
-                </div>
-              )}
+              {/* Auto-save indicator - isolated to prevent parent re-renders */}
+              <AutoSaveIndicator isAutoSaving={isAutoSaving} lastAutoSaveTime={lastAutoSaveTime} />
             </div>
 
 
