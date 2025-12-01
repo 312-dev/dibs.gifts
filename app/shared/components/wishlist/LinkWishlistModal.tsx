@@ -135,7 +135,8 @@ export function LinkWishlistModal({ opened, onClose, wishlistId, onLinked }: Lin
                     })()}
                     <div>
                       <div className="font-medium text-sm">
-                        {getWishlistDisplayName(
+                        {wishlist.eventIcon && <span className="mr-1">{wishlist.eventIcon}</span>}
+                        {wishlist.eventName || getWishlistDisplayName(
                           { name: wishlist.name, type: wishlist.type },
                           { isOwnWishlist: true }
                         )}

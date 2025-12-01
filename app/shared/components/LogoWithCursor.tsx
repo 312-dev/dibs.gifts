@@ -127,8 +127,8 @@ export const LogoWithCursor = ({ href, lightText = false }: LogoWithCursorProps 
         </div>
 
         {/* Gifts text */}
-        <span className={`text-2xl font-black ${lightText ? 'text-primary-content' : 'text-base-content'}`}>
-          {' '}gifts
+        <span className={`text-2xl font-black pl-1 ${lightText ? 'text-primary-content' : 'text-base-content'}`}>
+          gifts
         </span>
       </div>
     </Link>

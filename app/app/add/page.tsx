@@ -98,10 +98,10 @@ function AddItemContent() {
     { enabled: isTokenMode && isTokenValid === true }
   );
 
-  // Combine own wishlists and gift idea wishlists from token-based query
-  // Own wishlists come first, then other people's wishlists for gift ideas
+  // Combine own wishlists, gift idea wishlists, and followed wishlists from token-based query
+  // Own wishlists come first, then other people's wishlists for gift ideas, then followed wishlists
   const tokenWishlists = tokenWishlistsData
-    ? [...tokenWishlistsData.ownWishlists, ...tokenWishlistsData.giftIdeaWishlists]
+    ? [...tokenWishlistsData.ownWishlists, ...tokenWishlistsData.giftIdeaWishlists, ...(tokenWishlistsData.followedWishlists || [])]
     : undefined;
 
   const wishlists = isTokenMode ? tokenWishlists : sessionWishlists;
@@ -259,8 +259,11 @@ function AddItemContent() {
   // Determine if the selected wishlist is someone else's (i.e., a gift idea target)
   const isGiftIdeaTarget = (() => {
     if (!selectedWishlistId || !tokenWishlistsData) return false;
-    // Check if the selected wishlist is in giftIdeaWishlists (not user's own)
-    return tokenWishlistsData.giftIdeaWishlists.some((w) => w.id === selectedWishlistId);
+    // Check if the selected wishlist is in giftIdeaWishlists or followedWishlists (not user's own)
+    return (
+      tokenWishlistsData.giftIdeaWishlists.some((w) => w.id === selectedWishlistId) ||
+      (tokenWishlistsData.followedWishlists || []).some((w) => w.id === selectedWishlistId)
+    );
   })();
 
   const handleSubmit = async (e?: React.FormEvent, isDraft = false) => {
@@ -746,10 +749,33 @@ function AddItemContent() {
                       })}
                     </optgroup>
                   )}
-                  {/* Gift idea wishlists (other people's) */}
+                  {/* Gift idea wishlists (other people's in shared groups) */}
                   {tokenWishlistsData && tokenWishlistsData.giftIdeaWishlists.length > 0 && (
                     <optgroup label="Offlist Idea for...">
                       {tokenWishlistsData.giftIdeaWishlists.map((wishlist) => {
+                        let displayName: string;
+                        if (wishlist.eventName) {
+                          displayName = wishlist.eventName;
+                        } else if (wishlist.type === 'BIRTHDAY') {
+                          displayName = `${wishlist.ownerName}'s Birthday`;
+                        } else {
+                          displayName = wishlist.name;
+                        }
+                        const ownerSuffix = wishlist.ownerName && !displayName.includes(wishlist.ownerName)
+                          ? ` (${wishlist.ownerName})`
+                          : '';
+                        return (
+                          <option key={wishlist.id} value={wishlist.id}>
+                            💡 {displayName}{ownerSuffix}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  )}
+                  {/* Followed wishlists that allow offlist ideas */}
+                  {tokenWishlistsData && tokenWishlistsData.followedWishlists && tokenWishlistsData.followedWishlists.length > 0 && (
+                    <optgroup label="Followed Lists">
+                      {tokenWishlistsData.followedWishlists.map((wishlist) => {
                         let displayName: string;
                         if (wishlist.eventName) {
                           displayName = wishlist.eventName;

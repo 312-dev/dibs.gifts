@@ -7,9 +7,11 @@ import { Gift, Users, Lock } from 'lucide-react';
 
 interface WelcomeStepProps {
   onContinue: (consentData: { privacyConsent: boolean; emailConsent: boolean }) => void;
+  /** Compact mode for use in modals */
+  compact?: boolean;
 }
 
-export function WelcomeStep({ onContinue }: WelcomeStepProps) {
+export function WelcomeStep({ onContinue, compact = false }: WelcomeStepProps) {
   const [privacyConsent, setPrivacyConsent] = useState(false);
   const [emailConsent, setEmailConsent] = useState(false);
 
@@ -18,6 +20,59 @@ export function WelcomeStep({ onContinue }: WelcomeStepProps) {
   const handleContinue = () => {
     onContinue({ privacyConsent, emailConsent });
   };
+
+  if (compact) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center space-y-2">
+          <h3 className="text-xl font-bold">Welcome to Dibgifts!</h3>
+          <p className="text-base-content/60">Just a few quick steps to set up your account</p>
+        </div>
+
+        <div className="space-y-4 text-left">
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-primary mt-0.5"
+              checked={privacyConsent}
+              onChange={(e) => setPrivacyConsent(e.target.checked)}
+            />
+            <span className="text-sm">
+              I have read and agree to the{' '}
+              <Link href="/privacy" target="_blank" className="link link-primary">
+                Privacy Policy
+              </Link>{' '}
+              and{' '}
+              <Link href="/terms" target="_blank" className="link link-primary">
+                Terms of Service
+              </Link>
+              . <span className="text-error">*</span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-primary mt-0.5"
+              checked={emailConsent}
+              onChange={(e) => setEmailConsent(e.target.checked)}
+            />
+            <span className="text-sm text-base-content/80">
+              I would like to receive email notifications about group activities and dibs.
+            </span>
+          </label>
+        </div>
+
+        <Button
+          onClick={handleContinue}
+          className="w-full"
+          disabled={!canContinue}
+        >
+          Continue
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 text-center">

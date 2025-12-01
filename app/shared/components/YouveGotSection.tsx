@@ -70,6 +70,9 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'member_joined',
     [NotificationType.ITEM_EDITED]: 'action',
     [NotificationType.WISHLIST_REASSIGNED]: 'action',
+    // Anonymous public wishlist activity
+    [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: 'dib',
+    [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: 'member_joined',
   };
 
   // Check if this is a group dib initiator (looking for help)
@@ -100,6 +103,9 @@ const notificationToActivity = (notification: {
     [NotificationType.WISHLIST_COLLABORATOR_ADDED]: 'added you as collaborator to',
     [NotificationType.ITEM_EDITED]: 'updated',
     [NotificationType.WISHLIST_REASSIGNED]: 'assigned to you',
+    // Anonymous public wishlist activity
+    [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: 'dibbed your item',
+    [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: 'followed your wishlist',
   };
 
   // For DIB_REVEALED, show "Owner saw that you dibbed Item" format
@@ -195,6 +201,26 @@ export function YouveGotSection({ firstName = 'Friend' }: YouveGotSectionProps) 
           date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
         })),
         notificationIds: activityData.groupInvites.items.map((item) => item.id),
+      });
+    }
+
+    // Add public wishlist buzz (anonymous activity)
+    if (activityData.publicWishlistBuzz?.count > 0) {
+      result.push({
+        id: 'public-buzz',
+        name: activityData.publicWishlistBuzz.count === 1
+          ? 'activity on your public wishlist'
+          : 'activities on your public wishlists',
+        type: 'wishlist',
+        icon: Sparkles,
+        count: activityData.publicWishlistBuzz.count,
+        details: activityData.publicWishlistBuzz.items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          description: item.message,
+          date: formatDistanceToNow(new Date(item.createdAt), { addSuffix: true }),
+        })),
+        notificationIds: activityData.publicWishlistBuzz.items.map((item) => item.id),
       });
     }
 

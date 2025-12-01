@@ -7,7 +7,7 @@ import { signOut } from 'next-auth/react';
 import { ActionIcon, Popover, Tooltip, Avatar } from '@/shared/ui';
 import { cn } from '@/lib/utils';
 import { getPossessive } from '@/lib/utils/wishlist-name';
-import { Bell, ShoppingCart, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users, FileEdit, EyeOff, Eye } from 'lucide-react';
+import { Bell, ShoppingCart, LogOut, Menu as MenuIcon, Minus, Plus, X, Settings, ChevronDown, Users, FileEdit, EyeOff, Eye, Heart } from 'lucide-react';
 import { DashboardIcon, WishlistIcon, GroupIcon } from './CardIcons';
 import { NotificationActivityFeed } from './NotificationActivityFeed';
 import { type ActivityItemData } from './ActivityFeed';
@@ -232,6 +232,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
     }> = [
       { href: '/wishlists', label: 'My Wishlists', icon: WishlistIcon },
       { href: '/wishlists/shared', label: 'Shared Wishlists', icon: Users },
+      { href: '/wishlists/followed', label: 'Followed', icon: Heart },
     ];
 
     // Add Drafts option when there are drafts
@@ -252,7 +253,7 @@ export const Navigation = React.memo(function Navigation({ user }: NavigationPro
         href: '/wishlists',
         label: 'Wishlists',
         icon: WishlistIcon,
-        alsoMatchPaths: ['/wishlists/shared', '/wishlists/drafts'],
+        alsoMatchPaths: ['/wishlists/shared', '/wishlists/followed', '/wishlists/drafts'],
         dropdown: wishlistDropdown,
       },
     ];

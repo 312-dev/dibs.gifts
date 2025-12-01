@@ -6,7 +6,7 @@ import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
-import { Wishlist } from '../../../entities/wishlist/Wishlist.entity';
+import { Wishlist, WishlistVisibility } from '../../../entities/wishlist/Wishlist.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
 import { TRPCError } from '@trpc/server';
 import { getEffectiveUserDisplay } from '../../utils/identity';
@@ -242,6 +242,14 @@ export const commentRouter = router({
     .mutation(async ({ ctx, input }) => {
       const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist', 'wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // Block comments on public wishlists
+      if (item.wishlist.visibility === WishlistVisibility.PUBLIC) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Comments are not available on public wishlists',
+        });
+      }
 
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });

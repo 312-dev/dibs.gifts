@@ -7,6 +7,7 @@ import { GroupMembership } from '../../../entities/group/GroupMembership.entity'
 import { Event } from '../../../entities/event/Event.entity';
 import { NotificationType, NotificationPriority } from '../../../entities/notification/Notification.entity';
 import { WishlistStatus, WishlistVisibility } from '../../../entities/wishlist/Wishlist.entity';
+import { WishlistFollower } from '../../../entities/wishlist/WishlistFollower.entity';
 import { TRPCError } from '@trpc/server';
 import { NotificationService } from '../../services/notification.service';
 import { getEffectiveDisplayName } from '../../utils/identity';
@@ -270,7 +271,8 @@ export const dibRouter = router({
             break;
 
           case WishlistVisibility.PUBLIC:
-            hasAccess = true;
+            // PRIVACY: Skip public wishlists - group dibs aren't allowed and would expose identities
+            hasAccess = false;
             break;
 
           case WishlistVisibility.SPECIFIC_GROUPS:
@@ -278,7 +280,8 @@ export const dibRouter = router({
             break;
 
           case WishlistVisibility.ALL_MY_GROUPS:
-          case WishlistVisibility.GROUPS_AND_LINK:
+          case WishlistVisibility.MUTUAL_GROUP_MEMBERS:
+          case WishlistVisibility.GROUPS_AND_LINK: // deprecated
           default:
             hasAccess = sharesGroupWithOwner(wishlist.owner.id);
             break;
@@ -442,7 +445,8 @@ export const dibRouter = router({
           break;
 
         case WishlistVisibility.ALL_MY_GROUPS:
-        case WishlistVisibility.GROUPS_AND_LINK:
+        case WishlistVisibility.MUTUAL_GROUP_MEMBERS:
+        case WishlistVisibility.GROUPS_AND_LINK: // deprecated
         default:
           if (!sharesGroupWithOwner(ownerId)) {
             return false;
@@ -623,7 +627,8 @@ export const dibRouter = router({
             break;
 
           case WishlistVisibility.ALL_MY_GROUPS:
-          case WishlistVisibility.GROUPS_AND_LINK:
+          case WishlistVisibility.MUTUAL_GROUP_MEMBERS:
+          case WishlistVisibility.GROUPS_AND_LINK: // deprecated
           default:
             if (!sharesGroupWithOwner(ownerId)) {
               return false;
@@ -888,8 +893,10 @@ export const dibRouter = router({
         await em.flush();
 
         // Send notifications to other group members (excluding the dibber and wishlist owner)
+        // PRIVACY: Skip named notifications for PUBLIC wishlists - use anonymous notifications instead
         const group = item.wishlist.event?.group;
-        if (group) {
+        const isPublicWishlist = item.wishlist.visibility === WishlistVisibility.PUBLIC;
+        if (group && !isPublicWishlist) {
           const memberships = await em.find(GroupMembership, { group }, { populate: ['user'] });
           const recipientIds = memberships
             .map((m) => m.user.id)
@@ -915,6 +922,32 @@ export const dibRouter = router({
               false // Not a group dib initiator (regular individual dib)
             );
           }
+        }
+
+        // Auto-follow public wishlists when dibbing (regardless of group membership)
+        // Only if user hasn't previously unfollowed (checked via existence of any record)
+        if (isPublicWishlist && item.wishlist.owner.id !== user.id) {
+          // Check if any follow record exists (active or unfollowed)
+          const existingFollow = await em.findOne(WishlistFollower, {
+            wishlist: item.wishlist,
+            user,
+          });
+          // Only auto-follow if no record exists (never followed/unfollowed before)
+          if (!existingFollow) {
+            const follower = new WishlistFollower(item.wishlist, user);
+            em.persist(follower);
+            await em.flush();
+          }
+
+          // Send anonymous dib notification to wishlist owner
+          await NotificationService.notifyPublicWishlistItemDibbed(
+            em,
+            item.wishlist.owner.id,
+            item.name,
+            item.wishlist.id,
+            item.wishlist.name,
+            item.id
+          );
         }
 
         return dib;
@@ -943,6 +976,14 @@ export const dibRouter = router({
 
         // Populate nullable relations separately (can't be locked)
         await em.populate(item, ['wishlist.event', 'wishlist.event.group']);
+
+        // PRIVACY: Block group dibs on PUBLIC wishlists - they would expose participant identities
+        if (item.wishlist.visibility === WishlistVisibility.PUBLIC) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Group dibs are not available on public wishlists',
+          });
+        }
 
         const user = await em.findOne(User, { email: ctx.user.email });
         if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -1054,6 +1095,14 @@ export const dibRouter = router({
         { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs', 'dibs.user'] }
       );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // PRIVACY: Block group dibs on PUBLIC wishlists - they would expose participant identities
+      if (item.wishlist.visibility === WishlistVisibility.PUBLIC) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Group dibs are not available on public wishlists',
+        });
+      }
 
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -1222,6 +1271,14 @@ export const dibRouter = router({
         { populate: ['wishlist', 'wishlist.owner', 'wishlist.event', 'wishlist.event.group', 'dibs', 'dibs.user'] }
       );
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // PRIVACY: Cannot reveal dibbers on PUBLIC wishlists - they are always anonymous
+      if (item.wishlist.visibility === WishlistVisibility.PUBLIC) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Cannot reveal dibbers on public wishlists',
+        });
+      }
 
       // Only the wishlist owner can reveal dibbers
       if (item.wishlist.owner.id !== currentUser.id) {
@@ -1545,8 +1602,16 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist.owner'] });
+      const item = await ctx.em.findOne(Item, { id: input.itemId }, { populate: ['wishlist', 'wishlist.owner'] });
       if (!item) throw new TRPCError({ code: 'NOT_FOUND' });
+
+      // PRIVACY: Block group dib details for PUBLIC wishlists to protect participant identities
+      if (item.wishlist.visibility === WishlistVisibility.PUBLIC) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Group dib details are not available on public wishlists',
+        });
+      }
 
       const price = item.price ? Number(item.price) : 0;
       const recipient = buildUserReference(item.wishlist.owner);

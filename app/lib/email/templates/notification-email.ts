@@ -47,6 +47,9 @@ const TYPE_ICONS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: '🤝',
   [NotificationType.ITEM_EDITED]: '✏️',
   [NotificationType.WISHLIST_REASSIGNED]: '🔄',
+  // Anonymous public wishlist activity
+  [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: '✨',
+  [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: '👤',
 };
 
 // Map notification types to colors using branding constants
@@ -75,6 +78,9 @@ const TYPE_COLORS: Record<NotificationType, string> = {
   [NotificationType.WISHLIST_COLLABORATOR_ADDED]: emailColors.success,
   [NotificationType.ITEM_EDITED]: emailColors.primary,
   [NotificationType.WISHLIST_REASSIGNED]: emailColors.primary,
+  // Anonymous public wishlist activity
+  [NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED]: emailColors.success,
+  [NotificationType.PUBLIC_WISHLIST_FOLLOWED]: emailColors.primary,
 };
 
 // Friendly descriptions for notification types

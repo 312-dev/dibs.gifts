@@ -81,6 +81,7 @@ export const notificationRouter = router({
       wishlistItems: [] as Notification[],
       dibsClaimed: [] as Notification[],
       newMembers: [] as Notification[],
+      publicWishlistBuzz: [] as Notification[],
     };
 
     for (const n of notifications) {
@@ -96,6 +97,10 @@ export const notificationRouter = router({
           break;
         case NotificationType.NEW_MEMBER_JOINED:
           grouped.newMembers.push(n);
+          break;
+        case NotificationType.PUBLIC_WISHLIST_ITEM_DIBBED:
+        case NotificationType.PUBLIC_WISHLIST_FOLLOWED:
+          grouped.publicWishlistBuzz.push(n);
           break;
       }
     }
@@ -117,6 +122,10 @@ export const notificationRouter = router({
       newMembers: {
         count: grouped.newMembers.length,
         items: grouped.newMembers.slice(0, 5),
+      },
+      publicWishlistBuzz: {
+        count: grouped.publicWishlistBuzz.length,
+        items: grouped.publicWishlistBuzz.slice(0, 5),
       },
       recentActivity: notifications.slice(0, 8),
     };

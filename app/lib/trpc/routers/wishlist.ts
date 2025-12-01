@@ -6,6 +6,7 @@ import {
   WishlistType,
   WishlistVisibility,
   WishlistStatus,
+  ConfettiStyle,
 } from '../../../entities/wishlist/Wishlist.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Item, ItemType } from '../../../entities/item/Item.entity';
@@ -15,6 +16,7 @@ import { Comment } from '../../../entities/comment/Comment.entity';
 import { Event } from '../../../entities/event/Event.entity';
 import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
 import { WishlistLink } from '../../../entities/wishlist/WishlistLink.entity';
+import { WishlistFollower } from '../../../entities/wishlist/WishlistFollower.entity';
 import { TRPCError } from '@trpc/server';
 import { decryptAddress } from '../../utils/encryption';
 import { getAvatarUrl } from '../../utils/avatar';
@@ -49,7 +51,8 @@ export const wishlistRouter = router({
       const eventGroupId = wishlist.event?.group?.id;
       const needOwnerMemberships = !isOwner && (
         wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
-        wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK
+        wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS ||
+        wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK // deprecated
       );
 
       // Batch fetch memberships: owner's memberships + viewer's event group membership (fixes multiple queries)
@@ -127,10 +130,15 @@ export const wishlistRouter = router({
         if (!viewerSharesGroup) {
           throw new TRPCError({ code: 'FORBIDDEN' });
         }
+      } else if (wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS) {
+        // Allow only if viewer shares a group with the owner (no link-based access)
+        if (!viewerSharesGroup) {
+          throw new TRPCError({ code: 'FORBIDDEN' });
+        }
       } else if (wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) {
-        // Allow if viewer is in owner's groups OR has valid share token
-        const hasValidToken = input.shareToken && wishlist.shareToken && input.shareToken === wishlist.shareToken;
-        if (!hasValidToken && !viewerSharesGroup) {
+        // DEPRECATED: Treat the same as MUTUAL_GROUP_MEMBERS (no link-based access)
+        // Kept for backwards compatibility with existing data
+        if (!viewerSharesGroup) {
           throw new TRPCError({ code: 'FORBIDDEN' });
         }
       }
@@ -229,6 +237,14 @@ export const wishlistRouter = router({
     // Check if viewer can manage items
     const canManageItems = viewer ? await canManageWishlistItems(ctx.em, wishlist.id, viewer.id) : false;
 
+    // Get followers count and check if viewer is following (active follows only)
+    const followersCount = await ctx.em.count(WishlistFollower, { wishlist: { id: wishlist.id }, unfollowedAt: null });
+    let isFollowing = false;
+    if (viewer && !isOwner) {
+      const viewerFollow = await ctx.em.findOne(WishlistFollower, { wishlist, user: viewer, unfollowedAt: null });
+      isFollowing = !!viewerFollow;
+    }
+
     return {
       ...wishlist,
       ...addEffectiveDisplayFields('owner', wishlist.owner, ownerMembership),
@@ -244,6 +260,8 @@ export const wishlistRouter = router({
       lastItemActivity,
       hasDirectShipItems,
       members,
+      followersCount,
+      isFollowing,
     };
   }),
 
@@ -482,6 +500,7 @@ export const wishlistRouter = router({
       z.object({
         wishlistId: z.string(),
         description: z.string().optional().nullable(),
+        confettiStyle: z.enum(['none', 'confetti-pink', 'confetti-blue', 'confetti-multi', 'snowfall', 'leaves']).optional().nullable(),
         settings: z.object({
           allowOfflistIdeas: z.boolean().optional(),
           allowGroupDibs: z.boolean().optional(),
@@ -522,6 +541,11 @@ export const wishlistRouter = router({
       // Update description if provided
       if (input.description !== undefined) {
         wishlist.description = input.description || undefined;
+      }
+
+      // Update confetti style if provided (only for non-event wishlists)
+      if (input.confettiStyle !== undefined && !wishlist.event) {
+        wishlist.confettiStyle = input.confettiStyle as ConfettiStyle | undefined;
       }
 
       // Merge settings
@@ -677,7 +701,7 @@ export const wishlistRouter = router({
     .input(
       z.object({
         wishlistId: z.string(),
-        visibility: z.enum(['PRIVATE', 'PUBLIC', 'ALL_MY_GROUPS', 'GROUPS_AND_LINK']),
+        visibility: z.enum(['PRIVATE', 'MUTUAL_GROUP_MEMBERS', 'PUBLIC']),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -706,14 +730,9 @@ export const wishlistRouter = router({
 
       wishlist.visibility = input.visibility as WishlistVisibility;
 
-      // Generate shareToken if switching to GROUPS_AND_LINK and no token exists
-      if (input.visibility === 'GROUPS_AND_LINK' && !wishlist.shareToken) {
-        wishlist.shareToken = randomUUID().replace(/-/g, '').substring(0, 16);
-      }
-
       await ctx.em.persistAndFlush(wishlist);
 
-      return { visibility: wishlist.visibility, shareToken: wishlist.shareToken };
+      return { visibility: wishlist.visibility };
     }),
 
   regenerateShareLink: protectedProcedure

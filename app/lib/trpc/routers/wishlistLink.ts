@@ -54,6 +54,33 @@ export const wishlistLinkRouter = router({
       const linkedWishlist = link.wishlistA.id === input.wishlistId
         ? link.wishlistB
         : link.wishlistA;
+
+      // Privacy protection: When a public list links to a private/group-restricted list,
+      // we must protect the identities of group members from public viewers.
+      // However, if the viewer shares a mutual group with a dibber, they can see that dibber's identity.
+      const viewingWishlist = wishlist;
+
+      // Only PUBLIC visibility is truly public - MUTUAL_GROUP_MEMBERS and GROUPS_AND_LINK require group membership
+      const viewingIsPublic = viewingWishlist.visibility === WishlistVisibility.PUBLIC;
+
+      // EVENT wishlists are implicitly group-private (only visible to event group members)
+      // MUTUAL_GROUP_MEMBERS and deprecated GROUPS_AND_LINK are also private (require group membership)
+      const linkedIsPrivate =
+        linkedWishlist.type === WishlistType.EVENT ||
+        linkedWishlist.visibility !== WishlistVisibility.PUBLIC;
+
+      const needsPrivacyProtection = viewingIsPublic && linkedIsPrivate;
+
+      // Get viewer's group memberships to check for mutual groups with dibbers
+      // This allows identity to be shown if viewer shares a group with the dibber
+      let viewerGroupIds: Set<string> = new Set();
+      if (needsPrivacyProtection && user) {
+        const viewerMemberships = await em.find(GroupMembership, {
+          user: { id: user.id },
+        });
+        viewerGroupIds = new Set(viewerMemberships.map((m) => m.group.id));
+      }
+
       const items = await em.find(
         Item,
         { wishlist: { id: linkedWishlist.id } },
@@ -62,6 +89,49 @@ export const wishlistLinkRouter = router({
           orderBy: { sortOrder: 'ASC' },
         }
       );
+
+      // Build a map of user IDs to their group IDs for mutual group checking
+      // This allows us to show identity only if viewer shares a group with that user
+      let userGroupsMap: Map<string, Set<string>> = new Map();
+      if (needsPrivacyProtection && user && viewerGroupIds.size > 0) {
+        // Collect all unique user IDs we need to check (dibbers + linked list owner)
+        const userIdsToCheck = new Set<string>();
+        userIdsToCheck.add(linkedWishlist.owner.id); // Include linked list owner
+
+        for (const item of items) {
+          const dibsArray = Array.isArray(item.dibs) ? item.dibs : item.dibs?.getItems?.() || [];
+          for (const dib of dibsArray) {
+            if (dib.user?.id) {
+              userIdsToCheck.add(dib.user.id);
+            }
+          }
+        }
+
+        // Fetch group memberships for all users we need to check
+        if (userIdsToCheck.size > 0) {
+          const memberships = await em.find(GroupMembership, {
+            user: { id: { $in: [...userIdsToCheck] } },
+          });
+          for (const membership of memberships) {
+            const usrId = membership.user.id;
+            if (!userGroupsMap.has(usrId)) {
+              userGroupsMap.set(usrId, new Set());
+            }
+            userGroupsMap.get(usrId)!.add(membership.group.id);
+          }
+        }
+      }
+
+      // Helper to check if viewer shares a group with a specific user
+      const viewerSharesGroupWith = (userId: string | undefined): boolean => {
+        if (!userId || !needsPrivacyProtection) return true; // No protection needed
+        const userGroups = userGroupsMap.get(userId);
+        if (!userGroups) return false;
+        for (const groupId of userGroups) {
+          if (viewerGroupIds.has(groupId)) return true;
+        }
+        return false;
+      };
 
       // Transform items to include dib status
       // For non-owners, hide detailed dib info but show claim status
@@ -86,21 +156,30 @@ export const wishlistLinkRouter = router({
           colorHex: item.colorHex,
           createdAt: item.createdAt,
           // Include dibs info - all viewers need to see dib details to interact
+          // When privacy protection is active, only show identity if viewer shares a group with dibber
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          dibs: dibsArray.map((d: any) => ({
-            id: d.id,
-            type: d.type,
-            quantity: d.quantity,
-            purchased: d.purchased,
-            userId: d.user?.id,
-            groupId: d.group?.id,
-            user: d.user ? { email: d.user.email, displayName: d.user.displayName } : undefined,
-          })),
+          dibs: dibsArray.map((d: any) => {
+            const canSeeIdentity = viewerSharesGroupWith(d.user?.id);
+            return {
+              id: d.id,
+              type: d.type,
+              quantity: d.quantity,
+              purchased: d.purchased,
+              // Show user identity only if not privacy protected OR viewer shares a group with dibber
+              userId: canSeeIdentity ? d.user?.id : undefined,
+              groupId: d.group?.id,
+              user: canSeeIdentity && d.user ? { email: d.user.email, displayName: d.user.displayName } : undefined,
+            };
+          }),
           hasDibs: dibsArray.length > 0,
           hasNonMutualGroupDib: false, // Will be computed based on group membership
           totalClaimed,
         };
       });
+
+      // Check if viewer can see the linked list owner's identity
+      // They can if they share a mutual group with the owner
+      const canSeeOwnerIdentity = viewerSharesGroupWith(linkedWishlist.owner.id);
 
       return {
         linkId: link.id,
@@ -109,12 +188,14 @@ export const wishlistLinkRouter = router({
           name: linkedWishlist.name,
           type: linkedWishlist.type,
           ownerId: linkedWishlist.owner.id,
-          ownerDisplayName: linkedWishlist.owner.displayName,
-          ownerEmail: linkedWishlist.owner.email,
+          // Show owner identity only if not privacy protected OR viewer shares a group with owner
+          ownerDisplayName: canSeeOwnerIdentity ? linkedWishlist.owner.displayName : null,
+          ownerEmail: canSeeOwnerIdentity ? linkedWishlist.owner.email : undefined,
         },
         items: transformedItems,
         createdAt: link.createdAt,
         isOwner,
+        isPrivacyProtected: needsPrivacyProtection,
       };
     }),
 
@@ -197,6 +278,7 @@ export const wishlistLinkRouter = router({
         },
         {
           orderBy: { name: 'ASC' },
+          populate: ['event'],
         }
       );
 
@@ -216,6 +298,8 @@ export const wishlistLinkRouter = router({
             name: w.name,
             type: w.type,
             itemCount,
+            eventName: w.event?.name ?? null,
+            eventIcon: w.event?.icon ?? null,
           };
         })
       );
