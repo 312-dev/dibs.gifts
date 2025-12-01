@@ -184,6 +184,30 @@ function AutoSaveIndicator({
   );
 }
 
+// Isolated component to prevent parent re-renders from countdown timer updates
+function EventDateCountdown({ targetDate }: { targetDate: Date }) {
+  const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  const day = targetDate.getUTCDate();
+  const fullYear = targetDate.getUTCFullYear();
+  const year = fullYear.toString().slice(-2);
+  const isCurrentYear = fullYear === new Date().getFullYear();
+
+  return (
+    <div className="relative mb-4 pb-4 border-b border-base-300 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
+      {/* Mobile: Date text */}
+      <span className="text-lg font-bold text-primary sm:hidden">
+        {month} {day}{!isCurrentYear && ` '${year}`}
+      </span>
+      <div className="flex items-center gap-2">
+        <Calendar className="h-4 w-4 text-primary shrink-0" />
+        <span className="text-sm font-semibold text-base-content">
+          <AnimatedCountdown targetDate={targetDate} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function WishlistDetailPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -2190,11 +2214,6 @@ export default function WishlistDetailPage() {
     ? window.location.pathname + window.location.search
     : `/wishlists/${wishlistId}${shareToken ? `?token=${shareToken}` : ''}`;
 
-  // Helper to get the appropriate layout wrapper
-  const Layout = isAuthenticated && session?.user
-    ? ({ children }: { children: React.ReactNode }) => <AppLayout user={session.user}>{children}</AppLayout>
-    : ({ children }: { children: React.ReactNode }) => <GuestLayout callbackUrl={currentUrl}>{children}</GuestLayout>;
-
   // Show loading during session check
   if (sessionStatus === 'loading') {
     return (
@@ -2205,69 +2224,77 @@ export default function WishlistDetailPage() {
   }
 
   if (wishlistLoading) {
-    return (
-      <Layout>
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          {/* Header skeleton */}
-          <div className="mb-8">
-            <div className="mb-4 flex items-start justify-between">
-              <div className="flex-1">
-                <Skeleton className="mb-2 h-10 w-[300px]" />
-                <Skeleton className="h-5 w-[200px]" />
-              </div>
-              <div className="flex gap-2">
-                <Skeleton className="h-10 w-[100px]" />
-                <Skeleton className="h-10 w-[120px]" />
-              </div>
+    const loadingContent = (
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        {/* Header skeleton */}
+        <div className="mb-8">
+          <div className="mb-4 flex items-start justify-between">
+            <div className="flex-1">
+              <Skeleton className="mb-2 h-10 w-[300px]" />
+              <Skeleton className="h-5 w-[200px]" />
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-10 w-[100px]" />
+              <Skeleton className="h-10 w-[120px]" />
             </div>
           </div>
-          {/* Spend-O-Meter skeleton */}
-          <div className="mb-8">
-            <Card>
-              <CardContent className="pt-6">
-                <Skeleton className="mb-2 h-4 w-full" />
-                <Skeleton className="mb-4 h-2 w-full" />
-                <div className="flex justify-between">
-                  <Skeleton className="h-4 w-[80px]" />
-                  <Skeleton className="h-4 w-[100px]" />
+        </div>
+        {/* Spend-O-Meter skeleton */}
+        <div className="mb-8">
+          <Card>
+            <CardContent className="pt-6">
+              <Skeleton className="mb-2 h-4 w-full" />
+              <Skeleton className="mb-4 h-2 w-full" />
+              <div className="flex justify-between">
+                <Skeleton className="h-4 w-[80px]" />
+                <Skeleton className="h-4 w-[100px]" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        {/* Items skeleton */}
+        <div className="space-y-4">
+          {[...Array(3)].map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <div className="flex gap-4">
+                  <Skeleton className="h-20 w-20 rounded" />
+                  <div className="flex-1">
+                    <Skeleton className="mb-2 h-6 w-[200px]" />
+                    <Skeleton className="mb-2 h-4 w-full" />
+                    <Skeleton className="h-4 w-[150px]" />
+                  </div>
                 </div>
               </CardContent>
             </Card>
-          </div>
-          {/* Items skeleton */}
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <Card key={i}>
-                <CardContent className="p-6">
-                  <div className="flex gap-4">
-                    <Skeleton className="h-20 w-20 rounded" />
-                    <div className="flex-1">
-                      <Skeleton className="mb-2 h-6 w-[200px]" />
-                      <Skeleton className="mb-2 h-4 w-full" />
-                      <Skeleton className="h-4 w-[150px]" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          ))}
         </div>
-      </Layout>
+      </div>
+    );
+
+    return isAuthenticated && session?.user ? (
+      <AppLayout user={session.user}>{loadingContent}</AppLayout>
+    ) : (
+      <GuestLayout callbackUrl={currentUrl}>{loadingContent}</GuestLayout>
     );
   }
 
   if (!wishlist) {
-    return (
-      <Layout>
-        <NotFound
-          icon={ListX}
-          title="Wishlist not found"
-          description="This wishlist may have been deleted or you don't have access to it."
-          backHref={isAuthenticated ? '/wishlists' : '/'}
-          backLabel={isAuthenticated ? 'Back to Wishlists' : 'Go Home'}
-          userEmail={session?.user?.email}
-        />
-      </Layout>
+    const notFoundContent = (
+      <NotFound
+        icon={ListX}
+        title="Wishlist not found"
+        description="This wishlist may have been deleted or you don't have access to it."
+        backHref={isAuthenticated ? '/wishlists' : '/'}
+        backLabel={isAuthenticated ? 'Back to Wishlists' : 'Go Home'}
+        userEmail={session?.user?.email}
+      />
+    );
+
+    return isAuthenticated && session?.user ? (
+      <AppLayout user={session.user}>{notFoundContent}</AppLayout>
+    ) : (
+      <GuestLayout callbackUrl={currentUrl}>{notFoundContent}</GuestLayout>
     );
   }
 
@@ -2311,8 +2338,8 @@ export default function WishlistDetailPage() {
     return parts.join(', ');
   };
 
-  return (
-    <Layout>
+  const pageContent = (
+    <>
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Navigation Bar: Back Link + Actions */}
         <div className="mb-4 flex items-center justify-between">
@@ -2602,26 +2629,8 @@ export default function WishlistDetailPage() {
 
             if (!targetDate) return null;
 
-            const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-            const day = targetDate.getUTCDate();
-            const fullYear = targetDate.getUTCFullYear();
-            const year = fullYear.toString().slice(-2);
-            const isCurrentYear = fullYear === new Date().getFullYear();
-
-            return (
-              <div className="relative mb-4 pb-4 border-b border-base-300 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
-                {/* Mobile: Date text */}
-                <span className="text-lg font-bold text-primary sm:hidden">
-                  {month} {day}{!isCurrentYear && ` '${year}`}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-sm font-semibold text-base-content">
-                    <AnimatedCountdown targetDate={targetDate} />
-                  </span>
-                </div>
-              </div>
-            );
+            // Use isolated component to prevent re-renders from countdown timer
+            return <EventDateCountdown targetDate={targetDate} />;
           })()}
 
           <div className="flex items-start gap-4 sm:gap-5">
@@ -5102,6 +5111,12 @@ export default function WishlistDetailPage() {
           />
         );
       })()}
-    </Layout>
+    </>
+  );
+
+  return isAuthenticated && session?.user ? (
+    <AppLayout user={session.user}>{pageContent}</AppLayout>
+  ) : (
+    <GuestLayout callbackUrl={currentUrl}>{pageContent}</GuestLayout>
   );
 }
