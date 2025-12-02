@@ -80,9 +80,7 @@ export const DraggableItemCard = React.memo(function DraggableItemCard({
           // Highlight state (from anchor link navigation)
           isHighlighted && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100 animate-pulse',
           // Draft state - subtle visual distinction
-          item.isDraft && 'border-warning/50',
-          // Mobile image needs overflow-hidden for rounded corners
-          mobileImage && 'overflow-hidden'
+          item.isDraft && 'border-warning/50'
         )}
       >
         {/* Draft ribbon badge - top left corner, self-clipping */}
