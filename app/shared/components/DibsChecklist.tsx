@@ -461,7 +461,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                 <ShoppingCart className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
+                <h2 className="card-title text-2xl font-bold mb-1">My Dibs</h2>
                 <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
               </div>
             </div>
@@ -667,7 +667,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
               <ShoppingCart className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="card-title text-2xl font-bold mb-1">My Dibs List</h2>
+              <h2 className="card-title text-2xl font-bold mb-1">My Dibs</h2>
               <p className="text-base-content/60 text-sm">Items you&apos;ve dibbed</p>
             </div>
           </div>
@@ -686,11 +686,11 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
             )}
             {events.length > 1 && (
               <div className="dropdown dropdown-end">
-                <button tabIndex={0} className="btn btn-sm btn-outline gap-1.5">
-                  <span className="text-xs font-medium">
+                <button tabIndex={0} className="btn btn-sm btn-outline gap-1.5 py-2 h-auto min-h-8">
+                  <span className="text-xs font-medium text-left">
                     {events.find((e) => e.id === selectedEvent)?.name || 'Filter'}
                   </span>
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3 w-3 shrink-0" />
                 </button>
                 <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow border border-base-300">
                   {events.map((event) => (
@@ -795,7 +795,7 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                     <div className="flex-1 min-w-0">
                       <div
                         className={cn(
-                          'transition-colors duration-200 relative inline-block',
+                          'transition-colors duration-200 relative',
                           isChecked && 'text-base-content/50'
                         )}
                         style={{ fontFamily: 'Caveat, cursive' }}
@@ -808,9 +808,9 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                           padding={[0, 4]}
                           animationDuration={400}
                           iterations={1}
-                          multiline={true}
+                          multiline={false}
                         >
-                          <span className="text-xl sm:text-2xl font-semibold leading-snug">
+                          <span className="text-xl sm:text-2xl font-semibold leading-snug line-clamp-1">
                             {itemName}
                           </span>
                         </RoughNotation>
@@ -821,6 +821,13 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                           onClick={(e) => e.stopPropagation()}
                           className="text-xs text-base-content/80 hover:text-base-content hover:underline inline-flex items-center gap-1"
                         >
+                          {dib.wishlist.owner.avatarUrl && (
+                            <img
+                              src={dib.wishlist.owner.avatarUrl}
+                              alt=""
+                              className="h-4 w-4 rounded-full object-cover"
+                            />
+                          )}
                           {dib.wishlist.owner.displayName}&apos;s list
                           <ExternalLink className="h-3 w-3" />
                         </Link>

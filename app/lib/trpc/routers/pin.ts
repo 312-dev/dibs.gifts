@@ -4,7 +4,7 @@ import { PinnedPage } from '../../../entities/pinned-page/PinnedPage.entity';
 import { User } from '../../../entities/user/User.entity';
 import { TRPCError } from '@trpc/server';
 
-const MAX_PINNED_PAGES = 10;
+const MAX_PINNED_PAGES = 4;
 
 export const pinRouter = router({
   // List all pinned pages for the current user

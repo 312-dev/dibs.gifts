@@ -11,8 +11,8 @@ export const DASHBOARD_MODULES = {
   },
   quickLinks: {
     id: 'quickLinks',
-    name: 'Quick Links',
-    description: 'Links to Wishlists, Groups, and Profile',
+    name: 'Unpublished Drafts',
+    description: 'Items saved as drafts that need publishing',
   },
   groupDibsCarousel: {
     id: 'groupDibsCarousel',
@@ -53,7 +53,7 @@ export interface DashboardModulesPreference {
 }
 
 export const DASHBOARD_MODULES_STORAGE_KEY = 'dashboard-modules';
-export const CURRENT_MODULES_VERSION = 3; // v3: added groupDibsCarousel
+export const CURRENT_MODULES_VERSION = 4; // v4: force recentPages to top (non-reorderable)
 
 /**
  * Get the default configuration with all modules visible in default order
@@ -68,6 +68,7 @@ export function getDefaultModulesConfig(): DashboardModulesPreference {
 /**
  * Migrate preferences to handle new modules added in future updates
  * New modules are added at the end and enabled by default
+ * recentPages is always forced to the top (non-reorderable)
  */
 function migratePreferences(prefs: DashboardModulesPreference): DashboardModulesPreference {
   const existingIds = new Set(prefs.modules.map(m => m.id));
@@ -83,9 +84,17 @@ function migratePreferences(prefs: DashboardModulesPreference): DashboardModules
 
   // Also filter out any modules that no longer exist
   const validModules = prefs.modules.filter(m => m.id in DASHBOARD_MODULES);
+  const allModules = [...validModules, ...newModules];
+
+  // Force recentPages to be first (v4 migration)
+  const recentPagesModule = allModules.find(m => m.id === 'recentPages');
+  const otherModules = allModules.filter(m => m.id !== 'recentPages');
+  const orderedModules = recentPagesModule
+    ? [recentPagesModule, ...otherModules]
+    : allModules;
 
   return {
-    modules: [...validModules, ...newModules],
+    modules: orderedModules,
     version: CURRENT_MODULES_VERSION,
   };
 }

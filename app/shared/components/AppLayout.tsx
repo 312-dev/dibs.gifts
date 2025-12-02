@@ -20,7 +20,7 @@ export function AppLayout({ children, user }: AppLayoutProps) {
       <RecentPagesTracker />
       <Navigation user={user} />
       <EmptyWishlistBanner />
-      <main className="py-8 flex-1">{children}</main>
+      <main className="pt-4 pb-8 flex-1">{children}</main>
       <Footer />
     </div>
   );

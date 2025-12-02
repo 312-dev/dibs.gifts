@@ -36,3 +36,4 @@ export { Tabs, TabsList, TabsTab, TabsPanel } from './tabs';
 export { Text } from './text';
 export { Textarea } from './textarea';
 export { Tooltip } from './tooltip';
+export { PortalTooltip, type PortalTooltipProps } from './portal-tooltip';

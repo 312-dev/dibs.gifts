@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { History, X, Pin, LayoutDashboard, ListChecks, Users, Calendar, Bell, User, GripVertical, type LucideIcon } from 'lucide-react';
+import { History, X, Pin, PinOff, LayoutDashboard, ListChecks, Users, Calendar, Bell, CircleUserRound, type LucideIcon } from 'lucide-react';
 import {
   DndContext,
   DragEndEvent,
@@ -21,7 +21,26 @@ import { CSS } from '@dnd-kit/utilities';
 import { useRecentPages, MAX_RECENT_PAGES } from '@/lib/hooks/useRecentPages';
 import { usePinnedPages, type PinnedPage, MAX_PINNED_PAGES } from '@/lib/hooks/usePinnedPages';
 import { cn } from '@/lib/utils/cn';
-import { ScrollFade } from './ScrollFade';
+import { PortalTooltip } from '@/shared/ui';
+
+// Paths that are shown in the desktop nav bar - hide from recents on desktop to avoid redundancy
+const NAV_BAR_PATHS = ['/groups', '/wishlists', '/account'];
+
+// Hook to detect if we're on desktop (md breakpoint = 768px)
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    setIsDesktop(mediaQuery.matches);
+
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
+  }, []);
+
+  return isDesktop;
+}
 
 // Map path patterns to icons
 const getPageIcon = (path: string): LucideIcon => {
@@ -30,18 +49,64 @@ const getPageIcon = (path: string): LucideIcon => {
   if (path === '/groups' || path.startsWith('/groups/')) return Users;
   if (path.startsWith('/events/')) return Calendar;
   if (path === '/notifications') return Bell;
-  if (path === '/account') return User;
+  if (path === '/account') return CircleUserRound;
   return History;
+};
+
+// Get color classes for pinned items (icon, text, border, hover states)
+const getPinColors = (path: string): { icon: string; text: string; border: string; hoverBorder: string; hoverBg: string; ring: string } => {
+  // Groups - pink
+  if (path === '/groups' || path.startsWith('/groups/')) {
+    return {
+      icon: 'text-pink-400',
+      text: 'text-pink-400',
+      border: 'border-pink-400/40',
+      hoverBorder: 'hover:border-pink-400/60',
+      hoverBg: 'hover:bg-pink-400/5',
+      ring: 'ring-pink-400/50',
+    };
+  }
+  // Wishlists - purple
+  if (path === '/wishlists' || path.startsWith('/wishlists/')) {
+    return {
+      icon: 'text-purple-400',
+      text: 'text-purple-400',
+      border: 'border-purple-400/40',
+      hoverBorder: 'hover:border-purple-400/60',
+      hoverBg: 'hover:bg-purple-400/5',
+      ring: 'ring-purple-400/50',
+    };
+  }
+  // Profile/Account - green (success)
+  if (path === '/account') {
+    return {
+      icon: 'text-success',
+      text: 'text-success',
+      border: 'border-success/40',
+      hoverBorder: 'hover:border-success/60',
+      hoverBg: 'hover:bg-success/5',
+      ring: 'ring-success/50',
+    };
+  }
+  // Default - green (success)
+  return {
+    icon: 'text-success',
+    text: 'text-success',
+    border: 'border-success/40',
+    hoverBorder: 'hover:border-success/60',
+    hoverBg: 'hover:bg-success/5',
+    ring: 'ring-success/50',
+  };
 };
 
 // Get color class for page icon (non-pinned items)
 const getPageColor = (path: string): string => {
   if (path === '/dashboard') return 'text-primary';
-  if (path === '/wishlists' || path.startsWith('/wishlists/')) return 'text-primary';
-  if (path === '/groups' || path.startsWith('/groups/')) return 'text-secondary';
+  if (path === '/wishlists' || path.startsWith('/wishlists/')) return 'text-purple-400';
+  if (path === '/groups' || path.startsWith('/groups/')) return 'text-pink-400';
   if (path.startsWith('/events/')) return 'text-accent';
   if (path === '/notifications') return 'text-warning';
-  if (path === '/account') return 'text-info';
+  if (path === '/account') return 'text-success';
   return 'text-base-content';
 };
 
@@ -68,6 +133,7 @@ function SortablePinItem({ page, onUnpin }: SortablePinItemProps) {
   };
 
   const Icon = getPageIcon(page.path);
+  const colors = getPinColors(page.path);
 
   return (
     <li
@@ -78,44 +144,30 @@ function SortablePinItem({ page, onUnpin }: SortablePinItemProps) {
         isDragging && 'z-50'
       )}
     >
-      <div
+      <Link
+        href={page.path}
+        {...attributes}
+        {...listeners}
         className={cn(
-          'flex items-center gap-1 px-2 py-1 rounded-md',
-          'bg-base-100 border border-success/40 hover:border-success/60 hover:bg-success/5 transition-colors',
-          isDragging && 'shadow-lg ring-2 ring-success/50 opacity-90'
+          'flex items-center gap-1.5 px-2.5 py-1 rounded-md touch-none',
+          'bg-base-100 border transition-colors',
+          colors.border,
+          colors.hoverBorder,
+          colors.hoverBg,
+          isDragging ? `shadow-lg ring-2 ${colors.ring} opacity-90 cursor-grabbing` : 'cursor-grab'
         )}
+        onClick={(e) => {
+          // Prevent navigation when dragging
+          if (isDragging) {
+            e.preventDefault();
+          }
+        }}
       >
-        {/* Drag handle */}
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          className={cn(
-            'flex items-center justify-center touch-none cursor-grab active:cursor-grabbing',
-            'text-success/50 hover:text-success/80 transition-colors',
-            '-ml-0.5 mr-0.5'
-          )}
-          aria-label="Drag to reorder"
-        >
-          <GripVertical className="h-3.5 w-3.5" />
-        </button>
-
-        <Link
-          href={page.path}
-          className="flex items-center gap-1.5"
-          onClick={(e) => {
-            // Prevent navigation when dragging
-            if (isDragging) {
-              e.preventDefault();
-            }
-          }}
-        >
-          <Icon className="h-3.5 w-3.5 text-success" />
-          <span className="text-sm text-success whitespace-nowrap">
-            {page.title}
-          </span>
-        </Link>
-      </div>
+        <Icon className={cn('h-3.5 w-3.5', colors.icon)} />
+        <span className={cn('text-sm whitespace-nowrap', colors.text)}>
+          {page.title}
+        </span>
+      </Link>
 
       {/* Unpin button */}
       <button
@@ -134,7 +186,7 @@ function SortablePinItem({ page, onUnpin }: SortablePinItemProps) {
         title={`Unpin ${page.title}`}
         aria-label={`Unpin ${page.title}`}
       >
-        <X className="h-2.5 w-2.5" />
+        <PinOff className="h-2.5 w-2.5" />
       </button>
     </li>
   );
@@ -145,13 +197,53 @@ export function RecentPages() {
   const pinnedPaths = pinnedPages.map(p => p.path);
   const { recentPages, removePage, isLoaded: recentLoaded } = useRecentPages(pinnedPaths);
   const isLoaded = pinnedLoaded && recentLoaded;
+  const isDesktop = useIsDesktop();
+
+  // Scroll fade state (desktop only)
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  // Check scroll position for fade indicators
+  const checkScroll = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const { scrollLeft, scrollWidth, clientWidth } = container;
+    setCanScrollLeft(scrollLeft > 5);
+    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 5);
+  }, []);
+
+  // Set up scroll listeners
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    checkScroll();
+    container.addEventListener('scroll', checkScroll);
+    window.addEventListener('resize', checkScroll);
+
+    // Check after content renders
+    const timeout = setTimeout(checkScroll, 100);
+
+    return () => {
+      container.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('resize', checkScroll);
+      clearTimeout(timeout);
+    };
+  }, [checkScroll, pinnedPages, recentPages]);
+
+  // On desktop, filter out pages that are already in the nav bar
+  const filteredPinnedPages = isDesktop
+    ? pinnedPages.filter(p => !NAV_BAR_PATHS.includes(p.path))
+    : pinnedPages;
+  const filteredRecentPages = isDesktop
+    ? recentPages.filter(p => !NAV_BAR_PATHS.includes(p.path))
+    : recentPages;
 
   // Calculate how many recent items we can show (max 10 total including pinned)
-  const maxRecentToShow = MAX_RECENT_PAGES - pinnedPages.length;
-  const displayedRecentPages = recentPages.slice(0, maxRecentToShow);
-
-  // Check if we've hit the max pins (10)
-  const canPinMoreItems = pinnedPages.length < MAX_PINNED_PAGES;
+  const maxRecentToShow = MAX_RECENT_PAGES - filteredPinnedPages.length;
+  const displayedRecentPages = filteredRecentPages.slice(0, maxRecentToShow);
 
   // Configure sensors for drag and drop
   const sensors = useSensors(
@@ -173,9 +265,12 @@ export function RecentPages() {
       const { active, over } = event;
 
       if (over && active.id !== over.id) {
+        // Find indices in the full list (not filtered) for proper reordering
         const oldIndex = pinnedPages.findIndex((p) => p.path === active.id);
         const newIndex = pinnedPages.findIndex((p) => p.path === over.id);
-        reorderPins(oldIndex, newIndex);
+        if (oldIndex !== -1 && newIndex !== -1) {
+          reorderPins(oldIndex, newIndex);
+        }
       }
     },
     [pinnedPages, reorderPins]
@@ -186,36 +281,44 @@ export function RecentPages() {
     return null;
   }
 
-  // Hide when empty - no pinned and no recent pages
-  if (pinnedPages.length === 0 && recentPages.length === 0) {
+  // Hide when empty - no pinned and no recent pages (use filtered lists for display)
+  if (filteredPinnedPages.length === 0 && filteredRecentPages.length === 0) {
     return null;
   }
 
   return (
-    <div className="flex items-center gap-3 mb-4 py-1.5 pl-4 bg-base-200/30 rounded-xl overflow-visible">
-      {/* Label */}
-      <div className="flex items-center gap-1.5 text-base-content shrink-0 opacity-50">
+    <div className="flex items-center gap-3 py-1.5 overflow-visible">
+      {/* Label - hidden on mobile */}
+      <div className="hidden sm:flex items-center gap-1.5 text-base-content shrink-0 opacity-50">
         <History className="h-4 w-4" />
-        <span className="text-xs font-medium uppercase tracking-wide hidden sm:inline">Recent</span>
+        <span className="text-xs font-medium uppercase tracking-wide">Recent</span>
       </div>
 
-      {/* Divider */}
-      <div className="w-px h-5 bg-base-300 shrink-0" />
+      {/* Divider - hidden on mobile with the label */}
+      <div className="hidden sm:block w-px h-5 bg-base-300 shrink-0" />
 
       {/* Page list with horizontal scroll */}
-      <ScrollFade fadeColor="from-base-200" fadeWidth="w-8" wrapperClassName="flex-1 min-w-0 overflow-visible">
+      <div className="relative flex-1 min-w-0">
+        <div
+          ref={scrollContainerRef}
+          className="overflow-x-auto overflow-y-visible scrollbar-hide"
+          style={isDesktop ? {
+            maskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent' : 'black'} 0%, black 24px, black calc(100% - 24px), ${canScrollRight ? 'transparent' : 'black'} 100%)`,
+            WebkitMaskImage: `linear-gradient(to right, ${canScrollLeft ? 'transparent' : 'black'} 0%, black 24px, black calc(100% - 24px), ${canScrollRight ? 'transparent' : 'black'} 100%)`,
+          } : undefined}
+        >
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragEnd={handleDragEnd}
         >
           <SortableContext
-            items={pinnedPages.map((p) => p.path)}
+            items={filteredPinnedPages.map((p) => p.path)}
             strategy={horizontalListSortingStrategy}
           >
-            <ul className="flex items-center gap-2 py-2 pr-4">
+            <ul className="flex items-center gap-2 py-2 pr-4 sm:pr-0">
               {/* Pinned pages first (with sorting) */}
-              {pinnedPages.map((page) => (
+              {filteredPinnedPages.map((page) => (
                 <SortablePinItem
                   key={page.path}
                   page={page}
@@ -224,7 +327,7 @@ export function RecentPages() {
               ))}
 
               {/* Divider between pinned and recent (if both exist) */}
-              {pinnedPages.length > 0 && displayedRecentPages.length > 0 && (
+              {filteredPinnedPages.length > 0 && displayedRecentPages.length > 0 && (
                 <li className="w-px h-5 bg-base-300 shrink-0 mx-1" aria-hidden="true" />
               )}
 
@@ -241,8 +344,8 @@ export function RecentPages() {
                         'bg-base-100 border border-base-300 hover:border-primary/30 hover:bg-primary/5 transition-colors'
                       )}
                     >
-                      {/* Icon container - shows page icon normally, pin icon on hover if can pin */}
-                      {canPinMoreItems ? (
+                      {/* Icon container - shows page icon normally, pin icon on hover */}
+                      <PortalTooltip label="Pin this" position="bottom">
                         <button
                           onClick={(e) => {
                             e.preventDefault();
@@ -250,15 +353,12 @@ export function RecentPages() {
                             pinPage(page.path, page.title);
                           }}
                           className="relative h-3.5 w-3.5 flex items-center justify-center"
-                          title="Pin to dashboard"
-                          aria-label={`Pin ${page.title} to dashboard`}
+                          aria-label={`Pin ${page.title}`}
                         >
                           <Icon className={cn('h-3.5 w-3.5 group-hover:text-transparent transition-colors', colorClass)} />
                           <Pin className="h-3.5 w-3.5 text-transparent group-hover:text-success absolute inset-0 transition-colors" />
                         </button>
-                      ) : (
-                        <Icon className={cn('h-3.5 w-3.5', colorClass)} />
-                      )}
+                      </PortalTooltip>
                       <Link
                         href={page.path}
                         className="text-sm text-base-content whitespace-nowrap"
@@ -290,7 +390,8 @@ export function RecentPages() {
             </ul>
           </SortableContext>
         </DndContext>
-      </ScrollFade>
+        </div>
+      </div>
     </div>
   );
 }

@@ -2585,6 +2585,14 @@ export default function WishlistDetailPage() {
                 </>
               )}
             </div>
+            {/* Follow Button - for non-owners */}
+            {!isOwnWishlist && (
+              <FollowButton
+                wishlistId={wishlist.id}
+                initialIsFollowing={wishlist.isFollowing ?? false}
+                onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
+              />
+            )}
           </div>
         </div>
 
@@ -2704,18 +2712,8 @@ export default function WishlistDetailPage() {
                   Updated {formatRelativeTime(new Date(wishlist.lastItemActivity))}
                 </p>
               )}
-              {/* Follow button - mobile only */}
-              {!isOwnWishlist && (
-                <div className="mt-2 sm:hidden">
-                  <FollowButton
-                    wishlistId={wishlist.id}
-                    initialIsFollowing={wishlist.isFollowing ?? false}
-                    onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
-                  />
-                </div>
-              )}
             </div>
-            {/* Calendar Widget and Follow button - Desktop only */}
+            {/* Calendar Widget - Desktop only */}
             {(() => {
               let targetDate: Date | null = null;
 
@@ -2734,18 +2732,9 @@ export default function WishlistDetailPage() {
                   : thisYearBirthday;
               }
 
-              // If no target date but not owner, still show Follow button
+              // If no target date, don't show the calendar widget
               if (!targetDate) {
-                if (isOwnWishlist) return null;
-                return (
-                  <div className="hidden sm:flex flex-col items-center gap-2 shrink-0">
-                    <FollowButton
-                      wishlistId={wishlist.id}
-                      initialIsFollowing={wishlist.isFollowing ?? false}
-                      onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
-                    />
-                  </div>
-                );
+                return null;
               }
 
               const month = targetDate.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
@@ -2762,14 +2751,6 @@ export default function WishlistDetailPage() {
 
               return (
                 <div className="hidden sm:flex flex-col items-center gap-2 shrink-0">
-                  {/* Follow button - stacked above date for non-owners */}
-                  {!isOwnWishlist && (
-                    <FollowButton
-                      wishlistId={wishlist.id}
-                      initialIsFollowing={wishlist.isFollowing ?? false}
-                      onAuthRequired={isGuest ? () => setShowAuthFollowModal(true) : undefined}
-                    />
-                  )}
                   <div className="rounded-xl bg-primary/20 border-2 border-primary px-4 py-3 text-center min-w-16 shadow-md">
                     <div className="text-3xl font-black leading-none text-primary">
                       {day}

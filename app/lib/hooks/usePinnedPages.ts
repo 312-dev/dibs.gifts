@@ -11,7 +11,7 @@ export interface PinnedPage {
   timestamp: number;
 }
 
-export const MAX_PINNED_PAGES = 10;
+export const MAX_PINNED_PAGES = 4;
 
 /**
  * Hook to manage pinned pages in the database via tRPC.
@@ -41,7 +41,7 @@ export function usePinnedPages() {
     },
     onError: (error) => {
       if (error.message.includes('Maximum')) {
-        notifications.warning('Maximum pins reached', `You can only pin up to ${MAX_PINNED_PAGES} pages`);
+        notifications.warning('Maximum pins reached', `Unpin a page to pin another (max ${MAX_PINNED_PAGES})`);
       } else {
         notifications.error('Failed to pin page');
       }
@@ -72,7 +72,7 @@ export function usePinnedPages() {
   const pinPage = useCallback(
     (path: string, title: string) => {
       if (pinnedPages.length >= MAX_PINNED_PAGES) {
-        notifications.warning('Maximum pins reached', `You can only pin up to ${MAX_PINNED_PAGES} pages`);
+        notifications.warning('Maximum pins reached', `Unpin a page to pin another (max ${MAX_PINNED_PAGES})`);
         return;
       }
 
