@@ -287,7 +287,7 @@ export function RecentPages() {
   }
 
   return (
-    <div className="flex items-center gap-3 py-1.5 overflow-visible">
+    <div className="flex items-center gap-3 py-0.5 overflow-visible">
       {/* Label - hidden on mobile */}
       <div className="hidden sm:flex items-center gap-1.5 text-base-content shrink-0 opacity-50">
         <History className="h-4 w-4" />
@@ -316,7 +316,7 @@ export function RecentPages() {
             items={filteredPinnedPages.map((p) => p.path)}
             strategy={horizontalListSortingStrategy}
           >
-            <ul className="flex items-center gap-2 py-2 pr-4 sm:pr-0">
+            <ul className="flex items-center gap-2 py-1.5 pr-4 sm:pr-0">
               {/* Pinned pages first (with sorting) */}
               {filteredPinnedPages.map((page) => (
                 <SortablePinItem
