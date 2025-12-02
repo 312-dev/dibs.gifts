@@ -177,10 +177,10 @@ export default function DraftsPage() {
                         item={draft}
                         canDib={false}
                         canManageItem={false}
-                        className="border-warning/50 [&>div]:pl-8 md:[&>div]:pl-6"
+                        className="border-warning/50 [&>div]:pl-8 md:[&>div]:pl-6 max-[480px]:pb-14"
                       />
-                      {/* Action buttons - bottom right */}
-                      <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
+                      {/* Action buttons - stacked at bottom on narrow mobile, vertically centered on wider screens */}
+                      <div className="absolute right-4 max-[480px]:left-4 max-[480px]:bottom-4 min-[481px]:top-1/2 min-[481px]:-translate-y-1/2 z-20 flex items-center justify-end gap-2">
                         <Button
                           size="sm"
                           onClick={() => publishItem.mutate({ id: draft.id })}

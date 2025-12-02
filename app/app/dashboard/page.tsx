@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 import { PageContainer } from '@/shared/components/PageContainer';
 import { DashboardHeader } from '@/shared/components/DashboardHeader';
 import { DashboardModules } from '@/shared/components/DashboardModules';
+import { RecentPagesBanner } from '@/shared/components/RecentPagesBanner';
 import { getORM } from '@/lib/db/orm';
 import { User } from '@/entities/user/User.entity';
 
@@ -32,6 +33,9 @@ export default async function DashboardPage() {
 
   return (
     <AppLayout user={session.user}>
+      {/* Recent Pages Banner - Full width background, boxed content */}
+      <RecentPagesBanner />
+
       <PageContainer size="md">
         {/* Greeting Header with Home Page Toggle and Edit Button */}
         <DashboardHeader firstName={firstName} />

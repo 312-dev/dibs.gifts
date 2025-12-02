@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { GripVertical, Eye, EyeOff, RotateCcw, Pencil } from 'lucide-react';
+import { GripVertical, Eye, EyeOff, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   DndContext,
   DragEndEvent,
@@ -26,12 +26,67 @@ import {
 } from '@/lib/hooks/useDashboardModules';
 import { cn } from '@/lib/utils/cn';
 
-interface SortableModuleItemProps {
+interface ModuleItemProps {
   module: DashboardModuleConfig;
   onToggleVisibility: (id: DashboardModuleId) => void;
 }
 
-function SortableModuleItem({ module, onToggleVisibility }: SortableModuleItemProps) {
+// Non-sortable module item (for recentPages which is always first)
+function FixedModuleItem({ module, onToggleVisibility }: ModuleItemProps) {
+  const moduleInfo = DASHBOARD_MODULES[module.id];
+
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 px-2 py-2 rounded-lg transition-colors',
+        'hover:bg-base-200/50'
+      )}
+    >
+      {/* Empty space where drag handle would be */}
+      <div className="w-6" />
+
+      {/* Visibility toggle */}
+      <Checkbox
+        checked={module.visible}
+        onChange={() => onToggleVisibility(module.id)}
+        aria-label={`Toggle ${moduleInfo.name} visibility`}
+        className="checkbox-sm"
+      />
+
+      {/* Module info */}
+      <div className="flex-1 min-w-0">
+        <p className={cn(
+          'text-sm font-medium leading-tight',
+          !module.visible && 'text-base-content/50'
+        )}>
+          {moduleInfo.name}
+        </p>
+      </div>
+
+      {/* Visibility indicator (clickable) */}
+      <button
+        type="button"
+        onClick={() => onToggleVisibility(module.id)}
+        className={cn(
+          'shrink-0 p-1 -m-1 rounded transition-colors',
+          'hover:bg-base-300',
+          module.visible ? 'text-success/70 hover:text-success' : 'text-base-content/30 hover:text-base-content/50'
+        )}
+        aria-label={`Toggle ${moduleInfo.name} visibility`}
+        aria-pressed={module.visible}
+      >
+        {module.visible ? (
+          <Eye className="h-3.5 w-3.5" />
+        ) : (
+          <EyeOff className="h-3.5 w-3.5" />
+        )}
+      </button>
+    </div>
+  );
+}
+
+// Sortable module item (for all other modules)
+function SortableModuleItem({ module, onToggleVisibility }: ModuleItemProps) {
   const moduleInfo = DASHBOARD_MODULES[module.id];
   const {
     attributes,
@@ -92,17 +147,24 @@ function SortableModuleItem({ module, onToggleVisibility }: SortableModuleItemPr
         </p>
       </div>
 
-      {/* Visibility indicator */}
-      <div className={cn(
-        'shrink-0',
-        module.visible ? 'text-success/70' : 'text-base-content/30'
-      )}>
+      {/* Visibility indicator (clickable) */}
+      <button
+        type="button"
+        onClick={() => onToggleVisibility(module.id)}
+        className={cn(
+          'shrink-0 p-1 -m-1 rounded transition-colors',
+          'hover:bg-base-300',
+          module.visible ? 'text-success/70 hover:text-success' : 'text-base-content/30 hover:text-base-content/50'
+        )}
+        aria-label={`Toggle ${moduleInfo.name} visibility`}
+        aria-pressed={module.visible}
+      >
         {module.visible ? (
           <Eye className="h-3.5 w-3.5" />
         ) : (
           <EyeOff className="h-3.5 w-3.5" />
         )}
-      </div>
+      </button>
     </div>
   );
 }
@@ -157,22 +219,39 @@ export function DashboardModuleEditor() {
     updateModules(updated);
   }, [preferences.modules, updateModules]);
 
-  // Auto-save: reorder and persist immediately
+  // Get recentPages module (always first, non-sortable)
+  const recentPagesModule = preferences.modules.find(m => m.id === 'recentPages');
+  // Get sortable modules (everything except recentPages and activityCarousel)
+  const sortableModules = preferences.modules.filter(
+    m => m.id !== 'recentPages' && m.id !== 'activityCarousel'
+  );
+
+  // Auto-save: reorder and persist immediately (only for sortable modules)
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
-      const oldIndex = preferences.modules.findIndex(m => m.id === active.id);
-      const newIndex = preferences.modules.findIndex(m => m.id === over.id);
+      // Find indices within sortable modules only
+      const oldIndex = sortableModules.findIndex(m => m.id === active.id);
+      const newIndex = sortableModules.findIndex(m => m.id === over.id);
 
       if (oldIndex === -1 || newIndex === -1) return;
 
-      const updated = [...preferences.modules];
-      const [moved] = updated.splice(oldIndex, 1);
-      updated.splice(newIndex, 0, moved);
+      // Reorder sortable modules
+      const reorderedSortable = [...sortableModules];
+      const [moved] = reorderedSortable.splice(oldIndex, 1);
+      reorderedSortable.splice(newIndex, 0, moved);
+
+      // Reconstruct full list: recentPages first, then reordered sortables, then activityCarousel
+      const activityModule = preferences.modules.find(m => m.id === 'activityCarousel');
+      const updated = [
+        ...(recentPagesModule ? [recentPagesModule] : []),
+        ...reorderedSortable,
+        ...(activityModule ? [activityModule] : []),
+      ];
       updateModules(updated);
     }
-  }, [preferences.modules, updateModules]);
+  }, [sortableModules, recentPagesModule, preferences.modules, updateModules]);
 
   const handleReset = () => {
     resetToDefaults();
@@ -188,7 +267,7 @@ export function DashboardModuleEditor() {
         aria-label="Customize dashboard"
         aria-expanded={isOpen}
       >
-        <Pencil className="h-4 w-4" />
+        <SlidersHorizontal className="h-4 w-4" />
       </Button>
 
       {isOpen && (
@@ -212,27 +291,31 @@ export function DashboardModuleEditor() {
 
           {/* Module list with drag and drop */}
           <div className="p-2">
+            {/* Fixed recentPages item at top (not draggable) */}
+            {recentPagesModule && (
+              <FixedModuleItem
+                module={recentPagesModule}
+                onToggleVisibility={handleToggleVisibility}
+              />
+            )}
+
+            {/* Sortable modules */}
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
             >
               <SortableContext
-                items={preferences.modules.map(m => m.id)}
+                items={sortableModules.map(m => m.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {preferences.modules.map((module) => {
-                  // Hide activityCarousel from UI since it's a fallback for groupDibsCarousel
-                  if (module.id === 'activityCarousel') return null;
-
-                  return (
-                    <SortableModuleItem
-                      key={module.id}
-                      module={module}
-                      onToggleVisibility={handleToggleVisibility}
-                    />
-                  );
-                })}
+                {sortableModules.map((module) => (
+                  <SortableModuleItem
+                    key={module.id}
+                    module={module}
+                    onToggleVisibility={handleToggleVisibility}
+                  />
+                ))}
               </SortableContext>
             </DndContext>
           </div>
