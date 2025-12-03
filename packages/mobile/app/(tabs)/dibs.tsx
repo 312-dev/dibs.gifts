@@ -1,26 +1,36 @@
+/**
+ * Dibs Screen - User's claimed items
+ */
+
+import { useState, useCallback } from 'react';
 import {
-  StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
+  View as RNView,
+  Pressable,
   Image,
   Alert,
+  StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
-import { useState, useCallback } from 'react';
 import { router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
 import { useAuth } from '@/lib/auth';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Icon,
+  Badge,
+  EmptyDibs,
+  PageLoading,
+  PriceDisplay,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function DibsScreen() {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const dibsQuery = trpc.dib.getMyDibs.useQuery(undefined, {
@@ -43,11 +53,7 @@ export default function DibsScreen() {
   }, [dibsQuery]);
 
   if (dibsQuery.isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.tint} />
-      </View>
-    );
+    return <PageLoading text="Loading your dibs..." />;
   }
 
   const dibs = dibsQuery.data ?? [];
@@ -63,25 +69,22 @@ export default function DibsScreen() {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       {dibs.length === 0 ? (
-        <View style={styles.emptyState}>
-          <FontAwesome name="hand-paper-o" size={48} color={colors.text + '30'} />
-          <Text style={styles.emptyTitle}>No Dibs Yet</Text>
-          <Text style={styles.emptyText}>
-            When you dib items from other people's wishlists, they'll appear here.
-          </Text>
-        </View>
+        <EmptyDibs />
       ) : (
         <>
           {/* Unpurchased Section */}
           {unpurchasedDibs.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>To Buy ({unpurchasedDibs.length})</Text>
-              <View style={styles.dibsList}>
+            <RNView style={styles.section}>
+              <RNView style={styles.sectionHeader}>
+                <Text variant="h5">To Buy</Text>
+                <Badge variant="warning" size="sm">{unpurchasedDibs.length}</Badge>
+              </RNView>
+              <RNView style={styles.dibsList}>
                 {unpurchasedDibs.map((dib) => (
                   <DibCard
                     key={dib.id}
@@ -91,15 +94,18 @@ export default function DibsScreen() {
                     isPending={markPurchasedMutation.isPending}
                   />
                 ))}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
           )}
 
           {/* Purchased Section */}
           {purchasedDibs.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Purchased ({purchasedDibs.length})</Text>
-              <View style={styles.dibsList}>
+            <RNView style={styles.section}>
+              <RNView style={styles.sectionHeader}>
+                <Text variant="h5">Purchased</Text>
+                <Badge variant="success" size="sm">{purchasedDibs.length}</Badge>
+              </RNView>
+              <RNView style={styles.dibsList}>
                 {purchasedDibs.map((dib) => (
                   <DibCard
                     key={dib.id}
@@ -110,13 +116,21 @@ export default function DibsScreen() {
                     isPurchased
                   />
                 ))}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
           )}
         </>
       )}
     </ScrollView>
   );
+}
+
+interface DibCardProps {
+  dib: any;
+  colors: any;
+  onTogglePurchased: () => void;
+  isPending: boolean;
+  isPurchased?: boolean;
 }
 
 function DibCard({
@@ -125,31 +139,15 @@ function DibCard({
   onTogglePurchased,
   isPending,
   isPurchased = false,
-}: {
-  dib: any;
-  colors: typeof Colors.light;
-  onTogglePurchased: () => void;
-  isPending: boolean;
-  isPurchased?: boolean;
-}) {
+}: DibCardProps) {
   const item = dib.item;
   const isGroupDib = dib.dibType === 'GROUP_INITIATOR' || dib.dibType === 'GROUP_PARTICIPANT';
   const isInitiator = dib.dibType === 'GROUP_INITIATOR';
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
-
   return (
-    <View style={[styles.dibCard, isPurchased && styles.dibCardPurchased]}>
-      <TouchableOpacity
+    <RNView style={[styles.dibCard, { backgroundColor: colors.surface, borderColor: colors.border }, isPurchased && styles.dibCardPurchased]}>
+      <Pressable
         style={styles.dibCardContent}
-        activeOpacity={0.7}
         onPress={() => {
           const groupId = dib.event?.groupId;
           const itemUrl = groupId
@@ -161,74 +159,73 @@ function DibCard({
         {item.thumbnailUrl ? (
           <Image source={{ uri: item.thumbnailUrl }} style={styles.itemImage} />
         ) : (
-          <View style={[styles.itemImagePlaceholder, { backgroundColor: colors.tint + '10' }]}>
-            <FontAwesome name="gift" size={20} color={colors.tint + '40'} />
-          </View>
+          <RNView style={[styles.itemImagePlaceholder, { backgroundColor: colors.primary + '10' }]}>
+            <Icon name="gift" customColor={colors.primary + '40'} size="md" />
+          </RNView>
         )}
 
-        <View style={styles.itemInfo}>
-          <View style={styles.itemNameRow}>
-            <Text
-              style={[styles.itemName, isPurchased && styles.itemNamePurchased]}
-              numberOfLines={2}
-            >
-              {item.name}
-            </Text>
-          </View>
-          <View style={styles.priceRow}>
+        <RNView style={styles.itemInfo}>
+          <Text
+            variant="body"
+            weight="medium"
+            numberOfLines={2}
+            strikethrough={isPurchased}
+            color={isPurchased ? 'muted' : 'default'}
+          >
+            {item.name}
+          </Text>
+
+          <RNView style={styles.priceRow}>
             {item.price != null && (
-              <Text style={styles.itemPrice}>${item.price.toFixed(2)}</Text>
+              <PriceDisplay value={Math.round(item.price * 100)} size="sm" />
             )}
             {isGroupDib && dib.contributionAmount != null && (
-              <Text style={[styles.contributionText, { color: colors.tint }]}>
-                Your share: {formatCurrency(dib.contributionAmount)}
+              <Text variant="caption" color="primary" weight="medium">
+                Your share: ${dib.contributionAmount.toFixed(2)}
               </Text>
             )}
-          </View>
-          <Text style={styles.wishlistName} numberOfLines={1}>
+          </RNView>
+
+          <Text variant="caption" color="muted" numberOfLines={1}>
             For {dib.wishlist.owner.displayName}
           </Text>
-          <View style={styles.badgeRow}>
+
+          <RNView style={styles.badgeRow}>
             {isGroupDib && (
-              <TouchableOpacity
-                style={[styles.groupDibBadge, { backgroundColor: '#8b5cf6' + '20' }]}
+              <Pressable
+                style={[styles.groupDibBadge, { backgroundColor: '#8b5cf615' }]}
                 onPress={() => router.push(`/group-dib/${item.id}`)}
               >
-                <FontAwesome name="users" size={10} color="#8b5cf6" />
-                <Text style={[styles.groupDibText, { color: '#8b5cf6' }]}>
-                  {isInitiator ? 'Group Dib Leader' : 'Group Dib'}
+                <Icon name="users" customColor="#8b5cf6" size="xs" />
+                <Text variant="caption" style={{ color: '#8b5cf6' }} weight="semibold">
+                  {isInitiator ? 'Leader' : 'Group'}
                 </Text>
-                <FontAwesome name="chevron-right" size={8} color="#8b5cf6" />
-              </TouchableOpacity>
+                <Icon name="chevron-right" customColor="#8b5cf6" size="xs" />
+              </Pressable>
             )}
             {dib.event && (
-              <View style={styles.eventBadge}>
-                <Text style={styles.eventText}>{dib.event.name}</Text>
-              </View>
+              <Badge variant="ghost" size="sm">{dib.event.name}</Badge>
             )}
-          </View>
-        </View>
-      </TouchableOpacity>
+          </RNView>
+        </RNView>
+      </Pressable>
 
-      <TouchableOpacity
-        style={[
-          styles.purchaseButton,
-          isPurchased && styles.purchaseButtonActive,
-        ]}
+      <Pressable
+        style={styles.purchaseButton}
         onPress={onTogglePurchased}
         disabled={isPending}
       >
         {isPending ? (
-          <ActivityIndicator size="small" color={isPurchased ? '#22c55e' : colors.tint} />
+          <ActivityIndicator size="small" color={isPurchased ? colors.success : colors.textMuted} />
         ) : (
-          <FontAwesome
+          <Icon
             name={isPurchased ? 'check-circle' : 'circle-o'}
-            size={24}
-            color={isPurchased ? '#22c55e' : colors.text + '40'}
+            customColor={isPurchased ? colors.success : colors.textMuted}
+            size="lg"
           />
         )}
-      </TouchableOpacity>
-    </View>
+      </Pressable>
+    </RNView>
   );
 }
 
@@ -237,46 +234,27 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    padding: 48,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 12,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    marginBottom: spacing[3],
   },
   dibsList: {
-    gap: 12,
+    gap: spacing[3],
   },
   dibCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
   },
   dibCardPurchased: {
     opacity: 0.7,
@@ -285,89 +263,45 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing[3],
   },
   itemImage: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+    width: 60,
+    height: 60,
+    borderRadius: borderRadius.DEFAULT,
   },
   itemImagePlaceholder: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
+    width: 60,
+    height: 60,
+    borderRadius: borderRadius.DEFAULT,
     justifyContent: 'center',
     alignItems: 'center',
   },
   itemInfo: {
     flex: 1,
-    marginLeft: 12,
-  },
-  itemName: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  itemNamePurchased: {
-    textDecorationLine: 'line-through',
-    opacity: 0.7,
-  },
-  itemPrice: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
-    marginBottom: 4,
-  },
-  wishlistName: {
-    fontSize: 12,
-    opacity: 0.5,
-  },
-  eventBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    backgroundColor: 'rgba(0,0,0,0.05)',
-    borderRadius: 4,
-  },
-  eventText: {
-    fontSize: 11,
-    opacity: 0.7,
-  },
-  purchaseButton: {
-    padding: 8,
-    marginLeft: 8,
-  },
-  purchaseButtonActive: {
-    // Active state styling
-  },
-  itemNameRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    gap: spacing[1],
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  contributionText: {
-    fontSize: 12,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   badgeRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
+    gap: spacing[1.5],
+    marginTop: spacing[1],
   },
   groupDibBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    gap: 4,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.DEFAULT,
+    gap: spacing[1],
   },
-  groupDibText: {
-    fontSize: 10,
-    fontWeight: '600',
+  purchaseButton: {
+    padding: spacing[2],
+    marginLeft: spacing[2],
   },
 });

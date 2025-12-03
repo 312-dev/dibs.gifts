@@ -1,18 +1,22 @@
+/**
+ * Notifications Screen - User notifications list
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Badge, EmptyState, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type NotificationType =
   | 'GROUP_INVITE'
@@ -29,8 +33,6 @@ type NotificationType =
   | 'PUBLIC_WISHLIST_FOLLOWED'
   | string;
 
-// Match web's filter options exactly - type dropdown + unread checkbox
-// Web doesn't have category-based filters like "groups", "dibs", "social"
 type FilterType = 'all' | 'unread';
 
 const FILTER_OPTIONS: { key: FilterType; label: string; icon: string }[] = [
@@ -92,8 +94,7 @@ const formatTimeAgo = (dateString: string): string => {
 };
 
 export default function NotificationsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const utils = trpc.useUtils();
@@ -142,7 +143,6 @@ export default function NotificationsScreen() {
     setRefreshing(false);
   }, [notificationsQuery, unreadCountQuery]);
 
-  // Filter notifications - matches web's unread-only filter behavior
   const filterNotifications = (notifications: Notification[]): Notification[] => {
     if (activeFilter === 'unread') {
       return notifications.filter((n) => !n.isRead);
@@ -181,12 +181,10 @@ export default function NotificationsScreen() {
   };
 
   const handleNotificationPress = (notification: Notification) => {
-    // Mark as read if not already
     if (!notification.isRead) {
       markAsReadMutation.mutate({ id: notification.id });
     }
 
-    // Navigate based on notification type and metadata
     const metadata = notification.metadata as Record<string, string> | undefined;
     if (metadata?.groupId && !metadata?.itemId && !metadata?.wishlistId) {
       router.push(`/group/${metadata.groupId}`);
@@ -205,168 +203,151 @@ export default function NotificationsScreen() {
   const notifications = filterNotifications(allNotifications);
   const unreadCount = unreadCountQuery.data?.count ?? 0;
 
+  if (notificationsQuery.isLoading) {
+    return <PageLoading text="Loading notifications..." />;
+  }
+
   return (
     <>
       <Stack.Screen
         options={{
           title: 'Notifications',
           headerRight: () => (
-            <View style={styles.headerActions}>
+            <RNView style={styles.headerActions}>
               {unreadCount > 0 && (
-                <TouchableOpacity
+                <Pressable
                   onPress={() => markAllAsReadMutation.mutate()}
                   disabled={markAllAsReadMutation.isPending}
                   style={styles.headerButton}
                 >
                   {markAllAsReadMutation.isPending ? (
-                    <ActivityIndicator size="small" color={colors.tint} />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : (
-                    <FontAwesome name="check-circle" size={20} color={colors.tint} />
+                    <Icon name="check-circle" size="md" customColor={colors.primary} />
                   )}
-                </TouchableOpacity>
+                </Pressable>
               )}
               {allNotifications.length > 0 && (
-                <TouchableOpacity
+                <Pressable
                   onPress={handleClearAll}
                   disabled={clearAllMutation.isPending}
                   style={styles.headerButton}
                 >
                   {clearAllMutation.isPending ? (
-                    <ActivityIndicator size="small" color="#ef4444" />
+                    <ActivityIndicator size="small" color={colors.error} />
                   ) : (
-                    <FontAwesome name="trash-o" size={20} color="#ef4444" />
+                    <Icon name="trash-o" size="md" customColor={colors.error} />
                   )}
-                </TouchableOpacity>
+                </Pressable>
               )}
-            </View>
+            </RNView>
           ),
         }}
       />
 
       {/* Filter Tabs */}
-      <View style={[styles.filterContainer, { borderBottomColor: colors.text + '10' }]}>
+      <RNView style={[styles.filterContainer, { backgroundColor: colors.background, borderBottomColor: colors.border }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterTabs}>
           {FILTER_OPTIONS.map((filter) => {
             const isActive = activeFilter === filter.key;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={filter.key}
                 style={[
                   styles.filterTab,
-                  isActive && { backgroundColor: colors.tint + '15' },
+                  isActive && { backgroundColor: colors.primary + '15' },
                 ]}
                 onPress={() => setActiveFilter(filter.key)}
               >
-                <FontAwesome
+                <Icon
                   name={filter.icon as any}
-                  size={14}
-                  color={isActive ? colors.tint : colors.text + '60'}
+                  size="xs"
+                  customColor={isActive ? colors.primary : colors.textMuted}
                 />
                 <Text
-                  style={[
-                    styles.filterTabText,
-                    { color: isActive ? colors.tint : colors.text + '60' },
-                  ]}
+                  variant="label"
+                  style={{ color: isActive ? colors.primary : colors.textMuted }}
                 >
                   {filter.label}
                 </Text>
                 {filter.key === 'unread' && unreadCount > 0 && (
-                  <View style={[styles.filterBadge, { backgroundColor: colors.tint }]}>
-                    <Text style={styles.filterBadgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
-                  </View>
+                  <Badge variant="primary" size="sm">{unreadCount > 99 ? '99+' : unreadCount}</Badge>
                 )}
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </ScrollView>
-      </View>
+      </RNView>
 
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {notificationsQuery.isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={colors.tint} />
-          </View>
-        ) : notifications.length === 0 ? (
-          <View style={styles.emptyState}>
-            <FontAwesome name="bell-o" size={48} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>
-              {activeFilter === 'all' ? 'No Notifications' : `No ${FILTER_OPTIONS.find(f => f.key === activeFilter)?.label} Notifications`}
-            </Text>
-            <Text style={styles.emptyText}>
-              {activeFilter === 'all'
-                ? "You're all caught up! New notifications will appear here."
-                : `No ${activeFilter} notifications to show.`}
-            </Text>
-            {activeFilter !== 'all' && (
-              <TouchableOpacity
-                style={[styles.viewAllButton, { borderColor: colors.tint }]}
-                onPress={() => setActiveFilter('all')}
-              >
-                <Text style={[styles.viewAllText, { color: colors.tint }]}>View All</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+        {notifications.length === 0 ? (
+          <EmptyState
+            icon={<Icon name="bell-o" size="xl" color="muted" />}
+            title={activeFilter === 'all' ? 'No Notifications' : 'No Unread Notifications'}
+            description={activeFilter === 'all'
+              ? "You're all caught up! New notifications will appear here."
+              : 'No unread notifications to show.'}
+            action={activeFilter !== 'all' ? { label: 'View All', onPress: () => setActiveFilter('all') } : undefined}
+          />
         ) : (
-          <View style={styles.notificationsList}>
+          <RNView style={styles.notificationsList}>
             {notifications.map((notification) => {
               const icon = getNotificationIcon(notification.type);
               return (
-                <View
+                <RNView
                   key={notification.id}
                   style={[
                     styles.notificationCard,
-                    { borderColor: colors.text + '15' },
-                    !notification.isRead && styles.unreadCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    !notification.isRead && { backgroundColor: colors.primary + '08' },
                   ]}
                 >
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.notificationTouchable}
-                    activeOpacity={0.7}
                     onPress={() => handleNotificationPress(notification)}
                   >
-                    <View
+                    <RNView
                       style={[styles.iconContainer, { backgroundColor: icon.color + '15' }]}
                     >
-                      <FontAwesome name={icon.name as any} size={18} color={icon.color} />
-                    </View>
-                    <View style={styles.notificationContent}>
-                      <View style={styles.notificationHeader}>
+                      <Icon name={icon.name as any} size="md" customColor={icon.color} />
+                    </RNView>
+                    <RNView style={styles.notificationContent}>
+                      <RNView style={styles.notificationHeader}>
                         <Text
-                          style={[
-                            styles.notificationTitle,
-                            !notification.isRead && styles.unreadTitle,
-                          ]}
+                          variant="body"
+                          weight={notification.isRead ? 'medium' : 'semibold'}
                           numberOfLines={1}
+                          style={{ flex: 1 }}
                         >
                           {notification.title}
                         </Text>
                         {!notification.isRead && (
-                          <View style={[styles.unreadDot, { backgroundColor: colors.tint }]} />
+                          <RNView style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
                         )}
-                      </View>
-                      <Text style={styles.notificationMessage} numberOfLines={2}>
+                      </RNView>
+                      <Text variant="caption" color="muted" numberOfLines={2}>
                         {notification.message}
                       </Text>
-                      <Text style={styles.notificationTime}>
+                      <Text variant="caption" color="muted" style={styles.notificationTime}>
                         {formatTimeAgo(notification.createdAt)}
                       </Text>
-                    </View>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                    </RNView>
+                  </Pressable>
+                  <Pressable
                     style={styles.deleteButton}
                     onPress={() => handleDelete(notification)}
                     disabled={deleteMutation.isPending}
                   >
-                    <FontAwesome name="times" size={16} color={colors.text + '40'} />
-                  </TouchableOpacity>
-                </View>
+                    <Icon name="times" size="sm" color="muted" />
+                  </Pressable>
+                </RNView>
               );
             })}
-          </View>
+          </RNView>
         )}
       </ScrollView>
     </>
@@ -378,103 +359,47 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerButton: {
-    paddingHorizontal: 10,
-  },
-  markAllText: {
-    fontSize: 14,
-    fontWeight: '500',
+    paddingHorizontal: spacing[2.5],
   },
   filterContainer: {
     borderBottomWidth: 1,
   },
   filterTabs: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 8,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+    gap: spacing[2],
   },
   filterTab: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 6,
-  },
-  filterTabText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  filterBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-    minWidth: 20,
-    alignItems: 'center',
-  },
-  filterBadgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  viewAllButton: {
-    marginTop: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  viewAllText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: 'center',
-    maxWidth: 250,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.full,
+    gap: spacing[1.5],
   },
   notificationsList: {
-    gap: 12,
+    gap: spacing[3],
   },
   notificationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: borderRadius.md,
     borderWidth: 1,
     overflow: 'hidden',
   },
   notificationTouchable: {
     flex: 1,
     flexDirection: 'row',
-    padding: 14,
-  },
-  unreadCard: {
-    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+    padding: spacing[3.5],
   },
   iconContainer: {
     width: 40,
@@ -482,41 +407,26 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   notificationContent: {
     flex: 1,
+    gap: spacing[1],
   },
   deleteButton: {
-    padding: 14,
+    padding: spacing[3.5],
   },
   notificationHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  notificationTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    flex: 1,
-  },
-  unreadTitle: {
-    fontWeight: '600',
+    gap: spacing[2],
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    marginLeft: 8,
-  },
-  notificationMessage: {
-    fontSize: 14,
-    opacity: 0.7,
-    lineHeight: 20,
   },
   notificationTime: {
-    fontSize: 12,
-    opacity: 0.5,
-    marginTop: 6,
+    marginTop: spacing[1],
   },
 });

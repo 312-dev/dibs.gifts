@@ -1,29 +1,32 @@
+/**
+ * Group Dib Detail Screen - Manage group dibs and contributions
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   TextInput,
   Image,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading, EmptyState, Badge, Divider } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function GroupDibDetailScreen() {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
   const [refreshing, setRefreshing] = useState(false);
   const [editingContribution, setEditingContribution] = useState(false);
   const [contributionInput, setContributionInput] = useState('');
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
@@ -66,7 +69,6 @@ export default function GroupDibDetailScreen() {
     },
   });
 
-  // Participant marks themselves as paid (matches web's "I paid" checkbox)
   const markPaidMutation = trpc.dib.markParticipantPaid.useMutation({
     onSuccess: () => {
       utils.dib.getGroupDibDetails.invalidate({ itemId });
@@ -77,7 +79,6 @@ export default function GroupDibDetailScreen() {
     },
   });
 
-  // Initiator disbands the group dib (matches web's disband option)
   const disbandMutation = trpc.dib.disbandGroupDib.useMutation({
     onSuccess: () => {
       utils.dib.getGroupDibDetails.invalidate({ itemId });
@@ -150,7 +151,6 @@ export default function GroupDibDetailScreen() {
     );
   };
 
-  // Handler for participant to toggle their own "I paid" status
   const handleTogglePaid = (currentlyPaid: boolean) => {
     Alert.alert(
       currentlyPaid ? 'Mark as Not Paid' : 'Mark as Paid',
@@ -167,7 +167,6 @@ export default function GroupDibDetailScreen() {
     );
   };
 
-  // Handler for initiator to disband the group dib
   const handleDisband = () => {
     Alert.alert(
       'Disband Group Dib',
@@ -187,9 +186,7 @@ export default function GroupDibDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Group Dib' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading group dib..." />
       </>
     );
   }
@@ -198,21 +195,14 @@ export default function GroupDibDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Group Dib' }} />
-        <View style={styles.container}>
-          <View style={styles.emptyState}>
-            <FontAwesome name="users" size={48} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>No Group Dib Found</Text>
-            <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
-              This item doesn't have an active group dib.
-            </Text>
-            <TouchableOpacity
-              style={[styles.backButton, { backgroundColor: colors.tint }]}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.backButtonText}>Go Back</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <RNView style={[styles.container, { backgroundColor: colors.background }]}>
+          <EmptyState
+            icon={<Icon name="users" size="xl" color="muted" />}
+            title="No Group Dib Found"
+            description="This item doesn't have an active group dib."
+            action={{ label: 'Go Back', onPress: () => router.back() }}
+          />
+        </RNView>
       </>
     );
   }
@@ -224,283 +214,276 @@ export default function GroupDibDetailScreen() {
     <>
       <Stack.Screen options={{ title: data.itemName }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Item Info Header */}
-        <View style={[styles.headerCard, { borderColor: '#8b5cf6' + '30' }]}>
-          <View style={[styles.headerIcon, { backgroundColor: '#8b5cf6' + '20' }]}>
-            <FontAwesome name="users" size={24} color="#8b5cf6" />
-          </View>
-          <Text style={styles.itemName}>{data.itemName}</Text>
-          <Text style={[styles.recipientText, { color: colors.text + '60' }]}>
+        <RNView style={[styles.headerCard, { borderColor: colors.secondary + '30', backgroundColor: colors.surface }]}>
+          <RNView style={[styles.headerIcon, { backgroundColor: colors.secondary + '20' }]}>
+            <Icon name="users" size="lg" customColor={colors.secondary} />
+          </RNView>
+          <Text variant="h3" style={styles.itemName}>{data.itemName}</Text>
+          <Text variant="body" color="muted">
             For {data.recipient.displayName}
           </Text>
           {data.itemPrice > 0 && (
-            <Text style={[styles.priceText, { color: colors.tint }]}>
+            <Text variant="h2" color="primary" style={styles.priceText}>
               {formatCurrency(data.itemPrice)}
             </Text>
           )}
-        </View>
+        </RNView>
 
         {/* Contribution Breakdown */}
         {data.itemPrice > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Contribution Breakdown</Text>
-            <View style={[styles.breakdownCard, { borderColor: colors.text + '15' }]}>
-              <View style={styles.breakdownRow}>
-                <Text style={[styles.breakdownLabel, { color: colors.text + '60' }]}>
-                  Total Price
-                </Text>
-                <Text style={styles.breakdownValue}>{formatCurrency(data.itemPrice)}</Text>
-              </View>
-              <View style={styles.breakdownRow}>
-                <Text style={[styles.breakdownLabel, { color: colors.text + '60' }]}>
-                  Your Share
-                </Text>
-                <Text style={[styles.breakdownValue, { color: '#8b5cf6' }]}>
+          <RNView style={styles.section}>
+            <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+              CONTRIBUTION BREAKDOWN
+            </Text>
+            <RNView style={[styles.breakdownCard, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <RNView style={styles.breakdownRow}>
+                <Text variant="body" color="muted">Total Price</Text>
+                <Text variant="body" weight="semibold">{formatCurrency(data.itemPrice)}</Text>
+              </RNView>
+              <RNView style={styles.breakdownRow}>
+                <Text variant="body" color="muted">Your Share</Text>
+                <Text variant="body" weight="semibold" color="secondary">
                   {formatCurrency(data.yourContribution)}
                 </Text>
-              </View>
-              <View style={styles.breakdownRow}>
-                <Text style={[styles.breakdownLabel, { color: colors.text + '60' }]}>
-                  Others' Total
-                </Text>
-                <Text style={styles.breakdownValue}>{formatCurrency(data.othersTotal)}</Text>
-              </View>
-              <View style={[styles.breakdownDivider, { backgroundColor: colors.text + '10' }]} />
-              <View style={styles.breakdownRow}>
-                <Text style={[styles.breakdownLabel, { color: colors.text + '60' }]}>
-                  Total Allocated
-                </Text>
+              </RNView>
+              <RNView style={styles.breakdownRow}>
+                <Text variant="body" color="muted">Others' Total</Text>
+                <Text variant="body" weight="semibold">{formatCurrency(data.othersTotal)}</Text>
+              </RNView>
+              <Divider style={styles.breakdownDivider} />
+              <RNView style={styles.breakdownRow}>
+                <Text variant="body" color="muted">Total Allocated</Text>
                 <Text
-                  style={[
-                    styles.breakdownValue,
-                    data.totalAllocated >= data.itemPrice && { color: '#22c55e' },
-                  ]}
+                  variant="body"
+                  weight="semibold"
+                  style={data.totalAllocated >= data.itemPrice ? { color: colors.success } : undefined}
                 >
                   {formatCurrency(data.totalAllocated)}
                 </Text>
-              </View>
+              </RNView>
               {data.remainingCapacity > 0 && (
-                <View style={[styles.warningBanner, { backgroundColor: '#f59e0b' + '20' }]}>
-                  <FontAwesome name="exclamation-triangle" size={14} color="#f59e0b" />
-                  <Text style={[styles.warningText, { color: '#f59e0b' }]}>
+                <RNView style={[styles.warningBanner, { backgroundColor: colors.warning + '20' }]}>
+                  <Icon name="exclamation-triangle" size="sm" customColor={colors.warning} />
+                  <Text variant="label" style={{ color: colors.warning }}>
                     {formatCurrency(data.remainingCapacity)} still needed
                   </Text>
-                </View>
+                </RNView>
               )}
-            </View>
-          </View>
+            </RNView>
+          </RNView>
         )}
 
         {/* Your Contribution */}
         {data.isParticipant && data.itemPrice > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Contribution</Text>
-            <View style={[styles.contributionCard, { borderColor: colors.text + '15' }]}>
+          <RNView style={styles.section}>
+            <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+              YOUR CONTRIBUTION
+            </Text>
+            <RNView style={[styles.contributionCard, { borderColor: colors.border, backgroundColor: colors.surface }]}>
               {editingContribution ? (
-                <View style={styles.editContributionContainer}>
-                  <Text style={[styles.contributionHint, { color: colors.text + '60' }]}>
+                <RNView style={styles.editContributionContainer}>
+                  <Text variant="caption" color="muted">
                     Enter your contribution amount (min $1)
                   </Text>
-                  <View style={styles.inputRow}>
-                    <Text style={styles.currencySymbol}>$</Text>
+                  <RNView style={styles.inputRow}>
+                    <Text variant="h3" style={styles.currencySymbol}>$</Text>
                     <TextInput
-                      style={[styles.contributionInput, { color: colors.text, borderColor: colors.text + '20' }]}
+                      style={[styles.contributionInput, { color: colors.text, borderColor: colors.border }]}
                       value={contributionInput}
                       onChangeText={setContributionInput}
                       keyboardType="decimal-pad"
                       placeholder={data.dynamicEqualShare.toFixed(2)}
-                      placeholderTextColor={colors.text + '40'}
+                      placeholderTextColor={colors.textMuted}
                       autoFocus
                     />
-                  </View>
-                  <View style={styles.editButtonsRow}>
-                    <TouchableOpacity
-                      style={[styles.cancelButton, { borderColor: colors.text + '30' }]}
+                  </RNView>
+                  <RNView style={styles.editButtonsRow}>
+                    <Pressable
+                      style={[styles.cancelButton, { borderColor: colors.border }]}
                       onPress={() => {
                         setEditingContribution(false);
                         setContributionInput('');
                       }}
                     >
-                      <Text style={[styles.cancelButtonText, { color: colors.text }]}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.saveButton, { backgroundColor: colors.tint }]}
+                      <Text variant="body" weight="medium">Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.saveButton, { backgroundColor: colors.primary }]}
                       onPress={handleSetContribution}
                       disabled={setContributionMutation.isPending}
                     >
                       {setContributionMutation.isPending ? (
                         <ActivityIndicator color="#fff" size="small" />
                       ) : (
-                        <Text style={styles.saveButtonText}>Save</Text>
+                        <Text variant="body" weight="semibold" style={styles.saveButtonText}>Save</Text>
                       )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
+                    </Pressable>
+                  </RNView>
+                </RNView>
               ) : (
-                <View style={styles.currentContributionContainer}>
-                  <View style={styles.contributionInfo}>
-                    <Text style={styles.contributionAmount}>
-                      {formatCurrency(data.yourContribution)}
-                    </Text>
+                <RNView style={styles.currentContributionContainer}>
+                  <RNView style={styles.contributionInfo}>
+                    <Text variant="h2">{formatCurrency(data.yourContribution)}</Text>
                     {data.isYourContributionLocked ? (
-                      <View style={[styles.lockedBadge, { backgroundColor: '#22c55e' + '20' }]}>
-                        <FontAwesome name="lock" size={10} color="#22c55e" />
-                        <Text style={[styles.lockedText, { color: '#22c55e' }]}>Locked</Text>
-                      </View>
+                      <Badge variant="success" size="sm">
+                        <RNView style={styles.lockedBadgeContent}>
+                          <Icon name="lock" size="xs" customColor={colors.success} />
+                          <Text variant="caption" style={{ color: colors.success }}>Locked</Text>
+                        </RNView>
+                      </Badge>
                     ) : (
-                      <Text style={[styles.dynamicText, { color: colors.text + '50' }]}>
-                        (Equal split)
-                      </Text>
+                      <Text variant="caption" color="muted">(Equal split)</Text>
                     )}
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.editButton, { borderColor: colors.tint }]}
+                  </RNView>
+                  <Pressable
+                    style={[styles.editButton, { borderColor: colors.primary }]}
                     onPress={() => {
                       setContributionInput(data.yourContribution.toString());
                       setEditingContribution(true);
                     }}
                   >
-                    <FontAwesome name="pencil" size={14} color={colors.tint} />
-                    <Text style={[styles.editButtonText, { color: colors.tint }]}>Edit</Text>
-                  </TouchableOpacity>
-                </View>
+                    <Icon name="pencil" size="sm" customColor={colors.primary} />
+                    <Text variant="label" color="primary">Edit</Text>
+                  </Pressable>
+                </RNView>
               )}
-            </View>
-          </View>
+            </RNView>
+          </RNView>
         )}
 
         {/* Participants */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Participants ({data.currentParticipants})
+        <RNView style={styles.section}>
+          <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+            PARTICIPANTS ({data.currentParticipants})
           </Text>
-          <View style={styles.participantsList}>
+          <RNView style={styles.participantsList}>
             {data.participants.map((participant) => (
-              <View
+              <RNView
                 key={participant.id}
-                style={[styles.participantCard, { borderColor: colors.text + '10' }]}
+                style={[styles.participantCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
               >
-                <View style={styles.participantInfo}>
+                <RNView style={styles.participantInfo}>
                   {participant.avatarUrl ? (
                     <Image source={{ uri: participant.avatarUrl }} style={styles.participantAvatar} />
                   ) : (
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                      <FontAwesome name="user" size={14} color={colors.tint} />
-                    </View>
+                    <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                      <Icon name="user" size="sm" customColor={colors.primary} />
+                    </RNView>
                   )}
-                  <View style={styles.participantDetails}>
-                    <View style={styles.participantNameRow}>
-                      <Text style={styles.participantName}>
+                  <RNView style={styles.participantDetails}>
+                    <RNView style={styles.participantNameRow}>
+                      <Text variant="body" weight="medium">
                         {participant.displayName}
                         {participant.isCurrentUser && ' (You)'}
                       </Text>
                       {participant.type === 'GROUP_INITIATOR' && (
-                        <View style={[styles.initiatorBadge, { backgroundColor: '#8b5cf6' + '20' }]}>
-                          <FontAwesome name="star" size={8} color="#8b5cf6" />
-                          <Text style={[styles.initiatorText, { color: '#8b5cf6' }]}>Leader</Text>
-                        </View>
+                        <Badge variant="secondary" size="sm">
+                          <RNView style={styles.initiatorBadgeContent}>
+                            <Icon name="star" size="xs" customColor={colors.secondary} />
+                            <Text variant="caption" style={{ color: colors.secondary }}>Leader</Text>
+                          </RNView>
+                        </Badge>
                       )}
-                    </View>
-                    <Text style={[styles.participantContribution, { color: colors.text + '60' }]}>
+                    </RNView>
+                    <Text variant="caption" color="muted">
                       {formatCurrency(participant.contributionAmount)}
                       {participant.isContributionLocked && (
-                        <Text style={{ color: '#22c55e' }}> (locked)</Text>
+                        <Text style={{ color: colors.success }}> (locked)</Text>
                       )}
                     </Text>
-                  </View>
-                </View>
+                  </RNView>
+                </RNView>
 
-                {/* "I paid" toggle for participant (their own row only) - matches web */}
+                {/* I paid toggle for participant */}
                 {!data.isInitiator && participant.isCurrentUser && (
-                  <TouchableOpacity
+                  <Pressable
                     style={[
                       styles.settledButton,
-                      participant.participantPurchased && styles.settledButtonActive,
+                      { backgroundColor: colors.border },
+                      participant.participantPurchased && { backgroundColor: colors.primary + '15' },
                     ]}
                     onPress={() => handleTogglePaid(participant.participantPurchased)}
                     disabled={markPaidMutation.isPending}
                   >
                     {markPaidMutation.isPending ? (
-                      <ActivityIndicator size="small" color={participant.participantPurchased ? colors.tint : colors.text + '40'} />
+                      <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
                       <>
-                        <FontAwesome
+                        <Icon
                           name={participant.participantPurchased ? 'check-circle' : 'circle-o'}
-                          size={16}
-                          color={participant.participantPurchased ? colors.tint : colors.text + '40'}
+                          size="sm"
+                          customColor={participant.participantPurchased ? colors.primary : colors.textMuted}
                         />
                         <Text
-                          style={[
-                            styles.settledButtonText,
-                            { color: participant.participantPurchased ? colors.tint : colors.text + '60' },
-                          ]}
+                          variant="caption"
+                          weight="medium"
+                          style={{ color: participant.participantPurchased ? colors.primary : colors.textMuted }}
                         >
                           {participant.participantPurchased ? 'I Paid' : 'Mark Paid'}
                         </Text>
                       </>
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
                 )}
 
-                {/* Settlement status for initiator (others' rows) */}
+                {/* Settlement status for initiator */}
                 {data.isInitiator && !participant.isCurrentUser && (
-                  <TouchableOpacity
+                  <Pressable
                     style={[
                       styles.settledButton,
-                      participant.participantSettled && styles.settledButtonActive,
+                      { backgroundColor: colors.border },
+                      participant.participantSettled && { backgroundColor: colors.success + '15' },
                     ]}
                     onPress={() => handleToggleSettled(participant.userId, participant.participantSettled)}
                     disabled={markSettledMutation.isPending}
                   >
                     {markSettledMutation.isPending ? (
-                      <ActivityIndicator size="small" color={participant.participantSettled ? '#22c55e' : colors.text + '40'} />
+                      <ActivityIndicator size="small" color={colors.success} />
                     ) : (
                       <>
-                        <FontAwesome
+                        <Icon
                           name={participant.participantSettled ? 'check-circle' : 'circle-o'}
-                          size={16}
-                          color={participant.participantSettled ? '#22c55e' : colors.text + '40'}
+                          size="sm"
+                          customColor={participant.participantSettled ? colors.success : colors.textMuted}
                         />
                         <Text
-                          style={[
-                            styles.settledButtonText,
-                            { color: participant.participantSettled ? '#22c55e' : colors.text + '60' },
-                          ]}
+                          variant="caption"
+                          weight="medium"
+                          style={{ color: participant.participantSettled ? colors.success : colors.textMuted }}
                         >
                           {participant.participantSettled ? 'Settled' : 'Unsettled'}
                         </Text>
                       </>
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
                 )}
 
-                {/* Show badges for participants to see others' status */}
+                {/* Status badges for non-initiator viewing others */}
                 {!data.isInitiator && !participant.isCurrentUser && participant.participantPurchased && (
-                  <View style={[styles.statusBadge, { backgroundColor: colors.tint + '20' }]}>
-                    <Text style={[styles.statusBadgeText, { color: colors.tint }]}>Paid</Text>
-                  </View>
+                  <Badge variant="primary" size="sm">Paid</Badge>
                 )}
                 {!data.isInitiator && participant.participantSettled && (
-                  <View style={[styles.statusBadge, { backgroundColor: '#22c55e' + '20' }]}>
-                    <Text style={[styles.statusBadgeText, { color: '#22c55e' }]}>Settled</Text>
-                  </View>
+                  <Badge variant="success" size="sm">Settled</Badge>
                 )}
-              </View>
+              </RNView>
             ))}
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* Actions for Initiator */}
         {data.isInitiator && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Actions</Text>
-            <View style={styles.actionsContainer}>
-              <TouchableOpacity
-                style={[styles.purchaseButton, { backgroundColor: '#22c55e' }]}
+          <RNView style={styles.section}>
+            <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+              ACTIONS
+            </Text>
+            <RNView style={styles.actionsContainer}>
+              <Pressable
+                style={[styles.purchaseButton, { backgroundColor: colors.success }]}
                 onPress={handleMarkPurchased}
                 disabled={markPurchasedMutation.isPending}
               >
@@ -508,38 +491,42 @@ export default function GroupDibDetailScreen() {
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <>
-                    <FontAwesome name="check" size={18} color="#fff" />
-                    <Text style={styles.purchaseButtonText}>Mark as Purchased</Text>
+                    <Icon name="check" size="md" customColor="#fff" />
+                    <Text variant="body" weight="semibold" style={styles.purchaseButtonText}>
+                      Mark as Purchased
+                    </Text>
                   </>
                 )}
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.disbandButton, { borderColor: '#ef4444' }]}
+              </Pressable>
+              <Pressable
+                style={[styles.disbandButton, { borderColor: colors.error }]}
                 onPress={handleDisband}
                 disabled={disbandMutation.isPending}
               >
                 {disbandMutation.isPending ? (
-                  <ActivityIndicator color="#ef4444" />
+                  <ActivityIndicator color={colors.error} />
                 ) : (
                   <>
-                    <FontAwesome name="times" size={18} color="#ef4444" />
-                    <Text style={[styles.disbandButtonText, { color: '#ef4444' }]}>Disband</Text>
+                    <Icon name="times" size="md" customColor={colors.error} />
+                    <Text variant="body" weight="semibold" style={{ color: colors.error }}>
+                      Disband
+                    </Text>
                   </>
                 )}
-              </TouchableOpacity>
-            </View>
-          </View>
+              </Pressable>
+            </RNView>
+          </RNView>
         )}
 
         {/* Tip */}
-        <View style={[styles.tipCard, { backgroundColor: colors.tint + '10' }]}>
-          <FontAwesome name="lightbulb-o" size={16} color={colors.tint} />
-          <Text style={[styles.tipText, { color: colors.text + '70' }]}>
+        <RNView style={[styles.tipCard, { backgroundColor: colors.primary + '10' }]}>
+          <Icon name="lightbulb-o" size="md" customColor={colors.primary} />
+          <Text variant="caption" color="muted" style={styles.tipText}>
             {data.isInitiator
               ? 'As the leader, you can track who has paid and mark the item as purchased when ready.'
               : 'Your contribution is split equally unless you set a custom amount. Coordinate with the group leader for payment.'}
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -550,47 +537,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  backButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   headerCard: {
     alignItems: 'center',
-    padding: 24,
-    borderRadius: 16,
+    padding: spacing[6],
+    borderRadius: borderRadius.xl,
     borderWidth: 1,
-    marginBottom: 20,
+    marginBottom: spacing[5],
   },
   headerIcon: {
     width: 56,
@@ -598,69 +553,47 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: spacing[4],
   },
   itemName: {
-    fontSize: 20,
-    fontWeight: '700',
     textAlign: 'center',
-    marginBottom: 4,
-  },
-  recipientText: {
-    fontSize: 14,
-    marginBottom: 8,
+    marginBottom: spacing[1],
   },
   priceText: {
-    fontSize: 24,
-    fontWeight: '700',
+    marginTop: spacing[2],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    opacity: 0.5,
-    marginBottom: 12,
+    marginBottom: spacing[3],
+    marginLeft: spacing[1],
   },
   breakdownCard: {
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
   },
   breakdownRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
-  },
-  breakdownLabel: {
-    fontSize: 14,
-  },
-  breakdownValue: {
-    fontSize: 15,
-    fontWeight: '600',
+    marginBottom: spacing[2.5],
   },
   breakdownDivider: {
-    height: 1,
-    marginVertical: 12,
+    marginVertical: spacing[3],
   },
   warningBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 8,
-    gap: 8,
-    marginTop: 8,
-  },
-  warningText: {
-    fontSize: 13,
-    fontWeight: '500',
+    padding: spacing[2.5],
+    borderRadius: borderRadius.md,
+    gap: spacing[2],
+    marginTop: spacing[2],
   },
   contributionCard: {
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
   },
   currentContributionContainer: {
@@ -671,99 +604,70 @@ const styles = StyleSheet.create({
   contributionInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[2],
   },
-  contributionAmount: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  lockedBadge: {
+  lockedBadgeContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    gap: 4,
-  },
-  lockedText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  dynamicText: {
-    fontSize: 13,
+    gap: spacing[1],
   },
   editButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    gap: 6,
-  },
-  editButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
+    gap: spacing[1.5],
   },
   editContributionContainer: {
-    gap: 12,
-  },
-  contributionHint: {
-    fontSize: 13,
+    gap: spacing[3],
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   currencySymbol: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginRight: 8,
+    marginRight: spacing[2],
   },
   contributionInput: {
     flex: 1,
     fontSize: 20,
     fontWeight: '600',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    paddingVertical: spacing[3],
+    paddingHorizontal: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
   editButtonsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing[2.5],
   },
   cancelButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
     alignItems: 'center',
   },
-  cancelButtonText: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
   saveButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: spacing[3],
+    borderRadius: borderRadius.md,
     alignItems: 'center',
   },
   saveButtonText: {
     color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
   },
   participantsList: {
-    gap: 10,
+    gap: spacing[2.5],
   },
   participantCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
+    padding: spacing[3],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
   },
   participantInfo: {
@@ -775,7 +679,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   avatarPlaceholder: {
     width: 40,
@@ -783,7 +687,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   participantDetails: {
     flex: 1,
@@ -791,92 +695,54 @@ const styles = StyleSheet.create({
   participantNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing[1.5],
+    flexWrap: 'wrap',
   },
-  participantName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  initiatorBadge: {
+  initiatorBadgeContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    gap: 3,
-  },
-  initiatorText: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  participantContribution: {
-    fontSize: 13,
-    marginTop: 2,
+    gap: spacing[1],
   },
   settledButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-  },
-  settledButtonActive: {
-    backgroundColor: '#22c55e' + '15',
-  },
-  settledButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
+    paddingHorizontal: spacing[2.5],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.md,
+    gap: spacing[1.5],
   },
   actionsContainer: {
-    gap: 12,
+    gap: spacing[3],
   },
   purchaseButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 12,
+    gap: spacing[2.5],
+    paddingVertical: spacing[4],
+    borderRadius: borderRadius.lg,
   },
   purchaseButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
   disbandButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    borderRadius: 12,
+    gap: spacing[2.5],
+    paddingVertical: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-  },
-  disbandButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
   },
   tipCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 12,
-    gap: 10,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    gap: spacing[2.5],
   },
   tipText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
   },
 });

@@ -1,26 +1,36 @@
+/**
+ * Group Detail Screen
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
-  Image,
+  Pressable,
   Alert,
+  View as RNView,
+  ActivityIndicator,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Icon,
+  Avatar,
+  Badge,
+  Button,
+  PageLoading,
+  EmptyState,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function GroupDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
@@ -94,11 +104,7 @@ export default function GroupDetailScreen() {
   }, [groupQuery, membersQuery, wishlistsQuery, eventsQuery]);
 
   if (groupQuery.isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.tint} />
-      </View>
-    );
+    return <PageLoading text="Loading group..." />;
   }
 
   const group = groupQuery.data;
@@ -108,9 +114,9 @@ export default function GroupDetailScreen() {
 
   if (!group) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Group not found</Text>
-      </View>
+      <RNView style={[styles.errorContainer, { backgroundColor: colors.background }]}>
+        <Text variant="body" color="muted">Group not found</Text>
+      </RNView>
     );
   }
 
@@ -120,143 +126,144 @@ export default function GroupDetailScreen() {
         options={{
           title: group.name,
           headerRight: () => (
-            <View style={styles.headerButtons}>
-              <TouchableOpacity
+            <RNView style={styles.headerButtons}>
+              <Pressable
                 onPress={handleTogglePin}
                 disabled={pinMutation.isPending || unpinMutation.isPending}
                 style={styles.headerButton}
               >
                 {pinMutation.isPending || unpinMutation.isPending ? (
-                  <ActivityIndicator size="small" color={colors.tint} />
+                  <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <FontAwesome
+                  <Icon
                     name="thumb-tack"
-                    size={18}
-                    color={isPinned ? colors.tint : colors.text + '50'}
+                    size="sm"
+                    customColor={isPinned ? colors.primary : colors.textMuted}
                     style={isPinned ? undefined : { transform: [{ rotate: '45deg' }] }}
                   />
                 )}
-              </TouchableOpacity>
-              <TouchableOpacity
+              </Pressable>
+              <Pressable
                 onPress={() => router.push(`/group/${id}/edit`)}
                 style={styles.headerButton}
               >
-                <FontAwesome name="pencil" size={18} color={colors.tint} />
-              </TouchableOpacity>
-              <TouchableOpacity
+                <Icon name="pencil" size="sm" customColor={colors.primary} />
+              </Pressable>
+              <Pressable
                 onPress={() => router.push(`/group/${id}/invite`)}
                 style={styles.headerButton}
               >
-                <FontAwesome name="user-plus" size={18} color={colors.tint} />
-              </TouchableOpacity>
-            </View>
+                <Icon name="user-plus" size="sm" customColor={colors.primary} />
+              </Pressable>
+            </RNView>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Group Header */}
-        <View style={styles.header}>
-          <View style={[styles.groupIcon, { backgroundColor: colors.tint + '20' }]}>
-            <FontAwesome name="users" size={32} color={colors.tint} />
-          </View>
-          <Text style={styles.groupName}>{group.name}</Text>
-          {group.description && <Text style={styles.description}>{group.description}</Text>}
-        </View>
+        <RNView style={styles.header}>
+          <RNView style={[styles.groupIcon, { backgroundColor: colors.secondary + '20' }]}>
+            <Icon name="users" size="xl" customColor={colors.secondary} />
+          </RNView>
+          <Text variant="h2" style={styles.groupName}>{group.name}</Text>
+          {group.description && (
+            <Text variant="body" color="muted" style={styles.description}>
+              {group.description}
+            </Text>
+          )}
+        </RNView>
 
         {/* Members Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Members ({members.length})</Text>
-            <TouchableOpacity
-              style={[styles.manageMembersButton, { borderColor: colors.tint }]}
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Text variant="h5">Members ({members.length})</Text>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Icon name="cog" size="xs" color="primary" />}
               onPress={() => router.push(`/group/${id}/members`)}
             >
-              <FontAwesome name="cog" size={12} color={colors.tint} />
-              <Text style={[styles.manageMembersText, { color: colors.tint }]}>Manage</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={styles.membersList}>
+              Manage
+            </Button>
+          </RNView>
+          <RNView style={styles.membersList}>
             {members.slice(0, 6).map((member) => (
-              <TouchableOpacity
+              <Pressable
                 key={member.id}
-                style={styles.memberItem}
+                style={[styles.memberItem, { backgroundColor: colors.surface, borderColor: colors.border }]}
                 onPress={() => router.push(`/group/${id}/members`)}
-                activeOpacity={0.7}
               >
-                {member.user.effectiveAvatarUrl ? (
-                  <Image source={{ uri: member.user.effectiveAvatarUrl }} style={styles.memberAvatar} />
-                ) : (
-                  <View style={[styles.memberAvatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                    <Text style={[styles.avatarInitial, { color: colors.tint }]}>
-                      {member.user.effectiveDisplayName?.[0]?.toUpperCase() || '?'}
-                    </Text>
-                  </View>
-                )}
-                <View style={styles.memberInfo}>
-                  <Text style={styles.memberName} numberOfLines={1}>
+                <Avatar
+                  source={member.user.effectiveAvatarUrl || undefined}
+                  name={member.user.effectiveDisplayName || 'Unknown'}
+                  size="md"
+                />
+                <RNView style={styles.memberInfo}>
+                  <Text variant="body" weight="medium" numberOfLines={1}>
                     {member.user.effectiveDisplayName || 'Unknown'}
                   </Text>
-                  <Text style={styles.memberRole}>{member.role}</Text>
-                </View>
+                  <Text variant="caption" color="muted" style={{ textTransform: 'capitalize' }}>
+                    {member.role}
+                  </Text>
+                </RNView>
                 {member.isSuperAdmin && (
-                  <View style={[styles.ownerBadge, { backgroundColor: colors.tint + '20' }]}>
-                    <FontAwesome name="star" size={10} color={colors.tint} />
-                  </View>
+                  <RNView style={[styles.ownerBadge, { backgroundColor: colors.primary + '20' }]}>
+                    <Icon name="star" size="xs" customColor={colors.primary} />
+                  </RNView>
                 )}
-              </TouchableOpacity>
+              </Pressable>
             ))}
             {members.length > 6 && (
-              <TouchableOpacity
+              <Pressable
                 style={styles.viewAllButton}
                 onPress={() => router.push(`/group/${id}/members`)}
               >
-                <Text style={[styles.viewAllText, { color: colors.tint }]}>
+                <Text variant="label" color="primary">
                   View all {members.length} members
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             )}
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* Events Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Events ({events.length})</Text>
-            <TouchableOpacity
-              style={[styles.addEventButton, { backgroundColor: colors.tint }]}
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Text variant="h5">Events ({events.length})</Text>
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Icon name="plus" size="xs" customColor="#fff" />}
               onPress={() => router.push(`/group/${id}/create-event`)}
             >
-              <FontAwesome name="plus" size={12} color="#fff" />
-              <Text style={styles.addEventText}>New Event</Text>
-            </TouchableOpacity>
-          </View>
+              New Event
+            </Button>
+          </RNView>
           {events.length === 0 ? (
-            <View style={styles.emptyState}>
-              <FontAwesome name="calendar" size={32} color={colors.text + '30'} />
-              <Text style={styles.emptyText}>No events yet</Text>
-              <Text style={[styles.emptySubtext, { color: colors.text + '50' }]}>
-                Create an event to organize gift-giving occasions
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Icon name="calendar" size="xl" color="muted" />}
+              title="No events yet"
+              description="Create an event to organize gift-giving occasions"
+              compact
+            />
           ) : (
-            <View style={styles.eventsList}>
+            <RNView style={styles.eventsList}>
               {events.map((event) => (
-                <TouchableOpacity
+                <Pressable
                   key={event.id}
-                  style={styles.eventCard}
-                  activeOpacity={0.7}
+                  style={[styles.eventCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   onPress={() => router.push(`/group/${id}/event/${event.id}`)}
                 >
-                  <View style={[styles.eventIcon, { backgroundColor: colors.tint + '15' }]}>
+                  <RNView style={[styles.eventIcon, { backgroundColor: colors.primary + '15' }]}>
                     <Text style={styles.eventEmoji}>{event.icon || '🎉'}</Text>
-                  </View>
-                  <View style={styles.eventInfo}>
-                    <Text style={styles.eventName}>{event.name}</Text>
-                    <Text style={[styles.eventDate, { color: colors.text + '60' }]}>
+                  </RNView>
+                  <RNView style={styles.eventInfo}>
+                    <Text variant="body" weight="medium">{event.name}</Text>
+                    <Text variant="caption" color="muted">
                       {new Date(event.startDate).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
@@ -264,67 +271,68 @@ export default function GroupDetailScreen() {
                       })}
                     </Text>
                     {(event as any).wishlistCount != null && (
-                      <Text style={[styles.eventStats, { color: colors.text + '50' }]}>
+                      <Text variant="caption" color="muted">
                         {(event as any).wishlistCount} wishlist{(event as any).wishlistCount !== 1 ? 's' : ''}
                       </Text>
                     )}
-                  </View>
-                  <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-                </TouchableOpacity>
+                  </RNView>
+                  <Icon name="chevron-right" size="xs" color="muted" />
+                </Pressable>
               ))}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Wishlists Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Wishlists ({wishlists.length})</Text>
-          </View>
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Text variant="h5">Wishlists ({wishlists.length})</Text>
+          </RNView>
           {wishlists.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>No wishlists in this group yet</Text>
-            </View>
+            <EmptyState
+              icon={<Icon name="gift" size="xl" color="muted" />}
+              title="No wishlists yet"
+              description="Wishlists shared with this group will appear here"
+              compact
+            />
           ) : (
-            <View style={styles.wishlistList}>
+            <RNView style={styles.wishlistList}>
               {wishlists.map((wishlist) => (
-                <TouchableOpacity
+                <Pressable
                   key={wishlist.id}
-                  style={styles.wishlistCard}
-                  activeOpacity={0.7}
+                  style={[styles.wishlistCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   onPress={() => router.push(`/wishlist/${wishlist.id}`)}
                 >
-                  <View style={styles.wishlistInfo}>
-                    <Text style={styles.wishlistName}>{wishlist.name}</Text>
-                    <Text style={styles.wishlistOwner}>
+                  <RNView style={[styles.wishlistIcon, { backgroundColor: colors.primary + '15' }]}>
+                    <Icon name="gift" size="sm" customColor={colors.primary} />
+                  </RNView>
+                  <RNView style={styles.wishlistInfo}>
+                    <Text variant="body" weight="medium">{wishlist.name}</Text>
+                    <Text variant="caption" color="muted">
                       by {wishlist.owner?.displayName || 'Unknown'}
                     </Text>
-                  </View>
-                  <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-                </TouchableOpacity>
+                  </RNView>
+                  <Icon name="chevron-right" size="xs" color="muted" />
+                </Pressable>
               ))}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Leave Group */}
-        <View style={styles.dangerSection}>
-          <TouchableOpacity
-            style={styles.leaveButton}
+        <RNView style={[styles.dangerSection, { borderTopColor: colors.border }]}>
+          <Button
+            variant="outline"
+            leftIcon={<Icon name="sign-out" size="sm" customColor={colors.error} />}
             onPress={handleLeaveGroup}
             disabled={leaveMutation.isPending}
-            activeOpacity={0.7}
+            fullWidth
+            style={[styles.leaveButton, { borderColor: colors.error + '40' }]}
+            textStyle={{ color: colors.error }}
           >
-            {leaveMutation.isPending ? (
-              <ActivityIndicator size="small" color="#ef4444" />
-            ) : (
-              <>
-                <FontAwesome name="sign-out" size={16} color="#ef4444" />
-                <Text style={styles.leaveButtonText}>Leave Group</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+            {leaveMutation.isPending ? 'Leaving...' : 'Leave Group'}
+          </Button>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -335,34 +343,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  errorText: {
-    fontSize: 16,
-    opacity: 0.7,
-  },
   header: {
     alignItems: 'center',
-    paddingVertical: 24,
-    marginBottom: 16,
+    paddingVertical: spacing[6],
+    marginBottom: spacing[4],
   },
   groupIcon: {
     width: 80,
@@ -370,83 +370,37 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: spacing[4],
   },
   groupName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 4,
+    marginBottom: spacing[1],
   },
   description: {
-    fontSize: 14,
-    opacity: 0.7,
     textAlign: 'center',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  manageMembersButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 4,
-  },
-  manageMembersText: {
-    fontSize: 12,
-    fontWeight: '500',
+    marginBottom: spacing[3],
   },
   membersList: {
-    gap: 8,
+    gap: spacing[2],
   },
   memberItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
-  },
-  memberAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  memberAvatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarInitial: {
-    fontSize: 16,
-    fontWeight: '600',
+    gap: spacing[3],
   },
   memberInfo: {
-    marginLeft: 12,
     flex: 1,
-  },
-  memberName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  memberRole: {
-    fontSize: 12,
-    opacity: 0.6,
-    textTransform: 'capitalize',
+    gap: spacing[0.5],
   },
   ownerBadge: {
     width: 24,
@@ -456,81 +410,46 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   viewAllButton: {
-    padding: 12,
+    padding: spacing[3],
     alignItems: 'center',
   },
-  viewAllText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
   wishlistList: {
-    gap: 8,
+    gap: spacing[2],
   },
   wishlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
+    gap: spacing[3],
+  },
+  wishlistIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: borderRadius.DEFAULT,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   wishlistInfo: {
     flex: 1,
-  },
-  wishlistName: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  wishlistOwner: {
-    fontSize: 13,
-    opacity: 0.6,
-  },
-  emptyState: {
-    padding: 24,
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
-    gap: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.5,
-    marginTop: 8,
-  },
-  emptySubtext: {
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  addEventButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  addEventText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
+    gap: spacing[0.5],
   },
   eventsList: {
-    gap: 8,
+    gap: spacing[2],
   },
   eventCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
+    gap: spacing[3],
   },
   eventIcon: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: borderRadius.DEFAULT,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -539,40 +458,15 @@ const styles = StyleSheet.create({
   },
   eventInfo: {
     flex: 1,
-    marginLeft: 12,
-  },
-  eventName: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  eventDate: {
-    fontSize: 13,
-  },
-  eventStats: {
-    fontSize: 12,
-    marginTop: 2,
+    gap: spacing[0.5],
   },
   dangerSection: {
-    marginTop: 16,
-    marginBottom: 32,
-    paddingTop: 16,
+    marginTop: spacing[4],
+    marginBottom: spacing[8],
+    paddingTop: spacing[4],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   leaveButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#ef444440',
-    gap: 8,
-  },
-  leaveButtonText: {
-    color: '#ef4444',
-    fontSize: 16,
-    fontWeight: '500',
   },
 });

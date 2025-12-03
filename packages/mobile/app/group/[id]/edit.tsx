@@ -1,25 +1,28 @@
+/**
+ * Edit Group Screen - Update group name and description
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function EditGroupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -40,7 +43,6 @@ export default function EditGroupScreen() {
     },
   });
 
-  // Initialize form with current values
   useEffect(() => {
     if (groupQuery.data) {
       setName(groupQuery.data.name);
@@ -68,17 +70,21 @@ export default function EditGroupScreen() {
 
   if (groupQuery.isLoading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.tint} />
-      </View>
+      <>
+        <Stack.Screen options={{ title: 'Edit Group' }} />
+        <PageLoading text="Loading group..." />
+      </>
     );
   }
 
   if (!groupQuery.data) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Group not found</Text>
-      </View>
+      <>
+        <Stack.Screen options={{ title: 'Edit Group' }} />
+        <RNView style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
+          <Text variant="body" color="muted">Group not found</Text>
+        </RNView>
+      </>
     );
   }
 
@@ -88,29 +94,28 @@ export default function EditGroupScreen() {
         options={{
           title: 'Edit Group',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSave}
               disabled={!hasChanges || updateMutation.isPending}
               style={styles.saveButton}
             >
               {updateMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
                 <Text
-                  style={[
-                    styles.saveButtonText,
-                    { color: hasChanges ? colors.tint : colors.text + '40' },
-                  ]}
+                  variant="body"
+                  weight="semibold"
+                  style={{ color: hasChanges ? colors.primary : colors.textMuted }}
                 >
                   Save
                 </Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
@@ -119,58 +124,58 @@ export default function EditGroupScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Group Icon */}
-          <View style={styles.iconSection}>
-            <View style={[styles.groupIcon, { backgroundColor: colors.tint + '20' }]}>
-              <FontAwesome name="users" size={40} color={colors.tint} />
-            </View>
-          </View>
+          <RNView style={styles.iconSection}>
+            <RNView style={[styles.groupIcon, { backgroundColor: colors.primary + '20' }]}>
+              <Icon name="users" size="xl" customColor={colors.primary} />
+            </RNView>
+          </RNView>
 
           {/* Name Input */}
-          <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Group Name</Text>
+          <RNView style={styles.fieldContainer}>
+            <Text variant="label" color="muted" style={styles.label}>Group Name</Text>
             <TextInput
               style={[
                 styles.input,
-                { color: colors.text, borderColor: colors.text + '20' },
+                { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
               ]}
               value={name}
               onChangeText={setName}
               placeholder="Enter group name"
-              placeholderTextColor={colors.text + '50'}
+              placeholderTextColor={colors.textMuted}
               maxLength={100}
               autoCapitalize="words"
             />
-          </View>
+          </RNView>
 
           {/* Description Input */}
-          <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Description (optional)</Text>
+          <RNView style={styles.fieldContainer}>
+            <Text variant="label" color="muted" style={styles.label}>Description (optional)</Text>
             <TextInput
               style={[
                 styles.textArea,
-                { color: colors.text, borderColor: colors.text + '20' },
+                { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
               ]}
               value={description}
               onChangeText={setDescription}
               placeholder="Add a description for your group"
-              placeholderTextColor={colors.text + '50'}
+              placeholderTextColor={colors.textMuted}
               maxLength={500}
               multiline
               numberOfLines={4}
               textAlignVertical="top"
             />
-            <Text style={styles.charCount}>
+            <Text variant="caption" color="muted" style={styles.charCount}>
               {description.length}/500
             </Text>
-          </View>
+          </RNView>
 
           {/* Info */}
-          <View style={[styles.infoBox, { backgroundColor: colors.tint + '10' }]}>
-            <FontAwesome name="info-circle" size={16} color={colors.tint} />
-            <Text style={[styles.infoText, { color: colors.tint }]}>
+          <RNView style={[styles.infoBox, { backgroundColor: colors.primary + '10' }]}>
+            <Icon name="info-circle" size="sm" customColor={colors.primary} />
+            <Text variant="caption" color="primary" style={styles.infoText}>
               Only group admins can edit group settings
             </Text>
-          </View>
+          </RNView>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -181,37 +186,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   scrollView: {
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorText: {
-    fontSize: 16,
-    opacity: 0.7,
+    padding: spacing[4],
   },
   saveButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
   },
   iconSection: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   groupIcon: {
     width: 100,
@@ -221,45 +212,40 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   fieldContainer: {
-    marginBottom: 20,
+    marginBottom: spacing[5],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-    opacity: 0.8,
+    marginBottom: spacing[2],
+    marginLeft: spacing[1],
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3.5],
     fontSize: 16,
   },
   textArea: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3.5],
     fontSize: 16,
     minHeight: 100,
   },
   charCount: {
     textAlign: 'right',
-    fontSize: 12,
-    opacity: 0.5,
-    marginTop: 4,
+    marginTop: spacing[1],
   },
   infoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
-    gap: 10,
-    marginTop: 8,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    gap: spacing[2.5],
+    marginTop: spacing[2],
   },
   infoText: {
-    fontSize: 13,
     flex: 1,
   },
 });

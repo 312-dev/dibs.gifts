@@ -1,25 +1,37 @@
-import { StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator } from 'react-native';
+/**
+ * Wishlists Screen - User's wishlists list
+ */
+
 import { useState, useCallback } from 'react';
+import {
+  ScrollView,
+  RefreshControl,
+  View as RNView,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
 import { router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
 import { useAuth } from '@/lib/auth';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Icon,
+  EmptyWishlist,
+  PageLoading,
+  Badge,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function WishlistsScreen() {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
-  // Get user's wishlists
   const wishlistsQuery = trpc.wishlist.listByUser.useQuery({}, {
     enabled: !!user,
   });
 
-  // Get drafts count
   const draftsQuery = trpc.item.getDrafts.useQuery(undefined, {
     enabled: !!user,
   });
@@ -32,68 +44,66 @@ export default function WishlistsScreen() {
   }, [wishlistsQuery, draftsQuery]);
 
   if (wishlistsQuery.isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.tint} />
-      </View>
-    );
+    return <PageLoading text="Loading wishlists..." />;
   }
 
   const wishlists = wishlistsQuery.data ?? [];
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       {/* Drafts Banner */}
       {draftsCount > 0 && (
-        <TouchableOpacity
+        <Pressable
           style={[styles.draftsBanner, { backgroundColor: '#f59e0b15', borderColor: '#f59e0b40' }]}
           onPress={() => router.push('/drafts')}
-          activeOpacity={0.7}
         >
-          <View style={[styles.draftsBannerIcon, { backgroundColor: '#f59e0b' }]}>
-            <FontAwesome name="file-text-o" size={14} color="#fff" />
-          </View>
-          <View style={styles.draftsBannerContent}>
-            <Text style={styles.draftsBannerTitle}>
+          <RNView style={[styles.draftsBannerIcon, { backgroundColor: '#f59e0b' }]}>
+            <Icon name="file-text-o" customColor="#fff" size="sm" />
+          </RNView>
+          <RNView style={styles.draftsBannerContent}>
+            <Text variant="label" style={{ color: '#f59e0b' }}>
               {draftsCount} Unpublished Draft{draftsCount !== 1 ? 's' : ''}
             </Text>
-            <Text style={[styles.draftsBannerText, { color: colors.text + '60' }]}>
+            <Text variant="caption" color="muted">
               Tap to review and publish
             </Text>
-          </View>
-          <FontAwesome name="chevron-right" size={14} color="#f59e0b" />
-        </TouchableOpacity>
+          </RNView>
+          <Icon name="chevron-right" customColor="#f59e0b" size="xs" />
+        </Pressable>
       )}
 
       {wishlists.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>No Wishlists Yet</Text>
-          <Text style={styles.emptyText}>Create a wishlist to start adding items you'd love to receive.</Text>
-        </View>
+        <EmptyWishlist
+          onAddItem={() => router.push('/create-wishlist')}
+        />
       ) : (
-        <View style={styles.wishlistList}>
+        <RNView style={styles.wishlistList}>
           {wishlists.map((wishlist) => (
-            <TouchableOpacity
+            <Pressable
               key={wishlist.id}
-              style={styles.wishlistCard}
-              activeOpacity={0.7}
+              style={[styles.wishlistCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
               onPress={() => router.push(`/wishlist/${wishlist.id}`)}
             >
-              <View style={styles.wishlistInfo}>
-                <Text style={styles.wishlistName}>{wishlist.name}</Text>
-                <Text style={styles.wishlistMeta}>
+              <RNView style={[styles.wishlistIcon, { backgroundColor: colors.primary + '15' }]}>
+                <Icon name="gift" customColor={colors.primary} size="md" />
+              </RNView>
+              <RNView style={styles.wishlistInfo}>
+                <Text variant="body" weight="semibold" numberOfLines={1}>
+                  {wishlist.name}
+                </Text>
+                <Text variant="caption" color="muted">
                   {wishlist.itemCount} item{wishlist.itemCount !== 1 ? 's' : ''}
                   {wishlist.type && ` · ${wishlist.type}`}
                 </Text>
-              </View>
-              <FontAwesome name="gift" size={20} color={colors.tint} />
-            </TouchableOpacity>
+              </RNView>
+              <Icon name="chevron-right" size="xs" color="muted" />
+            </Pressable>
           ))}
-        </View>
+        </RNView>
       )}
     </ScrollView>
   );
@@ -104,80 +114,49 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   draftsBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    marginBottom: 16,
+    marginBottom: spacing[4],
+    gap: spacing[3],
   },
   draftsBannerIcon: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: borderRadius.DEFAULT,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
   draftsBannerContent: {
     flex: 1,
-  },
-  draftsBannerTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#f59e0b',
-  },
-  draftsBannerText: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  emptyState: {
-    padding: 32,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.7,
-    textAlign: 'center',
+    gap: spacing[0.5],
   },
   wishlistList: {
-    gap: 12,
+    gap: spacing[3],
   },
   wishlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
+    gap: spacing[3],
+  },
+  wishlistIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.DEFAULT,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   wishlistInfo: {
     flex: 1,
-  },
-  wishlistName: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  wishlistMeta: {
-    fontSize: 13,
-    opacity: 0.6,
-  },
-  emoji: {
-    fontSize: 24,
+    gap: spacing[0.5],
   },
 });

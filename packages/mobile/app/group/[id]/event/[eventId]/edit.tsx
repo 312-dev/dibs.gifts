@@ -3,25 +3,24 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 const EVENT_ICONS = ['🎄', '🎁', '🎂', '💝', '🎉', '🎃', '🐰', '🦃', '🎊', '✨'];
 
 export default function EditEventScreen() {
   const { id: groupId, eventId } = useLocalSearchParams<{ id: string; eventId: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -119,9 +118,7 @@ export default function EditEventScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Event', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading event..." />
       </>
     );
   }
@@ -130,9 +127,9 @@ export default function EditEventScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Event', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <Text>Event not found</Text>
-        </View>
+        <RNView style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+          <Text variant="body" color="muted">Event not found</Text>
+        </RNView>
       </>
     );
   }
@@ -144,129 +141,124 @@ export default function EditEventScreen() {
           title: 'Edit Event',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Save</Text>
+                <Text variant="body" weight="semibold" color="primary">Save</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Icon Picker */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Icon</Text>
-              <View style={styles.iconPicker}>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Icon</Text>
+              <RNView style={styles.iconPicker}>
                 {EVENT_ICONS.map((emoji) => (
-                  <TouchableOpacity
+                  <Pressable
                     key={emoji}
                     style={[
                       styles.iconOption,
-                      icon === emoji && { backgroundColor: colors.tint + '20', borderColor: colors.tint },
+                      { borderColor: 'transparent' },
+                      icon === emoji && { backgroundColor: colors.primary + '20', borderColor: colors.primary },
                     ]}
                     onPress={() => setIcon(emoji)}
                   >
                     <Text style={styles.iconEmoji}>{emoji}</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 ))}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
 
             {/* Event Name */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Event Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Event Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="e.g., Christmas 2024"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
               />
-            </View>
+            </RNView>
 
             {/* Description */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Description</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Description</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="What's this event about?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </RNView>
 
             {/* Date */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Event Date *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Event Date *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={startDate}
                 onChangeText={setStartDate}
               />
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Format: YYYY-MM-DD (e.g., 2024-12-25)
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            loading={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitButtonText}>Save Changes</Text>
-            )}
-          </TouchableOpacity>
+            Save Changes
+          </Button>
 
           {/* Danger Zone */}
-          <View style={styles.dangerZone}>
-            <Text style={styles.dangerTitle}>Danger Zone</Text>
-            <TouchableOpacity
-              style={styles.deleteButton}
+          <RNView style={[styles.dangerZone, { borderTopColor: colors.border }]}>
+            <Text variant="label" style={styles.dangerTitle}>Danger Zone</Text>
+            <Pressable
+              style={[styles.deleteButton, { borderColor: colors.error + '40' }]}
               onPress={handleDelete}
               disabled={deleteMutation.isPending}
-              activeOpacity={0.7}
             >
               {deleteMutation.isPending ? (
-                <ActivityIndicator size="small" color="#ef4444" />
+                <ActivityIndicator size="small" color={colors.error} />
               ) : (
                 <>
-                  <FontAwesome name="trash" size={16} color="#ef4444" />
-                  <Text style={styles.deleteButtonText}>Delete Event</Text>
+                  <Icon name="trash" size="sm" customColor={colors.error} />
+                  <Text variant="body" weight="medium" style={{ color: colors.error }}>Delete Event</Text>
                 </>
               )}
-            </TouchableOpacity>
-            <Text style={[styles.deleteHint, { color: colors.text + '50' }]}>
+            </Pressable>
+            <Text variant="caption" color="muted" style={styles.deleteHint}>
               This will delete the event and all associated wishlists
             </Text>
-          </View>
+          </RNView>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -281,7 +273,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   loadingContainer: {
     flex: 1,
@@ -289,34 +281,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   field: {
-    gap: 8,
+    gap: spacing[2],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   iconPicker: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing[2],
   },
   iconOption: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     borderWidth: 2,
-    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -326,64 +311,42 @@ const styles = StyleSheet.create({
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   hint: {
-    fontSize: 12,
-    marginTop: 4,
+    marginTop: spacing[1],
+    marginLeft: spacing[1],
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
   dangerZone: {
-    marginTop: 32,
-    paddingTop: 24,
+    marginTop: spacing[8],
+    paddingTop: spacing[6],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   dangerTitle: {
-    fontSize: 14,
-    fontWeight: '600',
     color: '#ef4444',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   deleteButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    borderColor: '#ef444440',
-    gap: 8,
-  },
-  deleteButtonText: {
-    color: '#ef4444',
-    fontSize: 16,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   deleteHint: {
-    fontSize: 12,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
 });

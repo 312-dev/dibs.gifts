@@ -1,28 +1,30 @@
+/**
+ * Suggest Gift Screen - Suggest gift ideas for someone's wishlist
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
   Image,
-  Switch,
+  View as RNView,
 } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, Switch } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import * as ImagePicker from 'expo-image-picker';
 
 export default function SuggestGiftScreen() {
   const { id: wishlistId } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -103,7 +105,6 @@ export default function SuggestGiftScreen() {
 
     let thumbnailUrl: string | undefined;
 
-    // Upload image if one was selected
     if (imageUri) {
       try {
         setIsUploadingImage(true);
@@ -149,181 +150,164 @@ export default function SuggestGiftScreen() {
           title: 'Suggest Gift',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Suggest</Text>
+                <Text variant="body" weight="semibold" color="primary">Suggest</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
           {/* Info Banner */}
-          <View style={[styles.infoBanner, { backgroundColor: colors.tint + '10' }]}>
-            <FontAwesome name="lightbulb-o" size={20} color={colors.tint} />
-            <View style={styles.infoBannerContent}>
-              <Text style={[styles.infoBannerTitle, { color: colors.tint }]}>
+          <RNView style={[styles.infoBanner, { backgroundColor: colors.primary + '10' }]}>
+            <Icon name="lightbulb-o" size="lg" customColor={colors.primary} />
+            <RNView style={styles.infoBannerContent}>
+              <Text variant="body" weight="semibold" color="primary">
                 Suggest a Gift Idea
               </Text>
-              <Text style={[styles.infoBannerText, { color: colors.text + '70' }]}>
+              <Text variant="caption" color="muted" style={styles.infoBannerText}>
                 This gift idea will be visible to others who can see this wishlist, but hidden from
                 the wishlist owner.
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Image Picker */}
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.imagePicker,
-                { borderColor: colors.text + '30' },
+                { borderColor: colors.border },
                 imageUri && styles.imagePickerWithImage,
               ]}
               onPress={showImageOptions}
-              activeOpacity={0.7}
             >
               {imageUri ? (
-                <View style={styles.imageContainer}>
+                <RNView style={styles.imageContainer}>
                   <Image source={{ uri: imageUri }} style={styles.previewImage} />
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.removeImageButton}
                     onPress={() => setImageUri(null)}
                   >
-                    <FontAwesome name="times-circle" size={24} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+                    <Icon name="times-circle" size="lg" customColor={colors.error} />
+                  </Pressable>
+                </RNView>
               ) : (
-                <View style={styles.imagePickerContent}>
-                  <FontAwesome name="camera" size={32} color={colors.text + '40'} />
-                  <Text style={[styles.imagePickerText, { color: colors.text + '60' }]}>
-                    Add Photo
-                  </Text>
-                </View>
+                <RNView style={styles.imagePickerContent}>
+                  <Icon name="camera" size="xl" color="muted" />
+                  <Text variant="body" color="muted">Add Photo</Text>
+                </RNView>
               )}
-            </TouchableOpacity>
+            </Pressable>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Gift Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Gift Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="What gift are you suggesting?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Price</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Price</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="0.00"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="decimal-pad"
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Link (URL)</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Link (URL)</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="https://..."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={url}
                 onChangeText={setUrl}
                 keyboardType="url"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Notes</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Notes</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="Why is this a good gift idea?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </RNView>
 
             {/* Dib Options */}
-            <View style={[styles.optionCard, { borderColor: colors.text + '20' }]}>
-              <View style={styles.optionRow}>
-                <View style={styles.optionInfo}>
-                  <Text style={styles.optionTitle}>Claim this item</Text>
-                  <Text style={[styles.optionDescription, { color: colors.text + '60' }]}>
+            <RNView style={[styles.optionCard, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <RNView style={styles.optionRow}>
+                <RNView style={styles.optionInfo}>
+                  <Text variant="body" weight="medium">Claim this item</Text>
+                  <Text variant="caption" color="muted">
                     Automatically mark this as "dibbed" by you
                   </Text>
-                </View>
+                </RNView>
                 <Switch
                   value={autoDib}
                   onValueChange={setAutoDib}
-                  trackColor={{ false: colors.text + '20', true: colors.tint + '50' }}
-                  thumbColor={autoDib ? colors.tint : '#f4f3f4'}
                 />
-              </View>
+              </RNView>
 
               {autoDib && (
-                <View style={[styles.optionRow, styles.optionRowBorder, { borderColor: colors.text + '15' }]}>
-                  <View style={styles.optionInfo}>
-                    <Text style={styles.optionTitle}>Allow chip-in</Text>
-                    <Text style={[styles.optionDescription, { color: colors.text + '60' }]}>
+                <RNView style={[styles.optionRow, styles.optionRowBorder, { borderColor: colors.border }]}>
+                  <RNView style={styles.optionInfo}>
+                    <Text variant="body" weight="medium">Allow chip-in</Text>
+                    <Text variant="caption" color="muted">
                       Let others contribute to this gift
                     </Text>
-                  </View>
+                  </RNView>
                   <Switch
                     value={allowGroupDibs}
                     onValueChange={setAllowGroupDibs}
-                    trackColor={{ false: colors.text + '20', true: colors.tint + '50' }}
-                    thumbColor={allowGroupDibs ? colors.tint : '#f4f3f4'}
                   />
-                </View>
+                </RNView>
               )}
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            loading={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <View style={styles.submitButtonLoading}>
-                <ActivityIndicator color="#fff" />
-                <Text style={styles.submitButtonText}>
-                  {isUploadingImage ? 'Uploading...' : 'Suggesting...'}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.submitButtonText}>Suggest Gift Idea</Text>
-            )}
-          </TouchableOpacity>
+            {isUploadingImage ? 'Uploading...' : 'Suggest Gift Idea'}
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -338,42 +322,33 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   infoBanner: {
     flexDirection: 'row',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 20,
-    gap: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[5],
+    gap: spacing[3],
   },
   infoBannerContent: {
     flex: 1,
   },
-  infoBannerTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
   infoBannerText: {
-    fontSize: 13,
+    marginTop: spacing[1],
     lineHeight: 18,
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   imagePicker: {
     height: 160,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -384,11 +359,7 @@ const styles = StyleSheet.create({
   },
   imagePickerContent: {
     alignItems: 'center',
-    gap: 8,
-  },
-  imagePickerText: {
-    fontSize: 14,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   imageContainer: {
     width: '100%',
@@ -398,79 +369,52 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
   },
   removeImageButton: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: spacing[2],
+    right: spacing[2],
     backgroundColor: 'white',
     borderRadius: 12,
   },
   field: {
-    gap: 6,
+    gap: spacing[1.5],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   optionCard: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     overflow: 'hidden',
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: spacing[4],
   },
   optionRowBorder: {
     borderTopWidth: 1,
   },
   optionInfo: {
     flex: 1,
-    marginRight: 12,
-  },
-  optionTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  optionDescription: {
-    fontSize: 13,
+    marginRight: spacing[3],
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
 });

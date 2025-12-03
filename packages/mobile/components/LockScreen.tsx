@@ -1,14 +1,12 @@
-import { StyleSheet, TouchableOpacity, View as RNView } from 'react-native';
-import { Text, View } from './Themed';
-import { useColorScheme } from './useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { StyleSheet, Pressable, View as RNView } from 'react-native';
+import { Text, Icon, Button } from './ui';
+import { useThemeColors } from '@/hooks/useThemeColors';
 import { useBiometricAuth } from '@/lib/BiometricContext';
 import { useEffect } from 'react';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export function LockScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { authenticate, biometricType, isAuthenticated, isEnabled, isLoading } = useBiometricAuth();
 
   // Auto-authenticate when the lock screen appears
@@ -31,25 +29,26 @@ export function LockScreen() {
 
   return (
     <RNView style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.content}>
-        <View style={[styles.iconContainer, { backgroundColor: colors.tint + '15' }]}>
-          <FontAwesome name={iconName as any} size={64} color={colors.tint} />
-        </View>
+      <RNView style={styles.content}>
+        <RNView style={[styles.iconContainer, { backgroundColor: colors.primary + '15' }]}>
+          <Icon name={iconName as any} size="xl" customColor={colors.primary} style={{ transform: [{ scale: 2.5 }] }} />
+        </RNView>
 
-        <Text style={styles.title}>Dibgifts is Locked</Text>
-        <Text style={[styles.subtitle, { color: colors.text + '70' }]}>
+        <Text variant="h1" style={styles.title}>Dibgifts is Locked</Text>
+        <Text variant="body" color="muted" style={styles.subtitle}>
           Use {biometricType || 'biometrics'} to unlock
         </Text>
 
-        <TouchableOpacity
-          style={[styles.unlockButton, { backgroundColor: colors.tint }]}
+        <Pressable
+          style={[styles.unlockButton, { backgroundColor: colors.primary }]}
           onPress={handleUnlock}
-          activeOpacity={0.8}
         >
-          <FontAwesome name={iconName as any} size={20} color="#fff" />
-          <Text style={styles.unlockButtonText}>Unlock with {biometricType || 'Biometrics'}</Text>
-        </TouchableOpacity>
-      </View>
+          <Icon name={iconName as any} size="md" customColor="#fff" />
+          <Text variant="body" weight="semibold" style={styles.unlockButtonText}>
+            Unlock with {biometricType || 'Biometrics'}
+          </Text>
+        </Pressable>
+      </RNView>
     </RNView>
   );
 }
@@ -63,7 +62,7 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    padding: 32,
+    padding: spacing[8],
   },
   iconContainer: {
     width: 120,
@@ -71,28 +70,23 @@ const styles = StyleSheet.create({
     borderRadius: 60,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   subtitle: {
-    fontSize: 16,
-    marginBottom: 32,
+    marginBottom: spacing[8],
   },
   unlockButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 24,
-    paddingVertical: 16,
-    borderRadius: 12,
+    gap: spacing[3],
+    paddingHorizontal: spacing[6],
+    paddingVertical: spacing[4],
+    borderRadius: borderRadius.lg,
   },
   unlockButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

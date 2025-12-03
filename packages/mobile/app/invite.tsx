@@ -1,19 +1,17 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, ActivityIndicator, Alert, Pressable, View as RNView } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from '@/components/Themed';
+import { Text, Icon, Button } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type JoinStatus = 'loading' | 'joining' | 'success' | 'error' | 'unauthenticated';
 
 export default function InviteScreen() {
   const { token, code } = useLocalSearchParams<{ token?: string; code?: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const utils = trpc.useUtils();
 
@@ -93,61 +91,69 @@ export default function InviteScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Join Group', headerShown: false }} />
-      <View style={styles.container}>
+      <RNView style={[styles.container, { backgroundColor: colors.background }]}>
         {(status === 'loading' || status === 'joining') && (
-          <View style={styles.content}>
-            <ActivityIndicator size="large" color={colors.tint} />
-            <Text style={styles.title}>Joining Group...</Text>
-            <Text style={styles.subtitle}>Please wait while we add you to the group.</Text>
-          </View>
+          <RNView style={styles.content}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text variant="h2" style={styles.title}>Joining Group...</Text>
+            <Text variant="body" color="muted" style={styles.subtitle}>
+              Please wait while we add you to the group.
+            </Text>
+          </RNView>
         )}
 
         {status === 'success' && (
-          <View style={styles.content}>
-            <View style={[styles.iconContainer, { backgroundColor: '#22c55e20' }]}>
-              <FontAwesome name="check-circle" size={48} color="#22c55e" />
-            </View>
-            <Text style={styles.title}>Welcome!</Text>
-            <Text style={styles.subtitle}>
+          <RNView style={styles.content}>
+            <RNView style={[styles.iconContainer, { backgroundColor: colors.success + '20' }]}>
+              <Icon name="check-circle" size="xl" customColor={colors.success} />
+            </RNView>
+            <Text variant="h2" style={styles.title}>Welcome!</Text>
+            <Text variant="body" color="muted" style={styles.subtitle}>
               You've successfully joined{' '}
-              <Text style={styles.groupName}>{groupName}</Text>
+              <Text variant="body" weight="semibold">{groupName}</Text>
             </Text>
-            <Text style={styles.redirectText}>Redirecting to the group...</Text>
-          </View>
+            <Text variant="caption" color="muted" style={styles.redirectText}>
+              Redirecting to the group...
+            </Text>
+          </RNView>
         )}
 
         {status === 'error' && (
-          <View style={styles.content}>
-            <View style={[styles.iconContainer, { backgroundColor: '#ef444420' }]}>
-              <FontAwesome name="times-circle" size={48} color="#ef4444" />
-            </View>
-            <Text style={styles.title}>Unable to Join</Text>
-            <Text style={styles.subtitle}>{errorMessage}</Text>
-            <View style={styles.actions}>
-              <View
-                style={[styles.button, { backgroundColor: colors.tint }]}
-                onTouchEnd={handleGoToGroups}
+          <RNView style={styles.content}>
+            <RNView style={[styles.iconContainer, { backgroundColor: colors.error + '20' }]}>
+              <Icon name="times-circle" size="xl" customColor={colors.error} />
+            </RNView>
+            <Text variant="h2" style={styles.title}>Unable to Join</Text>
+            <Text variant="body" color="muted" style={styles.subtitle}>{errorMessage}</Text>
+            <RNView style={styles.actions}>
+              <Button
+                variant="primary"
+                onPress={handleGoToGroups}
+                fullWidth
               >
-                <Text style={styles.buttonText}>Go to Groups</Text>
-              </View>
-              <View
-                style={[styles.buttonOutline, { borderColor: colors.tint }]}
-                onTouchEnd={handleRetry}
+                Go to Groups
+              </Button>
+              <Button
+                variant="outline"
+                onPress={handleRetry}
+                fullWidth
               >
-                <Text style={[styles.buttonOutlineText, { color: colors.tint }]}>Try Again</Text>
-              </View>
-            </View>
-          </View>
+                Try Again
+              </Button>
+            </RNView>
+          </RNView>
         )}
 
         {status === 'unauthenticated' && (
-          <View style={styles.content}>
-            <ActivityIndicator size="large" color={colors.tint} />
-            <Text style={styles.title}>Redirecting...</Text>
-            <Text style={styles.subtitle}>Please sign in to continue.</Text>
-          </View>
+          <RNView style={styles.content}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text variant="h2" style={styles.title}>Redirecting...</Text>
+            <Text variant="body" color="muted" style={styles.subtitle}>
+              Please sign in to continue.
+            </Text>
+          </RNView>
         )}
-      </View>
+      </RNView>
     </>
   );
 }
@@ -157,7 +163,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: spacing[6],
   },
   content: {
     alignItems: 'center',
@@ -169,54 +175,23 @@ const styles = StyleSheet.create({
     borderRadius: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: spacing[4],
+    marginBottom: spacing[2],
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 16,
-    opacity: 0.7,
     textAlign: 'center',
     lineHeight: 24,
   },
-  groupName: {
-    fontWeight: '600',
-  },
   redirectText: {
-    fontSize: 14,
-    opacity: 0.5,
-    marginTop: 16,
+    marginTop: spacing[4],
   },
   actions: {
-    marginTop: 24,
-    gap: 12,
+    marginTop: spacing[6],
+    gap: spacing[3],
     width: '100%',
-  },
-  button: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  buttonOutline: {
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 2,
-  },
-  buttonOutlineText: {
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

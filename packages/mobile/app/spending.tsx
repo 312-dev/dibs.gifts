@@ -1,22 +1,22 @@
-import { Stack, router } from 'expo-router';
+/**
+ * Spending Screen - Spending analytics and budget tracking
+ */
+
+import { Stack } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
-  Image,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, PageLoading, EmptyState } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function SpendingScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
 
   const spendingQuery = trpc.spend.getMySpendingOverview.useQuery();
@@ -31,9 +31,7 @@ export default function SpendingScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Spending Analytics' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading spending data..." />
       </>
     );
   }
@@ -59,62 +57,58 @@ export default function SpendingScreen() {
   };
 
   const getProgressColor = (spent: number, limit: number | null) => {
-    if (limit === null) return colors.tint;
+    if (limit === null) return colors.primary;
     const ratio = spent / limit;
-    if (ratio >= 1) return '#ef4444';
-    if (ratio >= 0.8) return '#f59e0b';
-    return '#22c55e';
+    if (ratio >= 1) return colors.error;
+    if (ratio >= 0.8) return colors.warning;
+    return colors.success;
   };
 
   return (
     <>
       <Stack.Screen options={{ title: 'Spending Analytics' }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {spending.length === 0 ? (
-          <View style={styles.emptyState}>
-            <FontAwesome name="pie-chart" size={48} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>No Spending Data</Text>
-            <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
-              When you claim items from wishlists, your spending will be tracked here.
-            </Text>
-          </View>
+          <EmptyState
+            icon={<Icon name="pie-chart" size="xl" color="muted" />}
+            title="No Spending Data"
+            description="When you claim items from wishlists, your spending will be tracked here."
+          />
         ) : (
           <>
             {/* Summary Cards */}
-            <View style={styles.summaryRow}>
-              <View style={[styles.summaryCard, { backgroundColor: colors.tint + '15' }]}>
-                <Text style={[styles.summaryValue, { color: colors.tint }]}>
+            <RNView style={styles.summaryRow}>
+              <RNView style={[styles.summaryCard, { backgroundColor: colors.primary + '15' }]}>
+                <Text variant="h2" style={{ color: colors.primary }}>
                   {formatCurrency(totalSpent)}
                 </Text>
-                <Text style={[styles.summaryLabel, { color: colors.text + '60' }]}>
-                  Total Spent
-                </Text>
-              </View>
-              <View style={[styles.summaryCard, { backgroundColor: colors.tint + '15' }]}>
-                <Text style={[styles.summaryValue, { color: colors.tint }]}>{totalItems}</Text>
-                <Text style={[styles.summaryLabel, { color: colors.text + '60' }]}>Items Claimed</Text>
-              </View>
-            </View>
+                <Text variant="caption" color="muted">Total Spent</Text>
+              </RNView>
+              <RNView style={[styles.summaryCard, { backgroundColor: colors.primary + '15' }]}>
+                <Text variant="h2" style={{ color: colors.primary }}>{totalItems}</Text>
+                <Text variant="caption" color="muted">Items Claimed</Text>
+              </RNView>
+            </RNView>
 
             {overLimit.length > 0 && (
-              <View style={[styles.warningBanner, { backgroundColor: '#ef444420' }]}>
-                <FontAwesome name="exclamation-triangle" size={16} color="#ef4444" />
-                <Text style={[styles.warningText, { color: '#ef4444' }]}>
+              <RNView style={[styles.warningBanner, { backgroundColor: colors.error + '15' }]}>
+                <Icon name="exclamation-triangle" size="md" customColor={colors.error} />
+                <Text variant="label" style={{ color: colors.error }}>
                   {overLimit.length} person{overLimit.length !== 1 ? 's' : ''} over spend limit
                 </Text>
-              </View>
+              </RNView>
             )}
 
             {/* Spending by Person */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>
+            <RNView style={styles.section}>
+              <Text variant="h4" style={styles.sectionTitle}>
                 Spending by Person ({spending.length})
               </Text>
-              <View style={styles.list}>
+              <RNView style={styles.list}>
                 {sortedSpending.map((person) => {
                   const hasLimit = person.spendLimit !== null;
                   const progressPercent = hasLimit
@@ -124,91 +118,75 @@ export default function SpendingScreen() {
                   const isOverLimit = hasLimit && person.totalSpent > person.spendLimit!;
 
                   return (
-                    <View
+                    <RNView
                       key={person.ownerId}
-                      style={[styles.personCard, { borderColor: colors.text + '15' }]}
+                      style={[styles.personCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
                     >
-                      <View style={styles.personHeader}>
-                        <View style={styles.personInfo}>
-                          <View
-                            style={[
-                              styles.avatarPlaceholder,
-                              { backgroundColor: colors.tint + '20' },
-                            ]}
+                      <RNView style={styles.personHeader}>
+                        <RNView style={styles.personInfo}>
+                          <RNView
+                            style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}
                           >
-                            <Text style={[styles.avatarInitial, { color: colors.tint }]}>
+                            <Text variant="body" weight="semibold" style={{ color: colors.primary }}>
                               {person.ownerName?.[0]?.toUpperCase() || '?'}
                             </Text>
-                          </View>
-                          <View>
-                            <Text style={styles.personName}>{person.ownerName}</Text>
-                            <Text style={[styles.personStats, { color: colors.text + '60' }]}>
+                          </RNView>
+                          <RNView>
+                            <Text variant="body" weight="medium">{person.ownerName}</Text>
+                            <Text variant="caption" color="muted">
                               {person.itemsClaimed} item{person.itemsClaimed !== 1 ? 's' : ''} claimed
                             </Text>
-                          </View>
-                        </View>
-                        <View style={styles.spendInfo}>
+                          </RNView>
+                        </RNView>
+                        <RNView style={styles.spendInfo}>
                           <Text
-                            style={[
-                              styles.spentAmount,
-                              isOverLimit && { color: '#ef4444' },
-                            ]}
+                            variant="body"
+                            weight="semibold"
+                            style={isOverLimit ? { color: colors.error } : undefined}
                           >
                             {formatCurrency(person.totalSpent)}
                           </Text>
                           {hasLimit && (
-                            <Text style={[styles.limitText, { color: colors.text + '50' }]}>
+                            <Text variant="caption" color="muted">
                               of {formatCurrency(person.spendLimit!)}
                             </Text>
                           )}
-                        </View>
-                      </View>
+                        </RNView>
+                      </RNView>
 
                       {hasLimit && (
-                        <View style={styles.progressContainer}>
-                          <View
-                            style={[
-                              styles.progressBackground,
-                              { backgroundColor: colors.text + '10' },
-                            ]}
-                          >
-                            <View
+                        <RNView style={styles.progressContainer}>
+                          <RNView style={[styles.progressBackground, { backgroundColor: colors.border }]}>
+                            <RNView
                               style={[
                                 styles.progressFill,
-                                {
-                                  backgroundColor: progressColor,
-                                  width: `${progressPercent}%`,
-                                },
+                                { backgroundColor: progressColor, width: `${progressPercent}%` },
                               ]}
                             />
-                          </View>
+                          </RNView>
                           {isOverLimit && (
-                            <View style={styles.overLimitBadge}>
-                              <FontAwesome
-                                name="exclamation-circle"
-                                size={12}
-                                color="#ef4444"
-                              />
-                              <Text style={styles.overLimitText}>
+                            <RNView style={styles.overLimitBadge}>
+                              <Icon name="exclamation-circle" size="xs" customColor={colors.error} />
+                              <Text variant="caption" style={{ color: colors.error }}>
                                 {formatCurrency(person.totalSpent - person.spendLimit!)} over
                               </Text>
-                            </View>
+                            </RNView>
                           )}
-                        </View>
+                        </RNView>
                       )}
-                    </View>
+                    </RNView>
                   );
                 })}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
 
             {/* Tips */}
-            <View style={[styles.tipCard, { backgroundColor: colors.tint + '10' }]}>
-              <FontAwesome name="lightbulb-o" size={16} color={colors.tint} />
-              <Text style={[styles.tipText, { color: colors.text + '70' }]}>
+            <RNView style={[styles.tipCard, { backgroundColor: colors.primary + '10' }]}>
+              <Icon name="lightbulb-o" size="md" customColor={colors.primary} />
+              <Text variant="caption" color="muted" style={styles.tipText}>
                 Set spend limits from the web app to help manage your gift budget for each person.
               </Text>
-            </View>
+            </RNView>
           </>
         )}
       </ScrollView>
@@ -221,75 +199,40 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    maxWidth: 280,
-    lineHeight: 20,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   summaryRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
+    gap: spacing[3],
+    marginBottom: spacing[4],
   },
   summaryCard: {
     flex: 1,
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
-  },
-  summaryValue: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  summaryLabel: {
-    fontSize: 12,
-    marginTop: 4,
   },
   warningBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
-    gap: 10,
-    marginBottom: 16,
-  },
-  warningText: {
-    fontWeight: '500',
-    fontSize: 14,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
+    gap: spacing[2.5],
+    marginBottom: spacing[4],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   list: {
-    gap: 10,
+    gap: spacing[2.5],
   },
   personCard: {
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
   },
   personHeader: {
@@ -308,33 +251,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
-  },
-  avatarInitial: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  personName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  personStats: {
-    fontSize: 12,
-    marginTop: 2,
+    marginRight: spacing[2.5],
   },
   spendInfo: {
     alignItems: 'flex-end',
   },
-  spentAmount: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  limitText: {
-    fontSize: 12,
-    marginTop: 2,
-  },
   progressContainer: {
-    marginTop: 12,
+    marginTop: spacing[3],
   },
   progressBackground: {
     height: 6,
@@ -348,24 +271,18 @@ const styles = StyleSheet.create({
   overLimitBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-  },
-  overLimitText: {
-    fontSize: 12,
-    color: '#ef4444',
-    fontWeight: '500',
+    gap: spacing[1],
+    marginTop: spacing[1.5],
   },
   tipCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 12,
-    gap: 10,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    gap: spacing[2.5],
   },
   tipText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
   },
 });

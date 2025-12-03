@@ -2,18 +2,18 @@ import { useState, useEffect } from 'react';
 import {
   StyleSheet,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Alert,
+  View as RNView,
 } from 'react-native';
 import { Link, router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type AuthMode = 'magic-link' | 'password';
 
@@ -23,8 +23,7 @@ export default function LoginScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('magic-link');
   const { signIn, sendMagicLink, magicLinkStatus, magicLinkEmail, resetMagicLinkState } = useAuth();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
   // Navigate to main app when magic link auth completes
   useEffect(() => {
@@ -78,46 +77,46 @@ export default function LoginScreen() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
-        <View style={styles.inner}>
-          <View style={[styles.iconContainer, { backgroundColor: colors.tint + '15' }]}>
-            <FontAwesome name="envelope" size={48} color={colors.tint} />
-          </View>
-          <Text style={styles.title}>Check your email</Text>
-          <Text style={styles.subtitle}>
+        <RNView style={styles.inner}>
+          <RNView style={[styles.iconContainer, { backgroundColor: colors.primary + '15' }]}>
+            <Icon name="envelope" size="xl" customColor={colors.primary} />
+          </RNView>
+          <Text variant="h2" style={styles.title}>Check your email</Text>
+          <Text variant="body" color="muted" style={styles.subtitle}>
             We sent a sign-in link to{'\n'}
-            <Text style={{ fontWeight: '600' }}>{magicLinkEmail}</Text>
+            <Text variant="body" weight="semibold">{magicLinkEmail}</Text>
           </Text>
 
-          <View style={styles.pollingIndicator}>
-            <ActivityIndicator size="small" color={colors.tint} />
-            <Text style={[styles.pollingText, { color: colors.text + '80' }]}>
+          <RNView style={styles.pollingIndicator}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text variant="body" color="muted">
               Waiting for you to click the link...
             </Text>
-          </View>
+          </RNView>
 
-          <TouchableOpacity
-            style={[styles.secondaryButton, { borderColor: colors.text + '30' }]}
+          <Pressable
+            style={[styles.secondaryButton, { borderColor: colors.border }]}
             onPress={() => {
               resetMagicLinkState();
               setEmail('');
             }}
           >
-            <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
+            <Text variant="body" weight="semibold">
               Use a different email
             </Text>
-          </TouchableOpacity>
+          </Pressable>
 
-          <TouchableOpacity
+          <Pressable
             style={styles.linkButton}
             onPress={() => handleModeSwitch('password')}
           >
-            <Text style={[styles.linkButtonText, { color: colors.tint }]}>
+            <Text variant="body" weight="medium" color="primary">
               Sign in with password instead
             </Text>
-          </TouchableOpacity>
-        </View>
+          </Pressable>
+        </RNView>
       </KeyboardAvoidingView>
     );
   }
@@ -127,26 +126,26 @@ export default function LoginScreen() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
-        <View style={styles.inner}>
-          <View style={[styles.iconContainer, { backgroundColor: '#f59e0b15' }]}>
-            <FontAwesome name="clock-o" size={48} color="#f59e0b" />
-          </View>
-          <Text style={styles.title}>Link expired</Text>
-          <Text style={styles.subtitle}>
+        <RNView style={styles.inner}>
+          <RNView style={[styles.iconContainer, { backgroundColor: colors.warning + '15' }]}>
+            <Icon name="clock-o" size="xl" customColor={colors.warning} />
+          </RNView>
+          <Text variant="h2" style={styles.title}>Link expired</Text>
+          <Text variant="body" color="muted" style={styles.subtitle}>
             The sign-in link has expired.{'\n'}Please request a new one.
           </Text>
 
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: colors.tint }]}
-            onPress={() => {
-              resetMagicLinkState();
-            }}
+          <Button
+            variant="primary"
+            onPress={() => resetMagicLinkState()}
+            fullWidth
+            style={styles.button}
           >
-            <Text style={styles.buttonText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+            Try again
+          </Button>
+        </RNView>
       </KeyboardAvoidingView>
     );
   }
@@ -156,26 +155,26 @@ export default function LoginScreen() {
     return (
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
-        <View style={styles.inner}>
-          <View style={[styles.iconContainer, { backgroundColor: '#ef444415' }]}>
-            <FontAwesome name="exclamation-circle" size={48} color="#ef4444" />
-          </View>
-          <Text style={styles.title}>Something went wrong</Text>
-          <Text style={styles.subtitle}>
+        <RNView style={styles.inner}>
+          <RNView style={[styles.iconContainer, { backgroundColor: colors.error + '15' }]}>
+            <Icon name="exclamation-circle" size="xl" customColor={colors.error} />
+          </RNView>
+          <Text variant="h2" style={styles.title}>Something went wrong</Text>
+          <Text variant="body" color="muted" style={styles.subtitle}>
             We couldn't send the sign-in link.{'\n'}Please try again.
           </Text>
 
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: colors.tint }]}
-            onPress={() => {
-              resetMagicLinkState();
-            }}
+          <Button
+            variant="primary"
+            onPress={() => resetMagicLinkState()}
+            fullWidth
+            style={styles.button}
           >
-            <Text style={styles.buttonText}>Try again</Text>
-          </TouchableOpacity>
-        </View>
+            Try again
+          </Button>
+        </RNView>
       </KeyboardAvoidingView>
     );
   }
@@ -183,21 +182,21 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View style={styles.inner}>
-        <Text style={styles.title}>Dibgifts</Text>
-        <Text style={styles.subtitle}>
+      <RNView style={styles.inner}>
+        <Text variant="h1" style={styles.title}>Dibgifts</Text>
+        <Text variant="body" color="muted" style={styles.subtitle}>
           {authMode === 'magic-link'
             ? 'Sign in with a magic link sent to your email'
             : 'Sign in to your account'}
         </Text>
 
-        <View style={styles.form}>
+        <RNView style={styles.form}>
           <TextInput
-            style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+            style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
             placeholder="Email"
-            placeholderTextColor={colors.text + '60'}
+            placeholderTextColor={colors.textMuted}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -208,60 +207,57 @@ export default function LoginScreen() {
           {authMode === 'password' && (
             <>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="Password"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
                 autoComplete="password"
               />
 
-              <TouchableOpacity
+              <Pressable
                 style={styles.forgotPassword}
                 onPress={() => router.push('/password-recovery')}
               >
-                <Text style={[styles.forgotPasswordText, { color: colors.tint }]}>
+                <Text variant="body" weight="medium" color="primary">
                   Forgot Password?
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </>
           )}
 
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: colors.tint }]}
+          <Button
+            variant="primary"
             onPress={authMode === 'magic-link' ? handleMagicLink : handlePasswordLogin}
             disabled={isLoading}
+            loading={isLoading}
+            fullWidth
+            style={styles.button}
           >
-            {isLoading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.buttonText}>
-                {authMode === 'magic-link' ? 'Send Magic Link' : 'Sign In'}
-              </Text>
-            )}
-          </TouchableOpacity>
+            {authMode === 'magic-link' ? 'Send Magic Link' : 'Sign In'}
+          </Button>
 
           {/* Mode switch link */}
-          <TouchableOpacity
+          <Pressable
             style={styles.modeSwitch}
             onPress={() => handleModeSwitch(authMode === 'magic-link' ? 'password' : 'magic-link')}
           >
-            <Text style={[styles.modeSwitchText, { color: colors.tint }]}>
+            <Text variant="body" weight="medium" color="primary">
               {authMode === 'magic-link' ? 'Use password instead' : 'Use magic link instead'}
             </Text>
-          </TouchableOpacity>
-        </View>
+          </Pressable>
+        </RNView>
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
+        <RNView style={styles.footer}>
+          <Text variant="body" color="muted">Don't have an account? </Text>
           <Link href="/(auth)/register" asChild>
-            <TouchableOpacity>
-              <Text style={[styles.linkText, { color: colors.tint }]}>Sign Up</Text>
-            </TouchableOpacity>
+            <Pressable>
+              <Text variant="body" weight="semibold" color="primary">Sign Up</Text>
+            </Pressable>
           </Link>
-        </View>
-      </View>
+        </RNView>
+      </RNView>
     </KeyboardAvoidingView>
   );
 }
@@ -273,82 +269,50 @@ const styles = StyleSheet.create({
   inner: {
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing[6],
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   subtitle: {
-    fontSize: 16,
     textAlign: 'center',
-    opacity: 0.7,
-    marginBottom: 32,
+    marginBottom: spacing[8],
     lineHeight: 24,
   },
   form: {
-    gap: 16,
+    gap: spacing[4],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   button: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[2],
   },
   secondaryButton: {
     height: 50,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    marginTop: 16,
-  },
-  secondaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[4],
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 24,
-  },
-  footerText: {
-    fontSize: 14,
-  },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
   forgotPassword: {
     alignSelf: 'flex-end',
-    marginTop: -8,
-  },
-  forgotPasswordText: {
-    fontSize: 14,
-    fontWeight: '500',
+    marginTop: -spacing[2],
   },
   modeSwitch: {
     alignSelf: 'center',
-    marginTop: 8,
-  },
-  modeSwitchText: {
-    fontSize: 14,
-    fontWeight: '500',
+    marginTop: spacing[2],
   },
   iconContainer: {
     width: 96,
@@ -357,25 +321,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   pollingIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 24,
-    marginBottom: 32,
-  },
-  pollingText: {
-    fontSize: 14,
+    gap: spacing[2],
+    marginTop: spacing[6],
+    marginBottom: spacing[8],
   },
   linkButton: {
     alignSelf: 'center',
-    marginTop: 16,
-  },
-  linkButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
+    marginTop: spacing[4],
   },
 });

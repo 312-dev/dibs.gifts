@@ -1,31 +1,33 @@
+/**
+ * Edit Wishlist Screen - Rename and manage wishlist settings
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading, Divider } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function EditWishlistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
-  // Fetch existing wishlist data
   const wishlistQuery = trpc.wishlist.getById.useQuery({ id: id! }, { enabled: !!id });
 
   const renameMutation = trpc.wishlist.rename.useMutation({
@@ -68,7 +70,6 @@ export default function EditWishlistScreen() {
     );
   };
 
-  // Populate form when wishlist data loads
   useEffect(() => {
     if (wishlistQuery.data) {
       setName(wishlistQuery.data.name || '');
@@ -94,9 +95,7 @@ export default function EditWishlistScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Wishlist', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading wishlist..." />
       </>
     );
   }
@@ -105,9 +104,9 @@ export default function EditWishlistScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Wishlist', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <Text>Wishlist not found</Text>
-        </View>
+        <RNView style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
+          <Text variant="body" color="muted">Wishlist not found</Text>
+        </RNView>
       </>
     );
   }
@@ -119,97 +118,95 @@ export default function EditWishlistScreen() {
           title: 'Edit Wishlist',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Save</Text>
+                <Text variant="body" weight="semibold" color="primary">Save</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
-            <View style={styles.field}>
-              <Text style={styles.label}>Name *</Text>
+          <RNView style={styles.form}>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="My Wishlist"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Description</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Description</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="What is this wishlist for?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
               />
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Note: Description updates require settings access
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            loading={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitButtonText}>Save Changes</Text>
-            )}
-          </TouchableOpacity>
+            Save Changes
+          </Button>
 
           {/* Danger Zone */}
-          <View style={styles.dangerZone}>
-            <Text style={styles.dangerTitle}>Danger Zone</Text>
-            <TouchableOpacity
-              style={styles.archiveButton}
+          <RNView style={[styles.dangerZone, { borderTopColor: colors.border }]}>
+            <Text variant="label" style={[styles.dangerTitle, { color: colors.error }]}>
+              Danger Zone
+            </Text>
+            <Pressable
+              style={[styles.archiveButton, { borderColor: colors.error + '40' }]}
               onPress={handleArchive}
               disabled={archiveMutation.isPending}
-              activeOpacity={0.7}
             >
               {archiveMutation.isPending ? (
-                <ActivityIndicator size="small" color="#ef4444" />
+                <ActivityIndicator size="small" color={colors.error} />
               ) : (
                 <>
-                  <FontAwesome name="archive" size={16} color="#ef4444" />
-                  <Text style={styles.archiveButtonText}>Archive Wishlist</Text>
+                  <Icon name="archive" size="sm" customColor={colors.error} />
+                  <Text variant="body" weight="medium" style={{ color: colors.error }}>
+                    Archive Wishlist
+                  </Text>
                 </>
               )}
-            </TouchableOpacity>
-            <Text style={styles.archiveHint}>
+            </Pressable>
+            <Text variant="caption" color="muted" style={styles.archiveHint}>
               Archived wishlists are hidden but can be restored later
             </Text>
-          </View>
+          </RNView>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -220,97 +217,66 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   scrollView: {
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   field: {
-    gap: 6,
+    gap: spacing[1.5],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   hint: {
-    fontSize: 12,
-    marginTop: 4,
+    marginTop: spacing[1],
+    marginLeft: spacing[1],
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
   dangerZone: {
-    marginTop: 32,
-    paddingTop: 24,
+    marginTop: spacing[8],
+    paddingTop: spacing[6],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   dangerTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#ef4444',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   archiveButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    borderColor: '#ef444440',
-    gap: 8,
-  },
-  archiveButtonText: {
-    color: '#ef4444',
-    fontSize: 16,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   archiveHint: {
-    fontSize: 12,
-    opacity: 0.5,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
 });

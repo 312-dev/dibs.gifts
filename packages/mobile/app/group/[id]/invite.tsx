@@ -1,26 +1,29 @@
+/**
+ * Invite Members Screen - Generate invite links, codes, and send emails
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   Share,
   TextInput,
   Keyboard,
+  View as RNView,
 } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import * as Clipboard from 'expo-clipboard';
 
 export default function InviteMembersScreen() {
   const { id: groupId } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
   const [email, setEmail] = useState('');
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -110,125 +113,128 @@ export default function InviteMembersScreen() {
           presentation: 'modal',
         }}
       />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        contentContainerStyle={styles.content}
+      >
         {/* Share Link Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <FontAwesome name="link" size={20} color={colors.tint} />
-            <Text style={styles.sectionTitle}>Share Invite Link</Text>
-          </View>
-          <Text style={styles.sectionDescription}>
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Icon name="link" size="lg" customColor={colors.primary} />
+            <Text variant="h4">Share Invite Link</Text>
+          </RNView>
+          <Text variant="caption" color="muted" style={styles.sectionDescription}>
             Anyone with this link can join your group
           </Text>
 
           {inviteLink ? (
-            <View style={styles.linkContainer}>
-              <Text style={[styles.linkText, { color: colors.text }]} numberOfLines={1}>
+            <RNView style={[styles.linkContainer, { backgroundColor: colors.surface }]}>
+              <Text variant="caption" numberOfLines={1} style={styles.linkText}>
                 {inviteLink}
               </Text>
-              <View style={styles.linkActions}>
-                <TouchableOpacity
-                  style={[styles.actionButton, { backgroundColor: colors.tint }]}
+              <RNView style={styles.linkActions}>
+                <Pressable
+                  style={[styles.actionButton, { backgroundColor: colors.primary }]}
                   onPress={handleShareLink}
                 >
-                  <FontAwesome name="share" size={16} color="#fff" />
-                  <Text style={styles.actionButtonText}>Share</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.actionButton, { backgroundColor: colors.tint + '20' }]}
+                  <Icon name="share" size="sm" customColor="#fff" />
+                  <Text variant="label" style={styles.actionButtonText}>Share</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.actionButton, { backgroundColor: colors.primary + '20' }]}
                   onPress={handleCopyLink}
                 >
-                  <FontAwesome name="copy" size={16} color={colors.tint} />
-                  <Text style={[styles.actionButtonText, { color: colors.tint }]}>Copy</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+                  <Icon name="copy" size="sm" customColor={colors.primary} />
+                  <Text variant="label" color="primary">Copy</Text>
+                </Pressable>
+              </RNView>
+            </RNView>
           ) : (
-            <TouchableOpacity
-              style={[styles.generateButton, { borderColor: colors.tint }]}
+            <Pressable
+              style={[styles.generateButton, { borderColor: colors.primary }]}
               onPress={handleGenerateLink}
               disabled={generateLinkMutation.isPending}
             >
               {generateLinkMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
                 <>
-                  <FontAwesome name="magic" size={16} color={colors.tint} />
-                  <Text style={[styles.generateButtonText, { color: colors.tint }]}>
+                  <Icon name="magic" size="sm" customColor={colors.primary} />
+                  <Text variant="body" weight="semibold" color="primary">
                     Generate Invite Link
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
+            </Pressable>
           )}
-        </View>
+        </RNView>
 
         {/* Join Code Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <FontAwesome name="key" size={20} color={colors.tint} />
-            <Text style={styles.sectionTitle}>Join Code</Text>
-          </View>
-          <Text style={styles.sectionDescription}>
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Icon name="key" size="lg" customColor={colors.primary} />
+            <Text variant="h4">Join Code</Text>
+          </RNView>
+          <Text variant="caption" color="muted" style={styles.sectionDescription}>
             Share this code for people to enter when joining
           </Text>
 
           {joinCode ? (
-            <View style={styles.codeContainer}>
-              <Text style={[styles.codeText, { color: colors.tint }]}>{joinCode}</Text>
-              <TouchableOpacity
-                style={[styles.copyCodeButton, { backgroundColor: colors.tint + '20' }]}
+            <RNView style={[styles.codeContainer, { backgroundColor: colors.surface }]}>
+              <Text variant="h2" color="primary" style={styles.codeText}>{joinCode}</Text>
+              <Pressable
+                style={[styles.copyCodeButton, { backgroundColor: colors.primary + '20' }]}
                 onPress={handleCopyCode}
               >
-                <FontAwesome name="copy" size={16} color={colors.tint} />
-              </TouchableOpacity>
-            </View>
+                <Icon name="copy" size="md" customColor={colors.primary} />
+              </Pressable>
+            </RNView>
           ) : (
-            <TouchableOpacity
-              style={[styles.generateButton, { borderColor: colors.tint }]}
+            <Pressable
+              style={[styles.generateButton, { borderColor: colors.primary }]}
               onPress={handleGenerateCode}
               disabled={generateCodeMutation.isPending}
             >
               {generateCodeMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
                 <>
-                  <FontAwesome name="key" size={16} color={colors.tint} />
-                  <Text style={[styles.generateButtonText, { color: colors.tint }]}>
+                  <Icon name="key" size="sm" customColor={colors.primary} />
+                  <Text variant="body" weight="semibold" color="primary">
                     Generate Join Code
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
+            </Pressable>
           )}
-        </View>
+        </RNView>
 
         {/* Email Invite Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <FontAwesome name="envelope" size={20} color={colors.tint} />
-            <Text style={styles.sectionTitle}>Invite by Email</Text>
-          </View>
-          <Text style={styles.sectionDescription}>
+        <RNView style={styles.section}>
+          <RNView style={styles.sectionHeader}>
+            <Icon name="envelope" size="lg" customColor={colors.primary} />
+            <Text variant="h4">Invite by Email</Text>
+          </RNView>
+          <Text variant="caption" color="muted" style={styles.sectionDescription}>
             Send a direct invitation to someone's email
           </Text>
 
-          <View style={styles.emailInputContainer}>
+          <RNView style={styles.emailInputContainer}>
             <TextInput
-              style={[styles.emailInput, { color: colors.text, borderColor: colors.text + '30' }]}
+              style={[styles.emailInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               placeholder="friend@example.com"
-              placeholderTextColor={colors.text + '60'}
+              placeholderTextColor={colors.textMuted}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
             />
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.sendButton,
-                { backgroundColor: colors.tint },
-                sendEmailMutation.isPending && styles.sendButtonDisabled,
+                { backgroundColor: colors.primary },
+                (sendEmailMutation.isPending || !email.trim()) && styles.sendButtonDisabled,
               ]}
               onPress={handleSendEmail}
               disabled={sendEmailMutation.isPending || !email.trim()}
@@ -236,19 +242,19 @@ export default function InviteMembersScreen() {
               {sendEmailMutation.isPending ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <FontAwesome name="send" size={16} color="#fff" />
+                <Icon name="send" size="sm" customColor="#fff" />
               )}
-            </TouchableOpacity>
-          </View>
-        </View>
+            </Pressable>
+          </RNView>
+        </RNView>
 
         {/* Info */}
-        <View style={[styles.infoBox, { backgroundColor: colors.tint + '10' }]}>
-          <FontAwesome name="info-circle" size={16} color={colors.tint} />
-          <Text style={[styles.infoText, { color: colors.text }]}>
+        <RNView style={[styles.infoBox, { backgroundColor: colors.primary + '10' }]}>
+          <Icon name="info-circle" size="sm" customColor={colors.primary} />
+          <Text variant="caption" color="muted" style={styles.infoText}>
             Invite links and codes expire after 30 days. You can regenerate them at any time.
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -259,103 +265,86 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 4,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    gap: spacing[2.5],
+    marginBottom: spacing[1],
   },
   sectionDescription: {
-    fontSize: 13,
-    opacity: 0.6,
-    marginBottom: 12,
-    marginLeft: 30,
+    marginBottom: spacing[3],
+    marginLeft: spacing[8],
   },
   generateButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 12,
+    gap: spacing[2],
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 2,
     borderStyle: 'dashed',
   },
-  generateButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
   linkContainer: {
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-    gap: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
+    gap: spacing[3],
   },
   linkText: {
-    fontSize: 13,
     fontFamily: 'SpaceMono',
   },
   linkActions: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
   actionButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 10,
+    gap: spacing[2],
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
   },
   actionButtonText: {
     color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
   },
   codeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.03)',
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
   },
   codeText: {
-    fontSize: 28,
-    fontWeight: 'bold',
     fontFamily: 'SpaceMono',
     letterSpacing: 4,
   },
   copyCodeButton: {
-    padding: 12,
-    borderRadius: 10,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
   },
   emailInputContainer: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing[2.5],
   },
   emailInput: {
     flex: 1,
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   sendButton: {
     width: 50,
     height: 50,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -365,15 +354,13 @@ const styles = StyleSheet.create({
   infoBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    padding: 14,
-    borderRadius: 12,
-    marginTop: 8,
+    gap: spacing[2.5],
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    marginTop: spacing[2],
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
-    opacity: 0.8,
   },
 });

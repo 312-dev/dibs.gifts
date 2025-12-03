@@ -1,27 +1,30 @@
+/**
+ * Add Item Screen - Add new items to a wishlist
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
   Image,
+  View as RNView,
 } from 'react-native';
 import { useState, useRef, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import * as ImagePicker from 'expo-image-picker';
 
 export default function AddItemScreen() {
   const { id: wishlistId } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -96,16 +99,13 @@ export default function AddItemScreen() {
     ]);
   };
 
-  // Fetch URL metadata when URL field loses focus
   const handleUrlBlur = useCallback(async () => {
     const trimmedUrl = url.trim();
 
-    // Skip if empty, same as last fetch, or invalid URL
     if (!trimmedUrl || trimmedUrl === lastFetchedUrl.current) {
       return;
     }
 
-    // Basic URL validation
     try {
       new URL(trimmedUrl.startsWith('http') ? trimmedUrl : `https://${trimmedUrl}`);
     } catch {
@@ -116,7 +116,6 @@ export default function AddItemScreen() {
     setIsFetchingMetadata(true);
 
     try {
-      // Step 1: Try to expand shortened URLs
       let urlToFetch = trimmedUrl;
       try {
         const expandResult = await utils.item.expandUrl.fetch({ url: trimmedUrl });
@@ -129,32 +128,23 @@ export default function AddItemScreen() {
         // Continue with original URL if expansion fails
       }
 
-      // Step 2: Fetch metadata
       const result = await utils.item.fetchMetadata.fetch({ url: urlToFetch });
 
       if (result.success && result.data) {
-        // Auto-fill name if empty
         if (!name && result.data.title) {
           setName(result.data.title);
         }
-
-        // Auto-fill price if empty
         if (!price && result.data.price) {
           setPrice(result.data.price.toString());
         }
-
-        // Auto-fill description if empty
         if (!description && result.data.description) {
           setDescription(result.data.description);
         }
-
-        // Set metadata image if no user-selected image
         if (!imageUri && result.data.image) {
           setMetadataImageUrl(result.data.image);
         }
       }
     } catch (error) {
-      // Silently fail - metadata fetch is optional
       console.log('Failed to fetch URL metadata:', error);
     } finally {
       setIsFetchingMetadata(false);
@@ -169,11 +159,9 @@ export default function AddItemScreen() {
 
     let thumbnailUrl: string | undefined;
 
-    // Upload image if one was selected from camera/gallery
     if (imageUri) {
       try {
         setIsUploadingImage(true);
-        // Read the image as base64
         const response = await fetch(imageUri);
         const blob = await response.blob();
         const reader = new FileReader();
@@ -195,7 +183,6 @@ export default function AddItemScreen() {
       }
       setIsUploadingImage(false);
     } else if (metadataImageUrl) {
-      // Use the metadata image URL directly
       thumbnailUrl = metadataImageUrl;
     }
 
@@ -217,114 +204,108 @@ export default function AddItemScreen() {
         options={{
           title: 'Add Item',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Save</Text>
+                <Text variant="body" weight="semibold" color="primary">Save</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Image Picker */}
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.imagePicker,
-                { borderColor: colors.text + '30' },
+                { borderColor: colors.border },
                 (imageUri || metadataImageUrl) && styles.imagePickerWithImage,
               ]}
               onPress={showImageOptions}
-              activeOpacity={0.7}
             >
               {imageUri ? (
-                <View style={styles.imageContainer}>
+                <RNView style={styles.imageContainer}>
                   <Image source={{ uri: imageUri }} style={styles.previewImage} />
-                  <TouchableOpacity
+                  <Pressable
                     style={styles.removeImageButton}
                     onPress={() => setImageUri(null)}
                   >
-                    <FontAwesome name="times-circle" size={24} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+                    <Icon name="times-circle" size="lg" customColor={colors.error} />
+                  </Pressable>
+                </RNView>
               ) : metadataImageUrl ? (
-                <View style={styles.imageContainer}>
+                <RNView style={styles.imageContainer}>
                   <Image source={{ uri: metadataImageUrl }} style={styles.previewImage} />
-                  <View style={[styles.metadataImageBadge, { backgroundColor: colors.tint }]}>
-                    <FontAwesome name="link" size={10} color="#fff" />
-                    <Text style={styles.metadataImageBadgeText}>From URL</Text>
-                  </View>
-                  <TouchableOpacity
+                  <RNView style={[styles.metadataImageBadge, { backgroundColor: colors.primary }]}>
+                    <Icon name="link" size="xs" customColor="#fff" />
+                    <Text variant="caption" style={styles.metadataImageBadgeText}>From URL</Text>
+                  </RNView>
+                  <Pressable
                     style={styles.removeImageButton}
                     onPress={() => setMetadataImageUrl(null)}
                   >
-                    <FontAwesome name="times-circle" size={24} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+                    <Icon name="times-circle" size="lg" customColor={colors.error} />
+                  </Pressable>
+                </RNView>
               ) : (
-                <View style={styles.imagePickerContent}>
-                  <FontAwesome name="camera" size={32} color={colors.text + '40'} />
-                  <Text style={[styles.imagePickerText, { color: colors.text + '60' }]}>
-                    Add Photo
-                  </Text>
-                </View>
+                <RNView style={styles.imagePickerContent}>
+                  <Icon name="camera" size="xl" color="muted" />
+                  <Text variant="body" color="muted">Add Photo</Text>
+                </RNView>
               )}
-            </TouchableOpacity>
+            </Pressable>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="What do you want?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Price</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Price</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="0.00"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="decimal-pad"
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Link (URL)</Text>
+            <RNView style={styles.field}>
+              <RNView style={styles.labelRow}>
+                <Text variant="label" color="muted">Link (URL)</Text>
                 {isFetchingMetadata && (
-                  <View style={styles.fetchingIndicator}>
-                    <ActivityIndicator size="small" color={colors.tint} />
-                    <Text style={[styles.fetchingText, { color: colors.tint }]}>
-                      Fetching details...
-                    </Text>
-                  </View>
+                  <RNView style={styles.fetchingIndicator}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text variant="caption" color="primary">Fetching details...</Text>
+                  </RNView>
                 )}
-              </View>
+              </RNView>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="Paste a link to auto-fill details"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={url}
                 onChangeText={(text) => {
                   setUrl(text);
-                  // Clear metadata image if URL is cleared
                   if (!text.trim()) {
                     setMetadataImageUrl(null);
                   }
@@ -334,67 +315,60 @@ export default function AddItemScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Product details will be auto-filled from the link
               </Text>
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Description</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Description</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="Add details about this item..."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Private Notes</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Private Notes</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  styles.textAreaSmall,
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="Notes only you can see..."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
                 numberOfLines={2}
               />
-              <Text style={styles.hint}>These notes are private and won't be shown to others</Text>
-            </View>
-          </View>
+              <Text variant="caption" color="muted" style={styles.hint}>
+                These notes are private and won't be shown to others
+              </Text>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            loading={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <View style={styles.submitButtonLoading}>
-                <ActivityIndicator color="#fff" />
-                <Text style={styles.submitButtonText}>
-                  {isUploadingImage ? 'Uploading...' : 'Saving...'}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.submitButtonText}>Add Item</Text>
-            )}
-          </TouchableOpacity>
+            {isUploadingImage ? 'Uploading...' : 'Add Item'}
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -409,23 +383,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   imagePicker: {
     height: 160,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -436,11 +406,7 @@ const styles = StyleSheet.create({
   },
   imagePickerContent: {
     alignItems: 'center',
-    gap: 8,
-  },
-  imagePickerText: {
-    fontSize: 14,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   imageContainer: {
     width: '100%',
@@ -450,33 +416,31 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
   },
   removeImageButton: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: spacing[2],
+    right: spacing[2],
     backgroundColor: 'white',
     borderRadius: 12,
   },
   metadataImageBadge: {
     position: 'absolute',
-    bottom: 8,
-    left: 8,
+    bottom: spacing[2],
+    left: spacing[2],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    gap: spacing[1],
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.md,
   },
   metadataImageBadgeText: {
     color: '#fff',
-    fontSize: 11,
-    fontWeight: '600',
   },
   field: {
-    gap: 6,
+    gap: spacing[1.5],
   },
   labelRow: {
     flexDirection: 'row',
@@ -486,52 +450,31 @@ const styles = StyleSheet.create({
   fetchingIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  fetchingText: {
-    fontSize: 12,
-    fontWeight: '500',
+    gap: spacing[1.5],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
+  textAreaSmall: {
+    height: 80,
+  },
   hint: {
-    fontSize: 12,
-    opacity: 0.5,
-    marginTop: 4,
+    marginTop: spacing[1],
+    marginLeft: spacing[1],
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
 });

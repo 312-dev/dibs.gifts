@@ -1,28 +1,30 @@
+/**
+ * Edit Profile Screen - Update user profile information
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
   Image,
-  Switch,
+  Pressable,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Switch, Button, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import * as ImagePicker from 'expo-image-picker';
 
 export default function EditProfileScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user, refreshUser } = useAuth();
   const utils = trpc.useUtils();
 
@@ -133,137 +135,123 @@ export default function EditProfileScreen() {
           title: 'Edit Profile',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Save</Text>
+                <Text variant="body" weight="semibold" color="primary">Save</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
           {profileQuery.isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.tint} />
-            </View>
+            <PageLoading text="Loading profile..." />
           ) : (
-            <View style={styles.form}>
+            <RNView style={styles.form}>
               {/* Avatar */}
-              <TouchableOpacity style={styles.avatarContainer} onPress={pickImage}>
+              <Pressable style={styles.avatarContainer} onPress={pickImage}>
                 {currentAvatar ? (
                   <Image source={{ uri: currentAvatar }} style={styles.avatar} />
                 ) : (
-                  <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                    <FontAwesome name="user" size={40} color={colors.tint} />
-                  </View>
+                  <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                    <Icon name="user" size="xl" customColor={colors.primary} />
+                  </RNView>
                 )}
-                <View style={[styles.editBadge, { backgroundColor: colors.tint }]}>
-                  <FontAwesome name="camera" size={12} color="#fff" />
-                </View>
-              </TouchableOpacity>
-              <Text style={[styles.avatarHint, { color: colors.text + '60' }]}>
+                <RNView style={[styles.editBadge, { backgroundColor: colors.primary }]}>
+                  <Icon name="camera" size="xs" customColor="#fff" />
+                </RNView>
+              </Pressable>
+              <Text variant="caption" color="muted" style={styles.avatarHint}>
                 Tap to change photo
               </Text>
 
               {/* Display Name */}
-              <View style={styles.field}>
-                <Text style={styles.label}>Display Name</Text>
+              <RNView style={styles.field}>
+                <Text variant="label" style={styles.label}>Display Name</Text>
                 <TextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="Your name"
-                  placeholderTextColor={colors.text + '60'}
+                  placeholderTextColor={colors.textMuted}
                   value={displayName}
                   onChangeText={setDisplayName}
                 />
-              </View>
+              </RNView>
 
               {/* Email (read-only) */}
-              <View style={styles.field}>
-                <Text style={styles.label}>Email</Text>
-                <View style={[styles.readOnlyField, { borderColor: colors.text + '20' }]}>
-                  <Text style={[styles.readOnlyText, { color: colors.text + '80' }]}>
-                    {user?.email}
-                  </Text>
-                  <FontAwesome name="lock" size={14} color={colors.text + '40'} />
-                </View>
-              </View>
+              <RNView style={styles.field}>
+                <Text variant="label" style={styles.label}>Email</Text>
+                <RNView style={[styles.readOnlyField, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+                  <Text variant="body" color="muted">{user?.email}</Text>
+                  <Icon name="lock" size="sm" color="muted" />
+                </RNView>
+              </RNView>
 
               {/* Birth Date */}
-              <View style={styles.field}>
-                <Text style={styles.label}>Birthday</Text>
+              <RNView style={styles.field}>
+                <Text variant="label" style={styles.label}>Birthday</Text>
                 <TextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="YYYY-MM-DD"
-                  placeholderTextColor={colors.text + '60'}
+                  placeholderTextColor={colors.textMuted}
                   value={birthDate}
                   onChangeText={setBirthDate}
                 />
-                <View style={styles.showAgeRow}>
-                  <View style={styles.showAgeText}>
-                    <Text style={[styles.showAgeLabel, { color: colors.text }]}>Show age</Text>
-                    <Text style={[styles.hint, { color: colors.text + '50' }]}>
+                <RNView style={[styles.showAgeRow, { borderTopColor: colors.border }]}>
+                  <RNView style={styles.showAgeText}>
+                    <Text variant="body" weight="medium">Show age</Text>
+                    <Text variant="caption" color="muted">
                       {showAge ? 'Your age will be visible on birthday lists' : 'Only your birthday (not age) will be shown'}
                     </Text>
-                  </View>
+                  </RNView>
                   <Switch
                     value={showAge}
                     onValueChange={setShowAge}
-                    trackColor={{ false: colors.text + '20', true: colors.tint + '60' }}
-                    thumbColor={showAge ? colors.tint : '#f4f3f4'}
                   />
-                </View>
-              </View>
+                </RNView>
+              </RNView>
 
               {/* Gift Preferences */}
-              <View style={styles.field}>
-                <Text style={styles.label}>Gift Preferences</Text>
+              <RNView style={styles.field}>
+                <Text variant="label" style={styles.label}>Gift Preferences</Text>
                 <TextInput
                   style={[
                     styles.input,
                     styles.textArea,
-                    { color: colors.text, borderColor: colors.text + '30' },
+                    { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                   ]}
                   placeholder="What kinds of gifts do you like? Any allergies or things to avoid?"
-                  placeholderTextColor={colors.text + '60'}
+                  placeholderTextColor={colors.textMuted}
                   value={giftPreferences}
                   onChangeText={setGiftPreferences}
                   multiline
                   numberOfLines={4}
                 />
-              </View>
-            </View>
+              </RNView>
+            </RNView>
           )}
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <View style={styles.submitButtonLoading}>
-                <ActivityIndicator color="#fff" />
-                <Text style={styles.submitButtonText}>
-                  {isUploadingAvatar ? 'Uploading...' : 'Saving...'}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.submitButtonText}>Save Changes</Text>
-            )}
-          </TouchableOpacity>
+            {isSubmitting
+              ? isUploadingAvatar ? 'Uploading...' : 'Saving...'
+              : 'Save Changes'
+            }
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -278,26 +266,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    padding: 40,
-    alignItems: 'center',
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   avatarContainer: {
     alignSelf: 'center',
     position: 'relative',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
   avatar: {
     width: 100,
@@ -325,83 +305,51 @@ const styles = StyleSheet.create({
   },
   avatarHint: {
     textAlign: 'center',
-    fontSize: 13,
-    marginTop: -8,
-    marginBottom: 8,
+    marginTop: -spacing[2],
+    marginBottom: spacing[2],
   },
   field: {
-    gap: 6,
+    gap: spacing[1.5],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 120,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   readOnlyField: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(0,0,0,0.02)',
-  },
-  readOnlyText: {
-    fontSize: 16,
-  },
-  hint: {
-    fontSize: 12,
-    marginTop: 4,
+    opacity: 0.7,
   },
   showAgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 12,
+    marginTop: spacing[3],
+    paddingTop: spacing[3],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.05)',
   },
   showAgeText: {
     flex: 1,
-    marginRight: 12,
-  },
-  showAgeLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 2,
+    marginRight: spacing[3],
+    gap: spacing[0.5],
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
 });

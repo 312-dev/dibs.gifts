@@ -1,15 +1,19 @@
-import { StyleSheet } from 'react-native';
-
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+import { StyleSheet, View as RNView } from 'react-native';
+import { Text, Icon } from '@/components/ui';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { spacing } from '@dibgifts/shared';
 
 export default function TabTwoScreen() {
+  const colors = useThemeColors();
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab Two</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/two.tsx" />
-    </View>
+    <RNView style={[styles.container, { backgroundColor: colors.background }]}>
+      <Icon name="cog" size="xl" customColor={colors.primary} />
+      <Text variant="h2" style={styles.title}>Tab Two</Text>
+      <Text variant="body" color="muted">
+        This tab is hidden and not used.
+      </Text>
+    </RNView>
   );
 }
 
@@ -18,14 +22,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: spacing[6],
+    gap: spacing[4],
   },
   title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+    marginTop: spacing[2],
   },
 });

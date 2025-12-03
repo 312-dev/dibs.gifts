@@ -1,21 +1,20 @@
 import React from 'react';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs, router } from 'expo-router';
-import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Icon } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
 
 function TabBarIcon(props: {
-  name: React.ComponentProps<typeof FontAwesome>['name'];
+  name: React.ComponentProps<typeof Icon>['name'];
   color: string;
   badge?: number;
 }) {
-  const { badge, ...iconProps } = props;
+  const { badge, name, color } = props;
   return (
     <View style={styles.iconContainer}>
-      <FontAwesome size={24} style={{ marginBottom: -3 }} {...iconProps} />
+      <Icon name={name} size="md" customColor={color} />
       {badge && badge > 0 ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
@@ -26,7 +25,7 @@ function TabBarIcon(props: {
 }
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const colors = useThemeColors();
   const unreadCountQuery = trpc.notification.getUnreadCount.useQuery(undefined, {
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -35,8 +34,17 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
         headerShown: true,
+        headerStyle: {
+          backgroundColor: colors.background,
+        },
+        headerTintColor: colors.text,
+        tabBarStyle: {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+        },
       }}
     >
       <Tabs.Screen
@@ -45,12 +53,12 @@ export default function TabLayout() {
           title: 'Home',
           tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={() => router.push('/search')}
               style={{ marginRight: 16 }}
             >
-              <FontAwesome name="search" size={20} color={Colors[colorScheme ?? 'light'].tint} />
-            </TouchableOpacity>
+              <Icon name="search" size="md" customColor={colors.primary} />
+            </Pressable>
           ),
         }}
       />
@@ -61,12 +69,12 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <TabBarIcon name="users" color={color} />,
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginRight: 16 }}>
-              <TouchableOpacity onPress={() => router.push('/join-group')}>
-                <FontAwesome name="sign-in" size={20} color={Colors[colorScheme ?? 'light'].tint} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => router.push('/create-group')}>
-                <FontAwesome name="plus" size={20} color={Colors[colorScheme ?? 'light'].tint} />
-              </TouchableOpacity>
+              <Pressable onPress={() => router.push('/join-group')}>
+                <Icon name="sign-in" size="md" customColor={colors.primary} />
+              </Pressable>
+              <Pressable onPress={() => router.push('/create-group')}>
+                <Icon name="plus" size="md" customColor={colors.primary} />
+              </Pressable>
             </View>
           ),
         }}
@@ -77,12 +85,12 @@ export default function TabLayout() {
           title: 'Wishlists',
           tabBarIcon: ({ color }) => <TabBarIcon name="gift" color={color} />,
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={() => router.push('/create-wishlist')}
               style={{ marginRight: 16 }}
             >
-              <FontAwesome name="plus" size={20} color={Colors[colorScheme ?? 'light'].tint} />
-            </TouchableOpacity>
+              <Icon name="plus" size="md" customColor={colors.primary} />
+            </Pressable>
           ),
         }}
       />

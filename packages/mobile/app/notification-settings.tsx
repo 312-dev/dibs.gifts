@@ -1,18 +1,21 @@
+/**
+ * Notification Settings Screen - Email and push notification preferences
+ */
+
 import { Stack } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
-  Switch,
   RefreshControl,
+  View as RNView,
 } from 'react-native';
-import { useState, useCallback, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
+import { useState, useCallback } from 'react';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Switch, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 // Match web's notification type categories exactly
 const NOTIFICATION_TYPE_INFO: Record<
@@ -78,8 +81,7 @@ const NOTIFICATION_TYPE_INFO: Record<
 const CATEGORIES = ['Groups', 'Wishlists', 'Events'];
 
 export default function NotificationSettingsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
   const [refreshing, setRefreshing] = useState(false);
   const [pendingToggles, setPendingToggles] = useState<Record<string, boolean>>({});
@@ -139,9 +141,7 @@ export default function NotificationSettingsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Notification Settings' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading settings..." />
       </>
     );
   }
@@ -152,46 +152,44 @@ export default function NotificationSettingsScreen() {
         options={{
           title: 'Notification Settings',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={() => resetMutation.mutate()}
               disabled={resetMutation.isPending}
               style={styles.headerButton}
             >
               {resetMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <FontAwesome name="refresh" size={18} color={colors.tint} />
+                <Icon name="refresh" size="md" customColor={colors.primary} />
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Email Consent Section */}
-        <View style={[styles.consentSection, { borderColor: colors.text + '15' }]}>
-          <View style={styles.consentHeader}>
-            <View style={[styles.iconContainer, { backgroundColor: colors.tint + '15' }]}>
-              <FontAwesome name="envelope" size={18} color={colors.tint} />
-            </View>
-            <View style={styles.consentText}>
-              <Text style={styles.consentTitle}>Email Notifications</Text>
-              <Text style={[styles.consentDescription, { color: colors.text + '60' }]}>
+        <RNView style={[styles.consentSection, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <RNView style={styles.consentHeader}>
+            <RNView style={[styles.iconContainer, { backgroundColor: colors.primary + '15' }]}>
+              <Icon name="envelope" size="md" customColor={colors.primary} />
+            </RNView>
+            <RNView style={styles.consentText}>
+              <Text variant="body" weight="semibold">Email Notifications</Text>
+              <Text variant="caption" color="muted" style={styles.consentDescription}>
                 Receive emails about group invitations, gift activity, and event reminders.
               </Text>
-            </View>
+            </RNView>
             <Switch
               value={hasEmailConsent}
               onValueChange={(value) => updateConsentMutation.mutate({ consent: value })}
               disabled={updateConsentMutation.isPending}
-              trackColor={{ false: colors.text + '20', true: colors.tint + '60' }}
-              thumbColor={hasEmailConsent ? colors.tint : '#f4f3f4'}
             />
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* Notification Types by Category */}
         {CATEGORIES.map((category) => {
@@ -202,11 +200,11 @@ export default function NotificationSettingsScreen() {
           if (typesInCategory.length === 0) return null;
 
           return (
-            <View key={category} style={styles.categorySection}>
-              <Text style={[styles.categoryTitle, { color: colors.text + '60' }]}>
-                {category}
+            <RNView key={category} style={styles.categorySection}>
+              <Text variant="caption" color="muted" weight="semibold" style={styles.categoryTitle}>
+                {category.toUpperCase()}
               </Text>
-              <View style={[styles.categoryCard, { borderColor: colors.text + '15' }]}>
+              <RNView style={[styles.categoryCard, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                 {typesInCategory.map((type, index) => {
                   const info = NOTIFICATION_TYPE_INFO[type];
                   if (!info) return null;
@@ -215,49 +213,47 @@ export default function NotificationSettingsScreen() {
                   const isPending = pendingToggles[`email:${type}`] !== undefined;
 
                   return (
-                    <View
+                    <RNView
                       key={type}
                       style={[
                         styles.notificationRow,
-                        index > 0 && { borderTopWidth: 1, borderTopColor: colors.text + '10' },
+                        index > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
                       ]}
                     >
-                      <View style={[styles.typeIcon, { backgroundColor: colors.tint + '10' }]}>
-                        <FontAwesome name={info.icon as any} size={14} color={colors.tint} />
-                      </View>
-                      <View style={styles.typeText}>
-                        <Text style={styles.typeLabel}>{info.label}</Text>
-                        <Text style={[styles.typeDescription, { color: colors.text + '50' }]}>
+                      <RNView style={[styles.typeIcon, { backgroundColor: colors.primary + '10' }]}>
+                        <Icon name={info.icon as any} size="sm" customColor={colors.primary} />
+                      </RNView>
+                      <RNView style={styles.typeText}>
+                        <Text variant="body" weight="medium">{info.label}</Text>
+                        <Text variant="caption" color="muted">
                           {info.description}
                         </Text>
-                      </View>
+                      </RNView>
                       {isPending ? (
-                        <ActivityIndicator size="small" color={colors.tint} />
+                        <ActivityIndicator size="small" color={colors.primary} />
                       ) : (
                         <Switch
                           value={isEnabled}
                           onValueChange={(value) => handleEmailToggle(type, value)}
                           disabled={!hasEmailConsent || toggleEmailMutation.isPending}
-                          trackColor={{ false: colors.text + '20', true: colors.tint + '60' }}
-                          thumbColor={isEnabled ? colors.tint : '#f4f3f4'}
-                          style={!hasEmailConsent && styles.disabledSwitch}
+                          style={!hasEmailConsent ? styles.disabledSwitch : undefined}
                         />
                       )}
-                    </View>
+                    </RNView>
                   );
                 })}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
           );
         })}
 
         {/* Info Note */}
-        <View style={[styles.infoNote, { backgroundColor: colors.text + '05' }]}>
-          <FontAwesome name="info-circle" size={14} color={colors.text + '40'} />
-          <Text style={[styles.infoNoteText, { color: colors.text + '60' }]}>
+        <RNView style={[styles.infoNote, { backgroundColor: colors.surface }]}>
+          <Icon name="info-circle" size="sm" color="muted" />
+          <Text variant="caption" color="muted" style={styles.infoNoteText}>
             In-app notifications are always enabled and appear in your notification center.
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -268,22 +264,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   headerButton: {
-    paddingHorizontal: 12,
+    paddingHorizontal: spacing[3],
   },
   consentSection: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 24,
+    borderRadius: borderRadius.lg,
+    padding: spacing[4],
+    marginBottom: spacing[6],
   },
   consentHeader: {
     flexDirection: 'row',
@@ -295,61 +286,44 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   consentText: {
     flex: 1,
-    marginRight: 12,
-  },
-  consentTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 4,
+    marginRight: spacing[3],
   },
   consentDescription: {
-    fontSize: 13,
+    marginTop: spacing[1],
     lineHeight: 18,
   },
   categorySection: {
-    marginBottom: 20,
+    marginBottom: spacing[5],
   },
   categoryTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    marginLeft: 4,
+    marginBottom: spacing[2],
+    marginLeft: spacing[1],
   },
   categoryCard: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     overflow: 'hidden',
   },
   notificationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: spacing[3.5],
   },
   typeIcon: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   typeText: {
     flex: 1,
-    marginRight: 12,
-  },
-  typeLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  typeDescription: {
-    fontSize: 12,
-    lineHeight: 16,
+    marginRight: spacing[3],
   },
   disabledSwitch: {
     opacity: 0.5,
@@ -357,14 +331,13 @@ const styles = StyleSheet.create({
   infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 10,
-    gap: 10,
-    marginTop: 8,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.md,
+    gap: spacing[2.5],
+    marginTop: spacing[2],
   },
   infoNoteText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
   },
 });

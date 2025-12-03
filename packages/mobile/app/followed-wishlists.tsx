@@ -3,21 +3,19 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   Image,
   Alert,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
+import { Text, Icon, PageLoading, EmptyState } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function FollowedWishlistsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
   const utils = trpc.useUtils();
 
@@ -55,9 +53,7 @@ export default function FollowedWishlistsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Followed Wishlists' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading wishlists..." />
       </>
     );
   }
@@ -78,118 +74,114 @@ export default function FollowedWishlistsScreen() {
     <>
       <Stack.Screen options={{ title: 'Followed Wishlists' }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {wishlists.length === 0 ? (
-          <View style={styles.emptyState}>
-            <FontAwesome name="heart-o" size={48} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>No Followed Wishlists</Text>
-            <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
-              When you follow public wishlists, they'll appear here so you can keep track of what people want.
-            </Text>
-          </View>
+          <EmptyState
+            icon="heart"
+            title="No Followed Wishlists"
+            description="When you follow public wishlists, they'll appear here so you can keep track of what people want."
+          />
         ) : (
-          <View style={styles.list}>
+          <RNView style={styles.list}>
             {wishlists.map((wishlist) => {
               const daysText = formatDaysUntil(wishlist.daysUntil);
               const isUrgent = wishlist.daysUntil !== null && wishlist.daysUntil <= 7 && wishlist.daysUntil >= 0;
 
               return (
-                <TouchableOpacity
+                <Pressable
                   key={wishlist.id}
-                  style={[styles.card, { borderColor: colors.text + '15' }]}
+                  style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
                   onPress={() => router.push(`/wishlist/${wishlist.id}`)}
-                  activeOpacity={0.7}
                 >
-                  <View style={styles.cardHeader}>
-                    <View style={styles.ownerInfo}>
+                  <RNView style={styles.cardHeader}>
+                    <RNView style={styles.ownerInfo}>
                       {wishlist.ownerEffectiveAvatarUrl ? (
                         <Image
                           source={{ uri: wishlist.ownerEffectiveAvatarUrl }}
                           style={styles.avatar}
                         />
                       ) : (
-                        <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                          <Text style={[styles.avatarInitial, { color: colors.tint }]}>
+                        <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                          <Text variant="body" weight="semibold" color="primary">
                             {wishlist.ownerEffectiveDisplayName?.[0]?.toUpperCase() || '?'}
                           </Text>
-                        </View>
+                        </RNView>
                       )}
-                      <View style={styles.nameContainer}>
-                        <Text style={styles.ownerName} numberOfLines={1}>
+                      <RNView style={styles.nameContainer}>
+                        <Text variant="body" weight="medium" numberOfLines={1}>
                           {wishlist.ownerEffectiveDisplayName || 'Unknown'}
                         </Text>
-                        <Text style={[styles.wishlistName, { color: colors.text + '70' }]} numberOfLines={1}>
+                        <Text variant="caption" color="muted" numberOfLines={1}>
                           {wishlist.name}
                         </Text>
-                      </View>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.unfollowButton, { backgroundColor: colors.text + '10' }]}
+                      </RNView>
+                    </RNView>
+                    <Pressable
+                      style={[styles.unfollowButton, { backgroundColor: colors.surface }]}
                       onPress={() => handleUnfollow(wishlist.id, wishlist.ownerEffectiveDisplayName || 'Unknown')}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <FontAwesome name="heart" size={14} color={colors.tint} />
-                    </TouchableOpacity>
-                  </View>
+                      <Icon name="heart" size="sm" customColor={colors.primary} />
+                    </Pressable>
+                  </RNView>
 
                   {daysText && (
-                    <View style={styles.eventRow}>
+                    <RNView style={styles.eventRow}>
                       {wishlist.event && (
                         <Text style={styles.eventIcon}>{wishlist.event.icon || '🎁'}</Text>
                       )}
-                      <View
+                      <RNView
                         style={[
                           styles.dateBadge,
-                          { backgroundColor: isUrgent ? '#ef444420' : colors.tint + '15' },
+                          { backgroundColor: isUrgent ? colors.error + '20' : colors.primary + '15' },
                         ]}
                       >
                         <Text
-                          style={[
-                            styles.dateBadgeText,
-                            { color: isUrgent ? '#ef4444' : colors.tint },
-                          ]}
+                          variant="caption"
+                          weight="medium"
+                          style={{ color: isUrgent ? colors.error : colors.primary }}
                         >
                           {wishlist.event?.name ? `${wishlist.event.name} - ` : ''}
                           {daysText}
                         </Text>
-                      </View>
-                    </View>
+                      </RNView>
+                    </RNView>
                   )}
 
                   {wishlist.group && (
-                    <View style={styles.groupInfo}>
-                      <FontAwesome name="users" size={12} color={colors.text + '50'} />
-                      <Text style={[styles.groupName, { color: colors.text + '50' }]}>
+                    <RNView style={styles.groupInfo}>
+                      <Icon name="users" size="xs" color="muted" />
+                      <Text variant="caption" color="muted">
                         {wishlist.group.name}
                       </Text>
-                    </View>
+                    </RNView>
                   )}
 
-                  <View style={styles.cardFooter}>
-                    <View style={styles.stats}>
-                      <Text style={[styles.statText, { color: colors.text + '60' }]}>
+                  <RNView style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+                    <RNView style={styles.stats}>
+                      <Text variant="caption" color="muted">
                         {wishlist.totalItems} item{wishlist.totalItems !== 1 ? 's' : ''}
                       </Text>
                       {wishlist.claimedItems > 0 && (
-                        <Text style={[styles.statText, { color: colors.tint }]}>
+                        <Text variant="caption" color="primary">
                           {' '}• {wishlist.claimedItems} claimed
                         </Text>
                       )}
                       {wishlist.remainingItems > 0 && (
-                        <Text style={[styles.statText, { color: '#22c55e' }]}>
+                        <Text variant="caption" style={{ color: colors.success }}>
                           {' '}• {wishlist.remainingItems} available
                         </Text>
                       )}
-                    </View>
-                    <FontAwesome name="chevron-right" size={12} color={colors.text + '40'} />
-                  </View>
-                </TouchableOpacity>
+                    </RNView>
+                    <Icon name="chevron-right" size="xs" color="muted" />
+                  </RNView>
+                </Pressable>
               );
             })}
-          </View>
+          </RNView>
         )}
       </ScrollView>
     </>
@@ -201,43 +193,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    maxWidth: 280,
-    lineHeight: 20,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   list: {
-    gap: 10,
+    gap: spacing[2.5],
   },
   card: {
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   ownerInfo: {
     flexDirection: 'row',
@@ -248,7 +219,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    marginRight: 10,
+    marginRight: spacing[2.5],
   },
   avatarPlaceholder: {
     width: 40,
@@ -256,22 +227,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
-  },
-  avatarInitial: {
-    fontSize: 16,
-    fontWeight: '600',
+    marginRight: spacing[2.5],
   },
   nameContainer: {
     flex: 1,
-  },
-  ownerName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  wishlistName: {
-    fontSize: 13,
-    marginTop: 2,
   },
   unfollowButton: {
     width: 32,
@@ -283,47 +242,36 @@ const styles = StyleSheet.create({
   eventRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[2],
     marginLeft: 50,
-    marginBottom: 6,
+    marginBottom: spacing[1.5],
   },
   eventIcon: {
     fontSize: 14,
   },
   dateBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  dateBadgeText: {
-    fontSize: 12,
-    fontWeight: '500',
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.sm,
   },
   groupInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing[1.5],
     marginLeft: 50,
-    marginBottom: 8,
-  },
-  groupName: {
-    fontSize: 12,
+    marginBottom: spacing[2],
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginLeft: 50,
-    marginTop: 4,
-    paddingTop: 8,
+    marginTop: spacing[1],
+    paddingTop: spacing[2],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.05)',
   },
   stats: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-  },
-  statText: {
-    fontSize: 12,
   },
 });

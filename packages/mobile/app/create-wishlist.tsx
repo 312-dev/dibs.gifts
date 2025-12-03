@@ -1,20 +1,24 @@
+/**
+ * Create Wishlist Screen
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
+  Pressable,
+  View as RNView,
 } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type WishlistType = 'BIRTHDAY' | 'CUSTOM';
 
@@ -34,8 +38,7 @@ const WISHLIST_TYPES: { type: WishlistType; label: string; icon: string; descrip
 ];
 
 export default function CreateWishlistScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -73,91 +76,86 @@ export default function CreateWishlistScreen() {
           title: 'Create Wishlist',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={createMutation.isPending}
               style={styles.headerButton}
             >
               {createMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Create</Text>
+                <Text variant="body" weight="semibold" color="primary">Create</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Name Input */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" style={styles.label}>Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="My Birthday Wishlist"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
-            </View>
+            </RNView>
 
             {/* Type Selection */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Type</Text>
-              <View style={styles.typeGrid}>
+            <RNView style={styles.field}>
+              <Text variant="label" style={styles.label}>Type</Text>
+              <RNView style={styles.typeGrid}>
                 {WISHLIST_TYPES.map((item) => (
-                  <TouchableOpacity
+                  <Pressable
                     key={item.type}
                     style={[
                       styles.typeCard,
-                      { borderColor: colors.text + '20' },
+                      { backgroundColor: colors.surface, borderColor: colors.border },
                       selectedType === item.type && {
-                        borderColor: colors.tint,
-                        backgroundColor: colors.tint + '10',
+                        borderColor: colors.primary,
+                        backgroundColor: colors.primary + '10',
                       },
                     ]}
                     onPress={() => setSelectedType(item.type)}
                   >
-                    <FontAwesome
+                    <Icon
                       name={item.icon as any}
-                      size={28}
-                      color={selectedType === item.type ? colors.tint : colors.text + '60'}
+                      size="lg"
+                      customColor={selectedType === item.type ? colors.primary : colors.textMuted}
                     />
                     <Text
-                      style={[
-                        styles.typeLabel,
-                        selectedType === item.type && { color: colors.tint },
-                      ]}
+                      variant="body"
+                      weight="semibold"
+                      style={selectedType === item.type ? { color: colors.primary } : undefined}
                     >
                       {item.label}
                     </Text>
-                    <Text style={styles.typeDescription}>{item.description}</Text>
-                  </TouchableOpacity>
+                    <Text variant="caption" color="muted" style={styles.typeDescription}>
+                      {item.description}
+                    </Text>
+                  </Pressable>
                 ))}
-              </View>
-            </View>
-          </View>
+              </RNView>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              createMutation.isPending && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={createMutation.isPending}
+            fullWidth
+            style={styles.submitButton}
           >
-            {createMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitButtonText}>Create Wishlist</Text>
-            )}
-          </TouchableOpacity>
+            {createMutation.isPending ? 'Creating...' : 'Create Wishlist'}
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -172,67 +170,43 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 24,
+    gap: spacing[6],
   },
   field: {
-    gap: 8,
+    gap: spacing[2],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   typeGrid: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
   typeCard: {
     flex: 1,
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.md,
     borderWidth: 2,
     alignItems: 'center',
-    gap: 8,
-  },
-  typeLabel: {
-    fontSize: 15,
-    fontWeight: '600',
+    gap: spacing[2],
   },
   typeDescription: {
-    fontSize: 11,
-    opacity: 0.5,
     textAlign: 'center',
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 32,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[8],
   },
 });

@@ -1,20 +1,33 @@
+/**
+ * Wishlist Detail Screen
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   Image,
   Alert,
+  View as RNView,
+  ActivityIndicator,
 } from 'react-native';
 import { useState, useCallback, useMemo } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Icon,
+  Badge,
+  Button,
+  Switch,
+  PageLoading,
+  EmptyState,
+  PriceDisplay,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type SortBy = 'priority' | 'price-low' | 'price-high';
 
@@ -23,8 +36,7 @@ export default function WishlistDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>('priority');
   const [hideClaimedItems, setHideClaimedItems] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
@@ -95,14 +107,7 @@ export default function WishlistDetailScreen() {
     setRefreshing(false);
   }, [wishlistQuery, itemsQuery]);
 
-  if (wishlistQuery.isLoading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.tint} />
-      </View>
-    );
-  }
-
+  // Extract data from queries - MUST be before any early returns to maintain hooks order
   const wishlist = wishlistQuery.data;
   const allItems = itemsQuery.data ?? [];
   const isOwner = wishlist?.owner?.id === user?.id;
@@ -113,7 +118,7 @@ export default function WishlistDetailScreen() {
   const regularItems = allItems.filter((item: any) => item.type !== 'GIFT_IDEA');
   const giftIdeas = allItems.filter((item: any) => item.type === 'GIFT_IDEA');
 
-  // Sort and filter items
+  // Sort and filter items - useMemo MUST be called on every render (before early returns)
   const items = useMemo(() => {
     let filtered = [...regularItems];
 
@@ -138,7 +143,7 @@ export default function WishlistDetailScreen() {
     });
   }, [regularItems, sortBy, hideClaimedItems, isOwner]);
 
-  // Sort gift ideas
+  // Sort gift ideas - useMemo MUST be called on every render (before early returns)
   const sortedGiftIdeas = useMemo(() => {
     return [...giftIdeas].sort((a: any, b: any) => {
       if (sortBy === 'price-low') {
@@ -154,11 +159,16 @@ export default function WishlistDetailScreen() {
   // Check if wishlist allows gift suggestions
   const allowOfflistIdeas = (wishlist as any)?.settings?.allowOfflistIdeas !== false;
 
+  // Early returns AFTER all hooks
+  if (wishlistQuery.isLoading) {
+    return <PageLoading text="Loading wishlist..." />;
+  }
+
   if (!wishlist) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Wishlist not found</Text>
-      </View>
+      <RNView style={[styles.errorContainer, { backgroundColor: colors.background }]}>
+        <Text variant="body" color="muted">Wishlist not found</Text>
+      </RNView>
     );
   }
 
@@ -168,193 +178,159 @@ export default function WishlistDetailScreen() {
         options={{
           title: wishlist.name,
           headerRight: () => (
-            <View style={styles.headerButtons}>
-              <TouchableOpacity
+            <RNView style={styles.headerButtons}>
+              <Pressable
                 onPress={handleTogglePin}
                 disabled={pinMutation.isPending || unpinMutation.isPending}
                 style={styles.headerButton}
               >
                 {pinMutation.isPending || unpinMutation.isPending ? (
-                  <ActivityIndicator size="small" color={colors.tint} />
+                  <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
-                  <FontAwesome
-                    name={isPinned ? 'thumb-tack' : 'thumb-tack'}
-                    size={18}
-                    color={isPinned ? colors.tint : colors.text + '50'}
+                  <Icon
+                    name="thumb-tack"
+                    size="sm"
+                    customColor={isPinned ? colors.primary : colors.textMuted}
                     style={isPinned ? undefined : { transform: [{ rotate: '45deg' }] }}
                   />
                 )}
-              </TouchableOpacity>
+              </Pressable>
               {isOwner ? (
                 <>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => router.push(`/wishlist/${id}/add-item`)}
                     style={styles.headerButton}
                   >
-                    <FontAwesome name="plus" size={20} color={colors.tint} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                    <Icon name="plus" size="md" customColor={colors.primary} />
+                  </Pressable>
+                  <Pressable
                     onPress={() => router.push(`/wishlist/${id}/edit`)}
                     style={styles.headerButton}
                   >
-                    <FontAwesome name="pencil" size={18} color={colors.tint} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                    <Icon name="pencil" size="sm" customColor={colors.primary} />
+                  </Pressable>
+                  <Pressable
                     onPress={handleDelete}
                     disabled={deleteMutation.isPending}
                     style={styles.headerButton}
                   >
                     {deleteMutation.isPending ? (
-                      <ActivityIndicator size="small" color="#ef4444" />
+                      <ActivityIndicator size="small" color={colors.error} />
                     ) : (
-                      <FontAwesome name="trash-o" size={18} color="#ef4444" />
+                      <Icon name="trash-o" size="sm" customColor={colors.error} />
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
                 </>
               ) : allowOfflistIdeas ? (
-                <TouchableOpacity
+                <Pressable
                   onPress={() => router.push(`/wishlist/${id}/suggest-gift`)}
                   style={styles.headerButton}
                 >
-                  <FontAwesome name="lightbulb-o" size={20} color={colors.tint} />
-                </TouchableOpacity>
+                  <Icon name="lightbulb-o" size="md" customColor={colors.primary} />
+                </Pressable>
               ) : null}
-            </View>
+            </RNView>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Wishlist Header */}
-        <View style={styles.header}>
-          <View style={[styles.wishlistIcon, { backgroundColor: colors.tint + '20' }]}>
-            <FontAwesome name="gift" size={32} color={colors.tint} />
-          </View>
-          <Text style={styles.wishlistName}>{wishlist.name}</Text>
-          <Text style={styles.ownerText}>
+        <RNView style={styles.header}>
+          <RNView style={[styles.wishlistIcon, { backgroundColor: colors.primary + '20' }]}>
+            <Icon name="gift" size="xl" customColor={colors.primary} />
+          </RNView>
+          <Text variant="h2" style={styles.wishlistName}>{wishlist.name}</Text>
+          <Text variant="body" color="muted">
             {isOwner ? 'Your wishlist' : `by ${wishlist.owner?.displayName || 'Unknown'}`}
           </Text>
-          {wishlist.description && <Text style={styles.description}>{wishlist.description}</Text>}
-        </View>
+          {wishlist.description && (
+            <Text variant="body" color="muted" style={styles.description}>
+              {wishlist.description}
+            </Text>
+          )}
+        </RNView>
 
         {/* Items List */}
-        <View style={styles.section}>
+        <RNView style={styles.section}>
           {/* Section Header with Controls */}
-          <View style={styles.itemsHeader}>
-            <Text style={styles.sectionTitle}>
+          <RNView style={styles.itemsHeader}>
+            <Text variant="h5">
               Items ({items.length}{hideClaimedItems ? ` of ${regularItems.length}` : ''})
             </Text>
             {isOwner && items.length > 0 && (
-              <TouchableOpacity
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Icon name="plus" size="xs" customColor="#fff" />}
                 onPress={() => router.push(`/wishlist/${id}/add-item`)}
-                style={[styles.addItemButton, { backgroundColor: colors.tint }]}
               >
-                <FontAwesome name="plus" size={12} color="#fff" />
-                <Text style={styles.addItemButtonText}>Add</Text>
-              </TouchableOpacity>
+                Add
+              </Button>
             )}
-          </View>
+          </RNView>
 
           {/* Sort and Filter Controls */}
           {items.length > 0 && (
-            <View style={styles.controlsRow}>
+            <RNView style={styles.controlsRow}>
               {/* Sort Control */}
-              <View style={styles.sortControl}>
-                <Text style={[styles.controlLabel, { color: colors.text + '60' }]}>Sort:</Text>
-                <View style={[styles.sortOptions, { backgroundColor: colors.text + '08' }]}>
-                  <TouchableOpacity
-                    style={[
-                      styles.sortOption,
-                      sortBy === 'priority' && styles.sortOptionActive,
-                      sortBy === 'priority' && { backgroundColor: colors.background },
-                    ]}
-                    onPress={() => setSortBy('priority')}
-                  >
-                    <Text style={[
-                      styles.sortOptionText,
-                      { color: sortBy === 'priority' ? colors.tint : colors.text + '60' },
-                    ]}>
-                      Priority
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.sortOption,
-                      sortBy === 'price-low' && styles.sortOptionActive,
-                      sortBy === 'price-low' && { backgroundColor: colors.background },
-                    ]}
-                    onPress={() => setSortBy('price-low')}
-                  >
-                    <Text style={[
-                      styles.sortOptionText,
-                      { color: sortBy === 'price-low' ? colors.tint : colors.text + '60' },
-                    ]}>
-                      $ Low
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.sortOption,
-                      sortBy === 'price-high' && styles.sortOptionActive,
-                      sortBy === 'price-high' && { backgroundColor: colors.background },
-                    ]}
-                    onPress={() => setSortBy('price-high')}
-                  >
-                    <Text style={[
-                      styles.sortOptionText,
-                      { color: sortBy === 'price-high' ? colors.tint : colors.text + '60' },
-                    ]}>
-                      $ High
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
+              <RNView style={styles.sortControl}>
+                <Text variant="caption" color="muted">Sort:</Text>
+                <RNView style={[styles.sortOptions, { backgroundColor: colors.base200 }]}>
+                  {(['priority', 'price-low', 'price-high'] as SortBy[]).map((option) => (
+                    <Pressable
+                      key={option}
+                      style={[
+                        styles.sortOption,
+                        sortBy === option && [styles.sortOptionActive, { backgroundColor: colors.background }],
+                      ]}
+                      onPress={() => setSortBy(option)}
+                    >
+                      <Text
+                        variant="caption"
+                        weight="medium"
+                        style={{ color: sortBy === option ? colors.primary : colors.textMuted }}
+                      >
+                        {option === 'priority' ? 'Priority' : option === 'price-low' ? '$ Low' : '$ High'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </RNView>
+              </RNView>
 
               {/* Hide Claimed Toggle - only for non-owners */}
               {!isOwner && (
-                <TouchableOpacity
-                  style={styles.hideClaimedToggle}
-                  onPress={() => setHideClaimedItems(!hideClaimedItems)}
-                >
-                  <View style={[
-                    styles.toggleTrack,
-                    { backgroundColor: hideClaimedItems ? colors.tint : colors.text + '20' },
-                  ]}>
-                    <View style={[
-                      styles.toggleThumb,
-                      hideClaimedItems && styles.toggleThumbActive,
-                    ]} />
-                  </View>
-                  <Text style={[styles.hideClaimedText, { color: colors.text + '70' }]}>
+                <RNView style={styles.hideClaimedToggle}>
+                  <Switch
+                    value={hideClaimedItems}
+                    onValueChange={setHideClaimedItems}
+                  />
+                  <Text variant="caption" color="muted">
                     {hideClaimedItems ? 'Available only' : 'All items'}
                   </Text>
-                </TouchableOpacity>
+                </RNView>
               )}
-            </View>
+            </RNView>
           )}
+
           {items.length === 0 ? (
-            <View style={styles.emptyState}>
-              <FontAwesome name="gift" size={40} color={colors.text + '30'} />
-              <Text style={styles.emptyTitle}>No items yet</Text>
-              <Text style={styles.emptyText}>
-                {isOwner
+            <EmptyState
+              icon={<Icon name="gift" size="xl" color="muted" />}
+              title="No items yet"
+              description={
+                isOwner
                   ? 'Add items to your wishlist to share with others'
-                  : 'This wishlist is empty'}
-              </Text>
-              {isOwner && (
-                <TouchableOpacity
-                  style={[styles.addButton, { backgroundColor: colors.tint }]}
-                  onPress={() => router.push(`/wishlist/${id}/add-item`)}
-                >
-                  <Text style={styles.addButtonText}>Add First Item</Text>
-                </TouchableOpacity>
-              )}
-            </View>
+                  : 'This wishlist is empty'
+              }
+              action={
+                isOwner ? { label: 'Add First Item', onPress: () => router.push(`/wishlist/${id}/add-item`) } : undefined
+              }
+            />
           ) : (
-            <View style={styles.itemsList}>
+            <RNView style={styles.itemsList}>
               {items.map((item) => (
                 <ItemCard
                   key={item.id}
@@ -369,23 +345,23 @@ export default function WishlistDetailScreen() {
                   }}
                 />
               ))}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Gift Ideas Section - only for non-owners */}
         {!isOwner && sortedGiftIdeas.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <FontAwesome name="lightbulb-o" size={18} color={colors.tint} />
-              <Text style={[styles.sectionTitle, { marginLeft: 8 }]}>
+          <RNView style={styles.section}>
+            <RNView style={styles.sectionHeader}>
+              <Icon name="lightbulb-o" size="sm" customColor={colors.primary} />
+              <Text variant="h5" style={{ marginLeft: spacing[2] }}>
                 Gift Ideas ({sortedGiftIdeas.length})
               </Text>
-            </View>
-            <Text style={[styles.giftIdeasHint, { color: colors.text + '60' }]}>
+            </RNView>
+            <Text variant="caption" color="muted" style={styles.giftIdeasHint}>
               Suggestions from others - hidden from the wishlist owner
             </Text>
-            <View style={styles.itemsList}>
+            <RNView style={styles.itemsList}>
               {sortedGiftIdeas.map((item) => (
                 <ItemCard
                   key={item.id}
@@ -401,31 +377,36 @@ export default function WishlistDetailScreen() {
                   }}
                 />
               ))}
-            </View>
-          </View>
+            </RNView>
+          </RNView>
         )}
 
         {/* Suggest Gift Button - for non-owners when no ideas exist yet */}
         {!isOwner && allowOfflistIdeas && giftIdeas.length === 0 && (
-          <View style={styles.suggestSection}>
-            <TouchableOpacity
-              style={[styles.suggestButton, { borderColor: colors.tint }]}
+          <RNView style={styles.suggestSection}>
+            <Button
+              variant="outline"
+              leftIcon={<Icon name="lightbulb-o" size="sm" color="primary" />}
               onPress={() => router.push(`/wishlist/${id}/suggest-gift`)}
-              activeOpacity={0.7}
             >
-              <FontAwesome name="lightbulb-o" size={18} color={colors.tint} />
-              <Text style={[styles.suggestButtonText, { color: colors.tint }]}>
-                Suggest a Gift Idea
-              </Text>
-            </TouchableOpacity>
-            <Text style={[styles.suggestHint, { color: colors.text + '50' }]}>
+              Suggest a Gift Idea
+            </Button>
+            <Text variant="caption" color="muted" style={styles.suggestHint}>
               Gift ideas are hidden from the wishlist owner
             </Text>
-          </View>
+          </RNView>
         )}
       </ScrollView>
     </>
   );
+}
+
+interface ItemCardProps {
+  item: any;
+  isOwner: boolean;
+  colors: any;
+  onPress: () => void;
+  isGiftIdea?: boolean;
 }
 
 function ItemCard({
@@ -434,65 +415,52 @@ function ItemCard({
   colors,
   onPress,
   isGiftIdea = false,
-}: {
-  item: any;
-  isOwner: boolean;
-  colors: typeof Colors.light;
-  onPress: () => void;
-  isGiftIdea?: boolean;
-}) {
+}: ItemCardProps) {
   const isDibbed = item.dibs && item.dibs.length > 0;
   const isPurchased = item.dibs?.some((d: any) => d.purchased);
 
   return (
-    <TouchableOpacity
-      style={[styles.itemCard, isGiftIdea && { borderColor: colors.tint + '30' }]}
-      activeOpacity={0.7}
+    <Pressable
+      style={[
+        styles.itemCard,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+        isGiftIdea && { borderColor: colors.primary + '30' },
+      ]}
       onPress={onPress}
     >
       {item.imageUrl ? (
         <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
       ) : (
-        <View style={[styles.itemImagePlaceholder, { backgroundColor: colors.tint + '10' }]}>
-          <FontAwesome name={isGiftIdea ? 'lightbulb-o' : 'gift'} size={24} color={colors.tint + '40'} />
-        </View>
+        <RNView style={[styles.itemImagePlaceholder, { backgroundColor: colors.primary + '10' }]}>
+          <Icon name={isGiftIdea ? 'lightbulb-o' : 'gift'} size="md" customColor={colors.primary + '40'} />
+        </RNView>
       )}
 
-      <View style={styles.itemInfo}>
-        <Text style={styles.itemName} numberOfLines={2}>
+      <RNView style={styles.itemInfo}>
+        <Text variant="body" weight="medium" numberOfLines={2}>
           {item.name}
         </Text>
-        {item.price && (
-          <Text style={styles.itemPrice}>
-            ${typeof item.price === 'number' ? item.price.toFixed(2) : item.price}
-          </Text>
+        {item.price != null && (
+          <PriceDisplay value={Math.round(item.price * 100)} size="sm" />
         )}
         {!isOwner && (
-          <View style={styles.statusRow}>
+          <RNView style={styles.statusRow}>
             {isGiftIdea && (
-              <View style={[styles.statusBadge, { backgroundColor: '#f59e0b20' }]}>
-                <Text style={[styles.statusText, { color: '#f59e0b' }]}>Idea</Text>
-              </View>
+              <Badge variant="warning" size="sm">Idea</Badge>
             )}
             {isPurchased ? (
-              <View style={[styles.statusBadge, { backgroundColor: '#22c55e20' }]}>
-                <Text style={[styles.statusText, { color: '#22c55e' }]}>Purchased</Text>
-              </View>
+              <Badge variant="success" size="sm">Purchased</Badge>
             ) : isDibbed ? (
-              <View style={[styles.statusBadge, { backgroundColor: colors.tint + '20' }]}>
-                <Text style={[styles.statusText, { color: colors.tint }]}>Dibbed</Text>
-              </View>
+              <Badge variant="primary" size="sm">Dibbed</Badge>
             ) : (
-              <View style={[styles.statusBadge, { backgroundColor: '#64748b20' }]}>
-                <Text style={[styles.statusText, { color: '#64748b' }]}>Available</Text>
-              </View>
+              <Badge variant="ghost" size="sm">Available</Badge>
             )}
-          </View>
+          </RNView>
         )}
-      </View>
+      </RNView>
 
-      <FontAwesome name="chevron-right" size={14} color={colors.text + '30'} />
-    </TouchableOpacity>
+      <Icon name="chevron-right" size="xs" color="muted" />
+    </Pressable>
   );
 }
 
@@ -501,34 +469,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  errorText: {
-    fontSize: 16,
-    opacity: 0.7,
-  },
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: spacing[1],
   },
   headerButton: {
-    padding: 8,
+    padding: spacing[2],
   },
   header: {
     alignItems: 'center',
-    paddingVertical: 24,
-    marginBottom: 8,
+    paddingVertical: spacing[6],
+    marginBottom: spacing[2],
   },
   wishlistIcon: {
     width: 80,
@@ -536,75 +496,46 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   wishlistName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 4,
+    marginBottom: spacing[1],
     textAlign: 'center',
-  },
-  ownerText: {
-    fontSize: 14,
-    opacity: 0.6,
   },
   description: {
-    fontSize: 14,
-    opacity: 0.7,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  // Items header and controls
   itemsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  addItemButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  addItemButtonText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
+    marginBottom: spacing[3],
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 16,
+    gap: spacing[3],
+    marginBottom: spacing[4],
   },
   sortControl: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  controlLabel: {
-    fontSize: 13,
+    gap: spacing[2],
   },
   sortOptions: {
     flexDirection: 'row',
-    borderRadius: 8,
-    padding: 2,
+    borderRadius: borderRadius.DEFAULT,
+    padding: spacing[0.5],
   },
   sortOption: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingHorizontal: spacing[2.5],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.sm,
   },
   sortOptionActive: {
     shadowColor: '#000',
@@ -612,142 +543,58 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 1,
   },
-  sortOptionText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
   hideClaimedToggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  toggleTrack: {
-    width: 36,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  toggleThumb: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#fff',
-  },
-  toggleThumbActive: {
-    alignSelf: 'flex-end',
-  },
-  hideClaimedText: {
-    fontSize: 12,
+    gap: spacing[2],
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: spacing[1],
   },
   giftIdeasHint: {
-    fontSize: 13,
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   suggestSection: {
     alignItems: 'center',
-    paddingVertical: 16,
-    marginBottom: 24,
-  },
-  suggestButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  suggestButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
+    paddingVertical: spacing[4],
+    marginBottom: spacing[6],
   },
   suggestHint: {
-    fontSize: 12,
-    marginTop: 8,
-  },
-  emptyState: {
-    padding: 32,
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: 'center',
-  },
-  addButton: {
-    marginTop: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-  },
-  addButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
+    marginTop: spacing[2],
   },
   itemsList: {
-    gap: 12,
+    gap: spacing[3],
   },
   itemCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.1)',
+    gap: spacing[3],
   },
   itemImage: {
     width: 60,
     height: 60,
-    borderRadius: 8,
+    borderRadius: borderRadius.DEFAULT,
   },
   itemImagePlaceholder: {
     width: 60,
     height: 60,
-    borderRadius: 8,
+    borderRadius: borderRadius.DEFAULT,
     justifyContent: 'center',
     alignItems: 'center',
   },
   itemInfo: {
     flex: 1,
-    marginLeft: 12,
-  },
-  itemName: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  itemPrice: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    gap: spacing[1],
   },
   statusRow: {
     flexDirection: 'row',
-    marginTop: 6,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '600',
+    flexWrap: 'wrap',
+    gap: spacing[1],
+    marginTop: spacing[1],
   },
 });

@@ -3,25 +3,24 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
   Image,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import * as ImagePicker from 'expo-image-picker';
 
 export default function EditItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -212,9 +211,7 @@ export default function EditItemScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Item', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading item..." />
       </>
     );
   }
@@ -223,9 +220,9 @@ export default function EditItemScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Edit Item', presentation: 'modal' }} />
-        <View style={styles.loadingContainer}>
-          <Text>Item not found</Text>
-        </View>
+        <RNView style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+          <Text variant="body" color="muted">Item not found</Text>
+        </RNView>
       </>
     );
   }
@@ -237,184 +234,172 @@ export default function EditItemScreen() {
           title: 'Edit Item',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={isSubmitting}
               style={styles.headerButton}
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Save</Text>
+                <Text variant="body" weight="semibold" color="primary">Save</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Image Picker */}
-            <TouchableOpacity
+            <Pressable
               style={[
                 styles.imagePicker,
-                { borderColor: colors.text + '30' },
+                { borderColor: colors.border },
                 displayImageUri && styles.imagePickerWithImage,
               ]}
               onPress={showImageOptions}
-              activeOpacity={0.7}
             >
               {displayImageUri ? (
-                <View style={styles.imageContainer}>
+                <RNView style={styles.imageContainer}>
                   <Image source={{ uri: displayImageUri }} style={styles.previewImage} />
-                  <View style={styles.changeImageOverlay}>
-                    <FontAwesome name="camera" size={24} color="#fff" />
-                    <Text style={styles.changeImageText}>Change</Text>
-                  </View>
-                </View>
+                  <RNView style={styles.changeImageOverlay}>
+                    <Icon name="camera" size="lg" customColor="#fff" />
+                    <Text variant="label" style={styles.changeImageText}>Change</Text>
+                  </RNView>
+                </RNView>
               ) : (
-                <View style={styles.imagePickerContent}>
-                  <FontAwesome name="camera" size={32} color={colors.text + '40'} />
-                  <Text style={[styles.imagePickerText, { color: colors.text + '60' }]}>
+                <RNView style={styles.imagePickerContent}>
+                  <Icon name="camera" size="xl" color="muted" />
+                  <Text variant="body" color="muted">
                     Add Photo
                   </Text>
-                </View>
+                </RNView>
               )}
-            </TouchableOpacity>
+            </Pressable>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="What do you want?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Price</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Price</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="0.00"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="decimal-pad"
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Link (URL)</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Link (URL)</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="https://..."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={url}
                 onChangeText={setUrl}
                 keyboardType="url"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-            </View>
+            </RNView>
 
-            <View style={styles.row}>
-              <View style={[styles.field, styles.halfField]}>
-                <Text style={styles.label}>Size</Text>
+            <RNView style={styles.row}>
+              <RNView style={[styles.field, styles.halfField]}>
+                <Text variant="label" color="muted" style={styles.label}>Size</Text>
                 <TextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="e.g., Medium"
-                  placeholderTextColor={colors.text + '60'}
+                  placeholderTextColor={colors.textMuted}
                   value={size}
                   onChangeText={setSize}
                 />
-              </View>
-              <View style={[styles.field, styles.halfField]}>
-                <Text style={styles.label}>Color</Text>
+              </RNView>
+              <RNView style={[styles.field, styles.halfField]}>
+                <Text variant="label" color="muted" style={styles.label}>Color</Text>
                 <TextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="e.g., Blue"
-                  placeholderTextColor={colors.text + '60'}
+                  placeholderTextColor={colors.textMuted}
                   value={color}
                   onChangeText={setColor}
                 />
-              </View>
-            </View>
+              </RNView>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Quantity</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Quantity</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="1"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={quantity}
                 onChangeText={setQuantity}
                 keyboardType="number-pad"
               />
-            </View>
+            </RNView>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>Notes</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Notes</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="Add details about this item..."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
                 numberOfLines={3}
               />
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              isSubmitting && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={isSubmitting}
+            loading={isSubmitting}
+            fullWidth
+            style={styles.submitButton}
           >
-            {isSubmitting ? (
-              <View style={styles.submitButtonLoading}>
-                <ActivityIndicator color="#fff" />
-                <Text style={styles.submitButtonText}>
-                  {isUploadingImage ? 'Uploading...' : 'Saving...'}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.submitButtonText}>Save Changes</Text>
-            )}
-          </TouchableOpacity>
+            {isUploadingImage ? 'Uploading...' : 'Save Changes'}
+          </Button>
 
           {/* Danger Zone */}
-          <View style={styles.dangerZone}>
-            <Text style={styles.dangerTitle}>Danger Zone</Text>
-            <TouchableOpacity
-              style={styles.deleteButton}
+          <RNView style={[styles.dangerZone, { borderTopColor: colors.border }]}>
+            <Text variant="label" style={styles.dangerTitle}>Danger Zone</Text>
+            <Pressable
+              style={[styles.deleteButton, { borderColor: colors.error + '40' }]}
               onPress={handleDelete}
               disabled={deleteMutation.isPending}
-              activeOpacity={0.7}
             >
               {deleteMutation.isPending ? (
-                <ActivityIndicator size="small" color="#ef4444" />
+                <ActivityIndicator size="small" color={colors.error} />
               ) : (
                 <>
-                  <FontAwesome name="trash" size={16} color="#ef4444" />
-                  <Text style={styles.deleteButtonText}>Delete Item</Text>
+                  <Icon name="trash" size="sm" customColor={colors.error} />
+                  <Text variant="body" weight="medium" style={{ color: colors.error }}>Delete Item</Text>
                 </>
               )}
-            </TouchableOpacity>
-          </View>
+            </Pressable>
+          </RNView>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -429,7 +414,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   loadingContainer: {
     flex: 1,
@@ -437,20 +422,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   imagePicker: {
     height: 160,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -461,11 +442,7 @@ const styles = StyleSheet.create({
   },
   imagePickerContent: {
     alignItems: 'center',
-    gap: 8,
-  },
-  imagePickerText: {
-    fontSize: 14,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   imageContainer: {
     width: '100%',
@@ -475,7 +452,7 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
   },
   changeImageOverlay: {
     position: 'absolute',
@@ -483,89 +460,59 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    padding: 8,
+    padding: spacing[2],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing[2],
   },
   changeImageText: {
     color: '#fff',
-    fontSize: 14,
-    fontWeight: '500',
   },
   field: {
-    gap: 6,
+    gap: spacing[1.5],
   },
   row: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
   halfField: {
     flex: 1,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonLoading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
   dangerZone: {
-    marginTop: 32,
-    paddingTop: 24,
+    marginTop: spacing[8],
+    paddingTop: spacing[6],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   dangerTitle: {
-    fontSize: 14,
-    fontWeight: '600',
     color: '#ef4444',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   deleteButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    borderColor: '#ef444440',
-    gap: 8,
-  },
-  deleteButtonText: {
-    color: '#ef4444',
-    fontSize: 16,
-    fontWeight: '500',
+    gap: spacing[2],
   },
 });

@@ -1,27 +1,30 @@
+/**
+ * Members Screen - View and manage group members
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   RefreshControl,
   ActivityIndicator,
   Image,
   Alert,
   ActionSheetIOS,
   Platform,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, PageLoading, Badge } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function MembersScreen() {
   const { id: groupId } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const utils = trpc.useUtils();
@@ -52,7 +55,6 @@ export default function MembersScreen() {
   const group = groupQuery.data;
   const members = membersQuery.data ?? [];
 
-  // Check if current user is admin
   const currentUserMembership = members.find((m) => m.user.id === user?.id);
   const isAdmin = currentUserMembership?.role === 'ADMIN';
   const isSuperAdmin = currentUserMembership?.isSuperAdmin;
@@ -64,20 +66,14 @@ export default function MembersScreen() {
   }, [groupQuery, membersQuery]);
 
   const handleMemberPress = (member: (typeof members)[0]) => {
-    // Only admins can manage members
     if (!isAdmin) return;
-
-    // Can't manage yourself or the super admin (unless you're the super admin)
     if (member.user.id === user?.id) return;
     if (member.isSuperAdmin) return;
-
-    // Only super admin can manage other admins
     if (member.role === 'ADMIN' && !isSuperAdmin) return;
 
     const options: string[] = [];
     const actions: (() => void)[] = [];
 
-    // Role toggle
     if (member.role === 'ADMIN') {
       options.push('Demote to Member');
       actions.push(() => handleChangeRole(member, 'MEMBER'));
@@ -86,11 +82,9 @@ export default function MembersScreen() {
       actions.push(() => handleChangeRole(member, 'ADMIN'));
     }
 
-    // Remove option
     options.push('Remove from Group');
     actions.push(() => handleRemoveMember(member));
 
-    // Cancel
     options.push('Cancel');
 
     if (Platform.OS === 'ios') {
@@ -108,7 +102,6 @@ export default function MembersScreen() {
         }
       );
     } else {
-      // Android fallback - simple alert
       Alert.alert(
         member.user.effectiveDisplayName || 'Member',
         'Choose an action',
@@ -165,14 +158,11 @@ export default function MembersScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Members' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading members..." />
       </>
     );
   }
 
-  // Count admins and members
   const adminCount = members.filter((m) => m.role === 'ADMIN').length;
   const memberCount = members.filter((m) => m.role === 'MEMBER').length;
 
@@ -182,154 +172,160 @@ export default function MembersScreen() {
         options={{
           title: 'Members',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={() => router.push(`/group/${groupId}/invite`)}
               style={styles.headerButton}
             >
-              <FontAwesome name="user-plus" size={18} color={colors.tint} />
-            </TouchableOpacity>
+              <Icon name="user-plus" size="md" customColor={colors.primary} />
+            </Pressable>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Stats */}
-        <View style={[styles.statsContainer, { backgroundColor: colors.tint + '10' }]}>
-          <View style={styles.stat}>
-            <Text style={[styles.statNumber, { color: colors.tint }]}>{members.length}</Text>
-            <Text style={[styles.statLabel, { color: colors.text + '60' }]}>Total</Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: colors.text + '15' }]} />
-          <View style={styles.stat}>
-            <Text style={[styles.statNumber, { color: colors.tint }]}>{adminCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.text + '60' }]}>Admins</Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: colors.text + '15' }]} />
-          <View style={styles.stat}>
-            <Text style={[styles.statNumber, { color: colors.tint }]}>{memberCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.text + '60' }]}>Members</Text>
-          </View>
-        </View>
+        <RNView style={[styles.statsContainer, { backgroundColor: colors.primary + '10' }]}>
+          <RNView style={styles.stat}>
+            <Text variant="h2" color="primary">{members.length}</Text>
+            <Text variant="caption" color="muted">Total</Text>
+          </RNView>
+          <RNView style={[styles.statDivider, { backgroundColor: colors.border }]} />
+          <RNView style={styles.stat}>
+            <Text variant="h2" color="primary">{adminCount}</Text>
+            <Text variant="caption" color="muted">Admins</Text>
+          </RNView>
+          <RNView style={[styles.statDivider, { backgroundColor: colors.border }]} />
+          <RNView style={styles.stat}>
+            <Text variant="h2" color="primary">{memberCount}</Text>
+            <Text variant="caption" color="muted">Members</Text>
+          </RNView>
+        </RNView>
 
         {isAdmin && (
-          <View style={[styles.infoBox, { backgroundColor: colors.tint + '10' }]}>
-            <FontAwesome name="info-circle" size={14} color={colors.tint} />
-            <Text style={[styles.infoText, { color: colors.tint }]}>
+          <RNView style={[styles.infoBox, { backgroundColor: colors.primary + '10' }]}>
+            <Icon name="info-circle" size="sm" customColor={colors.primary} />
+            <Text variant="caption" color="primary" style={styles.infoText}>
               Tap on a member to change their role or remove them
             </Text>
-          </View>
+          </RNView>
         )}
 
         {/* Admins Section */}
         {adminCount > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Admins ({adminCount})</Text>
+          <RNView style={styles.section}>
+            <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+              Admins ({adminCount})
+            </Text>
             {members
               .filter((m) => m.role === 'ADMIN')
               .map((member) => (
-                <TouchableOpacity
+                <Pressable
                   key={member.id}
                   style={[
                     styles.memberCard,
-                    { borderColor: colors.text + '15' },
-                    member.user.id === user?.id && { borderColor: colors.tint + '40' },
+                    { borderColor: colors.border, backgroundColor: colors.surface },
+                    member.user.id === user?.id && { borderColor: colors.primary + '40' },
                   ]}
                   onPress={() => handleMemberPress(member)}
-                  disabled={!isAdmin || member.user.id === user?.id || (member.isSuperAdmin)}
-                  activeOpacity={isAdmin && member.user.id !== user?.id && !member.isSuperAdmin ? 0.7 : 1}
+                  disabled={!isAdmin || member.user.id === user?.id || member.isSuperAdmin}
                 >
                   {member.user.effectiveAvatarUrl ? (
                     <Image source={{ uri: member.user.effectiveAvatarUrl }} style={styles.avatar} />
                   ) : (
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                      <Text style={[styles.avatarInitial, { color: colors.tint }]}>
+                    <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                      <Text variant="body" weight="semibold" color="primary">
                         {member.user.effectiveDisplayName?.[0]?.toUpperCase() || '?'}
                       </Text>
-                    </View>
+                    </RNView>
                   )}
-                  <View style={styles.memberInfo}>
-                    <View style={styles.nameRow}>
-                      <Text style={styles.memberName} numberOfLines={1}>
+                  <RNView style={styles.memberInfo}>
+                    <RNView style={styles.nameRow}>
+                      <Text variant="body" weight="medium" numberOfLines={1} style={styles.memberName}>
                         {member.user.effectiveDisplayName || 'Unknown'}
                       </Text>
                       {member.user.id === user?.id && (
-                        <Text style={[styles.youBadge, { color: colors.tint }]}>(you)</Text>
+                        <Text variant="caption" color="primary">(you)</Text>
                       )}
-                    </View>
-                    <View style={styles.roleRow}>
+                    </RNView>
+                    <RNView style={styles.roleRow}>
                       {member.isSuperAdmin ? (
-                        <View style={[styles.roleBadge, { backgroundColor: '#eab308' + '20' }]}>
-                          <FontAwesome name="star" size={10} color="#eab308" />
-                          <Text style={[styles.roleBadgeText, { color: '#eab308' }]}>Owner</Text>
-                        </View>
+                        <Badge variant="warning" size="sm">
+                          <RNView style={styles.roleBadgeContent}>
+                            <Icon name="star" size="xs" customColor={colors.warning} />
+                            <Text variant="caption" style={{ color: colors.warning }}>Owner</Text>
+                          </RNView>
+                        </Badge>
                       ) : (
-                        <View style={[styles.roleBadge, { backgroundColor: colors.tint + '20' }]}>
-                          <FontAwesome name="shield" size={10} color={colors.tint} />
-                          <Text style={[styles.roleBadgeText, { color: colors.tint }]}>Admin</Text>
-                        </View>
+                        <Badge variant="primary" size="sm">
+                          <RNView style={styles.roleBadgeContent}>
+                            <Icon name="shield" size="xs" customColor={colors.primary} />
+                            <Text variant="caption" style={{ color: colors.primary }}>Admin</Text>
+                          </RNView>
+                        </Badge>
                       )}
-                      <Text style={[styles.joinedText, { color: colors.text + '50' }]}>
+                      <Text variant="caption" color="muted">
                         Joined {new Date(member.joinedAt).toLocaleDateString()}
                       </Text>
-                    </View>
-                  </View>
+                    </RNView>
+                  </RNView>
                   {isAdmin && member.user.id !== user?.id && !member.isSuperAdmin && isSuperAdmin && (
-                    <FontAwesome name="ellipsis-v" size={16} color={colors.text + '40'} />
+                    <Icon name="ellipsis-v" size="sm" color="muted" />
                   )}
-                </TouchableOpacity>
+                </Pressable>
               ))}
-          </View>
+          </RNView>
         )}
 
         {/* Members Section */}
         {memberCount > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Members ({memberCount})</Text>
+          <RNView style={styles.section}>
+            <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+              Members ({memberCount})
+            </Text>
             {members
               .filter((m) => m.role === 'MEMBER')
               .map((member) => (
-                <TouchableOpacity
+                <Pressable
                   key={member.id}
                   style={[
                     styles.memberCard,
-                    { borderColor: colors.text + '15' },
-                    member.user.id === user?.id && { borderColor: colors.tint + '40' },
+                    { borderColor: colors.border, backgroundColor: colors.surface },
+                    member.user.id === user?.id && { borderColor: colors.primary + '40' },
                   ]}
                   onPress={() => handleMemberPress(member)}
                   disabled={!isAdmin || member.user.id === user?.id}
-                  activeOpacity={isAdmin && member.user.id !== user?.id ? 0.7 : 1}
                 >
                   {member.user.effectiveAvatarUrl ? (
                     <Image source={{ uri: member.user.effectiveAvatarUrl }} style={styles.avatar} />
                   ) : (
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.text + '15' }]}>
-                      <Text style={[styles.avatarInitial, { color: colors.text + '60' }]}>
+                    <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.border }]}>
+                      <Text variant="body" weight="semibold" color="muted">
                         {member.user.effectiveDisplayName?.[0]?.toUpperCase() || '?'}
                       </Text>
-                    </View>
+                    </RNView>
                   )}
-                  <View style={styles.memberInfo}>
-                    <View style={styles.nameRow}>
-                      <Text style={styles.memberName} numberOfLines={1}>
+                  <RNView style={styles.memberInfo}>
+                    <RNView style={styles.nameRow}>
+                      <Text variant="body" weight="medium" numberOfLines={1} style={styles.memberName}>
                         {member.user.effectiveDisplayName || 'Unknown'}
                       </Text>
                       {member.user.id === user?.id && (
-                        <Text style={[styles.youBadge, { color: colors.tint }]}>(you)</Text>
+                        <Text variant="caption" color="primary">(you)</Text>
                       )}
-                    </View>
-                    <Text style={[styles.joinedText, { color: colors.text + '50' }]}>
+                    </RNView>
+                    <Text variant="caption" color="muted">
                       Joined {new Date(member.joinedAt).toLocaleDateString()}
                     </Text>
-                  </View>
+                  </RNView>
                   {isAdmin && member.user.id !== user?.id && (
-                    <FontAwesome name="ellipsis-v" size={16} color={colors.text + '40'} />
+                    <Icon name="ellipsis-v" size="sm" color="muted" />
                   )}
-                </TouchableOpacity>
+                </Pressable>
               ))}
-          </View>
+          </RNView>
         )}
       </ScrollView>
     </>
@@ -341,37 +337,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   headerButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
   },
   statsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 16,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[4],
   },
   stat: {
     alignItems: 'center',
     flex: 1,
-  },
-  statNumber: {
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 12,
-    marginTop: 2,
   },
   statDivider: {
     width: 1,
@@ -380,30 +363,27 @@ const styles = StyleSheet.create({
   infoBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    gap: 8,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
+    marginBottom: spacing[4],
+    gap: spacing[2],
   },
   infoText: {
-    fontSize: 13,
     flex: 1,
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   memberCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   avatar: {
     width: 48,
@@ -417,47 +397,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
   memberInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: spacing[3],
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing[1.5],
   },
   memberName: {
-    fontSize: 16,
-    fontWeight: '500',
     flexShrink: 1,
-  },
-  youBadge: {
-    fontSize: 13,
-    fontWeight: '500',
   },
   roleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
+    gap: spacing[2],
+    marginTop: spacing[1],
   },
-  roleBadge: {
+  roleBadgeContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    gap: 4,
-  },
-  roleBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  joinedText: {
-    fontSize: 12,
+    gap: spacing[1],
   },
 });

@@ -1,16 +1,18 @@
+/**
+ * Settings Screen - App settings and preferences
+ */
+
 import { Stack, router } from 'expo-router';
-import { StyleSheet, ScrollView, Switch, Linking, Alert, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { StyleSheet, ScrollView, Linking, Alert, ActivityIndicator, Pressable, View as RNView } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Switch, Divider } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import Constants from 'expo-constants';
 import { useBiometricAuth } from '@/lib/BiometricContext';
 
 export default function SettingsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const {
     isSupported,
@@ -46,165 +48,160 @@ export default function SettingsScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Settings' }} />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        contentContainerStyle={styles.content}
+      >
         {/* Account Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <TouchableOpacity
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Account</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Pressable
               style={styles.linkRow}
               onPress={() => router.push('/account')}
-              activeOpacity={0.7}
             >
-              <View style={styles.rowLeft}>
-                <FontAwesome name="user-circle" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Account Settings</Text>
-              </View>
-              <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
+              <RNView style={styles.rowLeft}>
+                <Icon name="user-circle" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Account Settings</Text>
+              </RNView>
+              <Icon name="chevron-right" size="xs" color="muted" />
+            </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
+            <Divider style={styles.divider} />
 
-            <TouchableOpacity
+            <Pressable
               style={styles.linkRow}
               onPress={() => router.push('/edit-profile')}
-              activeOpacity={0.7}
             >
-              <View style={styles.rowLeft}>
-                <FontAwesome name="pencil" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Edit Profile</Text>
-              </View>
-              <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
-          </View>
-        </View>
+              <RNView style={styles.rowLeft}>
+                <Icon name="pencil" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Edit Profile</Text>
+              </RNView>
+              <Icon name="chevron-right" size="xs" color="muted" />
+            </Pressable>
+          </RNView>
+        </RNView>
 
         {/* Appearance Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Appearance</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <View style={styles.row}>
-              <View style={styles.rowLeft}>
-                <FontAwesome name="moon-o" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Dark Mode</Text>
-              </View>
-              <Text style={[styles.rowValue, { color: colors.text + '60' }]}>
-                {colorScheme === 'dark' ? 'On' : 'Off'}
-              </Text>
-            </View>
-            <Text style={[styles.hint, { color: colors.text + '50' }]}>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Appearance</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <RNView style={styles.row}>
+              <RNView style={styles.rowLeft}>
+                <Icon name="moon-o" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Dark Mode</Text>
+              </RNView>
+              <Text variant="body" color="muted">System</Text>
+            </RNView>
+            <Text variant="caption" color="muted" style={styles.hint}>
               Follows your device settings
             </Text>
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* Notifications Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notifications</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <View style={styles.row}>
-              <View style={styles.rowLeft}>
-                <FontAwesome name="bell" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Push Notifications</Text>
-              </View>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Notifications</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <RNView style={styles.row}>
+              <RNView style={styles.rowLeft}>
+                <Icon name="bell" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Push Notifications</Text>
+              </RNView>
               <Switch
                 value={notificationsEnabled}
                 onValueChange={setNotificationsEnabled}
-                trackColor={{ false: '#767577', true: colors.tint + '60' }}
-                thumbColor={notificationsEnabled ? colors.tint : '#f4f3f4'}
               />
-            </View>
-          </View>
-        </View>
+            </RNView>
+          </RNView>
+        </RNView>
 
         {/* Security Section */}
         {isSupported && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Security</Text>
-            <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-              <View style={styles.row}>
-                <View style={styles.rowLeft}>
-                  <FontAwesome
+          <RNView style={styles.section}>
+            <Text variant="overline" color="muted" style={styles.sectionTitle}>Security</Text>
+            <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <RNView style={styles.row}>
+                <RNView style={styles.rowLeft}>
+                  <Icon
                     name={biometricType === 'Face ID' ? 'user-circle' : 'hand-stop-o'}
-                    size={20}
-                    color={colors.text}
+                    size="md"
+                    color="default"
                     style={styles.icon}
                   />
-                  <Text style={styles.rowText}>
+                  <Text variant="body">
                     {biometricType || 'Biometric'} Lock
                   </Text>
-                </View>
+                </RNView>
                 {biometricLoading || isTogglingBiometric ? (
-                  <ActivityIndicator size="small" color={colors.tint} />
+                  <ActivityIndicator size="small" color={colors.primary} />
                 ) : (
                   <Switch
                     value={isEnabled}
                     onValueChange={handleBiometricToggle}
-                    trackColor={{ false: '#767577', true: colors.tint + '60' }}
-                    thumbColor={isEnabled ? colors.tint : '#f4f3f4'}
                   />
                 )}
-              </View>
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              </RNView>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Require {biometricType || 'biometrics'} to unlock the app
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
         )}
 
         {/* About Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <View style={styles.row}>
-              <View style={styles.rowLeft}>
-                <FontAwesome name="info-circle" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Version</Text>
-              </View>
-              <Text style={[styles.rowValue, { color: colors.text + '60' }]}>{appVersion}</Text>
-            </View>
-          </View>
-        </View>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>About</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <RNView style={styles.row}>
+              <RNView style={styles.rowLeft}>
+                <Icon name="info-circle" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Version</Text>
+              </RNView>
+              <Text variant="body" color="muted">{appVersion}</Text>
+            </RNView>
+          </RNView>
+        </RNView>
 
         {/* Legal Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Legal</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <View
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Legal</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Pressable
               style={styles.linkRow}
-              onTouchEnd={() => Linking.openURL('https://dibgifts.com/privacy')}
+              onPress={() => Linking.openURL('https://dibgifts.com/privacy')}
             >
-              <View style={styles.rowLeft}>
-                <FontAwesome name="lock" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Privacy Policy</Text>
-              </View>
-              <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-            </View>
+              <RNView style={styles.rowLeft}>
+                <Icon name="lock" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Privacy Policy</Text>
+              </RNView>
+              <Icon name="external-link" size="xs" color="muted" />
+            </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
+            <Divider style={styles.divider} />
 
-            <View
+            <Pressable
               style={styles.linkRow}
-              onTouchEnd={() => Linking.openURL('https://dibgifts.com/terms')}
+              onPress={() => Linking.openURL('https://dibgifts.com/terms')}
             >
-              <View style={styles.rowLeft}>
-                <FontAwesome name="file-text-o" size={20} color={colors.text} style={styles.icon} />
-                <Text style={styles.rowText}>Terms of Service</Text>
-              </View>
-              <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-            </View>
-          </View>
-        </View>
+              <RNView style={styles.rowLeft}>
+                <Icon name="file-text-o" size="md" color="default" style={styles.icon} />
+                <Text variant="body">Terms of Service</Text>
+              </RNView>
+              <Icon name="external-link" size="xs" color="muted" />
+            </Pressable>
+          </RNView>
+        </RNView>
 
         {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.text + '40' }]}>
+        <RNView style={styles.footer}>
+          <Text variant="caption" color="muted">
             Made with care for gift-givers everywhere
           </Text>
-          <Text style={[styles.footerText, { color: colors.text + '30' }]}>
+          <Text variant="caption" color="muted" style={{ opacity: 0.7 }}>
             dibgifts.com
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -215,36 +212,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    opacity: 0.5,
-    marginBottom: 8,
-    marginLeft: 4,
+    marginBottom: spacing[2],
+    marginLeft: spacing[1],
   },
   card: {
-    borderRadius: 12,
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    padding: 4,
+    padding: spacing[1],
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
+    padding: spacing[3],
   },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
+    padding: spacing[3],
   },
   rowLeft: {
     flexDirection: 'row',
@@ -252,31 +245,19 @@ const styles = StyleSheet.create({
   },
   icon: {
     width: 28,
-    textAlign: 'center',
-    marginRight: 12,
-  },
-  rowText: {
-    fontSize: 16,
-  },
-  rowValue: {
-    fontSize: 16,
+    marginRight: spacing[3],
   },
   hint: {
-    fontSize: 12,
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    marginTop: -4,
+    paddingHorizontal: spacing[3],
+    paddingBottom: spacing[2],
+    marginTop: -spacing[1],
   },
   divider: {
-    height: 1,
-    marginHorizontal: 12,
+    marginHorizontal: spacing[3],
   },
   footer: {
     alignItems: 'center',
-    paddingTop: 16,
-    gap: 4,
-  },
-  footerText: {
-    fontSize: 12,
+    paddingTop: spacing[4],
+    gap: spacing[1],
   },
 });

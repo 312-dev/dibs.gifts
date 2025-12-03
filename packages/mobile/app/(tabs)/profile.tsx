@@ -1,16 +1,27 @@
-import { StyleSheet, TouchableOpacity, Alert, Image } from 'react-native';
+/**
+ * Profile Screen - User profile and settings menu
+ */
+
+import { Alert, StyleSheet, View as RNView, ScrollView } from 'react-native';
 import { router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
 import { useAuth } from '@/lib/auth';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Avatar,
+  Button,
+  Icon,
+  ListItem,
+  ListSection,
+  NotificationBadge,
+  Divider,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function ProfileScreen() {
   const { user, signOut, isLoading } = useAuth();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
   const unreadQuery = trpc.notification.getUnreadCount.useQuery();
   const unreadCount = unreadQuery.data?.count ?? 0;
@@ -29,168 +40,135 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        {user?.image ? (
-          <Image source={{ uri: user.image }} style={styles.avatar} />
-        ) : (
-          <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-            <FontAwesome name="user" size={40} color={colors.tint} />
-          </View>
-        )}
-        <Text style={styles.name}>{user?.name || 'User'}</Text>
-        <Text style={styles.email}>{user?.email}</Text>
-      </View>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
+      {/* Profile Header */}
+      <RNView style={styles.header}>
+        <Avatar
+          source={user?.image || undefined}
+          name={user?.name || 'User'}
+          size="xl"
+        />
+        <Text variant="h3" style={styles.name}>{user?.name || 'User'}</Text>
+        <Text variant="body" color="muted">{user?.email}</Text>
+      </RNView>
 
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.menuItem}
+      {/* Menu Items */}
+      <ListSection>
+        <ListItem
+          left={<Icon name="pencil" size="md" color="default" />}
+          title="Edit Profile"
+          subtitle="Update your name and avatar"
           onPress={() => router.push('/edit-profile')}
-        >
-          <FontAwesome name="pencil" size={20} color={colors.text} style={styles.menuIcon} />
-          <Text style={styles.menuText}>Edit Profile</Text>
-          <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.menuItem}
+          chevron
+        />
+        <ListItem
+          left={<Icon name="cog" size="md" color="default" />}
+          title="Settings"
+          subtitle="Preferences and account settings"
           onPress={() => router.push('/settings')}
-        >
-          <FontAwesome name="cog" size={20} color={colors.text} style={styles.menuIcon} />
-          <Text style={styles.menuText}>Settings</Text>
-          <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.menuItem}
+          chevron
+        />
+        <ListItem
+          left={<Icon name="bell" size="md" color="default" />}
+          title="Notifications"
+          right={
+            unreadCount > 0 ? (
+              <RNView style={styles.badgeContainer}>
+                <NotificationBadge count={unreadCount} />
+              </RNView>
+            ) : undefined
+          }
           onPress={() => router.push('/notifications')}
-        >
-          <FontAwesome name="bell" size={20} color={colors.text} style={styles.menuIcon} />
-          <Text style={styles.menuText}>Notifications</Text>
-          {unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
-            </View>
-          )}
-          <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.menuItem}
+          chevron
+        />
+        <ListItem
+          left={<Icon name="question-circle" size="md" color="default" />}
+          title="Help & Support"
+          subtitle="FAQ and contact support"
           onPress={() => router.push('/help')}
-        >
-          <FontAwesome name="question-circle" size={20} color={colors.text} style={styles.menuIcon} />
-          <Text style={styles.menuText}>Help & Support</Text>
-          <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-        </TouchableOpacity>
-      </View>
+          chevron
+        />
+      </ListSection>
 
-      <View style={styles.footer}>
-        <TouchableOpacity
-          style={[styles.signOutButton, { borderColor: '#ef4444' }]}
+      <Divider style={styles.divider} />
+
+      {/* Quick Links */}
+      <ListSection title="Quick Links">
+        <ListItem
+          left={<Icon name="gift" size="md" customColor={colors.primary} />}
+          title="My Wishlists"
+          onPress={() => router.push('/(tabs)/wishlists')}
+          chevron
+        />
+        <ListItem
+          left={<Icon name="users" size="md" customColor={colors.secondary} />}
+          title="My Groups"
+          onPress={() => router.push('/(tabs)/groups')}
+          chevron
+        />
+        <ListItem
+          left={<Icon name="hand-paper-o" size="md" customColor="#22c55e" />}
+          title="My Dibs"
+          onPress={() => router.push('/(tabs)/dibs')}
+          chevron
+        />
+      </ListSection>
+
+      {/* Sign Out and Version */}
+      <RNView style={styles.footer}>
+        <Button
+          variant="outline"
+          leftIcon={<Icon name="sign-out" customColor={colors.error} size="sm" />}
           onPress={handleSignOut}
           disabled={isLoading}
+          fullWidth
+          style={[styles.signOutButton, { borderColor: colors.error }]}
+          textStyle={{ color: colors.error }}
         >
-          <FontAwesome name="sign-out" size={18} color="#ef4444" style={styles.menuIcon} />
-          <Text style={[styles.signOutText, { color: '#ef4444' }]}>Sign Out</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.version}>Dibgifts v1.0.0</Text>
-      </View>
-    </View>
+          Sign Out
+        </Button>
+        <Text variant="caption" color="muted" style={styles.version}>
+          Dibgifts v1.0.0
+        </Text>
+      </RNView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
+  },
+  content: {
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   header: {
     alignItems: 'center',
-    paddingVertical: 24,
-  },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    marginBottom: 12,
-  },
-  avatarPlaceholder: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    marginBottom: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+    paddingVertical: spacing[6],
+    gap: spacing[2],
   },
   name: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 4,
+    marginTop: spacing[2],
   },
-  email: {
-    fontSize: 14,
-    opacity: 0.7,
+  badgeContainer: {
+    marginRight: spacing[2],
   },
-  section: {
-    marginTop: 16,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
-  },
-  menuIcon: {
-    width: 28,
-    marginRight: 12,
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 16,
+  divider: {
+    marginVertical: spacing[4],
   },
   footer: {
-    marginTop: 'auto',
-    paddingTop: 24,
+    marginTop: spacing[6],
     alignItems: 'center',
+    gap: spacing[4],
   },
   signOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
     borderWidth: 1,
-    width: '100%',
-  },
-  signOutText: {
-    fontSize: 16,
-    fontWeight: '500',
   },
   version: {
-    marginTop: 16,
-    fontSize: 12,
-    opacity: 0.4,
-  },
-  badge: {
-    backgroundColor: '#ef4444',
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    marginRight: 8,
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
+    marginTop: spacing[2],
   },
 });

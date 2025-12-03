@@ -1,20 +1,33 @@
+/**
+ * Home Screen - Dashboard with overview and quick actions
+ */
+
+import { useState, useCallback } from 'react';
 import {
-  StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  Image,
+  View as RNView,
+  Pressable,
+  StyleSheet,
 } from 'react-native';
-import { useState, useCallback } from 'react';
 import { router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
 import { useAuth } from '@/lib/auth';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Card,
+  Avatar,
+  Badge,
+  Button,
+  Icon,
+  EmptyState,
+  Divider,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
-const getPinIcon = (path: string): { name: string; color: string } => {
+// Helper functions
+const getPinIcon = (path: string): { name: 'gift' | 'users' | 'star'; color: string } => {
   if (path.startsWith('/wishlist/')) return { name: 'gift', color: '#f59e0b' };
   if (path.startsWith('/group/')) return { name: 'users', color: '#06b6d4' };
   return { name: 'star', color: '#8b5cf6' };
@@ -35,52 +48,31 @@ const formatTimeAgo = (dateString: string): string => {
   return date.toLocaleDateString();
 };
 
-const getActivityIcon = (type: string): { name: string; color: string } => {
+const getActivityColor = (type: string): string => {
   switch (type) {
-    case 'dib':
-      return { name: 'hand-rock-o', color: '#f59e0b' };
-    case 'item_added':
-      return { name: 'plus-circle', color: '#22c55e' };
-    case 'comment':
-      return { name: 'comment', color: '#06b6d4' };
+    case 'dib': return '#f59e0b';
+    case 'item_added': return '#22c55e';
+    case 'comment': return '#06b6d4';
     case 'gift_idea':
-    case 'gift_idea_chip_in':
-      return { name: 'lightbulb-o', color: '#8b5cf6' };
-    default:
-      return { name: 'bell', color: '#6b7280' };
+    case 'gift_idea_chip_in': return '#8b5cf6';
+    default: return '#6b7280';
   }
 };
 
 export default function HomeScreen() {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
-  const groupsQuery = trpc.group.list.useQuery(undefined, {
-    enabled: !!user,
-  });
-
-  const wishlistsQuery = trpc.wishlist.listByUser.useQuery({}, {
-    enabled: !!user,
-  });
-
+  const groupsQuery = trpc.group.list.useQuery(undefined, { enabled: !!user });
+  const wishlistsQuery = trpc.wishlist.listByUser.useQuery({}, { enabled: !!user });
   const activityQuery = trpc.notification.getCrossGroupActivity.useQuery(
     { limit: 5 },
     { enabled: !!user }
   );
-
-  const unreadQuery = trpc.notification.getUnreadCount.useQuery(undefined, {
-    enabled: !!user,
-  });
-
-  const dibsCountQuery = trpc.dib.getActiveDibsCount.useQuery(undefined, {
-    enabled: !!user,
-  });
-
-  const pinsQuery = trpc.pin.list.useQuery(undefined, {
-    enabled: !!user,
-  });
+  const unreadQuery = trpc.notification.getUnreadCount.useQuery(undefined, { enabled: !!user });
+  const dibsCountQuery = trpc.dib.getActiveDibsCount.useQuery(undefined, { enabled: !!user });
+  const pinsQuery = trpc.pin.list.useQuery(undefined, { enabled: !!user });
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -102,135 +94,127 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.greeting}>
+      <RNView style={styles.header}>
+        <Text variant="h2">
           Welcome back{user?.name ? `, ${user.name.split(' ')[0]}` : ''}!
         </Text>
-        <Text style={styles.subtitle}>Here's what's happening with your wishlists</Text>
-      </View>
+        <Text variant="body" color="muted">
+          Here's what's happening with your wishlists
+        </Text>
+      </RNView>
 
       {/* Notification Banner */}
       {unreadCount > 0 && (
-        <TouchableOpacity
-          style={[styles.notificationBanner, { backgroundColor: colors.tint + '15' }]}
-          activeOpacity={0.7}
+        <Pressable
+          style={[styles.notificationBanner, { backgroundColor: colors.primary + '15' }]}
           onPress={() => router.push('/notifications')}
         >
-          <View style={[styles.notificationIcon, { backgroundColor: colors.tint }]}>
-            <FontAwesome name="bell" size={14} color="#fff" />
-          </View>
-          <Text style={[styles.notificationText, { color: colors.tint }]}>
+          <RNView style={[styles.notificationIcon, { backgroundColor: colors.primary }]}>
+            <Icon name="bell" size="sm" customColor="#fff" />
+          </RNView>
+          <Text variant="body" style={{ flex: 1, color: colors.primary }}>
             You have {unreadCount} unread notification{unreadCount > 1 ? 's' : ''}
           </Text>
-          <FontAwesome name="chevron-right" size={12} color={colors.tint} />
-        </TouchableOpacity>
+          <Icon name="chevron-right" size="xs" customColor={colors.primary} />
+        </Pressable>
       )}
 
       {/* Pinned Pages */}
       {pins.length > 0 && (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Pinned</Text>
-          </View>
-          <View style={styles.pinsGrid}>
+        <RNView style={styles.section}>
+          <Text variant="h5" style={styles.sectionTitle}>Pinned</Text>
+          <RNView style={styles.pinsGrid}>
             {pins.map((pin) => {
               const icon = getPinIcon(pin.path);
               return (
-                <TouchableOpacity
+                <Pressable
                   key={pin.id}
-                  style={[styles.pinCard, { borderColor: colors.text + '15' }]}
-                  activeOpacity={0.7}
+                  style={[styles.pinCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   onPress={() => router.push(pin.path as any)}
                 >
-                  <View style={[styles.pinIcon, { backgroundColor: icon.color + '15' }]}>
-                    <FontAwesome name={icon.name as any} size={16} color={icon.color} />
-                  </View>
-                  <Text style={styles.pinTitle} numberOfLines={1}>
+                  <RNView style={[styles.pinIcon, { backgroundColor: icon.color + '15' }]}>
+                    <Icon name={icon.name} customColor={icon.color} size="sm" />
+                  </RNView>
+                  <Text variant="bodySm" numberOfLines={1} style={styles.pinTitle}>
                     {pin.title}
                   </Text>
-                  <FontAwesome name="thumb-tack" size={10} color={colors.text + '30'} style={styles.pinIndicator} />
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
-          </View>
-        </View>
+          </RNView>
+        </RNView>
       )}
 
       {/* Quick Stats */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick Stats</Text>
-        <View style={styles.statsRow}>
-          <TouchableOpacity
-            style={[styles.statCard, { borderColor: colors.text + '15' }]}
+      <RNView style={styles.section}>
+        <Text variant="h5" style={styles.sectionTitle}>Quick Stats</Text>
+        <RNView style={styles.statsRow}>
+          <Pressable
+            style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/(tabs)/groups')}
-            activeOpacity={0.7}
           >
-            <View style={[styles.statIconContainer, { backgroundColor: colors.tint + '15' }]}>
-              <FontAwesome name="users" size={18} color={colors.tint} />
-            </View>
-            <Text style={styles.statNumber}>{groupsQuery.data?.length ?? 0}</Text>
-            <Text style={styles.statLabel}>Groups</Text>
-          </TouchableOpacity>
+            <RNView style={[styles.statIconContainer, { backgroundColor: colors.primary + '15' }]}>
+              <Icon name="users" customColor={colors.primary} size="md" />
+            </RNView>
+            <Text variant="h3">{groupsQuery.data?.length ?? 0}</Text>
+            <Text variant="overline" color="muted">Groups</Text>
+          </Pressable>
 
-          <TouchableOpacity
-            style={[styles.statCard, { borderColor: colors.text + '15' }]}
+          <Pressable
+            style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/(tabs)/wishlists')}
-            activeOpacity={0.7}
           >
-            <View style={[styles.statIconContainer, { backgroundColor: '#f59e0b15' }]}>
-              <FontAwesome name="gift" size={18} color="#f59e0b" />
-            </View>
-            <Text style={styles.statNumber}>{wishlistsQuery.data?.length ?? 0}</Text>
-            <Text style={styles.statLabel}>Wishlists</Text>
-          </TouchableOpacity>
+            <RNView style={[styles.statIconContainer, { backgroundColor: '#f59e0b15' }]}>
+              <Icon name="gift" customColor="#f59e0b" size="md" />
+            </RNView>
+            <Text variant="h3">{wishlistsQuery.data?.length ?? 0}</Text>
+            <Text variant="overline" color="muted">Wishlists</Text>
+          </Pressable>
 
-          <TouchableOpacity
-            style={[styles.statCard, { borderColor: colors.text + '15' }]}
+          <Pressable
+            style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => router.push('/(tabs)/dibs')}
-            activeOpacity={0.7}
           >
-            <View style={[styles.statIconContainer, { backgroundColor: '#22c55e15' }]}>
-              <FontAwesome name="hand-paper-o" size={18} color="#22c55e" />
-            </View>
-            <Text style={styles.statNumber}>{dibsCount}</Text>
-            <Text style={styles.statLabel}>My Dibs</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            <RNView style={[styles.statIconContainer, { backgroundColor: '#22c55e15' }]}>
+              <Icon name="hand-paper-o" customColor="#22c55e" size="md" />
+            </RNView>
+            <Text variant="h3">{dibsCount}</Text>
+            <Text variant="overline" color="muted">My Dibs</Text>
+          </Pressable>
+        </RNView>
+      </RNView>
 
       {/* Recent Activity */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
+      <RNView style={styles.section}>
+        <RNView style={styles.sectionHeader}>
+          <Text variant="h5">Recent Activity</Text>
           {activities.length > 0 && (
-            <TouchableOpacity onPress={() => router.push('/notifications')}>
-              <Text style={[styles.seeAllText, { color: colors.tint }]}>See All</Text>
-            </TouchableOpacity>
+            <Pressable onPress={() => router.push('/notifications')}>
+              <Text variant="label" color="primary">See All</Text>
+            </Pressable>
           )}
-        </View>
+        </RNView>
 
         {activities.length === 0 ? (
-          <View style={[styles.emptyState, { borderColor: colors.text + '15' }]}>
-            <FontAwesome name="clock-o" size={32} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>No Recent Activity</Text>
-            <Text style={styles.emptyText}>
-              Activity from your groups will appear here
-            </Text>
-          </View>
+          <EmptyState
+            icon={<Icon name="clock-o" size="xl" color="muted" />}
+            title="No Recent Activity"
+            description="Activity from your groups will appear here"
+            compact
+          />
         ) : (
-          <View style={styles.activityList}>
+          <RNView style={styles.activityList}>
             {activities.map((activity) => {
-              const icon = getActivityIcon(activity.type);
+              const activityColor = getActivityColor(activity.type);
               return (
-                <TouchableOpacity
+                <Pressable
                   key={activity.id}
-                  style={[styles.activityCard, { borderColor: colors.text + '15' }]}
-                  activeOpacity={0.7}
+                  style={[styles.activityCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   onPress={() => {
                     if (activity.itemId) {
                       const groupId = (activity as any).groupId;
@@ -243,65 +227,60 @@ export default function HomeScreen() {
                     }
                   }}
                 >
-                  {activity.actor.avatarUrl ? (
-                    <Image
-                      source={{ uri: activity.actor.avatarUrl }}
-                      style={styles.activityAvatar}
-                    />
-                  ) : (
-                    <View style={[styles.activityAvatarPlaceholder, { backgroundColor: colors.tint + '15' }]}>
-                      <Text style={[styles.avatarInitial, { color: colors.tint }]}>
-                        {activity.actor.displayName?.[0]?.toUpperCase() || '?'}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.activityContent}>
-                    <Text style={styles.activityText} numberOfLines={2}>
-                      <Text style={styles.activityActorName}>
+                  <Avatar
+                    source={activity.actor.avatarUrl ?? undefined}
+                    name={activity.actor.displayName ?? undefined}
+                    size="md"
+                  />
+                  <RNView style={styles.activityContent}>
+                    <Text variant="bodySm" numberOfLines={2}>
+                      <Text variant="bodySm" weight="semibold">
                         {activity.actor.displayName || 'Someone'}
                       </Text>
                       {' '}{activity.action}{' '}
-                      <Text style={styles.activityTarget}>{activity.target}</Text>
-                    </Text>
-                    <View style={styles.activityMeta}>
-                      <Text style={styles.activityGroup}>{activity.groupName}</Text>
-                      <Text style={styles.activityTime}>
-                        {formatTimeAgo(activity.createdAt)}
+                      <Text variant="bodySm" weight="medium">
+                        {activity.target}
                       </Text>
-                    </View>
-                  </View>
-                  <View style={[styles.activityIcon, { backgroundColor: icon.color + '15' }]}>
-                    <FontAwesome name={icon.name as any} size={12} color={icon.color} />
-                  </View>
-                </TouchableOpacity>
+                    </Text>
+                    <RNView style={styles.activityMeta}>
+                      <Text variant="caption" color="muted">{activity.groupName}</Text>
+                      <Text variant="caption" color="muted">{formatTimeAgo(activity.createdAt)}</Text>
+                    </RNView>
+                  </RNView>
+                  <RNView style={[styles.activityIconBadge, { backgroundColor: activityColor + '15' }]}>
+                    <Icon name="bell" customColor={activityColor} size="xs" />
+                  </RNView>
+                </Pressable>
               );
             })}
-          </View>
+          </RNView>
         )}
-      </View>
+      </RNView>
 
       {/* Quick Actions */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <View style={styles.actionsRow}>
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: colors.tint }]}
+      <RNView style={styles.section}>
+        <Text variant="h5" style={styles.sectionTitle}>Quick Actions</Text>
+        <RNView style={styles.actionsRow}>
+          <Button
+            variant="primary"
+            leftIcon={<Icon name="plus" customColor="#fff" size="sm" />}
             onPress={() => router.push('/create-wishlist')}
-            activeOpacity={0.8}
+            fullWidth
+            style={styles.actionButton}
           >
-            <FontAwesome name="plus" size={16} color="#fff" />
-            <Text style={styles.actionButtonText}>New Wishlist</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.actionButtonOutline, { borderColor: colors.tint }]}
+            New Wishlist
+          </Button>
+          <Button
+            variant="outline"
+            leftIcon={<Icon name="sign-in" color="primary" size="sm" />}
             onPress={() => router.push('/join-group')}
-            activeOpacity={0.8}
+            fullWidth
+            style={styles.actionButton}
           >
-            <FontAwesome name="sign-in" size={16} color={colors.tint} />
-            <Text style={[styles.actionButtonText, { color: colors.tint }]}>Join Group</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            Join Group
+          </Button>
+        </RNView>
+      </RNView>
     </ScrollView>
   );
 }
@@ -311,27 +290,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   header: {
-    marginBottom: 20,
-  },
-  greeting: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 15,
-    opacity: 0.6,
+    marginBottom: spacing[5],
+    gap: spacing[1],
   },
   notificationBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 20,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
+    marginBottom: spacing[5],
+    gap: spacing[3],
   },
   notificationIcon: {
     width: 28,
@@ -339,191 +311,95 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
-  },
-  notificationText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
+  },
+  sectionTitle: {
+    marginBottom: spacing[3],
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+  pinsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[2],
   },
-  seeAllText: {
-    fontSize: 14,
-    fontWeight: '500',
+  pinCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing[3],
+    borderRadius: borderRadius.DEFAULT,
+    borderWidth: 1,
+    flex: 1,
+    minWidth: '45%',
+    gap: spacing[2],
+  },
+  pinIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: borderRadius.DEFAULT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pinTitle: {
+    flex: 1,
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing[3],
   },
   statCard: {
     flex: 1,
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.md,
     alignItems: 'center',
     borderWidth: 1,
+    gap: spacing[2],
   },
   statIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  statNumber: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    opacity: 0.6,
-    textTransform: 'uppercase',
-  },
-  emptyState: {
-    padding: 32,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 12,
-    marginBottom: 4,
-  },
-  emptyText: {
-    fontSize: 13,
-    opacity: 0.5,
-    textAlign: 'center',
   },
   activityList: {
-    gap: 10,
+    gap: spacing[2],
   },
   activityCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-  },
-  activityAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 12,
-  },
-  activityAvatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginRight: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarInitial: {
-    fontSize: 16,
-    fontWeight: '600',
+    gap: spacing[3],
   },
   activityContent: {
     flex: 1,
-  },
-  activityText: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  activityActorName: {
-    fontWeight: '600',
-  },
-  activityTarget: {
-    fontWeight: '500',
+    gap: spacing[1],
   },
   activityMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    gap: 8,
+    gap: spacing[2],
   },
-  activityGroup: {
-    fontSize: 12,
-    opacity: 0.5,
-  },
-  activityTime: {
-    fontSize: 12,
-    opacity: 0.4,
-  },
-  activityIcon: {
+  activityIconBadge: {
     width: 28,
     height: 28,
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
   actionButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-    gap: 8,
-  },
-  actionButtonOutline: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  pinsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  pinCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    flex: 1,
-    minWidth: '45%',
-    maxWidth: '100%',
-  },
-  pinIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  pinTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  pinIndicator: {
-    marginLeft: 6,
   },
 });

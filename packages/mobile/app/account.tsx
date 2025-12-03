@@ -1,28 +1,31 @@
+/**
+ * Account Settings Screen - Comprehensive account management
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   TextInput,
   Image,
   RefreshControl,
   Linking,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button, PageLoading, Divider, Badge } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type ExpandedSection = 'password' | 'email' | 'address' | 'preferences' | 'avatar' | 'payment' | null;
 
 export default function AccountSettingsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user, signOut } = useAuth();
   const utils = trpc.useUtils();
   const [refreshing, setRefreshing] = useState(false);
@@ -347,7 +350,7 @@ export default function AccountSettingsScreen() {
                   {
                     text: 'Delete',
                     style: 'destructive',
-                    onPress: (password) => {
+                    onPress: (password?: string) => {
                       requestDeletionMutation.mutate({ password });
                     },
                   },
@@ -367,9 +370,7 @@ export default function AccountSettingsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Account Settings' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading account..." />
       </>
     );
   }
@@ -384,13 +385,13 @@ export default function AccountSettingsScreen() {
     <>
       <Stack.Screen options={{ title: 'Account Settings' }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Profile Header */}
-        <View style={styles.profileHeader}>
-          <TouchableOpacity
+        <RNView style={styles.profileHeader}>
+          <Pressable
             onPress={() => setExpandedSection(expandedSection === 'avatar' ? null : 'avatar')}
           >
             {userData?.customAvatarUrl ? (
@@ -398,60 +399,56 @@ export default function AccountSettingsScreen() {
             ) : userData?.generatedAvatarUrl ? (
               <Image source={{ uri: userData.generatedAvatarUrl }} style={styles.avatar} />
             ) : (
-              <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                <FontAwesome name="user" size={32} color={colors.tint} />
-              </View>
+              <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                <Icon name="user" size="xl" customColor={colors.primary} />
+              </RNView>
             )}
-            <View style={[styles.editAvatarBadge, { backgroundColor: colors.tint }]}>
-              <FontAwesome name="camera" size={10} color="#fff" />
-            </View>
-          </TouchableOpacity>
-          <Text style={styles.displayName}>{userData?.displayName || 'User'}</Text>
-          <Text style={[styles.email, { color: colors.text + '60' }]}>
-            {userData?.email || user?.email}
-          </Text>
-        </View>
+            <RNView style={[styles.editAvatarBadge, { backgroundColor: colors.primary }]}>
+              <Icon name="camera" size="xs" customColor="#fff" />
+            </RNView>
+          </Pressable>
+          <Text variant="h3" style={styles.displayName}>{userData?.displayName || 'User'}</Text>
+          <Text variant="body" color="muted">{userData?.email || user?.email}</Text>
+        </RNView>
 
         {/* Avatar Section (Expanded) */}
         {expandedSection === 'avatar' && (
-          <View style={[styles.expandedSection, { borderColor: colors.text + '15' }]}>
-            <Text style={styles.expandedTitle}>Avatar Settings</Text>
+          <RNView style={[styles.expandedSection, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <Text variant="h4" style={styles.expandedTitle}>Avatar Settings</Text>
 
             {/* Avatar Style Selector - only show when no custom avatar */}
             {!userData?.customAvatarUrl && (
-              <View style={styles.avatarStyleSection}>
-                <Text style={[styles.avatarStyleLabel, { color: colors.text + '80' }]}>
+              <RNView style={styles.avatarStyleSection}>
+                <Text variant="label" color="muted" style={styles.avatarStyleLabel}>
                   Avatar Style
                 </Text>
-                <View style={styles.avatarStylePicker}>
+                <RNView style={styles.avatarStylePicker}>
                   {(['thumbs', 'avataaars', 'bottts', 'lorelei'] as const).map((style) => (
-                    <TouchableOpacity
+                    <Pressable
                       key={style}
                       style={[
                         styles.styleOption,
-                        { borderColor: colors.text + '20' },
-                        avatarStyle === style && { borderColor: colors.tint, backgroundColor: colors.tint + '10' },
+                        { borderColor: colors.border },
+                        avatarStyle === style && { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
                       ]}
                       onPress={() => handleAvatarStyleChange(style)}
                       disabled={updateAvatarStyleMutation.isPending}
                     >
                       <Text
-                        style={[
-                          styles.styleOptionText,
-                          { color: avatarStyle === style ? colors.tint : colors.text + '80' },
-                        ]}
+                        variant="label"
+                        style={{ color: avatarStyle === style ? colors.primary : colors.textMuted }}
                       >
                         {style.charAt(0).toUpperCase() + style.slice(1)}
                       </Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   ))}
-                </View>
-              </View>
+                </RNView>
+              </RNView>
             )}
 
-            <View style={styles.avatarActions}>
-              <TouchableOpacity
-                style={[styles.avatarButton, { backgroundColor: colors.tint }]}
+            <RNView style={styles.avatarActions}>
+              <Pressable
+                style={[styles.avatarButton, { backgroundColor: colors.primary }]}
                 onPress={() => regenerateAvatarMutation.mutate()}
                 disabled={regenerateAvatarMutation.isPending}
               >
@@ -459,14 +456,14 @@ export default function AccountSettingsScreen() {
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
                   <>
-                    <FontAwesome name="refresh" size={14} color="#fff" />
-                    <Text style={styles.avatarButtonText}>Generate New</Text>
+                    <Icon name="refresh" size="sm" customColor="#fff" />
+                    <Text variant="label" style={styles.avatarButtonText}>Generate New</Text>
                   </>
                 )}
-              </TouchableOpacity>
+              </Pressable>
               {userData?.customAvatarUrl && (
-                <TouchableOpacity
-                  style={[styles.avatarButton, { backgroundColor: '#ef4444' }]}
+                <Pressable
+                  style={[styles.avatarButton, { backgroundColor: colors.error }]}
                   onPress={() => removeAvatarMutation.mutate()}
                   disabled={removeAvatarMutation.isPending}
                 >
@@ -474,222 +471,211 @@ export default function AccountSettingsScreen() {
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <>
-                      <FontAwesome name="trash" size={14} color="#fff" />
-                      <Text style={styles.avatarButtonText}>Remove Custom</Text>
+                      <Icon name="trash" size="sm" customColor="#fff" />
+                      <Text variant="label" style={styles.avatarButtonText}>Remove Custom</Text>
                     </>
                   )}
-                </TouchableOpacity>
+                </Pressable>
               )}
-            </View>
-            <Text style={[styles.hint, { color: colors.text + '50' }]}>
+            </RNView>
+            <Text variant="caption" color="muted" style={styles.hint}>
               {userData?.customAvatarUrl
                 ? 'Upload a custom avatar from the web app for more options'
                 : 'Select a style and tap "Generate New" for a new random avatar'}
             </Text>
-          </View>
+          </RNView>
         )}
 
         {/* Deletion Warning Banner */}
         {deletionStatus?.isScheduledForDeletion && (
-          <View style={[styles.warningBanner, { backgroundColor: '#ef444420' }]}>
-            <FontAwesome name="exclamation-triangle" size={16} color="#ef4444" />
-            <View style={styles.warningContent}>
-              <Text style={[styles.warningTitle, { color: '#ef4444' }]}>
+          <RNView style={[styles.warningBanner, { backgroundColor: colors.error + '15' }]}>
+            <Icon name="exclamation-triangle" size="md" customColor={colors.error} />
+            <RNView style={styles.warningContent}>
+              <Text variant="label" style={{ color: colors.error }}>
                 Account scheduled for deletion
               </Text>
-              <Text style={[styles.warningText, { color: '#ef4444' }]}>
+              <Text variant="caption" style={{ color: colors.error }}>
                 Your account will be permanently deleted in {deletionStatus.daysRemaining} days.
               </Text>
-            </View>
-            <TouchableOpacity
-              style={[styles.warningButton, { borderColor: '#ef4444' }]}
+            </RNView>
+            <Pressable
+              style={[styles.warningButton, { borderColor: colors.error }]}
               onPress={() => cancelDeletionMutation.mutate()}
               disabled={cancelDeletionMutation.isPending}
             >
               {cancelDeletionMutation.isPending ? (
-                <ActivityIndicator size="small" color="#ef4444" />
+                <ActivityIndicator size="small" color={colors.error} />
               ) : (
-                <Text style={[styles.warningButtonText, { color: '#ef4444' }]}>Cancel</Text>
+                <Text variant="label" style={{ color: colors.error }}>Cancel</Text>
               )}
-            </TouchableOpacity>
-          </View>
+            </Pressable>
+          </RNView>
         )}
 
         {/* Password Section */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.sectionHeader, { borderColor: colors.text + '15' }]}
+        <RNView style={styles.section}>
+          <Pressable
+            style={[styles.sectionHeader, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={() => setExpandedSection(expandedSection === 'password' ? null : 'password')}
-            activeOpacity={0.7}
           >
-            <View style={styles.sectionLeft}>
-              <FontAwesome name="lock" size={20} color={colors.tint} />
-              <View>
-                <Text style={styles.sectionTitle}>Password</Text>
-                <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
+            <RNView style={styles.sectionLeft}>
+              <Icon name="lock" size="md" customColor={colors.primary} />
+              <RNView>
+                <Text variant="body" weight="medium">Password</Text>
+                <Text variant="caption" color="muted">
                   {hasPassword ? 'Password is set' : 'Use magic link to sign in'}
                 </Text>
-              </View>
-            </View>
-            <FontAwesome
+              </RNView>
+            </RNView>
+            <Icon
               name={expandedSection === 'password' ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.text + '40'}
+              size="sm"
+              color="muted"
             />
-          </TouchableOpacity>
+          </Pressable>
 
           {expandedSection === 'password' && (
-            <View style={[styles.expandedContent, { borderColor: colors.text + '15' }]}>
+            <RNView style={[styles.expandedContent, { borderColor: colors.border, backgroundColor: colors.surface }]}>
               {hasPassword ? (
                 <>
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="Current password"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={currentPassword}
                     onChangeText={setCurrentPassword}
                     secureTextEntry
                     autoCapitalize="none"
                   />
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="New password"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
                     autoCapitalize="none"
                   />
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="Confirm new password"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
                     autoCapitalize="none"
                   />
-                  <Text style={[styles.passwordHint, { color: colors.text + '50' }]}>
+                  <Text variant="caption" color="muted" style={styles.passwordHint}>
                     Password must be at least 8 characters with uppercase, number, and special character.
                   </Text>
-                  <View style={styles.buttonRow}>
-                    <TouchableOpacity
-                      style={[styles.button, { backgroundColor: colors.tint }]}
+                  <RNView style={styles.buttonRow}>
+                    <Button
+                      variant="primary"
                       onPress={handleChangePassword}
                       disabled={changePasswordMutation.isPending}
+                      style={styles.flexButton}
                     >
-                      {changePasswordMutation.isPending ? (
-                        <ActivityIndicator size="small" color="#fff" />
-                      ) : (
-                        <Text style={styles.buttonText}>Change Password</Text>
-                      )}
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.button, { backgroundColor: '#ef444420', borderWidth: 1, borderColor: '#ef4444' }]}
+                      {changePasswordMutation.isPending ? 'Changing...' : 'Change Password'}
+                    </Button>
+                    <Button
+                      variant="outline"
                       onPress={handleRemovePassword}
                       disabled={removePasswordMutation.isPending}
+                      style={[styles.flexButton, { borderColor: colors.error }]}
                     >
-                      {removePasswordMutation.isPending ? (
-                        <ActivityIndicator size="small" color="#ef4444" />
-                      ) : (
-                        <Text style={[styles.buttonText, { color: '#ef4444' }]}>Remove</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
+                      <Text variant="label" style={{ color: colors.error }}>
+                        {removePasswordMutation.isPending ? 'Removing...' : 'Remove'}
+                      </Text>
+                    </Button>
+                  </RNView>
                 </>
               ) : (
                 <>
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="New password"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
                     autoCapitalize="none"
                   />
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="Confirm password"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
                     autoCapitalize="none"
                   />
-                  <Text style={[styles.passwordHint, { color: colors.text + '50' }]}>
+                  <Text variant="caption" color="muted" style={styles.passwordHint}>
                     Password must be at least 8 characters with uppercase, number, and special character.
                   </Text>
-                  <TouchableOpacity
-                    style={[styles.button, { backgroundColor: colors.tint }]}
+                  <Button
+                    variant="primary"
                     onPress={handleSetPassword}
                     disabled={setPasswordMutation.isPending}
+                    fullWidth
                   >
-                    {setPasswordMutation.isPending ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={styles.buttonText}>Set Password</Text>
-                    )}
-                  </TouchableOpacity>
+                    {setPasswordMutation.isPending ? 'Setting...' : 'Set Password'}
+                  </Button>
                 </>
               )}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Email Section */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.sectionHeader, { borderColor: colors.text + '15' }]}
+        <RNView style={styles.section}>
+          <Pressable
+            style={[styles.sectionHeader, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={() => setExpandedSection(expandedSection === 'email' ? null : 'email')}
-            activeOpacity={0.7}
           >
-            <View style={styles.sectionLeft}>
-              <FontAwesome name="envelope" size={20} color={colors.tint} />
-              <View>
-                <Text style={styles.sectionTitle}>Email Address</Text>
-                <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
-                  {userData?.email}
-                </Text>
-              </View>
-            </View>
-            <FontAwesome
+            <RNView style={styles.sectionLeft}>
+              <Icon name="envelope" size="md" customColor={colors.primary} />
+              <RNView>
+                <Text variant="body" weight="medium">Email Address</Text>
+                <Text variant="caption" color="muted">{userData?.email}</Text>
+              </RNView>
+            </RNView>
+            <Icon
               name={expandedSection === 'email' ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.text + '40'}
+              size="sm"
+              color="muted"
             />
-          </TouchableOpacity>
+          </Pressable>
 
           {expandedSection === 'email' && (
-            <View style={[styles.expandedContent, { borderColor: colors.text + '15' }]}>
+            <RNView style={[styles.expandedContent, { borderColor: colors.border, backgroundColor: colors.surface }]}>
               {pendingEmail ? (
-                <View style={[styles.pendingBanner, { backgroundColor: colors.tint + '10' }]}>
-                  <FontAwesome name="clock-o" size={16} color={colors.tint} />
-                  <View style={styles.pendingContent}>
-                    <Text style={[styles.pendingTitle, { color: colors.tint }]}>
+                <RNView style={[styles.pendingBanner, { backgroundColor: colors.primary + '10' }]}>
+                  <Icon name="clock-o" size="md" customColor={colors.primary} />
+                  <RNView style={styles.pendingContent}>
+                    <Text variant="label" style={{ color: colors.primary }}>
                       Verification pending
                     </Text>
-                    <Text style={[styles.pendingText, { color: colors.text + '60' }]}>
+                    <Text variant="caption" color="muted">
                       Check {pendingEmail.newEmail} for verification link
                     </Text>
-                  </View>
-                  <TouchableOpacity
+                  </RNView>
+                  <Pressable
                     onPress={() => cancelEmailChangeMutation.mutate()}
                     disabled={cancelEmailChangeMutation.isPending}
                   >
                     {cancelEmailChangeMutation.isPending ? (
-                      <ActivityIndicator size="small" color={colors.tint} />
+                      <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
-                      <FontAwesome name="times" size={18} color={colors.text + '40'} />
+                      <Icon name="times" size="md" color="muted" />
                     )}
-                  </TouchableOpacity>
-                </View>
+                  </Pressable>
+                </RNView>
               ) : (
                 <>
                   <TextInput
-                    style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                     placeholder="New email address"
-                    placeholderTextColor={colors.text + '40'}
+                    placeholderTextColor={colors.textMuted}
                     value={newEmail}
                     onChangeText={setNewEmail}
                     keyboardType="email-address"
@@ -698,309 +684,285 @@ export default function AccountSettingsScreen() {
                   />
                   {hasPassword && (
                     <TextInput
-                      style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                      style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                       placeholder="Current password"
-                      placeholderTextColor={colors.text + '40'}
+                      placeholderTextColor={colors.textMuted}
                       value={emailPassword}
                       onChangeText={setEmailPassword}
                       secureTextEntry
                       autoCapitalize="none"
                     />
                   )}
-                  <TouchableOpacity
-                    style={[styles.button, { backgroundColor: colors.tint }]}
+                  <Button
+                    variant="primary"
                     onPress={handleInitiateEmailChange}
                     disabled={initiateEmailChangeMutation.isPending}
+                    fullWidth
                   >
-                    {initiateEmailChangeMutation.isPending ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={styles.buttonText}>Change Email</Text>
-                    )}
-                  </TouchableOpacity>
+                    {initiateEmailChangeMutation.isPending ? 'Sending...' : 'Change Email'}
+                  </Button>
                 </>
               )}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Shipping Address Section */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.sectionHeader, { borderColor: colors.text + '15' }]}
+        <RNView style={styles.section}>
+          <Pressable
+            style={[styles.sectionHeader, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={handleExpandAddress}
-            activeOpacity={0.7}
           >
-            <View style={styles.sectionLeft}>
-              <FontAwesome name="map-marker" size={20} color={colors.tint} />
-              <View>
-                <Text style={styles.sectionTitle}>Shipping Address</Text>
-                <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
+            <RNView style={styles.sectionLeft}>
+              <Icon name="map-marker" size="md" customColor={colors.primary} />
+              <RNView>
+                <Text variant="body" weight="medium">Shipping Address</Text>
+                <Text variant="caption" color="muted">
                   {shippingQuery.data?.street ? 'Address saved' : 'Not set'}
                 </Text>
-              </View>
-            </View>
-            <FontAwesome
+              </RNView>
+            </RNView>
+            <Icon
               name={expandedSection === 'address' ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.text + '40'}
+              size="sm"
+              color="muted"
             />
-          </TouchableOpacity>
+          </Pressable>
 
           {expandedSection === 'address' && (
-            <View style={[styles.expandedContent, { borderColor: colors.text + '15' }]}>
+            <RNView style={[styles.expandedContent, { borderColor: colors.border, backgroundColor: colors.surface }]}>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="Street address"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={street}
                 onChangeText={setStreet}
               />
-              <View style={styles.inputRow}>
+              <RNView style={styles.inputRow}>
                 <TextInput
-                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.text + '20' }]}
+                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                   placeholder="City"
-                  placeholderTextColor={colors.text + '40'}
+                  placeholderTextColor={colors.textMuted}
                   value={city}
                   onChangeText={setCity}
                 />
                 <TextInput
-                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.text + '20' }]}
+                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                   placeholder="State"
-                  placeholderTextColor={colors.text + '40'}
+                  placeholderTextColor={colors.textMuted}
                   value={state}
                   onChangeText={setState}
                 />
-              </View>
-              <View style={styles.inputRow}>
+              </RNView>
+              <RNView style={styles.inputRow}>
                 <TextInput
-                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.text + '20' }]}
+                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                   placeholder="ZIP code"
-                  placeholderTextColor={colors.text + '40'}
+                  placeholderTextColor={colors.textMuted}
                   value={zipCode}
                   onChangeText={setZipCode}
                 />
                 <TextInput
-                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.text + '20' }]}
+                  style={[styles.input, styles.inputHalf, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                   placeholder="Country"
-                  placeholderTextColor={colors.text + '40'}
+                  placeholderTextColor={colors.textMuted}
                   value={country}
                   onChangeText={setCountry}
                 />
-              </View>
+              </RNView>
               <TextInput
-                style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, styles.textArea, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="Special delivery instructions (optional)"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={specialInstructions}
                 onChangeText={setSpecialInstructions}
                 multiline
                 numberOfLines={3}
               />
-              <TouchableOpacity
-                style={[styles.button, { backgroundColor: colors.tint }]}
+              <Button
+                variant="primary"
                 onPress={handleUpdateAddress}
                 disabled={updateShippingMutation.isPending}
+                fullWidth
               >
-                {updateShippingMutation.isPending ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.buttonText}>Save Address</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+                {updateShippingMutation.isPending ? 'Saving...' : 'Save Address'}
+              </Button>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Gift Preferences Section */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.sectionHeader, { borderColor: colors.text + '15' }]}
+        <RNView style={styles.section}>
+          <Pressable
+            style={[styles.sectionHeader, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={handleExpandPreferences}
-            activeOpacity={0.7}
           >
-            <View style={styles.sectionLeft}>
-              <FontAwesome name="gift" size={20} color={colors.tint} />
-              <View>
-                <Text style={styles.sectionTitle}>Gift Preferences</Text>
-                <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
+            <RNView style={styles.sectionLeft}>
+              <Icon name="gift" size="md" customColor={colors.primary} />
+              <RNView>
+                <Text variant="body" weight="medium">Gift Preferences</Text>
+                <Text variant="caption" color="muted">
                   {userData?.giftPreferences ? 'Preferences set' : 'Not set'}
                 </Text>
-              </View>
-            </View>
-            <FontAwesome
+              </RNView>
+            </RNView>
+            <Icon
               name={expandedSection === 'preferences' ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.text + '40'}
+              size="sm"
+              color="muted"
             />
-          </TouchableOpacity>
+          </Pressable>
 
           {expandedSection === 'preferences' && (
-            <View style={[styles.expandedContent, { borderColor: colors.text + '15' }]}>
-              <Text style={[styles.hint, { color: colors.text + '60' }]}>
+            <RNView style={[styles.expandedContent, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Tell your friends and family about your general preferences, sizes, allergies, or anything helpful for gift-giving.
               </Text>
               <TextInput
-                style={[styles.input, styles.textAreaLarge, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, styles.textAreaLarge, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="E.g., I love books! Size M in most clothes. Allergic to nuts."
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={giftPreferences}
                 onChangeText={setGiftPreferences}
                 multiline
                 numberOfLines={5}
               />
-              <TouchableOpacity
-                style={[styles.button, { backgroundColor: colors.tint }]}
+              <Button
+                variant="primary"
                 onPress={handleUpdatePreferences}
                 disabled={updateProfileMutation.isPending}
+                fullWidth
               >
-                {updateProfileMutation.isPending ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.buttonText}>Save Preferences</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+                {updateProfileMutation.isPending ? 'Saving...' : 'Save Preferences'}
+              </Button>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Payment Methods Section (for Group Dibs) */}
-        <View style={styles.section}>
-          <TouchableOpacity
-            style={[styles.sectionHeader, { borderColor: colors.text + '15' }]}
+        <RNView style={styles.section}>
+          <Pressable
+            style={[styles.sectionHeader, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={handleExpandPayment}
-            activeOpacity={0.7}
           >
-            <View style={styles.sectionLeft}>
-              <FontAwesome name="dollar" size={20} color={colors.tint} />
-              <View>
-                <Text style={styles.sectionTitle}>Payment Methods</Text>
-                <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
-                  For organizing group gifts
-                </Text>
-              </View>
-            </View>
-            <FontAwesome
+            <RNView style={styles.sectionLeft}>
+              <Icon name="dollar" size="md" customColor={colors.primary} />
+              <RNView>
+                <Text variant="body" weight="medium">Payment Methods</Text>
+                <Text variant="caption" color="muted">For organizing group gifts</Text>
+              </RNView>
+            </RNView>
+            <Icon
               name={expandedSection === 'payment' ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color={colors.text + '40'}
+              size="sm"
+              color="muted"
             />
-          </TouchableOpacity>
+          </Pressable>
 
           {expandedSection === 'payment' && (
-            <View style={[styles.expandedContent, { borderColor: colors.text + '15' }]}>
-              <Text style={[styles.hint, { color: colors.text + '60' }]}>
+            <RNView style={[styles.expandedContent, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 These will be shown to participants when you organize a group dib.
               </Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="Venmo (@username)"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={venmo}
                 onChangeText={setVenmo}
                 autoCapitalize="none"
               />
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="PayPal (email or @username)"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={paypal}
                 onChangeText={setPaypal}
                 keyboardType="email-address"
                 autoCapitalize="none"
               />
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="Zelle (email or phone)"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={zelle}
                 onChangeText={setZelle}
                 autoCapitalize="none"
               />
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
                 placeholder="Cash App ($cashtag)"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={cashapp}
                 onChangeText={setCashapp}
                 autoCapitalize="none"
               />
-              <TouchableOpacity
-                style={[styles.button, { backgroundColor: colors.tint }]}
+              <Button
+                variant="primary"
                 onPress={handleUpdatePaymentMethods}
                 disabled={updateGroupDibPrefsMutation.isPending}
+                fullWidth
               >
-                {updateGroupDibPrefsMutation.isPending ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.buttonText}>Save Payment Methods</Text>
-                )}
-              </TouchableOpacity>
-            </View>
+                {updateGroupDibPrefsMutation.isPending ? 'Saving...' : 'Save Payment Methods'}
+              </Button>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {/* Notifications Section - Link to settings */}
-        <TouchableOpacity
-          style={[styles.linkSection, { borderColor: colors.text + '15' }]}
+        <Pressable
+          style={[styles.linkSection, { borderColor: colors.border, backgroundColor: colors.surface }]}
           onPress={() => router.push('/notification-settings')}
-          activeOpacity={0.7}
         >
-          <View style={styles.sectionLeft}>
-            <FontAwesome name="bell" size={20} color={colors.tint} />
-            <View>
-              <Text style={styles.sectionTitle}>Notifications</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
-                Manage email and push notifications
-              </Text>
-            </View>
-          </View>
-          <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-        </TouchableOpacity>
+          <RNView style={styles.sectionLeft}>
+            <Icon name="bell" size="md" customColor={colors.primary} />
+            <RNView>
+              <Text variant="body" weight="medium">Notifications</Text>
+              <Text variant="caption" color="muted">Manage email and push notifications</Text>
+            </RNView>
+          </RNView>
+          <Icon name="chevron-right" size="sm" color="muted" />
+        </Pressable>
 
         {/* Appearance Section */}
-        <View style={[styles.appearanceSection, { borderColor: colors.text + '15' }]}>
-          <View style={styles.sectionLeft}>
-            <FontAwesome name={colorScheme === 'dark' ? 'moon-o' : 'sun-o'} size={20} color={colors.tint} />
-            <View>
-              <Text style={styles.sectionTitle}>Appearance</Text>
-              <Text style={[styles.sectionSubtitle, { color: colors.text + '60' }]}>
-                {colorScheme === 'dark' ? 'Using dark theme' : 'Using light theme'}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.systemBadge, { backgroundColor: colors.tint + '15', color: colors.tint }]}>
-            System
-          </Text>
-        </View>
-        <Text style={[styles.appearanceHint, { color: colors.text + '50' }]}>
+        <RNView style={[styles.appearanceSection, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <RNView style={styles.sectionLeft}>
+            <Icon name="moon-o" size="md" customColor={colors.primary} />
+            <RNView>
+              <Text variant="body" weight="medium">Appearance</Text>
+              <Text variant="caption" color="muted">Using system theme</Text>
+            </RNView>
+          </RNView>
+          <Badge variant="primary" size="sm">System</Badge>
+        </RNView>
+        <Text variant="caption" color="muted" style={styles.appearanceHint}>
           Theme follows your device settings. Change it in your device's display settings.
         </Text>
 
         {/* Privacy & Data Section */}
-        <View style={[styles.privacySection, { borderColor: colors.text + '15' }]}>
-          <Text style={[styles.privacySectionTitle, { color: colors.text + '60' }]}>
-            Privacy & Data
+        <RNView style={[styles.privacySection, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Text variant="caption" color="muted" weight="semibold" style={styles.privacySectionTitle}>
+            PRIVACY & DATA
           </Text>
-          <TouchableOpacity
+          <Pressable
             style={styles.privacyRow}
             onPress={() => Linking.openURL('https://dibgifts.com/privacy')}
           >
-            <FontAwesome name="shield" size={16} color={colors.text + '60'} />
-            <Text style={styles.privacyRowText}>Privacy Policy</Text>
-            <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-          </TouchableOpacity>
-          <View style={[styles.privacyDivider, { backgroundColor: colors.text + '10' }]} />
-          <TouchableOpacity
+            <Icon name="shield" size="sm" color="muted" />
+            <Text variant="body" style={styles.privacyRowText}>Privacy Policy</Text>
+            <Icon name="external-link" size="sm" color="muted" />
+          </Pressable>
+          <Divider style={styles.privacyDivider} />
+          <Pressable
             style={styles.privacyRow}
             onPress={() => Linking.openURL('https://dibgifts.com/terms')}
           >
-            <FontAwesome name="file-text-o" size={16} color={colors.text + '60'} />
-            <Text style={styles.privacyRowText}>Terms of Service</Text>
-            <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-          </TouchableOpacity>
-          <View style={[styles.privacyDivider, { backgroundColor: colors.text + '10' }]} />
-          <TouchableOpacity
+            <Icon name="file-text-o" size="sm" color="muted" />
+            <Text variant="body" style={styles.privacyRowText}>Terms of Service</Text>
+            <Icon name="external-link" size="sm" color="muted" />
+          </Pressable>
+          <Divider style={styles.privacyDivider} />
+          <Pressable
             style={styles.privacyRow}
             onPress={() => {
               Alert.alert(
@@ -1013,34 +975,36 @@ export default function AccountSettingsScreen() {
               );
             }}
           >
-            <FontAwesome name="download" size={16} color={colors.text + '60'} />
-            <Text style={styles.privacyRowText}>Download My Data</Text>
-            <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-          </TouchableOpacity>
-        </View>
+            <Icon name="download" size="sm" color="muted" />
+            <Text variant="body" style={styles.privacyRowText}>Download My Data</Text>
+            <Icon name="chevron-right" size="sm" color="muted" />
+          </Pressable>
+        </RNView>
 
         {/* Danger Zone */}
         {!deletionStatus?.isScheduledForDeletion && (
-          <View style={styles.dangerSection}>
-            <Text style={[styles.dangerTitle, { color: '#ef4444' }]}>Danger Zone</Text>
-            <TouchableOpacity
-              style={[styles.dangerButton, { borderColor: '#ef444440' }]}
+          <RNView style={styles.dangerSection}>
+            <Text variant="caption" weight="semibold" style={[styles.dangerTitle, { color: colors.error }]}>
+              DANGER ZONE
+            </Text>
+            <Pressable
+              style={[styles.dangerButton, { borderColor: colors.error + '40' }]}
               onPress={handleRequestDeletion}
               disabled={requestDeletionMutation.isPending}
             >
               {requestDeletionMutation.isPending ? (
-                <ActivityIndicator size="small" color="#ef4444" />
+                <ActivityIndicator size="small" color={colors.error} />
               ) : (
                 <>
-                  <FontAwesome name="trash" size={16} color="#ef4444" />
-                  <Text style={styles.dangerButtonText}>Delete Account</Text>
+                  <Icon name="trash" size="sm" customColor={colors.error} />
+                  <Text variant="body" weight="medium" style={{ color: colors.error }}>Delete Account</Text>
                 </>
               )}
-            </TouchableOpacity>
-            <Text style={[styles.dangerHint, { color: colors.text + '50' }]}>
+            </Pressable>
+            <Text variant="caption" color="muted" style={styles.dangerHint}>
               This will schedule your account for permanent deletion after a 7-day grace period.
             </Text>
-          </View>
+          </RNView>
         )}
       </ScrollView>
     </>
@@ -1052,17 +1016,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   profileHeader: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   avatar: {
     width: 80,
@@ -1087,284 +1046,207 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   displayName: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginTop: 12,
-  },
-  email: {
-    fontSize: 14,
-    marginTop: 4,
+    marginTop: spacing[3],
   },
   expandedSection: {
-    padding: 16,
+    padding: spacing[4],
     borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 16,
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[4],
   },
   expandedTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   avatarActions: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
+    gap: spacing[3],
+    marginBottom: spacing[3],
   },
   avatarButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
+    gap: spacing[1.5],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2.5],
+    borderRadius: borderRadius.md,
   },
   avatarButtonText: {
     color: '#fff',
-    fontWeight: '500',
-    fontSize: 14,
   },
   avatarStyleSection: {
-    marginBottom: 16,
+    marginBottom: spacing[4],
   },
   avatarStyleLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   avatarStylePicker: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing[2],
   },
   styleOption: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingHorizontal: spacing[3.5],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-  },
-  styleOptionText: {
-    fontSize: 13,
-    fontWeight: '500',
   },
   warningBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 16,
-    gap: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[4],
+    gap: spacing[3],
   },
   warningContent: {
     flex: 1,
   },
-  warningTitle: {
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  warningText: {
-    fontSize: 12,
-    marginTop: 2,
-  },
   warningButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
-  warningButtonText: {
-    fontWeight: '500',
-    fontSize: 12,
-  },
   section: {
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   linkSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: spacing[4],
     borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[3],
   },
   appearanceSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: spacing[4],
     borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 4,
-    marginTop: 4,
-  },
-  systemBadge: {
-    fontSize: 12,
-    fontWeight: '500',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[1],
+    marginTop: spacing[1],
   },
   appearanceHint: {
-    fontSize: 12,
-    marginBottom: 12,
-    marginLeft: 4,
+    marginBottom: spacing[3],
+    marginLeft: spacing[1],
   },
   privacySection: {
     borderWidth: 1,
-    borderRadius: 12,
-    marginBottom: 24,
+    borderRadius: borderRadius.lg,
+    marginBottom: spacing[6],
     overflow: 'hidden',
   },
   privacySectionTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    padding: 12,
-    paddingBottom: 8,
+    padding: spacing[3],
+    paddingBottom: spacing[2],
   },
   privacyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    gap: 12,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[3.5],
+    gap: spacing[3],
   },
   privacyRowText: {
     flex: 1,
-    fontSize: 15,
   },
   privacyDivider: {
-    height: 1,
-    marginHorizontal: 12,
+    marginHorizontal: spacing[3],
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
+    padding: spacing[4],
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
   },
   sectionLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
+    gap: spacing[3],
   },
   expandedContent: {
-    padding: 16,
+    padding: spacing[4],
     borderWidth: 1,
     borderTopWidth: 0,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    marginTop: -12,
+    borderBottomLeftRadius: borderRadius.lg,
+    borderBottomRightRadius: borderRadius.lg,
+    marginTop: -spacing[3],
   },
   input: {
     height: 48,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    marginBottom: 12,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[3.5],
+    marginBottom: spacing[3],
     fontSize: 16,
   },
   inputRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
   inputHalf: {
     flex: 1,
   },
   textArea: {
     height: 80,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   textAreaLarge: {
     height: 120,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   passwordHint: {
-    fontSize: 12,
-    marginBottom: 12,
-    marginTop: -4,
+    marginBottom: spacing[3],
+    marginTop: -spacing[1],
   },
   buttonRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing[3],
   },
-  button: {
+  flexButton: {
     flex: 1,
-    height: 44,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: '600',
-    fontSize: 15,
   },
   hint: {
-    fontSize: 13,
-    marginBottom: 12,
+    marginBottom: spacing[3],
     lineHeight: 18,
   },
   pendingBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
-    gap: 10,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
+    gap: spacing[2.5],
   },
   pendingContent: {
     flex: 1,
   },
-  pendingTitle: {
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  pendingText: {
-    fontSize: 12,
-    marginTop: 2,
-  },
   dangerSection: {
-    marginTop: 24,
-    paddingTop: 16,
+    marginTop: spacing[6],
+    paddingTop: spacing[4],
     borderTopWidth: 1,
     borderTopColor: '#ef444440',
   },
   dangerTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   dangerButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 10,
+    gap: spacing[2],
+    padding: spacing[3.5],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
-  dangerButtonText: {
-    color: '#ef4444',
-    fontWeight: '500',
-    fontSize: 15,
-  },
   dangerHint: {
-    fontSize: 12,
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
 });

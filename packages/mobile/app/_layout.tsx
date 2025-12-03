@@ -3,11 +3,11 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
-import { TRPCProvider } from '@/lib/trpc';
+import { TRPCProvider, trpc } from '@/lib/trpc';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { config } from '@/lib/config';
 import { BiometricProvider } from '@/lib/BiometricContext';
@@ -28,6 +28,11 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
+    // Primary body font
+    'Nunito-Regular': require('../assets/fonts/Nunito-Regular.ttf'),
+    // Heading font
+    'Poppins-Bold': require('../assets/fonts/Poppins-Bold.ttf'),
+    // Legacy/fallback
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
     ...FontAwesome.font,
   });
@@ -55,24 +60,40 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const segments = useSegments();
   const router = useRouter();
 
+  // Check onboarding status when authenticated
+  const onboardingQuery = trpc.onboarding.checkOnboardingStatus.useQuery(undefined, {
+    enabled: isAuthenticated,
+  });
+
   useEffect(() => {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
     const isInviteRoute = segments[0] === 'invite';
+    const isOnboardingRoute = segments[0] === 'onboarding';
+    const isPasswordRecoveryRoute = segments[0] === 'password-recovery';
 
-    // Allow invite route to handle its own auth - it redirects unauthenticated users itself
-    if (isInviteRoute) return;
+    // Allow invite and password recovery routes to handle their own auth
+    if (isInviteRoute || isPasswordRecoveryRoute) return;
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to login if not authenticated
       router.replace('/(auth)/login');
     } else if (isAuthenticated && inAuthGroup) {
-      // Redirect to home if authenticated and on auth screen
-      router.replace('/(tabs)');
+      // Check if onboarding is complete before redirecting to main app
+      if (onboardingQuery.data && !onboardingQuery.data.hasCompletedOnboarding) {
+        router.replace('/onboarding');
+      } else if (onboardingQuery.data?.hasCompletedOnboarding) {
+        router.replace('/(tabs)');
+      }
+    } else if (isAuthenticated && !isOnboardingRoute && !onboardingQuery.isLoading) {
+      // If authenticated and onboarding not complete, redirect to onboarding
+      if (onboardingQuery.data && !onboardingQuery.data.hasCompletedOnboarding) {
+        router.replace('/onboarding');
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, onboardingQuery.data, onboardingQuery.isLoading]);
 
   return <>{children}</>;
 }
@@ -118,7 +139,9 @@ function RootLayoutNav() {
               <Stack.Screen name="search" options={{ title: 'Search' }} />
               <Stack.Screen name="drafts" options={{ title: 'Drafts' }} />
               <Stack.Screen name="invite" options={{ headerShown: false }} />
+              <Stack.Screen name="onboarding" options={{ headerShown: false }} />
               <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="group-dib/[itemId]" options={{ title: 'Group Dib', presentation: 'modal' }} />
               </Stack>
               <LockScreen />
             </AuthGate>

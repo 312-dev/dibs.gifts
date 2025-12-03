@@ -1,21 +1,23 @@
+/**
+ * Search Screen - Search groups and wishlists
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
+  View as RNView,
 } from 'react-native';
 import { useState, useMemo } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, PageLoading, EmptyState } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function SearchScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [query, setQuery] = useState('');
 
   const groupsQuery = trpc.group.list.useQuery();
@@ -48,15 +50,15 @@ export default function SearchScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Search' }} />
-      <View style={styles.container}>
+      <RNView style={[styles.container, { backgroundColor: colors.background }]}>
         {/* Search Input */}
-        <View style={styles.searchContainer}>
-          <View style={[styles.searchInputContainer, { borderColor: colors.text + '20' }]}>
-            <FontAwesome name="search" size={16} color={colors.text + '50'} style={styles.searchIcon} />
+        <RNView style={styles.searchContainer}>
+          <RNView style={[styles.searchInputContainer, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+            <Icon name="search" size="sm" color="muted" style={styles.searchIcon} />
             <TextInput
               style={[styles.searchInput, { color: colors.text }]}
               placeholder="Search groups, wishlists..."
-              placeholderTextColor={colors.text + '50'}
+              placeholderTextColor={colors.textMuted}
               value={query}
               onChangeText={setQuery}
               autoFocus
@@ -65,104 +67,96 @@ export default function SearchScreen() {
               returnKeyType="search"
             />
             {query.length > 0 && (
-              <TouchableOpacity onPress={() => setQuery('')} style={styles.clearButton}>
-                <FontAwesome name="times-circle" size={18} color={colors.text + '40'} />
-              </TouchableOpacity>
+              <Pressable onPress={() => setQuery('')} style={styles.clearButton}>
+                <Icon name="times-circle" size="md" color="muted" />
+              </Pressable>
             )}
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* Results */}
         <ScrollView style={styles.results} contentContainerStyle={styles.resultsContent}>
           {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.tint} />
-            </View>
+            <PageLoading text="Searching..." />
           ) : !hasQuery ? (
-            <View style={styles.emptyState}>
-              <FontAwesome name="search" size={48} color={colors.text + '20'} />
-              <Text style={styles.emptyTitle}>Search Everything</Text>
-              <Text style={styles.emptyText}>
-                Find groups, wishlists, and more by typing above
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Icon name="search" size="xl" color="muted" />}
+              title="Search Everything"
+              description="Find groups, wishlists, and more by typing above"
+            />
           ) : !hasResults ? (
-            <View style={styles.emptyState}>
-              <FontAwesome name="frown-o" size={48} color={colors.text + '20'} />
-              <Text style={styles.emptyTitle}>No Results</Text>
-              <Text style={styles.emptyText}>
-                No matches found for "{query}"
-              </Text>
-            </View>
+            <EmptyState
+              icon={<Icon name="frown-o" size="xl" color="muted" />}
+              title="No Results"
+              description={`No matches found for "${query}"`}
+            />
           ) : (
             <>
               {/* Groups Results */}
               {searchResults.groups.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>
-                    Groups ({searchResults.groups.length})
+                <RNView style={styles.section}>
+                  <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+                    GROUPS ({searchResults.groups.length})
                   </Text>
                   {searchResults.groups.map((item) => (
-                    <TouchableOpacity
+                    <Pressable
                       key={item.group.id}
-                      style={[styles.resultCard, { borderColor: colors.text + '15' }]}
-                      activeOpacity={0.7}
+                      style={[styles.resultCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
                       onPress={() => router.push(`/group/${item.group.id}`)}
                     >
-                      <View style={[styles.iconContainer, { backgroundColor: colors.tint + '15' }]}>
-                        <FontAwesome name="users" size={18} color={colors.tint} />
-                      </View>
-                      <View style={styles.resultContent}>
-                        <Text style={styles.resultTitle} numberOfLines={1}>
+                      <RNView style={[styles.iconContainer, { backgroundColor: colors.primary + '15' }]}>
+                        <Icon name="users" size="md" customColor={colors.primary} />
+                      </RNView>
+                      <RNView style={styles.resultContent}>
+                        <Text variant="body" weight="medium" numberOfLines={1}>
                           {item.group.name}
                         </Text>
                         {item.group.description && (
-                          <Text style={styles.resultSubtitle} numberOfLines={1}>
+                          <Text variant="caption" color="muted" numberOfLines={1}>
                             {item.group.description}
                           </Text>
                         )}
-                      </View>
-                      <FontAwesome name="chevron-right" size={14} color={colors.text + '30'} />
-                    </TouchableOpacity>
+                      </RNView>
+                      <Icon name="chevron-right" size="sm" color="muted" />
+                    </Pressable>
                   ))}
-                </View>
+                </RNView>
               )}
 
               {/* Wishlists Results */}
               {searchResults.wishlists.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>
-                    Wishlists ({searchResults.wishlists.length})
+                <RNView style={styles.section}>
+                  <Text variant="caption" color="muted" weight="semibold" style={styles.sectionTitle}>
+                    WISHLISTS ({searchResults.wishlists.length})
                   </Text>
                   {searchResults.wishlists.map((wishlist) => (
-                    <TouchableOpacity
+                    <Pressable
                       key={wishlist.id}
-                      style={[styles.resultCard, { borderColor: colors.text + '15' }]}
-                      activeOpacity={0.7}
+                      style={[styles.resultCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
                       onPress={() => router.push(`/wishlist/${wishlist.id}`)}
                     >
-                      <View style={[styles.iconContainer, { backgroundColor: '#f59e0b15' }]}>
-                        <FontAwesome name="gift" size={18} color="#f59e0b" />
-                      </View>
-                      <View style={styles.resultContent}>
-                        <Text style={styles.resultTitle} numberOfLines={1}>
+                      <RNView style={[styles.iconContainer, { backgroundColor: colors.warning + '15' }]}>
+                        <Icon name="gift" size="md" customColor={colors.warning} />
+                      </RNView>
+                      <RNView style={styles.resultContent}>
+                        <Text variant="body" weight="medium" numberOfLines={1}>
                           {wishlist.name}
                         </Text>
                         {wishlist.description && (
-                          <Text style={styles.resultSubtitle} numberOfLines={1}>
+                          <Text variant="caption" color="muted" numberOfLines={1}>
                             {wishlist.description}
                           </Text>
                         )}
-                      </View>
-                      <FontAwesome name="chevron-right" size={14} color={colors.text + '30'} />
-                    </TouchableOpacity>
+                      </RNView>
+                      <Icon name="chevron-right" size="sm" color="muted" />
+                    </Pressable>
                   ))}
-                </View>
+                </RNView>
               )}
             </>
           )}
         </ScrollView>
-      </View>
+      </RNView>
     </>
   );
 }
@@ -172,19 +166,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   searchContainer: {
-    padding: 16,
-    paddingBottom: 8,
+    padding: spacing[4],
+    paddingBottom: spacing[2],
   },
   searchInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[3.5],
     height: 48,
   },
   searchIcon: {
-    marginRight: 10,
+    marginRight: spacing[2.5],
   },
   searchInput: {
     flex: 1,
@@ -192,53 +186,29 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   clearButton: {
-    padding: 4,
+    padding: spacing[1],
   },
   results: {
     flex: 1,
   },
   resultsContent: {
-    padding: 16,
-    paddingTop: 8,
-  },
-  loadingContainer: {
-    paddingVertical: 60,
-    alignItems: 'center',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: 'center',
-    maxWidth: 250,
+    padding: spacing[4],
+    paddingTop: spacing[2],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    opacity: 0.5,
-    marginBottom: 10,
-    marginLeft: 4,
+    marginBottom: spacing[2.5],
+    marginLeft: spacing[1],
   },
   resultCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   iconContainer: {
     width: 40,
@@ -246,21 +216,9 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
-  },
-  emoji: {
-    fontSize: 20,
+    marginRight: spacing[3],
   },
   resultContent: {
     flex: 1,
-  },
-  resultTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  resultSubtitle: {
-    fontSize: 13,
-    opacity: 0.6,
   },
 });

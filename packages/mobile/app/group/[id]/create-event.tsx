@@ -1,27 +1,30 @@
+/**
+ * Create Event Screen - Create a new event for the group
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
+  View as RNView,
 } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 const EVENT_ICONS = ['🎄', '🎁', '🎂', '💝', '🎉', '🎃', '🐰', '🦃', '🎊', '✨'];
 
 export default function CreateEventScreen() {
   const { id: groupId } = useLocalSearchParams<{ id: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -77,139 +80,135 @@ export default function CreateEventScreen() {
           title: 'New Event',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={createMutation.isPending}
               style={styles.headerButton}
             >
               {createMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.createText, { color: colors.tint }]}>Create</Text>
+                <Text variant="body" weight="semibold" color="primary">Create</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Icon Picker */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Icon</Text>
-              <View style={styles.iconPicker}>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Icon</Text>
+              <RNView style={styles.iconPicker}>
                 {EVENT_ICONS.map((emoji) => (
-                  <TouchableOpacity
+                  <Pressable
                     key={emoji}
                     style={[
                       styles.iconOption,
-                      icon === emoji && { backgroundColor: colors.tint + '20', borderColor: colors.tint },
+                      { borderColor: 'transparent' },
+                      icon === emoji && { backgroundColor: colors.primary + '20', borderColor: colors.primary },
                     ]}
                     onPress={() => setIcon(emoji)}
                   >
                     <Text style={styles.iconEmoji}>{emoji}</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 ))}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
 
             {/* Event Name */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Event Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Event Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="e.g., Christmas 2024"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
               />
-            </View>
+            </RNView>
 
             {/* Description */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Description</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Description</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="What's this event about?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </RNView>
 
             {/* Date */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Event Date *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Event Date *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={startDate}
                 onChangeText={setStartDate}
               />
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Format: YYYY-MM-DD (e.g., 2024-12-25)
               </Text>
-            </View>
+            </RNView>
 
             {/* Membership Mode */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Who's participating?</Text>
-              <TouchableOpacity
+            <RNView style={styles.field}>
+              <Text variant="label" color="muted" style={styles.label}>Who's participating?</Text>
+              <Pressable
                 style={[
                   styles.modeOption,
-                  { borderColor: colors.text + '30' },
-                  membershipMode === 'ALL_MEMBERS' && { borderColor: colors.tint, backgroundColor: colors.tint + '10' },
+                  { borderColor: colors.border, backgroundColor: colors.surface },
+                  membershipMode === 'ALL_MEMBERS' && { borderColor: colors.primary, backgroundColor: colors.primary + '10' },
                 ]}
                 onPress={() => setMembershipMode('ALL_MEMBERS')}
               >
-                <FontAwesome
+                <Icon
                   name={membershipMode === 'ALL_MEMBERS' ? 'check-circle' : 'circle-o'}
-                  size={20}
-                  color={membershipMode === 'ALL_MEMBERS' ? colors.tint : colors.text + '50'}
+                  size="md"
+                  customColor={membershipMode === 'ALL_MEMBERS' ? colors.primary : colors.textMuted}
                 />
-                <View style={styles.modeText}>
-                  <Text style={styles.modeName}>All Group Members</Text>
-                  <Text style={[styles.modeDesc, { color: colors.text + '60' }]}>
+                <RNView style={styles.modeText}>
+                  <Text variant="body" weight="medium">All Group Members</Text>
+                  <Text variant="caption" color="muted">
                     Everyone in the group gets a wishlist for this event
                   </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+                </RNView>
+              </Pressable>
+            </RNView>
 
             {/* Info */}
-            <View style={[styles.infoBox, { backgroundColor: colors.tint + '10' }]}>
-              <FontAwesome name="info-circle" size={16} color={colors.tint} />
-              <Text style={[styles.infoText, { color: colors.tint }]}>
+            <RNView style={[styles.infoBox, { backgroundColor: colors.primary + '10' }]}>
+              <Icon name="info-circle" size="sm" customColor={colors.primary} />
+              <Text variant="caption" color="primary" style={styles.infoText}>
                 A wishlist will be created for each member to add their gift ideas for this event.
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              createMutation.isPending && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={createMutation.isPending}
+            loading={createMutation.isPending}
+            fullWidth
+            style={styles.submitButton}
           >
-            {createMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitButtonText}>Create Event</Text>
-            )}
-          </TouchableOpacity>
+            Create Event
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -224,37 +223,30 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  createText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 20,
+    gap: spacing[5],
   },
   field: {
-    gap: 8,
+    gap: spacing[2],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   iconPicker: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing[2],
   },
   iconOption: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: borderRadius.lg,
     borderWidth: 2,
-    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -264,63 +256,42 @@ const styles = StyleSheet.create({
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   hint: {
-    fontSize: 12,
-    marginTop: 4,
+    marginTop: spacing[1],
+    marginLeft: spacing[1],
   },
   modeOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    gap: 12,
+    gap: spacing[3],
   },
   modeText: {
     flex: 1,
   },
-  modeName: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  modeDesc: {
-    fontSize: 13,
-  },
   infoBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 12,
-    gap: 10,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    gap: spacing[2.5],
   },
   infoText: {
-    fontSize: 13,
     flex: 1,
     lineHeight: 18,
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
 });

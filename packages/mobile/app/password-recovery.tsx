@@ -2,25 +2,24 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  View as RNView,
 } from 'react-native';
 import { useState, useEffect } from 'react';
-import { Text, View } from '@/components/Themed';
+import { Text, Icon, Button } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 type Step = 'request' | 'verify';
 
 export default function PasswordRecoveryScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { token } = useLocalSearchParams<{ token?: string }>();
 
   const [step, setStep] = useState<Step>(token ? 'verify' : 'request');
@@ -107,15 +106,15 @@ export default function PasswordRecoveryScreen() {
         options={{
           title: 'Reset Password',
           headerLeft: () => (
-            <TouchableOpacity onPress={() => router.back()} style={{ marginLeft: 8 }}>
-              <FontAwesome name="arrow-left" size={20} color={colors.tint} />
-            </TouchableOpacity>
+            <Pressable onPress={() => router.back()} style={styles.headerButton}>
+              <Icon name="arrow-left" size="md" customColor={colors.primary} />
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView
           style={styles.scrollView}
@@ -125,49 +124,49 @@ export default function PasswordRecoveryScreen() {
           {step === 'request' ? (
             emailSent ? (
               // Email sent confirmation
-              <View style={styles.centerContainer}>
-                <View style={[styles.iconCircle, { backgroundColor: colors.tint + '15' }]}>
-                  <FontAwesome name="envelope" size={40} color={colors.tint} />
-                </View>
-                <Text style={styles.title}>Check Your Email</Text>
-                <Text style={[styles.description, { color: colors.text + '70' }]}>
+              <RNView style={styles.centerContainer}>
+                <RNView style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
+                  <Icon name="envelope" size="xl" customColor={colors.primary} />
+                </RNView>
+                <Text variant="h2" style={styles.title}>Check Your Email</Text>
+                <Text variant="body" color="muted" style={styles.description}>
                   If an account exists for {email}, we've sent a password reset link. Please check your email and click the link to reset your password.
                 </Text>
-                <TouchableOpacity
-                  style={[styles.secondaryButton, { borderColor: colors.tint }]}
+                <Pressable
+                  style={[styles.secondaryButton, { borderColor: colors.primary }]}
                   onPress={() => setStep('verify')}
                 >
-                  <Text style={[styles.secondaryButtonText, { color: colors.tint }]}>
+                  <Text variant="body" weight="semibold" color="primary">
                     I have a reset code
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </Pressable>
+                <Pressable
                   style={styles.linkButton}
                   onPress={() => {
                     setEmailSent(false);
                     setEmail('');
                   }}
                 >
-                  <Text style={[styles.linkText, { color: colors.tint }]}>
+                  <Text variant="body" color="primary">
                     Send to a different email
                   </Text>
-                </TouchableOpacity>
-              </View>
+                </Pressable>
+              </RNView>
             ) : (
               // Request reset form
-              <View style={styles.formContainer}>
-                <View style={[styles.iconCircle, { backgroundColor: colors.tint + '15' }]}>
-                  <FontAwesome name="lock" size={40} color={colors.tint} />
-                </View>
-                <Text style={styles.title}>Forgot Password?</Text>
-                <Text style={[styles.description, { color: colors.text + '70' }]}>
+              <RNView style={styles.formContainer}>
+                <RNView style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
+                  <Icon name="lock" size="xl" customColor={colors.primary} />
+                </RNView>
+                <Text variant="h2" style={styles.title}>Forgot Password?</Text>
+                <Text variant="body" color="muted" style={styles.description}>
                   Enter your email address and we'll send you a link to reset your password.
                 </Text>
 
                 <TextInput
-                  style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                   placeholder="Email address"
-                  placeholderTextColor={colors.text + '40'}
+                  placeholderTextColor={colors.textMuted}
                   value={email}
                   onChangeText={setEmail}
                   keyboardType="email-address"
@@ -176,52 +175,51 @@ export default function PasswordRecoveryScreen() {
                   autoComplete="email"
                 />
 
-                <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: colors.tint }]}
+                <Button
+                  variant="primary"
                   onPress={handleRequestReset}
                   disabled={initiateResetMutation.isPending}
+                  loading={initiateResetMutation.isPending}
+                  fullWidth
+                  style={styles.submitButton}
                 >
-                  {initiateResetMutation.isPending ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Send Reset Link</Text>
-                  )}
-                </TouchableOpacity>
+                  Send Reset Link
+                </Button>
 
-                <TouchableOpacity
+                <Pressable
                   style={styles.linkButton}
                   onPress={() => setStep('verify')}
                 >
-                  <Text style={[styles.linkText, { color: colors.tint }]}>
+                  <Text variant="body" color="primary">
                     Already have a reset code?
                   </Text>
-                </TouchableOpacity>
-              </View>
+                </Pressable>
+              </RNView>
             )
           ) : (
             // Verify and set new password
-            <View style={styles.formContainer}>
-              <View style={[styles.iconCircle, { backgroundColor: colors.tint + '15' }]}>
-                <FontAwesome name="key" size={40} color={colors.tint} />
-              </View>
-              <Text style={styles.title}>Reset Your Password</Text>
-              <Text style={[styles.description, { color: colors.text + '70' }]}>
+            <RNView style={styles.formContainer}>
+              <RNView style={[styles.iconCircle, { backgroundColor: colors.primary + '15' }]}>
+                <Icon name="key" size="xl" customColor={colors.primary} />
+              </RNView>
+              <Text variant="h2" style={styles.title}>Reset Your Password</Text>
+              <Text variant="body" color="muted" style={styles.description}>
                 Enter your reset code and create a new password.
               </Text>
 
               {tokenQuery.data?.valid === false && (
-                <View style={[styles.errorBanner, { backgroundColor: '#ef444420' }]}>
-                  <FontAwesome name="exclamation-circle" size={16} color="#ef4444" />
-                  <Text style={[styles.errorText, { color: '#ef4444' }]}>
+                <RNView style={[styles.errorBanner, { backgroundColor: colors.error + '20' }]}>
+                  <Icon name="exclamation-circle" size="sm" customColor={colors.error} />
+                  <Text variant="body" style={{ color: colors.error, flex: 1 }}>
                     {tokenQuery.data.reason || 'Invalid or expired reset link'}
                   </Text>
-                </View>
+                </RNView>
               )}
 
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="Reset code from email"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={resetToken}
                 onChangeText={setResetToken}
                 autoCapitalize="none"
@@ -229,9 +227,9 @@ export default function PasswordRecoveryScreen() {
               />
 
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="New password"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry
@@ -239,36 +237,31 @@ export default function PasswordRecoveryScreen() {
               />
 
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '20' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="Confirm new password"
-                placeholderTextColor={colors.text + '40'}
+                placeholderTextColor={colors.textMuted}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
                 autoCapitalize="none"
               />
 
-              <Text style={[styles.hint, { color: colors.text + '50' }]}>
+              <Text variant="caption" color="muted" style={styles.hint}>
                 Password must be at least 8 characters with uppercase, number, and special character.
               </Text>
 
-              <TouchableOpacity
-                style={[
-                  styles.primaryButton,
-                  { backgroundColor: colors.tint },
-                  tokenQuery.data?.valid === false && styles.disabledButton,
-                ]}
+              <Button
+                variant="primary"
                 onPress={handleVerifyReset}
                 disabled={verifyResetMutation.isPending || tokenQuery.data?.valid === false}
+                loading={verifyResetMutation.isPending}
+                fullWidth
+                style={styles.submitButton}
               >
-                {verifyResetMutation.isPending ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Reset Password</Text>
-                )}
-              </TouchableOpacity>
+                Reset Password
+              </Button>
 
-              <TouchableOpacity
+              <Pressable
                 style={styles.linkButton}
                 onPress={() => {
                   setStep('request');
@@ -277,11 +270,11 @@ export default function PasswordRecoveryScreen() {
                   setConfirmPassword('');
                 }}
               >
-                <Text style={[styles.linkText, { color: colors.tint }]}>
+                <Text variant="body" color="primary">
                   Need a new reset link?
                 </Text>
-              </TouchableOpacity>
-            </View>
+              </Pressable>
+            </RNView>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -298,8 +291,12 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    padding: 24,
+    padding: spacing[6],
     justifyContent: 'center',
+  },
+  headerButton: {
+    marginLeft: spacing[2],
+    padding: spacing[2],
   },
   centerContainer: {
     alignItems: 'center',
@@ -313,83 +310,54 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
-    marginBottom: 12,
+    marginBottom: spacing[3],
     textAlign: 'center',
   },
   description: {
-    fontSize: 15,
     textAlign: 'center',
     lineHeight: 22,
-    marginBottom: 32,
+    marginBottom: spacing[8],
     maxWidth: 300,
   },
   input: {
     width: '100%',
     height: 52,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
+    marginBottom: spacing[4],
     fontSize: 16,
   },
   hint: {
-    fontSize: 12,
-    marginBottom: 16,
-    marginTop: -8,
+    marginBottom: spacing[4],
+    marginTop: -spacing[2],
     textAlign: 'center',
   },
-  primaryButton: {
-    width: '100%',
-    height: 52,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  submitButton: {
+    marginBottom: spacing[4],
   },
   secondaryButton: {
     width: '100%',
     height: 52,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: borderRadius.lg,
+    borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  secondaryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    marginBottom: spacing[4],
   },
   linkButton: {
-    padding: 12,
-  },
-  linkText: {
-    fontSize: 15,
-    fontWeight: '500',
+    padding: spacing[3],
   },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 16,
-    gap: 10,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
+    marginBottom: spacing[4],
+    gap: spacing[2.5],
     width: '100%',
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 14,
-  },
-  disabledButton: {
-    opacity: 0.5,
   },
 });

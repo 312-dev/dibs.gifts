@@ -3,20 +3,18 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   Image,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
+import { Text, Icon, PageLoading, EmptyState } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function SharedWishlistsScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
 
   const sharedQuery = trpc.wishlist.listShared.useQuery();
@@ -31,9 +29,7 @@ export default function SharedWishlistsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Shared Wishlists' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading wishlists..." />
       </>
     );
   }
@@ -59,86 +55,84 @@ export default function SharedWishlistsScreen() {
     const isUrgent = wishlist.daysUntil !== null && wishlist.daysUntil <= 7 && wishlist.daysUntil >= 0;
 
     return (
-      <TouchableOpacity
+      <Pressable
         key={wishlist.id}
-        style={[styles.card, { borderColor: colors.text + '15' }]}
+        style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
         onPress={() => router.push(`/wishlist/${wishlist.id}`)}
-        activeOpacity={0.7}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.ownerInfo}>
+        <RNView style={styles.cardHeader}>
+          <RNView style={styles.ownerInfo}>
             {wishlist.ownerEffectiveAvatarUrl ? (
               <Image
                 source={{ uri: wishlist.ownerEffectiveAvatarUrl }}
                 style={styles.avatar}
               />
             ) : (
-              <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                <Text style={[styles.avatarInitial, { color: colors.tint }]}>
+              <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                <Text variant="body" weight="semibold" color="primary">
                   {wishlist.ownerEffectiveDisplayName?.[0]?.toUpperCase() || '?'}
                 </Text>
-              </View>
+              </RNView>
             )}
-            <View>
-              <Text style={styles.ownerName} numberOfLines={1}>
+            <RNView style={styles.nameContainer}>
+              <Text variant="body" weight="medium" numberOfLines={1}>
                 {wishlist.ownerEffectiveDisplayName || 'Unknown'}
               </Text>
-              <Text style={[styles.wishlistName, { color: colors.text + '70' }]} numberOfLines={1}>
+              <Text variant="caption" color="muted" numberOfLines={1}>
                 {wishlist.name}
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
           {daysText && (
-            <View
+            <RNView
               style={[
                 styles.dateBadge,
-                { backgroundColor: isUrgent ? '#ef444420' : colors.tint + '15' },
+                { backgroundColor: isUrgent ? colors.error + '20' : colors.primary + '15' },
               ]}
             >
               <Text
-                style={[
-                  styles.dateBadgeText,
-                  { color: isUrgent ? '#ef4444' : colors.tint },
-                ]}
+                variant="caption"
+                weight="semibold"
+                style={{ color: isUrgent ? colors.error : colors.primary }}
               >
                 {daysText}
               </Text>
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
 
         {wishlist.event && (
-          <View style={styles.eventInfo}>
+          <RNView style={styles.eventInfo}>
             <Text style={styles.eventIcon}>{wishlist.event.icon || '🎁'}</Text>
-            <Text style={[styles.eventName, { color: colors.text + '60' }]}>
+            <Text variant="caption" color="muted">
               {wishlist.event.name}
             </Text>
-          </View>
+          </RNView>
         )}
 
         {wishlist.group && (
-          <View style={styles.groupInfo}>
-            <FontAwesome name="users" size={12} color={colors.text + '50'} />
-            <Text style={[styles.groupName, { color: colors.text + '50' }]}>
+          <RNView style={styles.groupInfo}>
+            <Icon name="users" size="xs" color="muted" />
+            <Text variant="caption" color="muted">
               {wishlist.group.name}
             </Text>
-          </View>
+          </RNView>
         )}
 
-        <View style={styles.cardFooter}>
-          <View style={styles.stats}>
-            <Text style={[styles.statText, { color: colors.text + '60' }]}>
+        <RNView style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+          <RNView style={styles.stats}>
+            <Text variant="caption" color="muted">
               {wishlist.totalItems} item{wishlist.totalItems !== 1 ? 's' : ''}
             </Text>
             {wishlist.claimedItems > 0 && (
-              <Text style={[styles.statText, { color: colors.tint }]}>
+              <Text variant="caption" color="primary">
                 {' '}• {wishlist.claimedItems} claimed
               </Text>
             )}
-          </View>
-          <FontAwesome name="chevron-right" size={12} color={colors.text + '40'} />
-        </View>
-      </TouchableOpacity>
+          </RNView>
+          <Icon name="chevron-right" size="xs" color="muted" />
+        </RNView>
+      </Pressable>
     );
   };
 
@@ -146,32 +140,34 @@ export default function SharedWishlistsScreen() {
     <>
       <Stack.Screen options={{ title: 'Shared Wishlists' }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {wishlists.length === 0 ? (
-          <View style={styles.emptyState}>
-            <FontAwesome name="users" size={48} color={colors.text + '30'} />
-            <Text style={styles.emptyTitle}>No Shared Wishlists</Text>
-            <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
-              Wishlists from your group members for upcoming events will appear here.
-            </Text>
-          </View>
+          <EmptyState
+            icon="users"
+            title="No Shared Wishlists"
+            description="Wishlists from your group members for upcoming events will appear here."
+          />
         ) : (
           <>
             {eventWishlists.length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Event Wishlists</Text>
+              <RNView style={styles.section}>
+                <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+                  Event Wishlists
+                </Text>
                 {eventWishlists.map(renderWishlistCard)}
-              </View>
+              </RNView>
             )}
 
             {birthdayWishlists.length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Birthday Wishlists</Text>
+              <RNView style={styles.section}>
+                <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+                  Birthday Wishlists
+                </Text>
                 {birthdayWishlists.map(renderWishlistCard)}
-              </View>
+              </RNView>
             )}
           </>
         )}
@@ -185,49 +181,26 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    maxWidth: 280,
-    lineHeight: 20,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   card: {
-    padding: 14,
-    borderRadius: 12,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    marginBottom: 10,
+    marginBottom: spacing[2.5],
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   ownerInfo: {
     flexDirection: 'row',
@@ -238,7 +211,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    marginRight: 10,
+    marginRight: spacing[2.5],
   },
   avatarPlaceholder: {
     width: 40,
@@ -246,66 +219,43 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: spacing[2.5],
   },
-  avatarInitial: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  ownerName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  wishlistName: {
-    fontSize: 13,
-    marginTop: 2,
+  nameContainer: {
+    flex: 1,
   },
   dateBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  dateBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.sm,
   },
   eventInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: spacing[1.5],
+    marginBottom: spacing[1.5],
     marginLeft: 50,
   },
   eventIcon: {
     fontSize: 14,
   },
-  eventName: {
-    fontSize: 13,
-  },
   groupInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing[1.5],
     marginLeft: 50,
-    marginBottom: 8,
-  },
-  groupName: {
-    fontSize: 12,
+    marginBottom: spacing[2],
   },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginLeft: 50,
-    marginTop: 4,
-    paddingTop: 8,
+    marginTop: spacing[1],
+    paddingTop: spacing[2],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.05)',
   },
   stats: {
     flexDirection: 'row',
-  },
-  statText: {
-    fontSize: 12,
   },
 });

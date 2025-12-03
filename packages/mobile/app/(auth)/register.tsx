@@ -2,24 +2,24 @@ import { useState } from 'react';
 import {
   StyleSheet,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   Alert,
+  View as RNView,
 } from 'react-native';
 import { Link, router } from 'expo-router';
-import { Text, View } from '@/components/Themed';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
   const handleRegister = () => {
     // For now, redirect to web for registration
@@ -34,18 +34,18 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
     >
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.inner}>
-          <Text style={styles.title}>Create Account</Text>
-          <Text style={styles.subtitle}>Join Dibgifts today</Text>
+        <RNView style={styles.inner}>
+          <Text variant="h1" style={styles.title}>Create Account</Text>
+          <Text variant="body" color="muted" style={styles.subtitle}>Join Dibgifts today</Text>
 
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               placeholder="Name"
-              placeholderTextColor={colors.text + '60'}
+              placeholderTextColor={colors.textMuted}
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
@@ -53,9 +53,9 @@ export default function RegisterScreen() {
             />
 
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               placeholder="Email"
-              placeholderTextColor={colors.text + '60'}
+              placeholderTextColor={colors.textMuted}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -64,9 +64,9 @@ export default function RegisterScreen() {
             />
 
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               placeholder="Password"
-              placeholderTextColor={colors.text + '60'}
+              placeholderTextColor={colors.textMuted}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -74,32 +74,34 @@ export default function RegisterScreen() {
             />
 
             <TextInput
-              style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               placeholder="Confirm Password"
-              placeholderTextColor={colors.text + '60'}
+              placeholderTextColor={colors.textMuted}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
               autoComplete="new-password"
             />
 
-            <TouchableOpacity
-              style={[styles.button, { backgroundColor: colors.tint }]}
+            <Button
+              variant="primary"
               onPress={handleRegister}
+              fullWidth
+              style={styles.button}
             >
-              <Text style={styles.buttonText}>Create Account</Text>
-            </TouchableOpacity>
-          </View>
+              Create Account
+            </Button>
+          </RNView>
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
+          <RNView style={styles.footer}>
+            <Text variant="body" color="muted">Already have an account? </Text>
             <Link href="/(auth)/login" asChild>
-              <TouchableOpacity>
-                <Text style={[styles.linkText, { color: colors.tint }]}>Sign In</Text>
-              </TouchableOpacity>
+              <Pressable>
+                <Text variant="body" weight="semibold" color="primary">Sign In</Text>
+              </Pressable>
             </Link>
-          </View>
-        </View>
+          </RNView>
+        </RNView>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -115,52 +117,32 @@ const styles = StyleSheet.create({
   inner: {
     flex: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: spacing[6],
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   subtitle: {
-    fontSize: 16,
     textAlign: 'center',
-    opacity: 0.7,
-    marginBottom: 32,
+    marginBottom: spacing[8],
   },
   form: {
-    gap: 16,
+    gap: spacing[4],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   button: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[2],
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 24,
-  },
-  footerText: {
-    fontSize: 14,
-  },
-  linkText: {
-    fontSize: 14,
-    fontWeight: '600',
+    marginTop: spacing[6],
   },
 });

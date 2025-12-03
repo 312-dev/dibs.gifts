@@ -1,24 +1,27 @@
+/**
+ * Create Group Screen
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   Alert,
   ActivityIndicator,
+  Pressable,
+  View as RNView,
 } from 'react-native';
 import { useState } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Button } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function CreateGroupScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
@@ -56,88 +59,82 @@ export default function CreateGroupScreen() {
           title: 'Create Group',
           presentation: 'modal',
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={handleSubmit}
               disabled={createMutation.isPending}
               style={styles.headerButton}
             >
               {createMutation.isPending ? (
-                <ActivityIndicator size="small" color={colors.tint} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Text style={[styles.saveText, { color: colors.tint }]}>Create</Text>
+                <Text variant="body" weight="semibold" color="primary">Create</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           ),
         }}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
       >
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
-          <View style={styles.form}>
+          <RNView style={styles.form}>
             {/* Icon */}
-            <View style={styles.iconContainer}>
-              <View style={[styles.groupIcon, { backgroundColor: colors.tint + '20' }]}>
-                <FontAwesome name="users" size={40} color={colors.tint} />
-              </View>
-            </View>
+            <RNView style={styles.iconContainer}>
+              <RNView style={[styles.groupIcon, { backgroundColor: colors.secondary + '20' }]}>
+                <Icon name="users" size="xl" customColor={colors.secondary} />
+              </RNView>
+            </RNView>
 
             {/* Name Input */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Group Name *</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" style={styles.label}>Group Name *</Text>
               <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.text + '30' }]}
+                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
                 placeholder="Smith Family, Book Club, etc."
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoFocus
               />
-            </View>
+            </RNView>
 
             {/* Description Input */}
-            <View style={styles.field}>
-              <Text style={styles.label}>Description (optional)</Text>
+            <RNView style={styles.field}>
+              <Text variant="label" style={styles.label}>Description (optional)</Text>
               <TextInput
                 style={[
                   styles.input,
                   styles.textArea,
-                  { color: colors.text, borderColor: colors.text + '30' },
+                  { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
                 ]}
                 placeholder="What is this group for?"
-                placeholderTextColor={colors.text + '60'}
+                placeholderTextColor={colors.textMuted}
                 value={description}
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
               />
-            </View>
+            </RNView>
 
             {/* Info */}
-            <View style={[styles.infoBox, { backgroundColor: colors.tint + '10' }]}>
-              <FontAwesome name="info-circle" size={16} color={colors.tint} />
-              <Text style={[styles.infoText, { color: colors.text }]}>
+            <RNView style={[styles.infoBox, { backgroundColor: colors.primary + '10' }]}>
+              <Icon name="info-circle" size="sm" customColor={colors.primary} />
+              <Text variant="caption" color="muted" style={styles.infoText}>
                 After creating a group, you can invite family and friends to join and share wishlists.
               </Text>
-            </View>
-          </View>
+            </RNView>
+          </RNView>
 
-          <TouchableOpacity
-            style={[
-              styles.submitButton,
-              { backgroundColor: colors.tint },
-              createMutation.isPending && styles.submitButtonDisabled,
-            ]}
+          <Button
+            variant="primary"
             onPress={handleSubmit}
             disabled={createMutation.isPending}
+            fullWidth
+            style={styles.submitButton}
           >
-            {createMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.submitButtonText}>Create Group</Text>
-            )}
-          </TouchableOpacity>
+            {createMutation.isPending ? 'Creating...' : 'Create Group'}
+          </Button>
         </ScrollView>
       </KeyboardAvoidingView>
     </>
@@ -152,21 +149,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
+    padding: spacing[4],
   },
   headerButton: {
-    paddingHorizontal: 8,
-  },
-  saveText: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingHorizontal: spacing[2],
   },
   form: {
-    gap: 24,
+    gap: spacing[6],
   },
   iconContainer: {
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingVertical: spacing[4],
   },
   groupIcon: {
     width: 100,
@@ -176,51 +169,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   field: {
-    gap: 8,
+    gap: spacing[2],
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    opacity: 0.8,
+    marginLeft: spacing[1],
   },
   input: {
     height: 50,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    paddingTop: 12,
+    paddingTop: spacing[3],
     textAlignVertical: 'top',
   },
   infoBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    padding: 14,
-    borderRadius: 12,
+    gap: spacing[2.5],
+    padding: spacing[3.5],
+    borderRadius: borderRadius.md,
   },
   infoText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
-    opacity: 0.8,
   },
   submitButton: {
-    height: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 32,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[8],
   },
 });

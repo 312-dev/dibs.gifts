@@ -1,26 +1,37 @@
+/**
+ * Item Detail Screen
+ */
+
 import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
+  Pressable,
   Image,
   Linking,
   Alert,
   Share,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
+  View as RNView,
+  ActivityIndicator,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { useState, useCallback, useMemo } from 'react';
-import { Text, View } from '@/components/Themed';
+import { useState, useCallback } from 'react';
 import { trpc } from '@/lib/trpc';
 import { useAuth } from '@/lib/auth';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import {
+  Text,
+  Icon,
+  Avatar,
+  Badge,
+  Button,
+  PageLoading,
+  EmptyState,
+  PriceDisplay,
+} from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 // Helper to format relative time
 function formatRelativeTime(date: Date | string): string {
@@ -53,8 +64,7 @@ export default function ItemDetailScreen() {
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editCommentText, setEditCommentText] = useState('');
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
@@ -212,7 +222,6 @@ export default function ItemDetailScreen() {
   const handleSubmitComment = () => {
     if (!commentText.trim() || !groupId) return;
 
-    // Determine visibility - if replying to visible comment, force visible
     const shouldBeVisible = replyTarget?.isVisible || shareWithOwner;
 
     createCommentMutation.mutate({
@@ -223,13 +232,11 @@ export default function ItemDetailScreen() {
       parentCommentId: replyTarget?.commentId,
     });
 
-    // Clear reply target after submit
     setReplyTarget(null);
   };
 
   const handleStartReply = (commentId: string, userName: string, isVisible: boolean) => {
     setReplyTarget({ commentId, userName, isVisible });
-    // Auto-force public if replying to visible comment
     if (isVisible) {
       setShareWithOwner(true);
     }
@@ -414,7 +421,7 @@ export default function ItemDetailScreen() {
     }).format(amount);
   };
 
-  // Match web's exact 4 reactions with icon names (not emoji characters)
+  // Match web's exact 4 reactions with icon names
   const AVAILABLE_REACTIONS = [
     { emoji: 'thumbs-up', icon: 'thumbs-up' as const, label: 'Like' },
     { emoji: 'heart', icon: 'heart' as const, label: 'Love' },
@@ -428,7 +435,6 @@ export default function ItemDetailScreen() {
     setShowEmojiPicker(false);
   };
 
-  // Get reaction summary for display
   const getReactionSummary = () => {
     const reactions = reactionsQuery.data ?? [];
     const summary: Record<string, { count: number; userReacted: boolean }> = {};
@@ -456,9 +462,7 @@ export default function ItemDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Item Details' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading item..." />
       </>
     );
   }
@@ -467,21 +471,14 @@ export default function ItemDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Item Details' }} />
-        <View style={styles.container}>
-          <View style={styles.errorContent}>
-            <FontAwesome name="exclamation-circle" size={64} color={colors.tint + '50'} />
-            <Text style={styles.errorTitle}>Item Not Found</Text>
-            <Text style={styles.errorText}>
-              {itemQuery.error?.message || 'This item could not be loaded.'}
-            </Text>
-            <TouchableOpacity
-              style={[styles.backButton, { borderColor: colors.tint }]}
-              onPress={() => router.back()}
-            >
-              <Text style={[styles.backButtonText, { color: colors.tint }]}>Go Back</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <RNView style={[styles.container, { backgroundColor: colors.background }]}>
+          <EmptyState
+            icon={<Icon name="exclamation-circle" size="xl" color="muted" />}
+            title="Item Not Found"
+            description={itemQuery.error?.message || 'This item could not be loaded.'}
+            action={{ label: 'Go Back', onPress: () => router.back(), variant: 'outline' }}
+          />
+        </RNView>
       </>
     );
   }
@@ -496,40 +493,37 @@ export default function ItemDetailScreen() {
         options={{
           title: item.name,
           headerRight: () => (
-            <View style={styles.headerButtons}>
-              <TouchableOpacity
-                onPress={handleShare}
-                style={styles.headerButton}
-              >
-                <FontAwesome name="share" size={18} color={colors.tint} />
-              </TouchableOpacity>
+            <RNView style={styles.headerButtons}>
+              <Pressable onPress={handleShare} style={styles.headerButton}>
+                <Icon name="share" size="sm" customColor={colors.primary} />
+              </Pressable>
               {item.isOwner && (
                 <>
-                  <TouchableOpacity
+                  <Pressable
                     onPress={() => router.push(`/item/${id}/edit`)}
                     style={styles.headerButton}
                   >
-                    <FontAwesome name="pencil" size={18} color={colors.tint} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                    <Icon name="pencil" size="sm" customColor={colors.primary} />
+                  </Pressable>
+                  <Pressable
                     onPress={handleDelete}
                     disabled={deleteMutation.isPending}
                     style={styles.headerButton}
                   >
                     {deleteMutation.isPending ? (
-                      <ActivityIndicator size="small" color="#ef4444" />
+                      <ActivityIndicator size="small" color={colors.error} />
                     ) : (
-                      <FontAwesome name="trash-o" size={20} color="#ef4444" />
+                      <Icon name="trash-o" size="md" customColor={colors.error} />
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
                 </>
               )}
-            </View>
+            </RNView>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
@@ -537,686 +531,657 @@ export default function ItemDetailScreen() {
           <Image source={{ uri: item.thumbnailUrl }} style={styles.itemImage} resizeMode="cover" />
         )}
 
-        <View style={styles.details}>
-          <Text style={styles.itemName}>{item.name}</Text>
+        <RNView style={styles.details}>
+          <Text variant="h2" style={styles.itemName}>{item.name}</Text>
 
           {item.price != null && (
-            <Text style={[styles.price, { color: colors.tint }]}>
-              ${item.price.toFixed(2)}
-            </Text>
+            <RNView style={styles.price}>
+              <PriceDisplay value={Math.round(item.price * 100)} size="lg" />
+            </RNView>
           )}
 
           {/* Availability status */}
-          <View style={styles.statusContainer}>
+          <RNView style={styles.statusContainer}>
             {item.isOwner ? (
-              <View style={[styles.statusBadge, { backgroundColor: colors.tint + '20' }]}>
-                <Text style={[styles.statusText, { color: colors.tint }]}>Your Item</Text>
-              </View>
+              <Badge variant="primary" size="md">Your Item</Badge>
             ) : item.availableQuantity === 0 ? (
-              <View style={[styles.statusBadge, { backgroundColor: '#ef4444' + '20' }]}>
-                <Text style={[styles.statusText, { color: '#ef4444' }]}>Fully Dibbed</Text>
-              </View>
+              <Badge variant="error" size="md">Fully Dibbed</Badge>
             ) : item.totalClaimed > 0 ? (
-              <View style={[styles.statusBadge, { backgroundColor: '#f59e0b' + '20' }]}>
-                <Text style={[styles.statusText, { color: '#f59e0b' }]}>
-                  {item.availableQuantity} of {item.quantity} Available
-                </Text>
-              </View>
+              <Badge variant="warning" size="md">
+                {item.availableQuantity} of {item.quantity} Available
+              </Badge>
             ) : (
-              <View style={[styles.statusBadge, { backgroundColor: '#22c55e' + '20' }]}>
-                <Text style={[styles.statusText, { color: '#22c55e' }]}>Available</Text>
-              </View>
+              <Badge variant="success" size="md">Available</Badge>
             )}
 
             {item.userHasDibbed && (
-              <View style={[styles.statusBadge, { backgroundColor: colors.tint + '20', marginLeft: 8 }]}>
-                <FontAwesome name="check" size={12} color={colors.tint} />
-                <Text style={[styles.statusText, { color: colors.tint, marginLeft: 4 }]}>
-                  {isPurchased ? 'Purchased' : 'You Dibbed'}
-                </Text>
-              </View>
+              <Badge variant="primary" size="md" style={{ marginLeft: spacing[2] }}>
+                {isPurchased ? 'Purchased' : 'You Dibbed'}
+              </Badge>
             )}
-          </View>
+          </RNView>
 
           {/* Item details */}
           {item.notes && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Notes</Text>
-              <Text style={styles.description}>{item.notes}</Text>
-            </View>
+            <RNView style={styles.section}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Notes</Text>
+              <Text variant="body">{item.notes}</Text>
+            </RNView>
           )}
 
           {(item.size || item.color) && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Specifications</Text>
+            <RNView style={styles.section}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Specifications</Text>
               {item.size && (
-                <View style={styles.specRow}>
-                  <Text style={styles.specLabel}>Size:</Text>
-                  <Text style={styles.specValue}>{item.size}</Text>
-                </View>
+                <RNView style={styles.specRow}>
+                  <Text variant="body" color="muted" style={styles.specLabel}>Size:</Text>
+                  <Text variant="body" weight="medium">{item.size}</Text>
+                </RNView>
               )}
               {item.color && (
-                <View style={styles.specRow}>
-                  <Text style={styles.specLabel}>Color:</Text>
-                  <View style={styles.colorContainer}>
+                <RNView style={styles.specRow}>
+                  <Text variant="body" color="muted" style={styles.specLabel}>Color:</Text>
+                  <RNView style={styles.colorContainer}>
                     {item.colorHex && (
-                      <View style={[styles.colorSwatch, { backgroundColor: item.colorHex }]} />
+                      <RNView style={[styles.colorSwatch, { backgroundColor: item.colorHex }]} />
                     )}
-                    <Text style={styles.specValue}>{item.color}</Text>
-                  </View>
-                </View>
+                    <Text variant="body" weight="medium">{item.color}</Text>
+                  </RNView>
+                </RNView>
               )}
-            </View>
+            </RNView>
           )}
 
           {item.quantity > 1 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Quantity</Text>
-              <Text style={styles.description}>
-                Wants {item.quantity} • {item.availableQuantity} still needed
+            <RNView style={styles.section}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Quantity</Text>
+              <Text variant="body">
+                Wants {item.quantity} · {item.availableQuantity} still needed
               </Text>
-            </View>
+            </RNView>
           )}
 
           {/* Wishlist info */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>From Wishlist</Text>
-            <TouchableOpacity
-              style={styles.wishlistLink}
+          <RNView style={styles.section}>
+            <Text variant="overline" color="muted" style={styles.sectionTitle}>From Wishlist</Text>
+            <Pressable
+              style={[styles.wishlistLink, { backgroundColor: colors.base200 }]}
               onPress={() => router.push(`/wishlist/${item.wishlist.id}`)}
             >
-              <Text style={[styles.wishlistName, { color: colors.tint }]}>{item.wishlist.name}</Text>
-              <Text style={styles.wishlistOwner}>by {item.wishlist.ownerName}</Text>
-            </TouchableOpacity>
-          </View>
+              <Text variant="body" weight="semibold" color="primary">{item.wishlist.name}</Text>
+              <Text variant="caption" color="muted">by {item.wishlist.ownerName}</Text>
+            </Pressable>
+          </RNView>
 
           {/* Product link */}
           {item.url && (
-            <View style={styles.linkButtons}>
-              <TouchableOpacity
-                style={[styles.linkButton, styles.linkButtonPrimary, { backgroundColor: colors.tint }]}
+            <RNView style={styles.linkButtons}>
+              <Button
+                variant="primary"
+                leftIcon={<Icon name="external-link" size="sm" customColor="#fff" />}
                 onPress={() => Linking.openURL(item.url!)}
+                style={{ flex: 1 }}
               >
-                <FontAwesome name="external-link" size={16} color="#fff" />
-                <Text style={styles.linkButtonText}>View Product</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.linkButton, styles.linkButtonSecondary, { borderColor: colors.tint }]}
+                View Product
+              </Button>
+              <Button
+                variant="outline"
+                leftIcon={<Icon name="copy" size="sm" color="primary" />}
                 onPress={handleCopyUrl}
-              >
-                <FontAwesome name="copy" size={16} color={colors.tint} />
-              </TouchableOpacity>
-            </View>
+                style={styles.copyButton}
+              />
+            </RNView>
           )}
 
           {/* Dib actions */}
           {showDibActions && (
-            <View style={styles.actionSection}>
+            <RNView style={styles.actionSection}>
               {canDib && (
-                <TouchableOpacity
-                  style={[styles.dibButton, { backgroundColor: colors.tint }]}
+                <Button
+                  variant="primary"
+                  leftIcon={<Icon name="hand-paper-o" size="sm" customColor="#fff" />}
                   onPress={handleDib}
-                  disabled={dibMutation.isPending}
+                  loading={dibMutation.isPending}
+                  fullWidth
+                  size="lg"
                 >
-                  {dibMutation.isPending ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <>
-                      <FontAwesome name="hand-paper-o" size={18} color="#fff" />
-                      <Text style={styles.dibButtonText}>Dib This Item</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                  Dib This Item
+                </Button>
               )}
 
               {item.userHasDibbed && (
                 <>
-                  <TouchableOpacity
+                  <Pressable
                     style={[
                       styles.purchasedButton,
                       isPurchased && styles.purchasedButtonActive,
-                      { borderColor: colors.tint },
+                      { borderColor: isPurchased ? colors.success : colors.primary },
                     ]}
                     onPress={handleMarkPurchased}
                     disabled={markPurchasedMutation.isPending}
                   >
                     {markPurchasedMutation.isPending ? (
-                      <ActivityIndicator color={colors.tint} />
+                      <ActivityIndicator color={colors.primary} />
                     ) : (
                       <>
-                        <FontAwesome
+                        <Icon
                           name={isPurchased ? 'check-circle' : 'circle-o'}
-                          size={18}
-                          color={isPurchased ? '#22c55e' : colors.tint}
+                          size="sm"
+                          customColor={isPurchased ? colors.success : colors.primary}
                         />
                         <Text
-                          style={[
-                            styles.purchasedButtonText,
-                            { color: isPurchased ? '#22c55e' : colors.tint },
-                          ]}
+                          variant="body"
+                          weight="semibold"
+                          style={{ color: isPurchased ? colors.success : colors.primary }}
                         >
                           {isPurchased ? 'Marked as Purchased' : 'Mark as Purchased'}
                         </Text>
                       </>
                     )}
-                  </TouchableOpacity>
+                  </Pressable>
 
-                  <TouchableOpacity
-                    style={[styles.undibButton, { borderColor: '#ef4444' }]}
+                  <Button
+                    variant="outline"
+                    leftIcon={<Icon name="times" size="sm" customColor={colors.error} />}
                     onPress={handleUndib}
-                    disabled={undibMutation.isPending}
+                    loading={undibMutation.isPending}
+                    fullWidth
+                    style={{ borderColor: colors.error }}
+                    textStyle={{ color: colors.error }}
                   >
-                    {undibMutation.isPending ? (
-                      <ActivityIndicator color="#ef4444" />
-                    ) : (
-                      <>
-                        <FontAwesome name="times" size={18} color="#ef4444" />
-                        <Text style={[styles.undibButtonText, { color: '#ef4444' }]}>
-                          Remove Dib
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
+                    Remove Dib
+                  </Button>
                 </>
               )}
-            </View>
+            </RNView>
           )}
 
           {/* Group Dib Section */}
           {showDibActions && groupDibEligibilityQuery.data?.eligible && (
-            <View style={styles.groupDibSection}>
-              <Text style={styles.sectionTitle}>Group Dib</Text>
+            <RNView style={[styles.groupDibSection, { borderTopColor: colors.border }]}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Group Dib</Text>
 
-              {groupDibDetailsQuery.data?.hasGroupDib ? (
-                // Show existing group dib details
-                <View style={[styles.groupDibCard, { borderColor: '#8b5cf6' + '40' }]}>
-                  <View style={styles.groupDibHeader}>
-                    <View style={[styles.groupDibIconContainer, { backgroundColor: '#8b5cf6' + '20' }]}>
-                      <FontAwesome name="users" size={18} color="#8b5cf6" />
-                    </View>
-                    <View style={styles.groupDibInfo}>
-                      <Text style={styles.groupDibTitle}>Group Dib Active</Text>
-                      <Text style={[styles.groupDibSubtitle, { color: colors.text + '60' }]}>
-                        {groupDibDetailsQuery.data.participantCount} participant{groupDibDetailsQuery.data.participantCount !== 1 ? 's' : ''}
-                        {groupDibDetailsQuery.data.initiatorName && ` • Started by ${groupDibDetailsQuery.data.initiatorName}`}
+              {groupDibDetailsQuery.data?.groupDibId ? (
+                <RNView style={[styles.groupDibCard, { borderColor: '#8b5cf640' }]}>
+                  <RNView style={styles.groupDibHeader}>
+                    <RNView style={[styles.groupDibIconContainer, { backgroundColor: '#8b5cf620' }]}>
+                      <Icon name="users" size="sm" customColor="#8b5cf6" />
+                    </RNView>
+                    <RNView style={styles.groupDibInfo}>
+                      <Text variant="body" weight="semibold">Group Dib Active</Text>
+                      <Text variant="caption" color="muted">
+                        {groupDibDetailsQuery.data.currentParticipants} participant{groupDibDetailsQuery.data.currentParticipants !== 1 ? 's' : ''}
+                        {(() => {
+                          const initiator = groupDibDetailsQuery.data.participants?.find(p => p.type === 'GROUP_INITIATOR');
+                          return initiator?.displayName ? ` · Started by ${initiator.displayName}` : '';
+                        })()}
                       </Text>
-                    </View>
-                  </View>
+                    </RNView>
+                  </RNView>
 
                   {item.price != null && (
-                    <View style={styles.groupDibPriceInfo}>
-                      <View style={styles.groupDibPriceRow}>
-                        <Text style={[styles.groupDibPriceLabel, { color: colors.text + '60' }]}>
-                          Total price:
-                        </Text>
-                        <Text style={styles.groupDibPriceValue}>{formatCurrency(item.price)}</Text>
-                      </View>
-                      {groupDibDetailsQuery.data.userContribution != null && (
-                        <View style={styles.groupDibPriceRow}>
-                          <Text style={[styles.groupDibPriceLabel, { color: colors.text + '60' }]}>
-                            Your share:
+                    <RNView style={[styles.groupDibPriceInfo, { backgroundColor: colors.base200 }]}>
+                      <RNView style={styles.groupDibPriceRow}>
+                        <Text variant="body" color="muted">Total price:</Text>
+                        <Text variant="body" weight="semibold">{formatCurrency(item.price)}</Text>
+                      </RNView>
+                      {groupDibDetailsQuery.data.yourContribution != null && (
+                        <RNView style={styles.groupDibPriceRow}>
+                          <Text variant="body" color="muted">Your share:</Text>
+                          <Text variant="body" weight="semibold" style={{ color: '#8b5cf6' }}>
+                            {formatCurrency(groupDibDetailsQuery.data.yourContribution)}
                           </Text>
-                          <Text style={[styles.groupDibPriceValue, { color: '#8b5cf6' }]}>
-                            {formatCurrency(groupDibDetailsQuery.data.userContribution)}
-                          </Text>
-                        </View>
+                        </RNView>
                       )}
-                    </View>
+                    </RNView>
                   )}
 
                   {groupDibDetailsQuery.data.isParticipant ? (
-                    <View style={styles.groupDibActions}>
-                      <TouchableOpacity
-                        style={[styles.viewGroupDibButton, { backgroundColor: '#8b5cf6' }]}
+                    <RNView style={styles.groupDibActions}>
+                      <Button
+                        variant="primary"
+                        leftIcon={<Icon name="info-circle" size="sm" customColor="#fff" />}
                         onPress={() => router.push(`/group-dib/${id}`)}
+                        style={{ flex: 1, backgroundColor: '#8b5cf6' }}
                       >
-                        <FontAwesome name="info-circle" size={16} color="#fff" />
-                        <Text style={styles.viewGroupDibText}>View Details</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.leaveGroupDibButton, { borderColor: '#ef4444' }]}
+                        View Details
+                      </Button>
+                      <Button
+                        variant="outline"
+                        leftIcon={<Icon name="sign-out" size="sm" customColor={colors.error} />}
                         onPress={handleLeaveGroupDib}
-                        disabled={leaveGroupDibMutation.isPending}
+                        loading={leaveGroupDibMutation.isPending}
+                        style={{ borderColor: colors.error }}
+                        textStyle={{ color: colors.error }}
                       >
-                        {leaveGroupDibMutation.isPending ? (
-                          <ActivityIndicator color="#ef4444" />
-                        ) : (
-                          <>
-                            <FontAwesome name="sign-out" size={16} color="#ef4444" />
-                            <Text style={[styles.leaveGroupDibText, { color: '#ef4444' }]}>
-                              Leave
-                            </Text>
-                          </>
-                        )}
-                      </TouchableOpacity>
-                    </View>
+                        Leave
+                      </Button>
+                    </RNView>
                   ) : (
-                    <TouchableOpacity
-                      style={[styles.joinGroupDibButton, { backgroundColor: '#8b5cf6' }]}
+                    <Button
+                      variant="primary"
+                      leftIcon={<Icon name="user-plus" size="sm" customColor="#fff" />}
                       onPress={handleJoinGroupDib}
-                      disabled={joinGroupDibMutation.isPending}
+                      loading={joinGroupDibMutation.isPending}
+                      fullWidth
+                      style={{ backgroundColor: '#8b5cf6' }}
                     >
-                      {joinGroupDibMutation.isPending ? (
-                        <ActivityIndicator color="#fff" />
-                      ) : (
-                        <>
-                          <FontAwesome name="user-plus" size={16} color="#fff" />
-                          <Text style={styles.joinGroupDibText}>Join Group Dib</Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
+                      Join Group Dib
+                    </Button>
                   )}
-                </View>
+                </RNView>
               ) : (
-                // Show option to start a group dib
                 !item.userHasDibbed && (
-                  <View style={[styles.groupDibCard, { borderColor: colors.text + '15' }]}>
-                    <View style={styles.groupDibHeader}>
-                      <View style={[styles.groupDibIconContainer, { backgroundColor: colors.tint + '15' }]}>
-                        <FontAwesome name="users" size={18} color={colors.tint} />
-                      </View>
-                      <View style={styles.groupDibInfo}>
-                        <Text style={styles.groupDibTitle}>Start a Group Dib</Text>
-                        <Text style={[styles.groupDibSubtitle, { color: colors.text + '60' }]}>
+                  <RNView style={[styles.groupDibCard, { borderColor: colors.border }]}>
+                    <RNView style={styles.groupDibHeader}>
+                      <RNView style={[styles.groupDibIconContainer, { backgroundColor: colors.primary + '15' }]}>
+                        <Icon name="users" size="sm" customColor={colors.primary} />
+                      </RNView>
+                      <RNView style={styles.groupDibInfo}>
+                        <Text variant="body" weight="semibold">Start a Group Dib</Text>
+                        <Text variant="caption" color="muted">
                           Invite others to chip in on this item
                         </Text>
-                      </View>
-                    </View>
-                    <Text style={[styles.groupDibDescription, { color: colors.text + '70' }]}>
+                      </RNView>
+                    </RNView>
+                    <Text variant="body" color="muted" style={styles.groupDibDescription}>
                       Group dibs let multiple people contribute toward purchasing a gift together.
                       Great for expensive items!
                     </Text>
-                    <TouchableOpacity
-                      style={[styles.startGroupDibButton, { backgroundColor: colors.tint }]}
+                    <Button
+                      variant="primary"
+                      leftIcon={<Icon name="users" size="sm" customColor="#fff" />}
                       onPress={handleStartGroupDib}
-                      disabled={startGroupDibMutation.isPending}
+                      loading={startGroupDibMutation.isPending}
+                      fullWidth
                     >
-                      {startGroupDibMutation.isPending ? (
-                        <ActivityIndicator color="#fff" />
-                      ) : (
-                        <>
-                          <FontAwesome name="users" size={16} color="#fff" />
-                          <Text style={styles.startGroupDibText}>Start Group Dib</Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                  </View>
+                      Start Group Dib
+                    </Button>
+                  </RNView>
                 )
               )}
-            </View>
+            </RNView>
           )}
 
           {/* Reactions Section */}
           {groupId && !item.isOwner && (
-            <View style={styles.reactionsSection}>
-              <Text style={styles.sectionTitle}>Reactions</Text>
-              <View style={styles.reactionsContainer}>
-                {/* Show existing reactions summary */}
-                <View style={styles.reactionsList}>
+            <RNView style={[styles.reactionsSection, { borderTopColor: colors.border }]}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Reactions</Text>
+              <RNView style={styles.reactionsContainer}>
+                <RNView style={styles.reactionsList}>
                   {Object.entries(getReactionSummary()).map(([emoji, { count, userReacted }]) => {
                     const reactionDef = AVAILABLE_REACTIONS.find((r) => r.emoji === emoji);
                     const iconName = reactionDef?.icon || 'thumbs-up';
                     return (
-                      <TouchableOpacity
+                      <Pressable
                         key={emoji}
                         style={[
                           styles.reactionChip,
-                          userReacted && styles.reactionChipActive,
-                          { borderColor: userReacted ? colors.tint : colors.text + '20' },
+                          userReacted && [styles.reactionChipActive, { borderColor: colors.primary }],
+                          { borderColor: userReacted ? colors.primary : colors.border },
                         ]}
                         onPress={() => handleToggleReaction(emoji)}
                         disabled={toggleReactionMutation.isPending}
                       >
-                        <FontAwesome name={iconName} size={14} color={userReacted ? colors.tint : colors.text + '70'} />
-                        <Text style={[styles.reactionCount, userReacted && { color: colors.tint }]}>
+                        <Icon name={iconName} size="xs" customColor={userReacted ? colors.primary : colors.textMuted} />
+                        <Text variant="caption" weight="medium" style={{ color: userReacted ? colors.primary : colors.text }}>
                           {count}
                         </Text>
-                      </TouchableOpacity>
+                      </Pressable>
                     );
                   })}
-                </View>
+                </RNView>
 
-                {/* Add reaction button */}
-                <TouchableOpacity
-                  style={[styles.addReactionButton, { borderColor: colors.text + '20' }]}
+                <Pressable
+                  style={[styles.addReactionButton, { borderColor: colors.border }]}
                   onPress={() => setShowEmojiPicker(!showEmojiPicker)}
                 >
-                  <FontAwesome name="smile-o" size={18} color={colors.text + '60'} />
-                  <Text style={[styles.addReactionText, { color: colors.text + '60' }]}>
+                  <Icon name="smile-o" size="sm" customColor={colors.textMuted} />
+                  <Text variant="caption" color="muted">
                     {getUserReaction() ? 'Change' : 'React'}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
 
-                {/* Reaction picker */}
                 {showEmojiPicker && (
-                  <View style={[styles.emojiPicker, { backgroundColor: colors.background, borderColor: colors.text + '20' }]}>
+                  <RNView style={[styles.emojiPicker, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     {AVAILABLE_REACTIONS.map((reaction) => {
                       const isSelected = getUserReaction()?.emoji === reaction.emoji;
                       return (
-                        <TouchableOpacity
+                        <Pressable
                           key={reaction.emoji}
                           style={[
                             styles.emojiOption,
-                            isSelected && { backgroundColor: colors.tint + '20' },
+                            isSelected && { backgroundColor: colors.primary + '20' },
                           ]}
                           onPress={() => handleToggleReaction(reaction.emoji)}
                           disabled={toggleReactionMutation.isPending}
                         >
-                          <FontAwesome
+                          <Icon
                             name={reaction.icon}
-                            size={20}
-                            color={isSelected ? colors.tint : colors.text + '70'}
+                            size="md"
+                            customColor={isSelected ? colors.primary : colors.textMuted}
                           />
-                        </TouchableOpacity>
+                        </Pressable>
                       );
                     })}
-                  </View>
+                  </RNView>
                 )}
-              </View>
-            </View>
+              </RNView>
+            </RNView>
           )}
 
           {/* Comments Section */}
           {groupId && !item.isOwner && (
-            <View style={styles.commentsSection}>
-              <Text style={styles.sectionTitle}>Comments</Text>
-              <Text style={[styles.commentsHint, { color: colors.text + '60' }]}>
+            <RNView style={[styles.commentsSection, { borderTopColor: colors.border }]}>
+              <Text variant="overline" color="muted" style={styles.sectionTitle}>Comments</Text>
+              <Text variant="caption" color="muted" style={styles.commentsHint}>
                 Coordinate with others about this gift. Comments hidden from wishlist owner by default.
               </Text>
 
               {/* Reply indicator */}
               {replyTarget && (
-                <View style={[styles.replyIndicator, { backgroundColor: colors.tint + '10', borderColor: colors.tint + '30' }]}>
-                  <View style={styles.replyIndicatorContent}>
-                    <FontAwesome name="reply" size={12} color={colors.tint} />
-                    <Text style={[styles.replyIndicatorText, { color: colors.tint }]}>
-                      Replying to <Text style={{ fontWeight: '600' }}>{replyTarget.userName}</Text>
-                      {replyTarget.isVisible && <Text style={{ color: '#22c55e' }}> (public)</Text>}
+                <RNView style={[styles.replyIndicator, { backgroundColor: colors.primary + '10', borderColor: colors.primary + '30' }]}>
+                  <RNView style={styles.replyIndicatorContent}>
+                    <Icon name="reply" size="xs" customColor={colors.primary} />
+                    <Text variant="caption" style={{ color: colors.primary }}>
+                      Replying to <Text weight="semibold">{replyTarget.userName}</Text>
+                      {replyTarget.isVisible && <Text style={{ color: colors.success }}> (public)</Text>}
                     </Text>
-                  </View>
-                  <TouchableOpacity onPress={handleCancelReply} style={styles.cancelReplyButton}>
-                    <FontAwesome name="times" size={14} color={colors.text + '60'} />
-                  </TouchableOpacity>
-                </View>
+                  </RNView>
+                  <Pressable onPress={handleCancelReply} style={styles.cancelReplyButton}>
+                    <Icon name="times" size="xs" customColor={colors.textMuted} />
+                  </Pressable>
+                </RNView>
               )}
 
               {/* Comment Input */}
-              <View style={[styles.commentInputContainer, { borderColor: colors.text + '20' }]}>
+              <RNView style={[styles.commentInputContainer, { borderColor: colors.border }]}>
                 <TextInput
                   style={[styles.commentInput, { color: colors.text }]}
                   placeholder={replyTarget ? `Reply to ${replyTarget.userName}...` : 'Add a comment...'}
-                  placeholderTextColor={colors.text + '50'}
+                  placeholderTextColor={colors.textMuted}
                   value={commentText}
                   onChangeText={setCommentText}
                   multiline
                   maxLength={2000}
                 />
-                <View style={styles.commentInputFooter}>
-                  {/* Secret/Public toggle */}
-                  <View style={[styles.visibilityToggleContainer, { backgroundColor: colors.text + '08' }]}>
-                    <TouchableOpacity
+                <RNView style={styles.commentInputFooter}>
+                  <RNView style={[styles.visibilityToggleContainer, { backgroundColor: colors.base200 }]}>
+                    <Pressable
                       style={[
                         styles.visibilityOption,
-                        !shareWithOwner && styles.visibilityOptionActive,
-                        !shareWithOwner && { backgroundColor: colors.background },
+                        !shareWithOwner && [styles.visibilityOptionActive, { backgroundColor: colors.background }],
                       ]}
                       onPress={() => setShareWithOwner(false)}
                       disabled={replyTarget?.isVisible}
                     >
-                      <FontAwesome name="eye-slash" size={12} color={!shareWithOwner ? colors.text : colors.text + '50'} />
-                      <Text style={[styles.visibilityOptionText, { color: !shareWithOwner ? colors.text : colors.text + '50' }]}>
+                      <Icon name="eye-slash" size="xs" customColor={!shareWithOwner ? colors.text : colors.textMuted} />
+                      <Text variant="caption" weight="medium" style={{ color: !shareWithOwner ? colors.text : colors.textMuted }}>
                         Secret
                       </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
+                    </Pressable>
+                    <Pressable
                       style={[
                         styles.visibilityOption,
-                        shareWithOwner && styles.visibilityOptionActive,
-                        shareWithOwner && { backgroundColor: '#22c55e20' },
+                        shareWithOwner && [styles.visibilityOptionActive, { backgroundColor: colors.success + '20' }],
                       ]}
                       onPress={() => setShareWithOwner(true)}
                     >
-                      <FontAwesome name="eye" size={12} color={shareWithOwner ? '#22c55e' : colors.text + '50'} />
-                      <Text style={[styles.visibilityOptionText, { color: shareWithOwner ? '#22c55e' : colors.text + '50' }]}>
+                      <Icon name="eye" size="xs" customColor={shareWithOwner ? colors.success : colors.textMuted} />
+                      <Text variant="caption" weight="medium" style={{ color: shareWithOwner ? colors.success : colors.textMuted }}>
                         Public
                       </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.sendButton, { backgroundColor: colors.tint }]}
+                    </Pressable>
+                  </RNView>
+                  <Pressable
+                    style={[styles.sendButton, { backgroundColor: colors.primary }]}
                     onPress={handleSubmitComment}
                     disabled={!commentText.trim() || createCommentMutation.isPending}
                   >
                     {createCommentMutation.isPending ? (
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
-                      <FontAwesome name="send" size={14} color="#fff" />
+                      <Icon name="send" size="xs" customColor="#fff" />
                     )}
-                  </TouchableOpacity>
-                </View>
-              </View>
+                  </Pressable>
+                </RNView>
+              </RNView>
 
               {/* Comments List */}
               {commentsQuery.isLoading ? (
-                <ActivityIndicator style={styles.commentsLoading} color={colors.tint} />
+                <ActivityIndicator style={styles.commentsLoading} color={colors.primary} />
               ) : commentsQuery.data?.comments && commentsQuery.data.comments.length > 0 ? (
-                <View style={styles.commentsList}>
+                <RNView style={styles.commentsList}>
                   {commentsQuery.data.comments.map((comment) => (
-                    <View key={comment.id} style={[styles.commentItem, { borderColor: colors.text + '10' }]}>
-                      <View style={styles.commentHeader}>
-                        {comment.userEffectiveAvatarUrl ? (
-                          <Image
-                            source={{ uri: comment.userEffectiveAvatarUrl }}
-                            style={styles.commentAvatar}
-                          />
-                        ) : (
-                          <View style={[styles.commentAvatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                            <FontAwesome name="user" size={12} color={colors.tint} />
-                          </View>
-                        )}
-                        <View style={styles.commentMeta}>
-                          <View style={styles.commentAuthorRow}>
-                            <Text style={styles.commentAuthor}>{comment.userEffectiveDisplayName}</Text>
-                            {comment.visibleToOwner && !comment.isFromOwner && (
-                              <FontAwesome name="check-circle" size={12} color="#22c55e" style={{ marginLeft: 4 }} />
-                            )}
-                          </View>
-                          <View style={styles.commentTimeRow}>
-                            <Text style={[styles.commentTime, { color: colors.text + '50' }]}>
-                              {formatRelativeTime(comment.createdAt)}
-                            </Text>
-                            {comment.isEdited && (
-                              <Text style={[styles.editedLabel, { color: colors.text + '40' }]}> · edited</Text>
-                            )}
-                          </View>
-                        </View>
-                        {!comment.visibleToOwner && (
-                          <View style={[styles.hiddenBadge, { backgroundColor: colors.text + '10' }]}>
-                            <FontAwesome name="eye-slash" size={10} color={colors.text + '60'} />
-                          </View>
-                        )}
-                      </View>
-
-                      {/* Comment content or edit mode */}
-                      {editingCommentId === comment.id ? (
-                        <View style={styles.editCommentContainer}>
-                          <TextInput
-                            style={[styles.editCommentInput, { color: colors.text, borderColor: colors.text + '20' }]}
-                            value={editCommentText}
-                            onChangeText={setEditCommentText}
-                            multiline
-                            autoFocus
-                          />
-                          <View style={styles.editCommentActions}>
-                            <TouchableOpacity onPress={handleCancelEdit} style={styles.editCancelButton}>
-                              <Text style={[styles.editCancelText, { color: colors.text + '60' }]}>Cancel</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={handleSaveEdit}
-                              disabled={!editCommentText.trim() || updateCommentMutation.isPending}
-                              style={[styles.editSaveButton, { backgroundColor: colors.tint }]}
-                            >
-                              {updateCommentMutation.isPending ? (
-                                <ActivityIndicator size="small" color="#fff" />
-                              ) : (
-                                <Text style={styles.editSaveText}>Save</Text>
-                              )}
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      ) : (
-                        <>
-                          <Text style={[styles.commentContent, { color: colors.text }]}>
-                            {comment.content}
-                          </Text>
-
-                          {/* Comment actions */}
-                          <View style={styles.commentActions}>
-                            <TouchableOpacity
-                              onPress={() => handleStartReply(comment.id, comment.userEffectiveDisplayName, comment.visibleToOwner || comment.isFromOwner)}
-                              style={styles.commentActionButton}
-                            >
-                              <Text style={[styles.commentActionText, { color: colors.tint }]}>Reply</Text>
-                            </TouchableOpacity>
-                            {comment.isOwnComment && (
-                              <>
-                                <Text style={[styles.commentActionDot, { color: colors.text + '30' }]}>·</Text>
-                                <TouchableOpacity
-                                  onPress={() => handleStartEdit(comment.id, comment.content)}
-                                  style={styles.commentActionButton}
-                                >
-                                  <Text style={[styles.commentActionText, { color: colors.tint }]}>Edit</Text>
-                                </TouchableOpacity>
-                                <Text style={[styles.commentActionDot, { color: colors.text + '30' }]}>·</Text>
-                                <TouchableOpacity
-                                  onPress={() => handleDeleteComment(comment.id)}
-                                  style={styles.commentActionButton}
-                                >
-                                  <Text style={[styles.commentActionText, { color: '#ef4444' }]}>Delete</Text>
-                                </TouchableOpacity>
-                              </>
-                            )}
-                          </View>
-
-                          {/* Nested replies */}
-                          {comment.replies && comment.replies.length > 0 && (
-                            <View style={[styles.repliesContainer, { borderLeftColor: colors.text + '15' }]}>
-                              {comment.replies.map((reply: typeof comment & { replyToDisplayName?: string | null }) => (
-                                <View key={reply.id} style={styles.replyItem}>
-                                  <View style={styles.replyHeader}>
-                                    {reply.userEffectiveAvatarUrl ? (
-                                      <Image
-                                        source={{ uri: reply.userEffectiveAvatarUrl }}
-                                        style={styles.replyAvatar}
-                                      />
-                                    ) : (
-                                      <View style={[styles.replyAvatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                                        <FontAwesome name="user" size={10} color={colors.tint} />
-                                      </View>
-                                    )}
-                                    <View style={styles.replyMeta}>
-                                      <View style={styles.replyAuthorRow}>
-                                        <Text style={styles.replyAuthor}>{reply.userEffectiveDisplayName}</Text>
-                                        {reply.visibleToOwner && (
-                                          <FontAwesome name="check-circle" size={10} color="#22c55e" style={{ marginLeft: 3 }} />
-                                        )}
-                                        {reply.replyToDisplayName && (
-                                          <Text style={[styles.replyToLabel, { color: colors.tint + '80' }]}>
-                                            {' '}@{reply.replyToDisplayName}
-                                          </Text>
-                                        )}
-                                      </View>
-                                      <View style={styles.replyTimeRow}>
-                                        <Text style={[styles.replyTime, { color: colors.text + '50' }]}>
-                                          {formatRelativeTime(reply.createdAt)}
-                                        </Text>
-                                        {reply.isEdited && (
-                                          <Text style={[styles.editedLabel, { color: colors.text + '40' }]}> · edited</Text>
-                                        )}
-                                      </View>
-                                    </View>
-                                  </View>
-
-                                  {editingCommentId === reply.id ? (
-                                    <View style={styles.editCommentContainer}>
-                                      <TextInput
-                                        style={[styles.editCommentInput, { color: colors.text, borderColor: colors.text + '20' }]}
-                                        value={editCommentText}
-                                        onChangeText={setEditCommentText}
-                                        multiline
-                                        autoFocus
-                                      />
-                                      <View style={styles.editCommentActions}>
-                                        <TouchableOpacity onPress={handleCancelEdit} style={styles.editCancelButton}>
-                                          <Text style={[styles.editCancelText, { color: colors.text + '60' }]}>Cancel</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity
-                                          onPress={handleSaveEdit}
-                                          disabled={!editCommentText.trim() || updateCommentMutation.isPending}
-                                          style={[styles.editSaveButton, { backgroundColor: colors.tint }]}
-                                        >
-                                          {updateCommentMutation.isPending ? (
-                                            <ActivityIndicator size="small" color="#fff" />
-                                          ) : (
-                                            <Text style={styles.editSaveText}>Save</Text>
-                                          )}
-                                        </TouchableOpacity>
-                                      </View>
-                                    </View>
-                                  ) : (
-                                    <>
-                                      <Text style={[styles.replyContent, { color: colors.text }]}>
-                                        {reply.content}
-                                      </Text>
-
-                                      {/* Reply actions */}
-                                      <View style={styles.commentActions}>
-                                        <TouchableOpacity
-                                          onPress={() => handleStartReply(reply.id, reply.userEffectiveDisplayName, reply.visibleToOwner)}
-                                          style={styles.commentActionButton}
-                                        >
-                                          <Text style={[styles.commentActionText, { color: colors.tint }]}>Reply</Text>
-                                        </TouchableOpacity>
-                                        {reply.isOwnComment && (
-                                          <>
-                                            <Text style={[styles.commentActionDot, { color: colors.text + '30' }]}>·</Text>
-                                            <TouchableOpacity
-                                              onPress={() => handleStartEdit(reply.id, reply.content)}
-                                              style={styles.commentActionButton}
-                                            >
-                                              <Text style={[styles.commentActionText, { color: colors.tint }]}>Edit</Text>
-                                            </TouchableOpacity>
-                                            <Text style={[styles.commentActionDot, { color: colors.text + '30' }]}>·</Text>
-                                            <TouchableOpacity
-                                              onPress={() => handleDeleteComment(reply.id)}
-                                              style={styles.commentActionButton}
-                                            >
-                                              <Text style={[styles.commentActionText, { color: '#ef4444' }]}>Delete</Text>
-                                            </TouchableOpacity>
-                                          </>
-                                        )}
-                                      </View>
-                                    </>
-                                  )}
-                                </View>
-                              ))}
-                            </View>
-                          )}
-                        </>
-                      )}
-                    </View>
+                    <CommentItem
+                      key={comment.id}
+                      comment={comment}
+                      colors={colors}
+                      editingCommentId={editingCommentId}
+                      editCommentText={editCommentText}
+                      setEditCommentText={setEditCommentText}
+                      onStartReply={handleStartReply}
+                      onStartEdit={handleStartEdit}
+                      onSaveEdit={handleSaveEdit}
+                      onCancelEdit={handleCancelEdit}
+                      onDelete={handleDeleteComment}
+                      updateMutationPending={updateCommentMutation.isPending}
+                    />
                   ))}
-                </View>
+                </RNView>
               ) : (
-                <Text style={[styles.noComments, { color: colors.text + '50' }]}>
+                <Text variant="body" color="muted" style={styles.noComments}>
                   No comments yet. Be the first to comment!
                 </Text>
               )}
-            </View>
+            </RNView>
           )}
-        </View>
+        </RNView>
       </ScrollView>
     </>
+  );
+}
+
+interface CommentItemProps {
+  comment: any;
+  colors: any;
+  editingCommentId: string | null;
+  editCommentText: string;
+  setEditCommentText: (text: string) => void;
+  onStartReply: (commentId: string, userName: string, isVisible: boolean) => void;
+  onStartEdit: (commentId: string, content: string) => void;
+  onSaveEdit: () => void;
+  onCancelEdit: () => void;
+  onDelete: (commentId: string) => void;
+  updateMutationPending: boolean;
+}
+
+function CommentItem({
+  comment,
+  colors,
+  editingCommentId,
+  editCommentText,
+  setEditCommentText,
+  onStartReply,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onDelete,
+  updateMutationPending,
+}: CommentItemProps) {
+  return (
+    <RNView style={[styles.commentItem, { borderColor: colors.border }]}>
+      <RNView style={styles.commentHeader}>
+        <Avatar
+          source={comment.userEffectiveAvatarUrl || undefined}
+          name={comment.userEffectiveDisplayName || 'User'}
+          size="sm"
+        />
+        <RNView style={styles.commentMeta}>
+          <RNView style={styles.commentAuthorRow}>
+            <Text variant="caption" weight="semibold">{comment.userEffectiveDisplayName}</Text>
+            {comment.visibleToOwner && !comment.isFromOwner && (
+              <Icon name="check-circle" size="xs" customColor={colors.success} style={{ marginLeft: spacing[1] }} />
+            )}
+          </RNView>
+          <RNView style={styles.commentTimeRow}>
+            <Text variant="caption" color="muted">{formatRelativeTime(comment.createdAt)}</Text>
+            {comment.isEdited && <Text variant="caption" color="muted"> · edited</Text>}
+          </RNView>
+        </RNView>
+        {!comment.visibleToOwner && (
+          <RNView style={[styles.hiddenBadge, { backgroundColor: colors.base200 }]}>
+            <Icon name="eye-slash" size="xs" customColor={colors.textMuted} />
+          </RNView>
+        )}
+      </RNView>
+
+      {editingCommentId === comment.id ? (
+        <RNView style={styles.editCommentContainer}>
+          <TextInput
+            style={[styles.editCommentInput, { color: colors.text, borderColor: colors.border }]}
+            value={editCommentText}
+            onChangeText={setEditCommentText}
+            multiline
+            autoFocus
+          />
+          <RNView style={styles.editCommentActions}>
+            <Pressable onPress={onCancelEdit} style={styles.editCancelButton}>
+              <Text variant="caption" color="muted">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={onSaveEdit}
+              disabled={!editCommentText.trim() || updateMutationPending}
+              style={[styles.editSaveButton, { backgroundColor: colors.primary }]}
+            >
+              {updateMutationPending ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text variant="caption" weight="medium" style={{ color: '#fff' }}>Save</Text>
+              )}
+            </Pressable>
+          </RNView>
+        </RNView>
+      ) : (
+        <>
+          <Text variant="body" style={styles.commentContent}>{comment.content}</Text>
+
+          <RNView style={styles.commentActions}>
+            <Pressable
+              onPress={() => onStartReply(comment.id, comment.userEffectiveDisplayName, comment.visibleToOwner || comment.isFromOwner)}
+              style={styles.commentActionButton}
+            >
+              <Text variant="caption" weight="medium" color="primary">Reply</Text>
+            </Pressable>
+            {comment.isOwnComment && (
+              <>
+                <Text variant="caption" color="muted" style={{ marginHorizontal: spacing[1] }}>·</Text>
+                <Pressable
+                  onPress={() => onStartEdit(comment.id, comment.content)}
+                  style={styles.commentActionButton}
+                >
+                  <Text variant="caption" weight="medium" color="primary">Edit</Text>
+                </Pressable>
+                <Text variant="caption" color="muted" style={{ marginHorizontal: spacing[1] }}>·</Text>
+                <Pressable onPress={() => onDelete(comment.id)} style={styles.commentActionButton}>
+                  <Text variant="caption" weight="medium" style={{ color: colors.error }}>Delete</Text>
+                </Pressable>
+              </>
+            )}
+          </RNView>
+
+          {/* Nested replies */}
+          {comment.replies && comment.replies.length > 0 && (
+            <RNView style={[styles.repliesContainer, { borderLeftColor: colors.border }]}>
+              {comment.replies.map((reply: any) => (
+                <RNView key={reply.id} style={styles.replyItem}>
+                  <RNView style={styles.replyHeader}>
+                    <Avatar
+                      source={reply.userEffectiveAvatarUrl || undefined}
+                      name={reply.userEffectiveDisplayName || 'User'}
+                      size="xs"
+                    />
+                    <RNView style={styles.replyMeta}>
+                      <RNView style={styles.replyAuthorRow}>
+                        <Text variant="caption" weight="semibold">{reply.userEffectiveDisplayName}</Text>
+                        {reply.visibleToOwner && (
+                          <Icon name="check-circle" size="xs" customColor={colors.success} style={{ marginLeft: spacing[0.5] }} />
+                        )}
+                        {reply.replyToDisplayName && (
+                          <Text variant="caption" style={{ color: colors.primary }}>
+                            {' '}@{reply.replyToDisplayName}
+                          </Text>
+                        )}
+                      </RNView>
+                      <RNView style={styles.replyTimeRow}>
+                        <Text variant="caption" color="muted">{formatRelativeTime(reply.createdAt)}</Text>
+                        {reply.isEdited && <Text variant="caption" color="muted"> · edited</Text>}
+                      </RNView>
+                    </RNView>
+                  </RNView>
+
+                  {editingCommentId === reply.id ? (
+                    <RNView style={styles.editCommentContainer}>
+                      <TextInput
+                        style={[styles.editCommentInput, { color: colors.text, borderColor: colors.border }]}
+                        value={editCommentText}
+                        onChangeText={setEditCommentText}
+                        multiline
+                        autoFocus
+                      />
+                      <RNView style={styles.editCommentActions}>
+                        <Pressable onPress={onCancelEdit} style={styles.editCancelButton}>
+                          <Text variant="caption" color="muted">Cancel</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={onSaveEdit}
+                          disabled={!editCommentText.trim() || updateMutationPending}
+                          style={[styles.editSaveButton, { backgroundColor: colors.primary }]}
+                        >
+                          {updateMutationPending ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                          ) : (
+                            <Text variant="caption" weight="medium" style={{ color: '#fff' }}>Save</Text>
+                          )}
+                        </Pressable>
+                      </RNView>
+                    </RNView>
+                  ) : (
+                    <>
+                      <Text variant="bodySm" style={styles.replyContent}>{reply.content}</Text>
+
+                      <RNView style={styles.commentActions}>
+                        <Pressable
+                          onPress={() => onStartReply(reply.id, reply.userEffectiveDisplayName, reply.visibleToOwner)}
+                          style={styles.commentActionButton}
+                        >
+                          <Text variant="caption" weight="medium" color="primary">Reply</Text>
+                        </Pressable>
+                        {reply.isOwnComment && (
+                          <>
+                            <Text variant="caption" color="muted" style={{ marginHorizontal: spacing[1] }}>·</Text>
+                            <Pressable
+                              onPress={() => onStartEdit(reply.id, reply.content)}
+                              style={styles.commentActionButton}
+                            >
+                              <Text variant="caption" weight="medium" color="primary">Edit</Text>
+                            </Pressable>
+                            <Text variant="caption" color="muted" style={{ marginHorizontal: spacing[1] }}>·</Text>
+                            <Pressable onPress={() => onDelete(reply.id)} style={styles.commentActionButton}>
+                              <Text variant="caption" weight="medium" style={{ color: colors.error }}>Delete</Text>
+                            </Pressable>
+                          </>
+                        )}
+                      </RNView>
+                    </>
+                  )}
+                </RNView>
+              ))}
+            </RNView>
+          )}
+        </>
+      )}
+    </RNView>
   );
 }
 
@@ -1225,111 +1190,48 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 32,
+    paddingBottom: spacing[8],
   },
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[2],
   },
   headerButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  errorContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  errorTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  errorText: {
-    fontSize: 14,
-    opacity: 0.6,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  backButton: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  backButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
   },
   itemImage: {
     width: '100%',
     height: 300,
   },
   details: {
-    padding: 16,
+    padding: spacing[4],
   },
   itemName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   price: {
-    fontSize: 22,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   statusContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginBottom: 16,
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  statusText: {
-    fontSize: 13,
-    fontWeight: '500',
+    marginBottom: spacing[4],
   },
   section: {
-    marginBottom: 20,
+    marginBottom: spacing[5],
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    opacity: 0.5,
-    marginBottom: 8,
-  },
-  description: {
-    fontSize: 15,
-    lineHeight: 22,
-    opacity: 0.8,
+    marginBottom: spacing[2],
   },
   specRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: spacing[1.5],
   },
   specLabel: {
-    fontSize: 14,
-    opacity: 0.6,
     width: 60,
-  },
-  specValue: {
-    fontSize: 14,
-    fontWeight: '500',
   },
   colorContainer: {
     flexDirection: 'row',
@@ -1338,114 +1240,57 @@ const styles = StyleSheet.create({
   colorSwatch: {
     width: 16,
     height: 16,
-    borderRadius: 4,
-    marginRight: 8,
+    borderRadius: borderRadius.sm,
+    marginRight: spacing[2],
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.1)',
   },
   wishlistLink: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.03)',
-  },
-  wishlistName: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  wishlistOwner: {
-    fontSize: 13,
-    opacity: 0.6,
+    padding: spacing[3],
+    borderRadius: borderRadius.DEFAULT,
+    gap: spacing[0.5],
   },
   linkButtons: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 8,
-    marginBottom: 16,
+    gap: spacing[2.5],
+    marginTop: spacing[2],
+    marginBottom: spacing[4],
   },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  linkButtonPrimary: {
-    flex: 1,
-  },
-  linkButtonSecondary: {
-    paddingHorizontal: 16,
-    borderWidth: 1,
-  },
-  linkButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+  copyButton: {
+    paddingHorizontal: spacing[4],
   },
   actionSection: {
-    marginTop: 8,
-    gap: 12,
-  },
-  dibButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 12,
-  },
-  dibButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    marginTop: spacing[2],
+    gap: spacing[3],
   },
   purchasedButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    borderRadius: 12,
+    gap: spacing[2.5],
+    paddingVertical: spacing[3.5],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
   purchasedButtonActive: {
-    backgroundColor: '#22c55e' + '10',
+    backgroundColor: '#22c55e10',
     borderColor: '#22c55e',
-  },
-  purchasedButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  undibButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  undibButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
   },
   // Group Dib styles
   groupDibSection: {
-    marginTop: 24,
-    paddingTop: 20,
+    marginTop: spacing[6],
+    paddingTop: spacing[5],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   groupDibCard: {
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
   groupDibHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   groupDibIconContainer: {
     width: 40,
@@ -1453,177 +1298,98 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   groupDibInfo: {
     flex: 1,
-  },
-  groupDibTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  groupDibSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
+    gap: spacing[0.5],
   },
   groupDibDescription: {
-    fontSize: 14,
     lineHeight: 20,
-    marginBottom: 16,
+    marginBottom: spacing[4],
   },
   groupDibPriceInfo: {
-    backgroundColor: 'rgba(0,0,0,0.03)',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
+    borderRadius: borderRadius.DEFAULT,
+    padding: spacing[3],
+    marginBottom: spacing[4],
   },
   groupDibPriceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  groupDibPriceLabel: {
-    fontSize: 14,
-  },
-  groupDibPriceValue: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  startGroupDibButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-  },
-  startGroupDibText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  joinGroupDibButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-  },
-  joinGroupDibText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  leaveGroupDibButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  leaveGroupDibText: {
-    fontSize: 15,
-    fontWeight: '600',
+    marginBottom: spacing[1],
   },
   groupDibActions: {
     flexDirection: 'row',
-    gap: 10,
-  },
-  viewGroupDibButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: 10,
-  },
-  viewGroupDibText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
+    gap: spacing[2.5],
   },
   // Reactions styles
   reactionsSection: {
-    marginTop: 24,
-    paddingTop: 20,
+    marginTop: spacing[6],
+    paddingTop: spacing[5],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   reactionsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[2],
   },
   reactionsList: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing[2],
   },
   reactionChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: spacing[2.5],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.full,
     borderWidth: 1,
-    gap: 4,
+    gap: spacing[1],
   },
   reactionChipActive: {
     backgroundColor: 'rgba(0,122,255,0.1)',
   },
-  reactionCount: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
   addReactionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.full,
     borderWidth: 1,
     borderStyle: 'dashed',
-    gap: 6,
-  },
-  addReactionText: {
-    fontSize: 13,
+    gap: spacing[1.5],
   },
   emojiPicker: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    padding: 8,
-    borderRadius: 12,
+    padding: spacing[2],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: spacing[2],
     width: '100%',
-    gap: 4,
+    gap: spacing[1],
   },
   emojiOption: {
-    padding: 8,
-    borderRadius: 8,
+    padding: spacing[2],
+    borderRadius: borderRadius.DEFAULT,
   },
   // Comments styles
   commentsSection: {
-    marginTop: 24,
-    paddingTop: 20,
+    marginTop: spacing[6],
+    paddingTop: spacing[5],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
   },
   commentsHint: {
-    fontSize: 13,
-    marginBottom: 16,
+    marginBottom: spacing[4],
   },
   commentInputContainer: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
+    borderRadius: borderRadius.md,
+    padding: spacing[3],
+    marginBottom: spacing[4],
   },
   commentInput: {
     fontSize: 15,
@@ -1634,30 +1400,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: spacing[2],
   },
   visibilityToggleContainer: {
     flexDirection: 'row',
-    borderRadius: 8,
-    padding: 2,
+    borderRadius: borderRadius.DEFAULT,
+    padding: spacing[0.5],
   },
   visibilityOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+    gap: spacing[1],
+    paddingHorizontal: spacing[2.5],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.sm,
   },
   visibilityOptionActive: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 1,
-  },
-  visibilityOptionText: {
-    fontSize: 12,
-    fontWeight: '500',
   },
   sendButton: {
     width: 36,
@@ -1667,85 +1429,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   commentsLoading: {
-    marginVertical: 20,
+    marginVertical: spacing[5],
   },
   commentsList: {
-    gap: 12,
+    gap: spacing[3],
   },
   commentItem: {
-    padding: 12,
-    borderRadius: 12,
+    padding: spacing[3],
+    borderRadius: borderRadius.md,
     borderWidth: 1,
   },
   commentHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  commentAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-  },
-  commentAvatarPlaceholder: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: spacing[2],
+    gap: spacing[2],
   },
   commentMeta: {
     flex: 1,
-    marginLeft: 8,
+    gap: spacing[0.5],
   },
-  commentAuthor: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  commentTime: {
-    fontSize: 11,
-  },
-  hiddenBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  deleteCommentButton: {
-    padding: 4,
-  },
-  commentContent: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  noComments: {
-    textAlign: 'center',
-    fontSize: 14,
-    paddingVertical: 20,
-  },
-  // Reply indicator styles
-  replyIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 12,
-  },
-  replyIndicatorContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  replyIndicatorText: {
-    fontSize: 13,
-  },
-  cancelReplyButton: {
-    padding: 4,
-  },
-  // Comment author row
   commentAuthorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1754,35 +1457,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  editedLabel: {
-    fontSize: 11,
+  hiddenBadge: {
+    paddingHorizontal: spacing[1.5],
+    paddingVertical: spacing[0.5],
+    borderRadius: borderRadius.sm,
   },
-  // Comment actions
+  commentContent: {
+    lineHeight: 20,
+  },
   commentActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: spacing[1.5],
   },
   commentActionButton: {
-    paddingVertical: 2,
-    paddingHorizontal: 2,
+    paddingVertical: spacing[0.5],
+    paddingHorizontal: spacing[0.5],
   },
-  commentActionText: {
-    fontSize: 12,
-    fontWeight: '500',
+  noComments: {
+    textAlign: 'center',
+    paddingVertical: spacing[5],
   },
-  commentActionDot: {
-    fontSize: 12,
-    marginHorizontal: 4,
+  replyIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing[2.5],
+    borderRadius: borderRadius.DEFAULT,
+    borderWidth: 1,
+    marginBottom: spacing[3],
   },
-  // Edit comment styles
+  replyIndicatorContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1.5],
+    flex: 1,
+  },
+  cancelReplyButton: {
+    padding: spacing[1],
+  },
   editCommentContainer: {
-    marginTop: 8,
+    marginTop: spacing[2],
   },
   editCommentInput: {
     borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: borderRadius.DEFAULT,
+    padding: spacing[2.5],
     fontSize: 14,
     minHeight: 60,
     textAlignVertical: 'top',
@@ -1790,79 +1510,48 @@ const styles = StyleSheet.create({
   editCommentActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 8,
+    gap: spacing[2],
+    marginTop: spacing[2],
   },
   editCancelButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  editCancelText: {
-    fontSize: 14,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[1.5],
   },
   editSaveButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 6,
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.sm,
   },
-  editSaveText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  // Replies container styles
   repliesContainer: {
-    marginTop: 12,
-    marginLeft: 16,
-    paddingLeft: 12,
+    marginTop: spacing[3],
+    marginLeft: spacing[4],
+    paddingLeft: spacing[3],
     borderLeftWidth: 2,
   },
   replyItem: {
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   replyHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  replyAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
-  replyAvatarPlaceholder: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: spacing[1],
+    gap: spacing[2],
   },
   replyMeta: {
     flex: 1,
-    marginLeft: 8,
+    gap: spacing[0.5],
   },
   replyAuthorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
   },
-  replyAuthor: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  replyToLabel: {
-    fontSize: 12,
-  },
   replyTimeRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  replyTime: {
-    fontSize: 10,
-  },
   replyContent: {
-    fontSize: 13,
     lineHeight: 18,
-    marginLeft: 32,
+    marginLeft: spacing[8],
   },
 });

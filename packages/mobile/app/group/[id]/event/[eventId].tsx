@@ -2,23 +2,22 @@ import { useLocalSearchParams, Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   RefreshControl,
-  ActivityIndicator,
   Image,
+  View as RNView,
+  ActivityIndicator,
 } from 'react-native';
 import { useState, useCallback } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, PageLoading, EmptyState, Badge } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 import { useAuth } from '@/lib/auth';
 
 export default function EventDetailScreen() {
   const { id: groupId, eventId } = useLocalSearchParams<{ id: string; eventId: string }>();
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -70,9 +69,7 @@ export default function EventDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Event' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading event..." />
       </>
     );
   }
@@ -81,9 +78,9 @@ export default function EventDetailScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Event' }} />
-        <View style={styles.loadingContainer}>
-          <Text>Event not found</Text>
-        </View>
+        <RNView style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+          <Text variant="body" color="muted">Event not found</Text>
+        </RNView>
       </>
     );
   }
@@ -98,149 +95,147 @@ export default function EventDetailScreen() {
         options={{
           title: event.name,
           headerRight: () => (
-            <TouchableOpacity
+            <Pressable
               onPress={() => router.push(`/group/${groupId}/event/${eventId}/edit`)}
               style={styles.headerButton}
             >
-              <FontAwesome name="edit" size={20} color={colors.tint} />
-            </TouchableOpacity>
+              <Icon name="edit" size="md" customColor={colors.primary} />
+            </Pressable>
           ),
         }}
       />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
         {/* Event Header */}
-        <View style={[styles.header, { backgroundColor: colors.tint + '10' }]}>
+        <RNView style={[styles.header, { backgroundColor: colors.primary + '10' }]}>
           <Text style={styles.eventIcon}>{event.icon || '🎁'}</Text>
-          <Text style={styles.eventName}>{event.name}</Text>
+          <Text variant="h2" style={styles.eventName}>{event.name}</Text>
           {event.description && (
-            <Text style={[styles.eventDescription, { color: colors.text + '80' }]}>
+            <Text variant="body" color="muted" style={styles.eventDescription}>
               {event.description}
             </Text>
           )}
-          <View style={styles.dateContainer}>
-            <FontAwesome name="calendar" size={14} color={colors.tint} />
-            <Text style={[styles.eventDate, { color: colors.tint }]}>
+          <RNView style={styles.dateContainer}>
+            <Icon name="calendar" size="sm" customColor={colors.primary} />
+            <Text variant="body" weight="medium" color="primary">
               {formatDate(event.startDate)}
             </Text>
-          </View>
-          <View style={[styles.countdownBadge, { backgroundColor: colors.tint }]}>
-            <Text style={styles.countdownText}>{getDaysUntil(event.startDate)}</Text>
-          </View>
-        </View>
+          </RNView>
+          <RNView style={[styles.countdownBadge, { backgroundColor: colors.primary }]}>
+            <Text variant="label" style={styles.countdownText}>{getDaysUntil(event.startDate)}</Text>
+          </RNView>
+        </RNView>
 
         {/* My Wishlist */}
         {myWishlist && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>My Wishlist</Text>
-            <TouchableOpacity
-              style={[styles.wishlistCard, styles.myWishlistCard, { borderColor: colors.tint }]}
+          <RNView style={styles.section}>
+            <Text variant="body" weight="semibold" style={styles.sectionTitle}>My Wishlist</Text>
+            <Pressable
+              style={[styles.wishlistCard, styles.myWishlistCard, { borderColor: colors.primary, backgroundColor: colors.surface }]}
               onPress={() => router.push(`/wishlist/${myWishlist.id}`)}
-              activeOpacity={0.7}
             >
-              <View style={styles.wishlistInfo}>
-                <View style={[styles.avatarPlaceholder, { backgroundColor: colors.tint + '20' }]}>
-                  <FontAwesome name="user" size={20} color={colors.tint} />
-                </View>
-                <View style={styles.wishlistDetails}>
-                  <Text style={styles.wishlistName}>
+              <RNView style={styles.wishlistInfo}>
+                <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                  <Icon name="user" size="md" customColor={colors.primary} />
+                </RNView>
+                <RNView style={styles.wishlistDetails}>
+                  <Text variant="body" weight="medium">
                     {myWishlist.ownerEffectiveDisplayName || myWishlist.owner?.displayName || myWishlist.owner?.email}
                   </Text>
-                  <Text style={[styles.wishlistStats, { color: colors.text + '60' }]}>
+                  <Text variant="caption" color="muted">
                     {myWishlist.totalItems || 0} {myWishlist.totalItems === 1 ? 'item' : 'items'}
                   </Text>
-                </View>
-              </View>
-              <View style={[styles.addItemButton, { backgroundColor: colors.tint }]}>
-                <FontAwesome name="plus" size={14} color="#fff" />
-                <Text style={styles.addItemText}>Add Items</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
+                </RNView>
+              </RNView>
+              <RNView style={[styles.addItemButton, { backgroundColor: colors.primary }]}>
+                <Icon name="plus" size="sm" customColor="#fff" />
+                <Text variant="label" style={styles.addItemText}>Add Items</Text>
+              </RNView>
+            </Pressable>
+          </RNView>
         )}
 
         {/* Other Wishlists */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
+        <RNView style={styles.section}>
+          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
             {myWishlist ? "Others' Wishlists" : 'Wishlists'} ({otherWishlists.length})
           </Text>
           {wishlistsQuery.isLoading ? (
-            <ActivityIndicator size="small" color={colors.tint} style={styles.loader} />
+            <ActivityIndicator size="small" color={colors.primary} style={styles.loader} />
           ) : otherWishlists.length === 0 ? (
-            <View style={[styles.emptyState, { backgroundColor: colors.text + '05' }]}>
-              <FontAwesome name="gift" size={32} color={colors.text + '30'} />
-              <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
+            <RNView style={[styles.emptyState, { backgroundColor: colors.surface }]}>
+              <Icon name="gift" size="xl" color="muted" />
+              <Text variant="body" color="muted" style={styles.emptyText}>
                 No other wishlists yet
               </Text>
-            </View>
+            </RNView>
           ) : (
             otherWishlists.map((wishlist) => (
-              <TouchableOpacity
+              <Pressable
                 key={wishlist.id}
-                style={[styles.wishlistCard, { borderColor: colors.text + '15' }]}
+                style={[styles.wishlistCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
                 onPress={() => router.push(`/wishlist/${wishlist.id}?groupId=${groupId}`)}
-                activeOpacity={0.7}
               >
-                <View style={styles.wishlistInfo}>
+                <RNView style={styles.wishlistInfo}>
                   {wishlist.ownerEffectiveAvatarUrl ? (
                     <Image
                       source={{ uri: wishlist.ownerEffectiveAvatarUrl }}
                       style={styles.avatar}
                     />
                   ) : (
-                    <View style={[styles.avatarPlaceholder, { backgroundColor: colors.text + '10' }]}>
-                      <Text style={styles.avatarInitial}>
+                    <RNView style={[styles.avatarPlaceholder, { backgroundColor: colors.border }]}>
+                      <Text variant="body" weight="semibold" color="muted">
                         {(wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email)?.[0]?.toUpperCase()}
                       </Text>
-                    </View>
+                    </RNView>
                   )}
-                  <View style={styles.wishlistDetails}>
-                    <Text style={styles.wishlistName}>
+                  <RNView style={styles.wishlistDetails}>
+                    <Text variant="body" weight="medium">
                       {wishlist.ownerEffectiveDisplayName || wishlist.owner?.displayName || wishlist.owner?.email}
                     </Text>
-                    <Text style={[styles.wishlistStats, { color: colors.text + '60' }]}>
+                    <Text variant="caption" color="muted">
                       {wishlist.totalItems || 0} {wishlist.totalItems === 1 ? 'item' : 'items'}
                       {(wishlist.claimedItems ?? 0) > 0 && (
-                        <Text style={{ color: colors.tint }}>
+                        <Text variant="caption" color="primary">
                           {' '}· {wishlist.claimedItems} dibbed
                         </Text>
                       )}
                     </Text>
-                  </View>
-                </View>
-                <FontAwesome name="chevron-right" size={14} color={colors.text + '30'} />
-              </TouchableOpacity>
+                  </RNView>
+                </RNView>
+                <Icon name="chevron-right" size="sm" color="muted" />
+              </Pressable>
             ))
           )}
-        </View>
+        </RNView>
 
         {/* Event Info */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Event Info</Text>
-          <View style={[styles.infoCard, { backgroundColor: colors.text + '05' }]}>
-            <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.text + '60' }]}>Type</Text>
-              <Text style={styles.infoValue}>
+        <RNView style={styles.section}>
+          <Text variant="body" weight="semibold" style={styles.sectionTitle}>Event Info</Text>
+          <RNView style={[styles.infoCard, { backgroundColor: colors.surface }]}>
+            <RNView style={styles.infoRow}>
+              <Text variant="body" color="muted">Type</Text>
+              <Text variant="body" weight="medium">
                 {event.listMode === 'SINGLE_SHARED_LIST' ? 'Shared List' : 'Individual Lists'}
               </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.text + '60' }]}>Participants</Text>
-              <Text style={styles.infoValue}>
+            </RNView>
+            <RNView style={styles.infoRow}>
+              <Text variant="body" color="muted">Participants</Text>
+              <Text variant="body" weight="medium">
                 {event.membershipMode === 'ALL_MEMBERS' ? 'All Members' : 'Selected'}
               </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.text + '60' }]}>Wishlists</Text>
-              <Text style={styles.infoValue}>{wishlists.length}</Text>
-            </View>
-          </View>
-        </View>
+            </RNView>
+            <RNView style={styles.infoRow}>
+              <Text variant="body" color="muted">Wishlists</Text>
+              <Text variant="body" weight="medium">{wishlists.length}</Text>
+            </RNView>
+          </RNView>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -251,8 +246,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 32,
+    padding: spacing[4],
+    paddingBottom: spacing[8],
   },
   loadingContainer: {
     flex: 1,
@@ -260,68 +255,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   headerButton: {
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing[2],
   },
   header: {
     alignItems: 'center',
-    padding: 24,
-    borderRadius: 16,
-    marginBottom: 24,
+    padding: spacing[6],
+    borderRadius: borderRadius.xl,
+    marginBottom: spacing[6],
   },
   eventIcon: {
     fontSize: 48,
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   eventName: {
-    fontSize: 24,
-    fontWeight: '700',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   eventDescription: {
-    fontSize: 15,
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   dateContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  eventDate: {
-    fontSize: 15,
-    fontWeight: '500',
+    gap: spacing[2],
   },
   countdownBadge: {
-    marginTop: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 20,
+    marginTop: spacing[3],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[1.5],
+    borderRadius: borderRadius.full,
   },
   countdownText: {
     color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   loader: {
-    marginVertical: 20,
+    marginVertical: spacing[5],
   },
   wishlistCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 12,
+    padding: spacing[4],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: spacing[2],
   },
   myWishlistCard: {
     borderWidth: 2,
@@ -343,59 +327,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarInitial: {
-    fontSize: 18,
-    fontWeight: '600',
-  },
   wishlistDetails: {
-    marginLeft: 12,
+    marginLeft: spacing[3],
     flex: 1,
-  },
-  wishlistName: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  wishlistStats: {
-    fontSize: 14,
   },
   addItemButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
+    gap: spacing[1.5],
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.full,
   },
   addItemText: {
     color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32,
-    borderRadius: 12,
+    padding: spacing[8],
+    borderRadius: borderRadius.lg,
   },
   emptyText: {
-    marginTop: 12,
-    fontSize: 15,
+    marginTop: spacing[3],
   },
   infoCard: {
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: borderRadius.lg,
+    padding: spacing[4],
   },
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
-  },
-  infoLabel: {
-    fontSize: 14,
-  },
-  infoValue: {
-    fontSize: 14,
-    fontWeight: '500',
+    paddingVertical: spacing[2],
   },
 });

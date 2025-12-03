@@ -1,24 +1,27 @@
+/**
+ * Drafts Screen - Unpublished wishlist items
+ */
+
 import { Stack, router } from 'expo-router';
 import {
   StyleSheet,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Image,
   Alert,
+  View as RNView,
 } from 'react-native';
 import { useState, useCallback, useMemo } from 'react';
-import { Text, View } from '@/components/Themed';
 import { trpc } from '@/lib/trpc';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, PageLoading } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 export default function DraftsScreen() {
   const [refreshing, setRefreshing] = useState(false);
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const draftsQuery = trpc.item.getDrafts.useQuery();
@@ -108,9 +111,7 @@ export default function DraftsScreen() {
     return (
       <>
         <Stack.Screen options={{ title: 'Drafts' }} />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.tint} />
-        </View>
+        <PageLoading text="Loading drafts..." />
       </>
     );
   }
@@ -121,81 +122,80 @@ export default function DraftsScreen() {
     <>
       <Stack.Screen options={{ title: 'Drafts' }} />
       <ScrollView
-        style={styles.container}
+        style={[styles.container, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <View style={[styles.headerIcon, { backgroundColor: '#f59e0b20' }]}>
-            <FontAwesome name="file-text-o" size={32} color="#f59e0b" />
-          </View>
-          <Text style={styles.headerTitle}>Unpublished Items</Text>
-          <Text style={[styles.headerSubtitle, { color: colors.text + '60' }]}>
+        <RNView style={styles.header}>
+          <RNView style={[styles.headerIcon, { backgroundColor: colors.warning + '20' }]}>
+            <Icon name="file-text-o" size="xl" customColor={colors.warning} />
+          </RNView>
+          <Text variant="h2" style={styles.headerTitle}>Unpublished Items</Text>
+          <Text variant="body" color="muted">
             {totalDrafts === 0
               ? 'All your items are published'
               : `${totalDrafts} item${totalDrafts !== 1 ? 's' : ''} waiting to be published`}
           </Text>
-        </View>
+        </RNView>
 
         {groupedDrafts.length === 0 ? (
-          <View style={[styles.emptyState, { borderColor: colors.text + '20' }]}>
-            <FontAwesome name="check-circle" size={48} color="#22c55e" />
-            <Text style={styles.emptyTitle}>No drafts</Text>
-            <Text style={[styles.emptyText, { color: colors.text + '60' }]}>
+          <RNView style={[styles.emptyState, { borderColor: colors.border }]}>
+            <Icon name="check-circle" size="xl" customColor={colors.success} />
+            <Text variant="h4" style={styles.emptyTitle}>No drafts</Text>
+            <Text variant="body" color="muted" style={styles.emptyText}>
               All your wishlist items have been published. Drafts will appear here when you save items without publishing.
             </Text>
-          </View>
+          </RNView>
         ) : (
-          <View style={styles.groupsContainer}>
+          <RNView style={styles.groupsContainer}>
             {groupedDrafts.map((group) => (
-              <View key={group.wishlistId} style={styles.group}>
+              <RNView key={group.wishlistId} style={styles.group}>
                 {/* Wishlist Header */}
-                <TouchableOpacity
+                <Pressable
                   style={styles.groupHeader}
                   onPress={() => router.push(`/wishlist/${group.wishlistId}`)}
-                  activeOpacity={0.7}
                 >
-                  <Text style={styles.groupTitle}>{group.wishlistName}</Text>
-                  <FontAwesome name="chevron-right" size={12} color={colors.text + '40'} />
-                </TouchableOpacity>
+                  <Text variant="body" weight="semibold">{group.wishlistName}</Text>
+                  <Icon name="chevron-right" size="xs" color="muted" />
+                </Pressable>
 
                 {/* Draft Items */}
-                <View style={styles.itemsList}>
+                <RNView style={styles.itemsList}>
                   {group.items.map((draft) => (
-                    <View key={draft.id} style={[styles.draftCard, { borderColor: '#f59e0b40' }]}>
+                    <RNView key={draft.id} style={[styles.draftCard, { borderColor: colors.warning + '40' }]}>
                       {/* Draft Badge */}
-                      <View style={[styles.draftBadge, { backgroundColor: '#f59e0b' }]}>
-                        <Text style={styles.draftBadgeText}>DRAFT</Text>
-                      </View>
+                      <RNView style={[styles.draftBadge, { backgroundColor: colors.warning }]}>
+                        <Text variant="caption" weight="bold" style={styles.draftBadgeText}>DRAFT</Text>
+                      </RNView>
 
-                      <View style={styles.draftContent}>
+                      <RNView style={styles.draftContent}>
                         {/* Image */}
                         {draft.thumbnailUrl ? (
                           <Image source={{ uri: draft.thumbnailUrl }} style={styles.draftImage} />
                         ) : (
-                          <View style={[styles.draftImagePlaceholder, { backgroundColor: colors.tint + '10' }]}>
-                            <FontAwesome name="gift" size={24} color={colors.tint + '40'} />
-                          </View>
+                          <RNView style={[styles.draftImagePlaceholder, { backgroundColor: colors.primary + '10' }]}>
+                            <Icon name="gift" size="lg" color="muted" />
+                          </RNView>
                         )}
 
                         {/* Info */}
-                        <View style={styles.draftInfo}>
-                          <Text style={styles.draftName} numberOfLines={2}>
+                        <RNView style={styles.draftInfo}>
+                          <Text variant="body" weight="medium" numberOfLines={2}>
                             {draft.name}
                           </Text>
-                          {draft.price && (
-                            <Text style={[styles.draftPrice, { color: colors.tint }]}>
-                              ${typeof draft.price === 'number' ? draft.price.toFixed(2) : draft.price}
+                          {draft.price != null && (
+                            <Text variant="label" color="primary">
+                              ${Number(draft.price).toFixed(2)}
                             </Text>
                           )}
-                        </View>
-                      </View>
+                        </RNView>
+                      </RNView>
 
                       {/* Actions */}
-                      <View style={styles.draftActions}>
-                        <TouchableOpacity
-                          style={[styles.publishButton, { backgroundColor: colors.tint }]}
+                      <RNView style={styles.draftActions}>
+                        <Pressable
+                          style={[styles.publishButton, { backgroundColor: colors.primary }]}
                           onPress={() => handlePublish(draft.id, draft.name)}
                           disabled={publishMutation.isPending}
                         >
@@ -203,42 +203,42 @@ export default function DraftsScreen() {
                             <ActivityIndicator size="small" color="#fff" />
                           ) : (
                             <>
-                              <FontAwesome name="check" size={12} color="#fff" />
-                              <Text style={styles.publishButtonText}>Publish</Text>
+                              <Icon name="check" size="xs" customColor="#fff" />
+                              <Text variant="label" style={styles.publishButtonText}>Publish</Text>
                             </>
                           )}
-                        </TouchableOpacity>
+                        </Pressable>
 
-                        <TouchableOpacity
-                          style={[styles.iconButton, { backgroundColor: colors.text + '10' }]}
+                        <Pressable
+                          style={[styles.iconButton, { backgroundColor: colors.border }]}
                           onPress={() => router.push(`/item/${draft.id}/edit`)}
                         >
-                          <FontAwesome name="pencil" size={14} color={colors.text + '70'} />
-                        </TouchableOpacity>
+                          <Icon name="pencil" size="sm" color="muted" />
+                        </Pressable>
 
-                        <TouchableOpacity
-                          style={[styles.iconButton, { backgroundColor: '#ef444420' }]}
+                        <Pressable
+                          style={[styles.iconButton, { backgroundColor: colors.error + '20' }]}
                           onPress={() => handleDelete(draft.id, draft.name)}
                           disabled={deleteMutation.isPending}
                         >
-                          <FontAwesome name="trash-o" size={14} color="#ef4444" />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
+                          <Icon name="trash-o" size="sm" customColor={colors.error} />
+                        </Pressable>
+                      </RNView>
+                    </RNView>
                   ))}
-                </View>
-              </View>
+                </RNView>
+              </RNView>
             ))}
-          </View>
+          </RNView>
         )}
 
         {/* Info Note */}
-        <View style={[styles.infoNote, { backgroundColor: colors.text + '05' }]}>
-          <FontAwesome name="info-circle" size={14} color={colors.text + '40'} />
-          <Text style={[styles.infoNoteText, { color: colors.text + '60' }]}>
+        <RNView style={[styles.infoNote, { backgroundColor: colors.surface }]}>
+          <Icon name="info-circle" size="sm" color="muted" />
+          <Text variant="caption" color="muted" style={styles.infoNoteText}>
             Draft items are only visible to you until published. Others won't see them on your wishlist.
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -249,17 +249,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   header: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   headerIcon: {
     width: 72,
@@ -267,143 +262,117 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: spacing[3],
   },
   headerTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    textAlign: 'center',
+    marginBottom: spacing[1],
   },
   emptyState: {
     alignItems: 'center',
-    padding: 32,
+    padding: spacing[8],
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: borderRadius.xl,
     borderStyle: 'dashed',
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
+    marginTop: spacing[4],
+    marginBottom: spacing[2],
   },
   emptyText: {
-    fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
   },
   groupsContainer: {
-    gap: 24,
+    gap: spacing[6],
   },
   group: {
-    gap: 12,
+    gap: spacing[3],
   },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  groupTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    paddingVertical: spacing[1],
   },
   itemsList: {
-    gap: 12,
+    gap: spacing[3],
   },
   draftCard: {
     borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: borderRadius.lg,
+    padding: spacing[3],
     overflow: 'hidden',
   },
   draftBadge: {
     position: 'absolute',
     top: 0,
     left: 0,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderBottomRightRadius: 8,
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderBottomRightRadius: borderRadius.md,
   },
   draftBadgeText: {
     color: '#fff',
     fontSize: 9,
-    fontWeight: 'bold',
     letterSpacing: 0.5,
   },
   draftContent: {
     flexDirection: 'row',
-    marginTop: 16,
-    marginBottom: 12,
+    marginTop: spacing[4],
+    marginBottom: spacing[3],
   },
   draftImage: {
     width: 64,
     height: 64,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
   },
   draftImagePlaceholder: {
     width: 64,
     height: 64,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
   draftInfo: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: spacing[3],
     justifyContent: 'center',
-  },
-  draftName: {
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  draftPrice: {
-    fontSize: 14,
-    fontWeight: '600',
   },
   draftActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: spacing[2],
   },
   publishButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
+    gap: spacing[1.5],
+    paddingHorizontal: spacing[3.5],
+    paddingVertical: spacing[2],
+    borderRadius: borderRadius.md,
     flex: 1,
     justifyContent: 'center',
   },
   publishButtonText: {
     color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
   },
   iconButton: {
     width: 36,
     height: 36,
-    borderRadius: 8,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
   infoNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: 14,
-    borderRadius: 10,
-    gap: 10,
-    marginTop: 24,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.md,
+    gap: spacing[2.5],
+    marginTop: spacing[6],
   },
   infoNoteText: {
     flex: 1,
-    fontSize: 13,
     lineHeight: 18,
   },
 });

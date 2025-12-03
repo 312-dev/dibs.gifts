@@ -1,10 +1,13 @@
+/**
+ * Help & Support Screen - FAQ and support options
+ */
+
 import { Stack } from 'expo-router';
-import { StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { StyleSheet, ScrollView, Pressable, Linking, View as RNView } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { Text, View } from '@/components/Themed';
-import { useColorScheme } from '@/components/useColorScheme';
-import Colors from '@/constants/Colors';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { useThemeColors } from '@/hooks/useThemeColors';
+import { Text, Icon, Divider } from '@/components/ui';
+import { spacing, borderRadius } from '@dibgifts/shared';
 
 const FAQ_ITEMS = [
   {
@@ -35,8 +38,7 @@ const FAQ_ITEMS = [
 ];
 
 export default function HelpScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = useThemeColors();
 
   const openHelpCenter = async () => {
     await WebBrowser.openBrowserAsync('https://dibgifts.com/help');
@@ -49,94 +51,99 @@ export default function HelpScreen() {
   return (
     <>
       <Stack.Screen options={{ title: 'Help & Support' }} />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.container, { backgroundColor: colors.background }]}
+        contentContainerStyle={styles.content}
+      >
         {/* Quick Actions */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <TouchableOpacity style={styles.actionRow} onPress={openHelpCenter}>
-              <View style={[styles.actionIcon, { backgroundColor: colors.tint + '15' }]}>
-                <FontAwesome name="book" size={20} color={colors.tint} />
-              </View>
-              <View style={styles.actionContent}>
-                <Text style={styles.actionTitle}>Help Center</Text>
-                <Text style={styles.actionDescription}>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Quick Actions</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Pressable style={styles.actionRow} onPress={openHelpCenter}>
+              <RNView style={[styles.actionIcon, { backgroundColor: colors.primary + '15' }]}>
+                <Icon name="book" size="md" customColor={colors.primary} />
+              </RNView>
+              <RNView style={styles.actionContent}>
+                <Text variant="body" weight="medium">Help Center</Text>
+                <Text variant="caption" color="muted">
                   Browse guides, tutorials, and documentation
                 </Text>
-              </View>
-              <FontAwesome name="chevron-right" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
+              </RNView>
+              <Icon name="chevron-right" size="xs" color="muted" />
+            </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
+            <Divider style={styles.divider} />
 
-            <TouchableOpacity style={styles.actionRow} onPress={contactSupport}>
-              <View style={[styles.actionIcon, { backgroundColor: '#22c55e15' }]}>
-                <FontAwesome name="envelope" size={20} color="#22c55e" />
-              </View>
-              <View style={styles.actionContent}>
-                <Text style={styles.actionTitle}>Contact Support</Text>
-                <Text style={styles.actionDescription}>Get help from our team</Text>
-              </View>
-              <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
-          </View>
-        </View>
+            <Pressable style={styles.actionRow} onPress={contactSupport}>
+              <RNView style={[styles.actionIcon, { backgroundColor: '#22c55e15' }]}>
+                <Icon name="envelope" size="md" customColor="#22c55e" />
+              </RNView>
+              <RNView style={styles.actionContent}>
+                <Text variant="body" weight="medium">Contact Support</Text>
+                <Text variant="caption" color="muted">Get help from our team</Text>
+              </RNView>
+              <Icon name="external-link" size="xs" color="muted" />
+            </Pressable>
+          </RNView>
+        </RNView>
 
         {/* FAQ Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Frequently Asked Questions</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>Frequently Asked Questions</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {FAQ_ITEMS.map((item, index) => (
-              <View key={index}>
-                {index > 0 && (
-                  <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
-                )}
-                <View style={styles.faqItem}>
-                  <Text style={styles.faqQuestion}>{item.question}</Text>
-                  <Text style={styles.faqAnswer}>{item.answer}</Text>
-                </View>
-              </View>
+              <RNView key={index}>
+                {index > 0 && <Divider style={styles.divider} />}
+                <RNView style={styles.faqItem}>
+                  <Text variant="body" weight="semibold" style={styles.faqQuestion}>
+                    {item.question}
+                  </Text>
+                  <Text variant="caption" color="muted" style={styles.faqAnswer}>
+                    {item.answer}
+                  </Text>
+                </RNView>
+              </RNView>
             ))}
-          </View>
-        </View>
+          </RNView>
+        </RNView>
 
         {/* App Info */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About</Text>
-          <View style={[styles.card, { borderColor: colors.text + '15' }]}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>App Version</Text>
-              <Text style={[styles.infoValue, { color: colors.text + '60' }]}>1.0.0</Text>
-            </View>
+        <RNView style={styles.section}>
+          <Text variant="overline" color="muted" style={styles.sectionTitle}>About</Text>
+          <RNView style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <RNView style={styles.infoRow}>
+              <Text variant="body">App Version</Text>
+              <Text variant="body" color="muted">1.0.0</Text>
+            </RNView>
 
-            <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
+            <Divider style={styles.divider} />
 
-            <TouchableOpacity
+            <Pressable
               style={styles.infoRow}
               onPress={() => Linking.openURL('https://dibgifts.com/privacy')}
             >
-              <Text style={styles.infoLabel}>Privacy Policy</Text>
-              <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
+              <Text variant="body">Privacy Policy</Text>
+              <Icon name="external-link" size="xs" color="muted" />
+            </Pressable>
 
-            <View style={[styles.divider, { backgroundColor: colors.text + '10' }]} />
+            <Divider style={styles.divider} />
 
-            <TouchableOpacity
+            <Pressable
               style={styles.infoRow}
               onPress={() => Linking.openURL('https://dibgifts.com/terms')}
             >
-              <Text style={styles.infoLabel}>Terms of Service</Text>
-              <FontAwesome name="external-link" size={14} color={colors.text + '40'} />
-            </TouchableOpacity>
-          </View>
-        </View>
+              <Text variant="body">Terms of Service</Text>
+              <Icon name="external-link" size="xs" color="muted" />
+            </Pressable>
+          </RNView>
+        </RNView>
 
         {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.text + '40' }]}>
+        <RNView style={styles.footer}>
+          <Text variant="caption" color="muted">
             Need more help? Visit dibgifts.com/help
           </Text>
-        </View>
+        </RNView>
       </ScrollView>
     </>
   );
@@ -147,29 +154,25 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 16,
-    paddingBottom: 40,
+    padding: spacing[4],
+    paddingBottom: spacing[10],
   },
   section: {
-    marginBottom: 24,
+    marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    opacity: 0.5,
-    marginBottom: 8,
-    marginLeft: 4,
+    marginBottom: spacing[2],
+    marginLeft: spacing[1],
   },
   card: {
-    borderRadius: 12,
+    borderRadius: borderRadius.md,
     borderWidth: 1,
     overflow: 'hidden',
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: spacing[3.5],
   },
   actionIcon: {
     width: 44,
@@ -177,54 +180,33 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: spacing[3],
   },
   actionContent: {
     flex: 1,
-  },
-  actionTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  actionDescription: {
-    fontSize: 13,
-    opacity: 0.6,
+    gap: spacing[0.5],
   },
   divider: {
-    height: 1,
-    marginHorizontal: 14,
+    marginHorizontal: spacing[3.5],
   },
   faqItem: {
-    padding: 14,
+    padding: spacing[3.5],
+    gap: spacing[1.5],
   },
   faqQuestion: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 6,
+    lineHeight: 22,
   },
   faqAnswer: {
-    fontSize: 14,
-    opacity: 0.7,
     lineHeight: 20,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 14,
-  },
-  infoLabel: {
-    fontSize: 16,
-  },
-  infoValue: {
-    fontSize: 16,
+    padding: spacing[3.5],
   },
   footer: {
     alignItems: 'center',
-    paddingTop: 8,
-  },
-  footerText: {
-    fontSize: 12,
+    paddingTop: spacing[2],
   },
 });
