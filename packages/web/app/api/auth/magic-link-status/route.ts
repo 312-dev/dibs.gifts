@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getORM } from '@/lib/db/orm';
 import { MagicLinkSession, MagicLinkSessionStatus } from '@/entities/auth/MagicLinkSession.entity';
+import { User } from '@/entities/user/User.entity';
+import { createMobileToken } from '@/lib/auth/mobile-jwt';
 
 // Simple in-memory rate limiting (30 requests per minute per session ID)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
@@ -65,6 +67,35 @@ export async function GET(request: NextRequest) {
         await em.flush();
       }
       return NextResponse.json({ status: 'expired' });
+    }
+
+    // If completed, check if mobile token is requested and generate one
+    if (session.status === MagicLinkSessionStatus.COMPLETED) {
+      const mobile = searchParams.get('mobile');
+
+      if (mobile === 'true') {
+        // Find the user by email to generate a mobile token
+        const user = await em.findOne(User, { email: session.email });
+
+        if (user) {
+          const token = await createMobileToken({
+            userId: user.id,
+            email: user.email,
+            sessionVersion: user.sessionVersion,
+          });
+
+          return NextResponse.json({
+            status: session.status,
+            token,
+            user: {
+              id: user.id,
+              email: user.email,
+              name: user.displayName,
+              image: user.customAvatarUrl || user.generatedAvatarUrl,
+            }
+          });
+        }
+      }
     }
 
     return NextResponse.json({ status: session.status });

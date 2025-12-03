@@ -110,6 +110,146 @@ const thumbnailUrlSchema = z
 
 export const itemRouter = router({
   /**
+   * Get a single item by ID.
+   * Returns the item with dib information if the user has access.
+   * Used by mobile app for item detail screens.
+   */
+  getById: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const currentUserId = ctx.session?.user?.id;
+
+      const item = await ctx.em.findOne(
+        Item,
+        { id: input.id },
+        {
+          populate: [
+            'wishlist',
+            'wishlist.owner',
+            'wishlist.event',
+            'wishlist.event.group',
+            'addedByUser',
+            'dibs',
+            'dibs.user',
+          ],
+        }
+      );
+
+      if (!item) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found' });
+      }
+
+      const wishlist = item.wishlist;
+      const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
+      const isOwner = viewer?.id === wishlist.owner.id;
+
+      // Check visibility (simplified version - owner always has access)
+      if (!isOwner) {
+        const eventGroupId = wishlist.event?.group?.id;
+        let viewerSharesGroup = false;
+
+        if (viewer) {
+          // Check if viewer shares any group with owner
+          if (
+            wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
+            wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS ||
+            wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK
+          ) {
+            const ownerMemberships = await ctx.em.find(
+              GroupMembership,
+              { user: wishlist.owner },
+              { populate: ['group'] }
+            );
+            if (ownerMemberships.length > 0) {
+              const ownerGroupIds = ownerMemberships.map((m) => m.group.id);
+              const viewerInSharedGroup = await ctx.em.findOne(GroupMembership, {
+                user: viewer,
+                group: { id: { $in: ownerGroupIds } },
+              });
+              viewerSharesGroup = !!viewerInSharedGroup;
+            }
+          }
+
+          // For event wishlists, check event group membership
+          if (eventGroupId) {
+            const viewerMembershipInEventGroup = await ctx.em.findOne(GroupMembership, {
+              user: viewer,
+              group: { id: eventGroupId },
+            });
+            if (viewerMembershipInEventGroup) {
+              viewerSharesGroup = true;
+            }
+          }
+        }
+
+        // Apply visibility rules
+        if (wishlist.visibility === WishlistVisibility.PRIVATE && !viewerSharesGroup) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this item' });
+        }
+        if (
+          (wishlist.visibility === WishlistVisibility.ALL_MY_GROUPS ||
+            wishlist.visibility === WishlistVisibility.MUTUAL_GROUP_MEMBERS ||
+            wishlist.visibility === WishlistVisibility.GROUPS_AND_LINK) &&
+          !viewerSharesGroup
+        ) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this item' });
+        }
+      }
+
+      // Filter dibs based on ownership (owners don't see dib info)
+      const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
+      const dibs =
+        isOwner || isPublicWishlist
+          ? []
+          : item.dibs.getItems().map((dib) => ({
+              id: dib.id,
+              type: dib.type,
+              quantity: dib.quantity,
+              purchased: dib.purchased,
+              purchasedAt: dib.purchasedAt,
+              createdAt: dib.createdAt,
+              user: {
+                id: dib.user.id,
+                displayName: dib.user.displayName,
+              },
+            }));
+
+      // Check if current user has dibbed this item
+      const userDib = viewer
+        ? item.dibs.getItems().find((d) => d.user.id === viewer.id)
+        : null;
+
+      return {
+        id: item.id,
+        name: item.name,
+        notes: item.notes,
+        url: item.url,
+        price: item.price ? Number(item.price) : null,
+        priority: item.priority,
+        quantity: item.quantity,
+        thumbnailUrl: item.thumbnailUrl,
+        size: item.size,
+        color: item.color,
+        colorHex: item.colorHex,
+        type: item.type,
+        isDraft: item.isDraft,
+        createdAt: item.createdAt,
+        wishlist: {
+          id: wishlist.id,
+          name: wishlist.name,
+          ownerId: wishlist.owner.id,
+          ownerName: wishlist.owner.displayName,
+        },
+        dibs,
+        isOwner,
+        userHasDibbed: !!userDib,
+        userDibId: userDib?.id,
+        totalClaimed: item.dibs.getItems().reduce((sum, d) => sum + d.quantity, 0),
+        availableQuantity: item.quantity - item.dibs.getItems().reduce((sum, d) => sum + d.quantity, 0),
+      };
+    }),
+
+  /**
    * Expand a shortened URL (a.co, bit.ly, etc.) by following redirects.
    * Returns the expanded URL if it was shortened, or the original URL otherwise.
    * This is done in a separate endpoint so the frontend can show the expanded URL

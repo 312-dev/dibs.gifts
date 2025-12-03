@@ -6,8 +6,23 @@ const nextConfig = {
     serverMinification: false,
   },
 
-  // Empty turbopack config to silence the "no turbopack config" warning
-  turbopack: {},
+  // Configure turbopack for monorepo
+  turbopack: {
+    root: '../../',
+  },
+
+  // Exclude MikroORM and knex packages from bundling (they have native deps)
+  serverExternalPackages: [
+    '@mikro-orm/core',
+    '@mikro-orm/postgresql',
+    '@mikro-orm/migrations',
+    '@mikro-orm/knex',
+    '@mikro-orm/cli',
+    'knex',
+    'better-sqlite3',
+    'pg',
+    'bcrypt',
+  ],
 
   images: {
     remotePatterns: [

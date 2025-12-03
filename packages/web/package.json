@@ -1,8 +1,13 @@
 {
-  "name": "app",
-  "version": "0.1.0",
+  "name": "@dibgifts/web",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./trpc-types": {
+      "types": "./lib/trpc/types.ts"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -31,6 +36,7 @@
     "@aws-sdk/client-s3": "^3.937.0",
     "@babel/plugin-proposal-decorators": "^7.28.0",
     "@babel/plugin-transform-class-properties": "^7.27.1",
+    "@dibgifts/shared": "workspace:*",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -71,6 +77,7 @@
     "emoji-picker-react": "^4.15.1",
     "framer-motion": "^12.23.24",
     "fuse.js": "^7.1.0",
+    "jose": "^6.1.2",
     "lucide-react": "^0.553.0",
     "next": "16.0.1",
     "next-auth": "^5.0.0-beta.30",
@@ -90,6 +97,7 @@
     "reflect-metadata": "^0.2.2",
     "resend": "^6.5.2",
     "sharp": "^0.34.5",
+    "styled-jsx": "^5.1.7",
     "superjson": "^2.2.5",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4",

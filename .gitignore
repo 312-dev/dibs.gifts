@@ -85,7 +85,18 @@ temp/
 .parcel-cache/
 .eslintcache
 .stylelintcache
-*.turbo
+
+# Turbo
+.turbo/
+
+# Expo / React Native
+.expo/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+android/
+ios/
 
 # Misc
 .vercel

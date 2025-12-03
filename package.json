@@ -1,14 +1,28 @@
 {
+  "name": "dibgifts",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "build": "cd app && npm install && npm run build",
-    "start": "cd app && npm run start"
+    "dev": "pnpm --filter @dibgifts/web dev",
+    "dev:mobile": "pnpm --filter @dibgifts/mobile start",
+    "build": "turbo run build",
+    "build:web": "pnpm --filter @dibgifts/web build",
+    "build:shared": "pnpm --filter @dibgifts/shared build",
+    "start": "pnpm --filter @dibgifts/web start",
+    "ios": "pnpm --filter @dibgifts/mobile ios",
+    "android": "pnpm --filter @dibgifts/mobile android",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
+    "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md}\"",
+    "db:setup": "pnpm --filter @dibgifts/web setup:db",
+    "db:reset": "pnpm --filter @dibgifts/web db:reset",
+    "migration:create": "pnpm --filter @dibgifts/web migration:create",
+    "migration:up": "pnpm --filter @dibgifts/web migration:up"
   },
-  "dependencies": {
-    "@types/qrcode": "^1.5.6",
-    "@types/web-push": "^3.6.4",
-    "otpauth": "^9.4.1",
-    "qrcode": "^1.5.4",
-    "react-icons": "^5.5.0",
-    "react-rough-notation": "^1.0.8"
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "prettier": "^3.6.2"
   }
 }
