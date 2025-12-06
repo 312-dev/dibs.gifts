@@ -3,6 +3,7 @@ import { router, protectedProcedure, publicProcedure } from '../init';
 import { Item, ItemPriority, ItemType } from '../../../entities/item/Item.entity';
 import { Wishlist, WishlistType, WishlistVisibility, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
 import { WishlistFollower } from '../../../entities/wishlist/WishlistFollower.entity';
+import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
 import { GroupMembership } from '../../../entities/group/GroupMembership.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib, DibType } from '../../../entities/dib/Dib.entity';
@@ -189,8 +190,18 @@ export const itemRouter = router({
       const viewer = ctx.user?.email ? await ctx.em.findOne(User, { email: ctx.user.email }) : null;
       const isOwner = viewer?.id === wishlist.owner.id;
 
-      // Visibility check for unauthenticated users and non-owners
-      if (!isOwner) {
+      // Check if viewer is a collaborator on this wishlist
+      let isCollaborator = false;
+      if (viewer && !isOwner) {
+        const collaborator = await ctx.em.findOne(WishlistCollaborator, {
+          wishlist: { id: input.wishlistId },
+          user: { id: viewer.id },
+        });
+        isCollaborator = !!collaborator;
+      }
+
+      // Visibility check for unauthenticated users and non-owners/non-collaborators
+      if (!isOwner && !isCollaborator) {
         const eventGroupId = wishlist.event?.group?.id;
         let viewerMembershipInEventGroup: GroupMembership | null = null;
         let viewerSharesGroup = false;

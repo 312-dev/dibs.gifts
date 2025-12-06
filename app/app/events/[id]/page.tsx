@@ -2558,13 +2558,13 @@ export default function EventDetailPage() {
 
             <div className="py-2">
               {(() => {
-                // Get group members excluding current user (owner)
-                const otherMembers = event?.members?.filter((member: any) => member.id !== session?.user?.id) ?? [];
+                // Get all group members (including current user so they can add themselves)
+                const allMembers = event?.members ?? [];
                 const collaboratorIds = new Set(event?.collaborators?.map((c: any) => c.id) || []);
 
-                return otherMembers.length > 0 ? (
+                return allMembers.length > 0 ? (
                   <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
-                    {otherMembers.map((member: any) => {
+                    {allMembers.map((member: any) => {
                       const isCollaborator = collaboratorIds.has(member.id);
                       return (
                         <Checkbox
@@ -2597,7 +2597,7 @@ export default function EventDetailPage() {
                   </div>
                 ) : (
                   <div className="rounded-lg border border-base-300 p-4 text-center">
-                    <p className="text-sm text-base-content/60">No other group members yet</p>
+                    <p className="text-sm text-base-content/60">No group members yet</p>
                     <p className="text-xs text-base-content/40 mt-1">
                       Invite people to this group first, then you can add them as collaborators
                     </p>

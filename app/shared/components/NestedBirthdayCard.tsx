@@ -23,6 +23,8 @@ interface NestedBirthdayCardProps {
   isFirst?: boolean;
   /** Whether this is the last item in the list (for rounded bottom border) */
   isLast?: boolean;
+  /** Whether the birthday has already passed */
+  hasPassed?: boolean;
 }
 
 export function NestedBirthdayCard({
@@ -32,6 +34,7 @@ export function NestedBirthdayCard({
   eventId,
   isFirst = false,
   isLast = false,
+  hasPassed = false,
 }: NestedBirthdayCardProps) {
   // Navigate to parent event if available
   const href = eventId ? `/events/${eventId}` : null;
@@ -58,7 +61,11 @@ export function NestedBirthdayCard({
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <span className="badge badge-sm badge-info/20 text-info font-medium">
+        <span
+          className={`badge badge-sm font-medium ${
+            hasPassed ? 'badge-warning/20 text-warning' : 'badge-info/20 text-info'
+          }`}
+        >
           {birthdayDisplay}
         </span>
         {member.user.showAge && (
