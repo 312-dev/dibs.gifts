@@ -55,7 +55,20 @@ export async function canManageWishlistItems(
     }
   }
 
-  // Check if user is a collaborator
+  // For EVENT wishlists with SINGLE_SHARED_LIST mode, any group member can manage items
+  // (including recipients - they just can't see dib activity)
+  if (wishlist.type === WishlistType.EVENT && wishlist.event?.group) {
+    const event = await em.findOne(Event, { id: wishlist.event.id });
+    if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+      const membership = await em.findOne(GroupMembership, {
+        user: { id: userId },
+        group: { id: wishlist.event.group.id },
+      });
+      if (membership) return true;
+    }
+  }
+
+  // For personal CUSTOM wishlists, check if user is a collaborator
   const collaborator = await em.findOne(WishlistCollaborator, {
     wishlist: { id: wishlistId },
     user: { id: userId },

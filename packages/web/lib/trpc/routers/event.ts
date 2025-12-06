@@ -4,7 +4,7 @@ import { Event, EventMembershipMode, EventListMode, ConfettiStyle } from '../../
 import { Group } from '../../../entities/group/Group.entity';
 import { GroupMembership, GroupRole } from '../../../entities/group/GroupMembership.entity';
 import { Wishlist, WishlistType, WishlistStatus } from '../../../entities/wishlist/Wishlist.entity';
-import { WishlistCollaborator } from '../../../entities/wishlist/WishlistCollaborator.entity';
+import { WishlistRecipient } from '../../../entities/wishlist/WishlistRecipient.entity';
 import { Item } from '../../../entities/item/Item.entity';
 import { User } from '../../../entities/user/User.entity';
 import { Dib } from '../../../entities/dib/Dib.entity';
@@ -30,7 +30,7 @@ export const eventRouter = router({
       // Build optional properties
       let sharedWishlistId: string | null = null;
       let sharedWishlistName: string | null = null;
-      let collaborators: Array<{ id: string; displayName: string; avatarUrl: string | null }> = [];
+      let recipients: Array<{ id: string; displayName: string; avatarUrl: string | null }> = [];
       let members: Array<{
         id: string;
         displayName: string | null;
@@ -42,7 +42,8 @@ export const eventRouter = router({
         joinedAt: Date;
       }> = [];
 
-      // For SINGLE_SHARED_LIST events, include collaborator info
+      // For SINGLE_SHARED_LIST events, include recipient info
+      // Recipients are group members who CANNOT see dib activity (they're receiving gifts)
       if (event.listMode === EventListMode.SINGLE_SHARED_LIST) {
         // Get the single wishlist for this event
         const sharedWishlist = await ctx.em.findOne(Wishlist, {
@@ -51,19 +52,19 @@ export const eventRouter = router({
         });
 
         if (sharedWishlist) {
-          // Get collaborators
-          const wishlistCollaborators = await ctx.em.find(
-            WishlistCollaborator,
+          // Get recipients (users who cannot see dib activity)
+          const wishlistRecipients = await ctx.em.find(
+            WishlistRecipient,
             { wishlist: sharedWishlist },
             { populate: ['user'] }
           );
 
           sharedWishlistId = sharedWishlist.id;
           sharedWishlistName = sharedWishlist.name;
-          collaborators = wishlistCollaborators.map((c) => ({
-            id: c.user.id,
-            displayName: c.user.displayName ?? c.user.email,
-            avatarUrl: getAvatarUrl(c.user),
+          recipients = wishlistRecipients.map((r) => ({
+            id: r.user.id,
+            displayName: r.user.displayName ?? r.user.email,
+            avatarUrl: getAvatarUrl(r.user),
           }));
         }
       }
@@ -116,7 +117,7 @@ export const eventRouter = router({
         createdByDisplayName: event.createdBy?.displayName ?? event.createdBy?.email ?? null,
         sharedWishlistId,
         sharedWishlistName,
-        collaborators,
+        recipients,
         members,
       };
     }),
@@ -239,7 +240,7 @@ export const eventRouter = router({
         membershipMode: z.enum(['ALL_MEMBERS', 'SELECTED_USERS']),
         listMode: z.enum(['ONE_LIST_PER_MEMBER', 'SINGLE_SHARED_LIST']).default('ONE_LIST_PER_MEMBER'),
         selectedUserIds: z.array(z.string()).optional(),
-        collaboratorIds: z.array(z.string()).optional(), // For SINGLE_SHARED_LIST mode
+        recipientIds: z.array(z.string()).optional(), // For SINGLE_SHARED_LIST mode - users receiving gifts (can't see dibs)
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -274,7 +275,7 @@ export const eventRouter = router({
       event.createdBy = user;
 
       const wishlists: Wishlist[] = [];
-      const collaborators: WishlistCollaborator[] = [];
+      const recipients: WishlistRecipient[] = [];
 
       if (input.listMode === 'SINGLE_SHARED_LIST') {
         // Create a single shared wishlist owned by the event creator
@@ -282,14 +283,14 @@ export const eventRouter = router({
         sharedWishlist.event = event;
         wishlists.push(sharedWishlist);
 
-        // Add collaborators if specified
-        if (input.collaboratorIds && input.collaboratorIds.length > 0) {
-          const collaboratorUsers = await ctx.em.find(User, { id: { $in: input.collaboratorIds } });
-          for (const collaboratorUser of collaboratorUsers) {
-            // Don't add the creator as a collaborator (they're already the owner)
-            if (collaboratorUser.id !== user.id) {
-              const collab = new WishlistCollaborator(sharedWishlist, collaboratorUser, user);
-              collaborators.push(collab);
+        // Add recipients if specified (users receiving gifts who can't see dib activity)
+        if (input.recipientIds && input.recipientIds.length > 0) {
+          const recipientUsers = await ctx.em.find(User, { id: { $in: input.recipientIds } });
+          for (const recipientUser of recipientUsers) {
+            // Don't add the creator as a recipient (they're already the owner)
+            if (recipientUser.id !== user.id) {
+              const recipient = new WishlistRecipient(sharedWishlist, recipientUser, user);
+              recipients.push(recipient);
             }
           }
         }
@@ -318,7 +319,7 @@ export const eventRouter = router({
         }
       }
 
-      await ctx.em.persistAndFlush([event, ...wishlists, ...collaborators]);
+      await ctx.em.persistAndFlush([event, ...wishlists, ...recipients]);
       return event;
     }),
 

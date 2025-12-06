@@ -1233,6 +1233,55 @@ export class NotificationService {
     return notification;
   }
 
+  /**
+   * Notify a user when they are added as a recipient to a shared event wishlist.
+   * Recipients CANNOT see dib activity on the wishlist.
+   */
+  static async notifyWishlistRecipientAdded(
+    em: EntityManager,
+    recipientId: string,
+    adderName: string,
+    eventName: string,
+    wishlistId: string,
+    adderId?: string
+  ): Promise<Notification> {
+    const title = 'Added to Gift List';
+    const message = `${adderName} added you as a recipient on the "${eventName}" gift list`;
+    const metadata = {
+      wishlistId,
+      wishlistName: eventName,
+      actorId: adderId,
+      actorName: adderName,
+      actionUrl: `/wishlists/${wishlistId}`,
+    };
+
+    const notification = await this.create({
+      em,
+      userId: recipientId,
+      type: NotificationType.WISHLIST_COLLABORATOR_ADDED, // Reuse existing type
+      title,
+      message,
+      priority: NotificationPriority.HIGH,
+      metadata,
+    });
+
+    // Create audit log entry
+    if (adderId) {
+      await this.createAuditLog(
+        em,
+        adderId,
+        NotificationType.WISHLIST_COLLABORATOR_ADDED,
+        title,
+        message,
+        1,
+        NotificationPriority.HIGH,
+        metadata
+      );
+    }
+
+    return notification;
+  }
+
   // ============================================
   // Cleanup Methods
   // ============================================

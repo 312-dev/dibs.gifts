@@ -185,20 +185,21 @@ export default function EventDetailPage() {
     },
   });
 
-  // Collaborator mutations for single shared lists (group member selection)
-  const addEventCollaborator = trpc.wishlistCollaborator.addEventCollaborator.useMutation({
+  // Recipient mutations for single shared lists (group member selection)
+  // Recipients are users who CANNOT see dib activity (they're receiving gifts)
+  const addEventRecipient = trpc.wishlistRecipient.addEventRecipient.useMutation({
     onSuccess: () => {
       utils.event.getById.invalidate({ id: eventId });
-      notifications.success('Collaborator added!');
+      notifications.success('Recipient added!');
     },
     onError: (error) => {
       notifications.error(error.message);
     },
   });
-  const removeEventCollaborator = trpc.wishlistCollaborator.removeEventCollaborator.useMutation({
+  const removeEventRecipient = trpc.wishlistRecipient.removeEventRecipient.useMutation({
     onSuccess: () => {
       utils.event.getById.invalidate({ id: eventId });
-      notifications.success('Collaborator removed');
+      notifications.success('Recipient removed');
     },
     onError: (error) => {
       notifications.error(error.message);
@@ -518,7 +519,7 @@ export default function EventDetailPage() {
   const [showDeleteItemDialog, setShowDeleteItemDialog] = useState(false);
 
   // List management state for single shared lists
-  const [showCollaboratorsDialog, setShowCollaboratorsDialog] = useState(false);
+  const [showRecipientsDialog, setShowRecipientsDialog] = useState(false);
   const [showShareDropdown, setShowShareDropdown] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
 
@@ -1016,18 +1017,18 @@ export default function EventDetailPage() {
                 <UserPlus className="h-4 w-4" />
               </Button>
             )}
-            {/* Collaborators Button - Single Shared List Only */}
+            {/* Recipients Button - Single Shared List Only */}
             {isSingleSharedList && isAdmin && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowCollaboratorsDialog(true)}
+                onClick={() => setShowRecipientsDialog(true)}
                 className="relative"
               >
                 <Users className="h-4 w-4" />
-                {(event.collaborators?.length ?? 0) > 0 && (
+                {(event.recipients?.length ?? 0) > 0 && (
                   <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-secondary text-secondary-content text-[10px] font-medium flex items-center justify-center">
-                    {event.collaborators?.length ?? 0}
+                    {event.recipients?.length ?? 0}
                   </span>
                 )}
               </Button>
@@ -1179,29 +1180,18 @@ export default function EventDetailPage() {
 
                 {/* Recipients - Single Shared List only */}
                 {isSingleSharedList && (() => {
-                  const owner = event.createdById && event.members?.find((m: any) => m.id === event.createdById);
-                  const recipients = [
-                    ...(owner ? [{
-                      id: owner.id,
-                      displayName: owner.perGroupDisplayName || owner.displayName || event.createdByDisplayName,
-                      avatarUrl: owner.perGroupAvatarUrl || owner.avatarUrl,
-                    }] : event.createdById ? [{
-                      id: event.createdById,
-                      displayName: event.createdByDisplayName,
-                      avatarUrl: null,
-                    }] : []),
-                    ...(event.collaborators?.filter((c: any) => c.id !== event.createdById).map((c: any) => ({
-                      id: c.id,
-                      displayName: c.displayName,
-                      avatarUrl: c.avatarUrl,
-                    })) || []),
-                  ];
+                  // Use the actual recipients from the server (users who receive gifts and can't see dib activity)
+                  const recipientsList = event.recipients?.map((r: any) => ({
+                    id: r.id,
+                    displayName: r.displayName,
+                    avatarUrl: r.avatarUrl,
+                  })) || [];
 
-                  return recipients.length >= 1 ? (
+                  return recipientsList.length >= 1 ? (
                     <div className="flex items-center gap-2 mt-3 pt-3 border-t border-accent/20">
                       <span className="text-xs font-medium text-base-content/70 dark:text-base-content/60 uppercase tracking-wide">For</span>
                       <AvatarStack
-                        members={recipients}
+                        members={recipientsList}
                         maxVisible={6}
                         size="sm"
                       />
@@ -2545,39 +2535,39 @@ export default function EventDetailPage() {
         {/* Confirm Modal */}
         {ConfirmModalComponent}
 
-        {/* Collaborators Dialog for Single Shared Lists - Group Member Selection */}
+        {/* Recipients Dialog for Single Shared Lists - Group Member Selection */}
         <Modal
-          opened={showCollaboratorsDialog}
-          onClose={() => setShowCollaboratorsDialog(false)}
-          title="Manage Collaborators"
+          opened={showRecipientsDialog}
+          onClose={() => setShowRecipientsDialog(false)}
+          title="Manage Recipients"
         >
           <Stack gap="md">
             <Text size="sm" variant="muted">
-              Select group members who can add, edit, and organize items on this shared list.
+              Select group members who will receive gifts. They won&apos;t see who has claimed items on this list.
             </Text>
 
             <div className="py-2">
               {(() => {
-                // Get group members excluding current user (owner)
-                const otherMembers = event?.members?.filter((member: any) => member.id !== session?.user?.id) ?? [];
-                const collaboratorIds = new Set(event?.collaborators?.map((c: any) => c.id) || []);
+                // Get all group members (including current user - they can be a recipient too)
+                const allMembers = event?.members ?? [];
+                const recipientIds = new Set(event?.recipients?.map((r: any) => r.id) || []);
 
-                return otherMembers.length > 0 ? (
+                return allMembers.length > 0 ? (
                   <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
-                    {otherMembers.map((member: any) => {
-                      const isCollaborator = collaboratorIds.has(member.id);
+                    {allMembers.map((member: any) => {
+                      const isRecipient = recipientIds.has(member.id);
                       return (
                         <Checkbox
                           key={member.id}
-                          checked={isCollaborator}
+                          checked={isRecipient}
                           onChange={(e) => {
                             if (e.currentTarget.checked) {
-                              addEventCollaborator.mutate({ eventId, userId: member.id });
+                              addEventRecipient.mutate({ eventId, userId: member.id });
                             } else {
-                              removeEventCollaborator.mutate({ eventId, userId: member.id });
+                              removeEventRecipient.mutate({ eventId, userId: member.id });
                             }
                           }}
-                          disabled={addEventCollaborator.isPending || removeEventCollaborator.isPending}
+                          disabled={addEventRecipient.isPending || removeEventRecipient.isPending}
                           label={
                             <div className="flex items-center gap-2">
                               <Avatar
@@ -2588,6 +2578,7 @@ export default function EventDetailPage() {
                               />
                               <span className="text-sm text-base-content">
                                 {member.perGroupDisplayName || member.displayName}
+                                {member.id === session?.user?.id && ' (you)'}
                               </span>
                             </div>
                           }
@@ -2597,22 +2588,22 @@ export default function EventDetailPage() {
                   </div>
                 ) : (
                   <div className="rounded-lg border border-base-300 p-4 text-center">
-                    <p className="text-sm text-base-content/60">No other group members yet</p>
+                    <p className="text-sm text-base-content/60">No group members yet</p>
                     <p className="text-xs text-base-content/40 mt-1">
-                      Invite people to this group first, then you can add them as collaborators
+                      Invite people to this group first, then you can add them as recipients
                     </p>
                   </div>
                 );
               })()}
-              {(event?.collaborators?.length ?? 0) > 0 && (
+              {(event?.recipients?.length ?? 0) > 0 && (
                 <p className="text-xs text-base-content/60 mt-3">
-                  {event?.collaborators?.length} collaborator{(event?.collaborators?.length ?? 0) !== 1 ? 's' : ''} selected
+                  {event?.recipients?.length} recipient{(event?.recipients?.length ?? 0) !== 1 ? 's' : ''} selected
                 </p>
               )}
             </div>
 
             <Group justify="end" className="mt-2">
-              <Button onClick={() => setShowCollaboratorsDialog(false)}>Done</Button>
+              <Button onClick={() => setShowRecipientsDialog(false)}>Done</Button>
             </Group>
           </Stack>
         </Modal>

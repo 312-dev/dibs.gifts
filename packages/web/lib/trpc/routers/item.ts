@@ -14,6 +14,7 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
+import { isWishlistRecipient } from './wishlistRecipient';
 import { randomUUID } from 'crypto';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
 import { SupportPermission } from '@/shared/types/support-permission';
@@ -196,10 +197,12 @@ export const itemRouter = router({
         }
       }
 
-      // Filter dibs based on ownership (owners don't see dib info)
+      // Filter dibs based on ownership and recipient status
+      // Owners, public wishlists, and recipients don't see dib info
       const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
+      const isRecipient = viewer ? await isWishlistRecipient(ctx.em, wishlist.id, viewer.id) : false;
       const dibs =
-        isOwner || isPublicWishlist
+        isOwner || isPublicWishlist || isRecipient
           ? []
           : item.dibs.getItems().map((dib) => ({
               id: dib.id,
@@ -408,9 +411,13 @@ export const itemRouter = router({
         }
       );
 
+      // Check if viewer is a recipient (recipients CANNOT see dib activity or gift ideas)
+      const isRecipient = viewer ? await isWishlistRecipient(ctx.em, wishlist.id, viewer.id) : false;
+
       // Filter items based on type, visibility, and draft rules:
       // - Owner: sees ITEM type including drafts (never sees GIFT_IDEA)
-      // - Non-owner: sees ITEM type (excluding drafts) + GIFT_IDEA where:
+      // - Recipient: sees ITEM type excluding drafts (never sees GIFT_IDEA - they're receiving gifts)
+      // - Non-owner/non-recipient: sees ITEM type (excluding drafts) + GIFT_IDEA where:
       //   - visibleToGroup is true OR
       //   - addedByUser is current user (creator always sees their own ideas)
       const items = allItems.filter((item) => {
@@ -426,12 +433,12 @@ export const itemRouter = router({
           return true; // Regular published items visible to everyone
         }
 
-        // Gift ideas: owner NEVER sees them
-        if (isOwner) {
+        // Gift ideas: owner and recipients NEVER see them (they're receiving gifts)
+        if (isOwner || isRecipient) {
           return false;
         }
 
-        // Gift idea visibility for non-owners:
+        // Gift idea visibility for non-owners/non-recipients:
         // - Visible if visibleToGroup is true
         // - Always visible to creator
         return item.visibleToGroup || item.addedByUser?.id === currentUserId;
@@ -469,12 +476,12 @@ export const itemRouter = router({
       // Add effective display names using the pre-loaded membership map (O(1) lookups)
       const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
       const itemsWithDisplay = items.map((item) => {
-        // PRIVACY: Owners should NOT see any dib information on their own items
-        // This prevents any "tell" that would reveal if/who dibbed their items
-        // PRIVACY: PUBLIC wishlists should NOT expose dibber identities to anyone
-        // to maintain anonymity for public wishlist interactions
-        const dibsWithDisplay = (isOwner || isPublicWishlist)
-          ? [] // Return empty array - owners never see dibs, public wishlists keep dibbers anonymous
+        // PRIVACY: Owners, recipients, and public wishlist viewers should NOT see any dib information
+        // - Owners: prevents any "tell" that would reveal if/who dibbed their items
+        // - Recipients: they're receiving gifts, so they shouldn't see who claimed items
+        // - PUBLIC wishlists: maintain anonymity for public wishlist interactions
+        const dibsWithDisplay = (isOwner || isPublicWishlist || isRecipient)
+          ? [] // Return empty array - owners/recipients never see dibs, public wishlists keep dibbers anonymous
           : item.dibs.getItems().map((dib) => {
               const membership = membershipMap ? (membershipMap.get(dib.user.id) ?? null) : null;
 
