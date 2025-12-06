@@ -3,6 +3,7 @@ import { getORM } from '@/lib/db/orm';
 import { MagicLinkSession, MagicLinkSessionStatus } from '@/entities/auth/MagicLinkSession.entity';
 import { User } from '@/entities/user/User.entity';
 import { createMobileToken } from '@/lib/auth/mobile-jwt';
+import { getAvatarUrl } from '@/lib/utils/avatar';
 
 // Simple in-memory rate limiting (30 requests per minute per session ID)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
@@ -91,7 +92,7 @@ export async function GET(request: NextRequest) {
               id: user.id,
               email: user.email,
               name: user.displayName,
-              image: user.customAvatarUrl || user.generatedAvatarUrl,
+              image: getAvatarUrl(user),
             }
           });
         }

@@ -31,7 +31,7 @@ import {
   EmptyState,
   PriceDisplay,
 } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 // Helper to format relative time
 function formatRelativeTime(date: Date | string): string {
@@ -1246,9 +1246,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.1)',
   },
   wishlistLink: {
-    padding: spacing[3],
-    borderRadius: borderRadius.DEFAULT,
-    gap: spacing[0.5],
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
+    gap: spacing[1],
   },
   linkButtons: {
     flexDirection: 'row',
@@ -1284,8 +1284,9 @@ const styles = StyleSheet.create({
   },
   groupDibCard: {
     padding: spacing[4],
-    borderRadius: borderRadius.md,
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
+    ...shadows.sm,
   },
   groupDibHeader: {
     flexDirection: 'row',
@@ -1435,9 +1436,10 @@ const styles = StyleSheet.create({
     gap: spacing[3],
   },
   commentItem: {
-    padding: spacing[3],
-    borderRadius: borderRadius.md,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
+    ...shadows.sm,
   },
   commentHeader: {
     flexDirection: 'row',

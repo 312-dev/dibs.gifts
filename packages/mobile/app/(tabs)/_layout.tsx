@@ -1,143 +1,63 @@
 import React from 'react';
-import { Tabs, router } from 'expo-router';
-import { Pressable, View, Text, StyleSheet } from 'react-native';
+import { Platform, DynamicColorIOS } from 'react-native';
+import { NativeTabs, Icon, Label, Badge } from 'expo-router/unstable-native-tabs';
 
-import { useThemeColors } from '@/hooks/useThemeColors';
-import { Icon } from '@/components/ui';
 import { trpc } from '@/lib/trpc';
 
-function TabBarIcon(props: {
-  name: React.ComponentProps<typeof Icon>['name'];
-  color: string;
-  badge?: number;
-}) {
-  const { badge, name, color } = props;
-  return (
-    <View style={styles.iconContainer}>
-      <Icon name={name} size="md" customColor={color} />
-      {badge && badge > 0 ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
+// SF Symbols for iOS, with filled variants for selected state
+const SF_SYMBOLS = {
+  home: { default: 'house', selected: 'house.fill' },
+  groups: { default: 'person.2', selected: 'person.2.fill' },
+  wishlists: { default: 'gift', selected: 'gift.fill' },
+  dibs: { default: 'hand.raised', selected: 'hand.raised.fill' },
+  profile: { default: 'person.crop.circle', selected: 'person.crop.circle.fill' },
+} as const;
 
 export default function TabLayout() {
-  const colors = useThemeColors();
   const unreadCountQuery = trpc.notification.getUnreadCount.useQuery(undefined, {
     refetchInterval: 30000, // Refresh every 30 seconds
   });
   const unreadCount = unreadCountQuery.data?.count ?? 0;
 
+  // Dynamic colors for liquid glass on iOS
+  const dynamicTintColor = Platform.OS === 'ios'
+    ? DynamicColorIOS({ dark: '#FFFFFF', light: '#000000' })
+    : '#000000';
+
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        headerShown: true,
-        headerStyle: {
-          backgroundColor: colors.background,
-        },
-        headerTintColor: colors.text,
-        tabBarStyle: {
-          backgroundColor: colors.background,
-          borderTopColor: colors.border,
-        },
+    <NativeTabs
+      tintColor={dynamicTintColor}
+      labelStyle={{
+        color: Platform.OS === 'ios'
+          ? DynamicColorIOS({ dark: '#FFFFFF', light: '#000000' })
+          : '#000000',
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <TabBarIcon name="home" color={color} />,
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/search')}
-              style={{ marginRight: 16 }}
-            >
-              <Icon name="search" size="md" customColor={colors.primary} />
-            </Pressable>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="groups"
-        options={{
-          title: 'Groups',
-          tabBarIcon: ({ color }) => <TabBarIcon name="users" color={color} />,
-          headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginRight: 16 }}>
-              <Pressable onPress={() => router.push('/join-group')}>
-                <Icon name="sign-in" size="md" customColor={colors.primary} />
-              </Pressable>
-              <Pressable onPress={() => router.push('/create-group')}>
-                <Icon name="plus" size="md" customColor={colors.primary} />
-              </Pressable>
-            </View>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="wishlists"
-        options={{
-          title: 'Wishlists',
-          tabBarIcon: ({ color }) => <TabBarIcon name="gift" color={color} />,
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/create-wishlist')}
-              style={{ marginRight: 16 }}
-            >
-              <Icon name="plus" size="md" customColor={colors.primary} />
-            </Pressable>
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="dibs"
-        options={{
-          title: 'My Dibs',
-          tabBarIcon: ({ color }) => <TabBarIcon name="hand-paper-o" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <TabBarIcon name="user" color={color} badge={unreadCount} />,
-        }}
-      />
-      {/* Hide the old two tab */}
-      <Tabs.Screen
-        name="two"
-        options={{
-          href: null,
-        }}
-      />
-    </Tabs>
+      <NativeTabs.Trigger name="home">
+        <Icon sf={SF_SYMBOLS.home} />
+        <Label>Home</Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="groups">
+        <Icon sf={SF_SYMBOLS.groups} />
+        <Label>Groups</Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="wishlists">
+        <Icon sf={SF_SYMBOLS.wishlists} />
+        <Label>Wishlists</Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="dibs">
+        <Icon sf={SF_SYMBOLS.dibs} />
+        <Label>My Dibs</Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="profile">
+        <Icon sf={SF_SYMBOLS.profile} />
+        <Label>Profile</Label>
+        {unreadCount > 0 && <Badge>{unreadCount > 99 ? '99+' : String(unreadCount)}</Badge>}
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
-
-const styles = StyleSheet.create({
-  iconContainer: {
-    position: 'relative',
-  },
-  badge: {
-    position: 'absolute',
-    top: -6,
-    right: -10,
-    backgroundColor: '#ef4444',
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-});

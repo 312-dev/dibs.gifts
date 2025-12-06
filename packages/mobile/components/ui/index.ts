@@ -150,7 +150,46 @@ export {
   ErrorState,
   type EmptyStateProps,
   type EmptyStateAction,
+  type EmptyGroupsProps,
 } from './EmptyState';
+
+// Group components
+export {
+  GroupAvatar,
+  type GroupAvatarProps,
+  type GroupAvatarSize,
+} from './GroupAvatar';
+
+export {
+  RoleBadge,
+  type RoleBadgeProps,
+  type RoleType,
+} from './RoleBadge';
+
+export {
+  GroupCard,
+  type GroupCardProps,
+  type GroupData,
+} from './GroupCard';
+
+export {
+  SectionHeader,
+  type SectionHeaderProps,
+} from './SectionHeader';
+
+export {
+  GroupsSkeleton,
+  type GroupsSkeletonProps,
+} from './GroupsSkeleton';
+
+// FAB components
+export {
+  FAB,
+  SimpleFAB,
+  type FABProps,
+  type FABAction,
+  type SimpleFABProps,
+} from './FAB';
 
 // Header components
 export {

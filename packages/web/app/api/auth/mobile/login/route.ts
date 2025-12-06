@@ -5,6 +5,7 @@ import { User } from '@/entities/user/User.entity';
 import { LoginHistory, LoginMethod } from '@/entities/user/LoginHistory.entity';
 import { createMobileToken } from '@/lib/auth/mobile-jwt';
 import { devLog, devError, sanitizeErrorForLog } from '@/lib/utils/error-sanitizer';
+import { getAvatarUrl } from '@/lib/utils/avatar';
 
 /**
  * Mobile login endpoint
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
         id: user.id,
         email: user.email,
         name: user.displayName,
-        image: user.customAvatarUrl || user.generatedAvatarUrl || null,
+        image: getAvatarUrl(user),
       },
     });
   } catch (error) {

@@ -17,7 +17,7 @@ import {
   NotificationBadge,
   Divider,
 } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 export default function ProfileScreen() {
   const { user, signOut, isLoading } = useAuth();
@@ -148,20 +148,20 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    paddingVertical: spacing[6],
+    paddingVertical: spacing[8],
     gap: spacing[2],
   },
   name: {
-    marginTop: spacing[2],
+    marginTop: spacing[3],
   },
   badgeContainer: {
     marginRight: spacing[2],
   },
   divider: {
-    marginVertical: spacing[4],
+    marginVertical: spacing[5],
   },
   footer: {
-    marginTop: spacing[6],
+    marginTop: spacing[8],
     alignItems: 'center',
     gap: spacing[4],
   },

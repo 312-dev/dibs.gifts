@@ -105,3 +105,14 @@ pnpm android       # Run Android emulator
 pnpm migration:up  # Run migrations
 pnpm db:reset      # Reset database
 ```
+
+## 4. MCP Tools by Platform
+
+### Web Development
+*   Use **DaisyUI Blueprint MCP** (`mcp__daisyui-blueprint__*`) for UI components
+
+### Mobile Development (packages/mobile/)
+*   **ALWAYS** use the **Expo MCP** tools when working on the mobile app:
+    *   `mcp__expo-mcp__search_documentation` - Search Expo docs before implementing features
+    *   `mcp__expo-mcp__add_library` - Install libraries with Expo compatibility (use instead of pnpm add)
+    *   `mcp__expo-mcp__learn` - Learn Expo-specific patterns (e.g., `expo-router`)

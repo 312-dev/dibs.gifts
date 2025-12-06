@@ -7,7 +7,7 @@ import { StyleSheet, ScrollView, Linking, Alert, ActivityIndicator, Pressable, V
 import { useState } from 'react';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { Text, Icon, Switch, Divider } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 import Constants from 'expo-constants';
 import { useBiometricAuth } from '@/lib/BiometricContext';
 
@@ -219,45 +219,46 @@ const styles = StyleSheet.create({
     marginBottom: spacing[6],
   },
   sectionTitle: {
-    marginBottom: spacing[2],
+    marginBottom: spacing[2.5],
     marginLeft: spacing[1],
   },
   card: {
-    borderRadius: borderRadius.md,
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
     padding: spacing[1],
+    ...shadows.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing[3],
+    padding: spacing[3.5],
   },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing[3],
+    padding: spacing[3.5],
   },
   rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   icon: {
-    width: 28,
+    width: 32,
     marginRight: spacing[3],
   },
   hint: {
-    paddingHorizontal: spacing[3],
-    paddingBottom: spacing[2],
+    paddingHorizontal: spacing[3.5],
+    paddingBottom: spacing[2.5],
     marginTop: -spacing[1],
   },
   divider: {
-    marginHorizontal: spacing[3],
+    marginHorizontal: spacing[3.5],
   },
   footer: {
     alignItems: 'center',
-    paddingTop: spacing[4],
+    paddingTop: spacing[6],
     gap: spacing[1],
   },
 });

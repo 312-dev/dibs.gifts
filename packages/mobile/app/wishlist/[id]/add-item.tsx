@@ -15,7 +15,7 @@ import {
   Image,
   View as RNView,
 } from 'react-native';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { trpc } from '@/lib/trpc';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { Text, Icon, Button } from '@/components/ui';
@@ -23,13 +23,13 @@ import { spacing, borderRadius } from '@dibgifts/shared';
 import * as ImagePicker from 'expo-image-picker';
 
 export default function AddItemScreen() {
-  const { id: wishlistId } = useLocalSearchParams<{ id: string }>();
+  const { id: wishlistId, sharedUrl } = useLocalSearchParams<{ id: string; sharedUrl?: string }>();
   const colors = useThemeColors();
   const utils = trpc.useUtils();
 
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(sharedUrl || '');
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -37,6 +37,7 @@ export default function AddItemScreen() {
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
   const [metadataImageUrl, setMetadataImageUrl] = useState<string | null>(null);
   const lastFetchedUrl = useRef<string>('');
+  const hasAutoFetchedSharedUrl = useRef(false);
 
   const uploadImageMutation = trpc.item.uploadItemImage.useMutation();
 
@@ -51,6 +52,18 @@ export default function AddItemScreen() {
       Alert.alert('Error', error.message);
     },
   });
+
+  // Auto-fetch metadata when sharedUrl is provided
+  useEffect(() => {
+    if (sharedUrl && !hasAutoFetchedSharedUrl.current) {
+      hasAutoFetchedSharedUrl.current = true;
+      // Trigger metadata fetch after a short delay to ensure component is mounted
+      const timer = setTimeout(() => {
+        handleUrlBlur();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [sharedUrl]);
 
   const pickImage = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();

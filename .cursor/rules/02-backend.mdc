@@ -8,9 +8,9 @@ This document outlines the best practices for backend development, focusing on t
 
 ## 1. API Layer (tRPC)
 
-All API endpoints are defined as tRPC procedures. The tRPC router is located in `app/app/api/trpc/[trpc]/route.ts`, with individual routers organized by domain.
+All API endpoints are defined as tRPC procedures. The tRPC router is located in `packages/web/app/api/trpc/[trpc]/route.ts`, with individual routers organized by domain in `packages/web/lib/trpc/routers/`.
 
-*   **Routers:** Create separate routers for each major domain (e.g., `user`, `group`, `wishlist`). These are combined in the main `appRouter`.
+*   **Routers:** Create separate routers for each major domain (e.g., `user`, `group`, `wishlist`). These are combined in the main `appRouter` at `packages/web/lib/trpc/routers/_app.ts`.
 *   **Procedures:**
     *   **Naming:** Name procedures clearly and consistently (e.g., `getById`, `listMembers`, `create`, `update`, `delete`).
     *   **Input Validation:** **Always** validate input using [Zod](https://zod.dev/). Define a Zod schema for the input of every procedure that accepts arguments. This ensures type safety and provides runtime validation.
@@ -21,7 +21,7 @@ All API endpoints are defined as tRPC procedures. The tRPC router is located in 
 ### Example tRPC Procedure
 
 ```typescript
-// In a router file, e.g., app/lib/trpc/routers/group.ts
+// In a router file, e.g., packages/web/lib/trpc/routers/group.ts
 
 import { z } from 'zod';
 import { createTRPCRouter, protectedProcedure } from '../trpc';
@@ -54,11 +54,20 @@ export const groupRouter = createTRPCRouter({
 });
 ```
 
+### AppRouter Type Export
+
+The `AppRouter` type is exported from `packages/web/lib/trpc/routers/_app.ts` for use by both web and mobile clients:
+
+```typescript
+// In mobile app
+import type { AppRouter } from '@dibgifts/web/lib/trpc/routers/_app';
+```
+
 ## 2. Database Layer (MikroORM)
 
 The project uses MikroORM to interact with the PostgreSQL database.
 
-*   **Entities:** Database tables are defined as entity classes in the `app/entities/` directory. Each entity has its own file (e.g., `app/entities/user/user.entity.ts`).
+*   **Entities:** Database tables are defined as entity classes in the `packages/web/entities/` directory. Each entity has its own file (e.g., `packages/web/entities/user/user.entity.ts`).
     *   Use decorators (`@Entity`, `@Property`, `@ManyToOne`, etc.) to define the schema.
     *   Define relationships between entities clearly (`@OneToMany`, `@ManyToOne`, `@ManyToMany`).
 
@@ -69,13 +78,13 @@ The project uses MikroORM to interact with the PostgreSQL database.
 
 *   **Migrations:**
     *   After making any changes to an entity's schema, you must generate a new migration.
-    *   Use the `npm run migration:create` script (or a similar script defined in `package.json`) to generate a new migration file in `app/migrations/`.
+    *   Use `pnpm migration:create` to generate a new migration file in `packages/web/migrations/`.
     *   Review the generated migration file to ensure it accurately reflects the schema changes.
-    *   Migrations are applied automatically or via a script.
+    *   Use `pnpm migration:up` to apply migrations.
 
 ## 3. File Uploads & Storage
 
 File uploads (avatars, banners) are handled by specific tRPC mutations.
 
-*   The logic typically involves receiving a Base64 encoded image, processing it, saving it to the file system (e.g., in `app/public/uploads/`), and storing the resulting URL in the database.
-*   Follow the existing patterns in `app/lib/trpc/routers/group.ts` for `uploadGroupAvatar` and other upload mutations.
+*   The logic typically involves receiving a Base64 encoded image, processing it, saving it to the file system or cloud storage (S3), and storing the resulting URL in the database.
+*   Follow the existing patterns in `packages/web/lib/trpc/routers/group.ts` for `uploadGroupAvatar` and other upload mutations.

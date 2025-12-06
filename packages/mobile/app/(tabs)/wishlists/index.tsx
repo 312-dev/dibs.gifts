@@ -21,7 +21,7 @@ import {
   PageLoading,
   Badge,
 } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 export default function WishlistsScreen() {
   const { user } = useAuth();
@@ -120,16 +120,17 @@ const styles = StyleSheet.create({
   draftsBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing[3],
-    borderRadius: borderRadius.md,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
-    marginBottom: spacing[4],
+    marginBottom: spacing[5],
     gap: spacing[3],
+    ...shadows.sm,
   },
   draftsBannerIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: borderRadius.DEFAULT,
+    width: 36,
+    height: 36,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -144,19 +145,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing[4],
-    borderRadius: borderRadius.md,
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
     gap: spacing[3],
+    ...shadows.sm,
   },
   wishlistIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: borderRadius.DEFAULT,
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
   wishlistInfo: {
     flex: 1,
-    gap: spacing[0.5],
+    gap: spacing[1],
   },
 });

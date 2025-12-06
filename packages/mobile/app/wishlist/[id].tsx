@@ -27,7 +27,7 @@ import {
   EmptyState,
   PriceDisplay,
 } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 type SortBy = 'priority' | 'price-low' | 'price-high';
 
@@ -570,20 +570,21 @@ const styles = StyleSheet.create({
   itemCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing[3],
-    borderRadius: borderRadius.md,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
     gap: spacing[3],
+    ...shadows.sm,
   },
   itemImage: {
-    width: 60,
-    height: 60,
-    borderRadius: borderRadius.DEFAULT,
+    width: 64,
+    height: 64,
+    borderRadius: borderRadius.md,
   },
   itemImagePlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: borderRadius.DEFAULT,
+    width: 64,
+    height: 64,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },

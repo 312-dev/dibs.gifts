@@ -47,10 +47,7 @@ export default function CreateWishlistScreen() {
   const createMutation = trpc.wishlist.create.useMutation({
     onSuccess: (wishlist) => {
       utils.wishlist.listByUser.invalidate();
-      Alert.alert('Success', 'Wishlist created!', [
-        { text: 'View Wishlist', onPress: () => router.replace(`/wishlist/${wishlist.id}`) },
-        { text: 'Done', onPress: () => router.back() },
-      ]);
+      router.replace(`/wishlist/${wishlist.id}`);
     },
     onError: (error) => {
       Alert.alert('Error', error.message);

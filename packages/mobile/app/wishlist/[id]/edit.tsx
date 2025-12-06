@@ -18,7 +18,18 @@ import { useState, useEffect } from 'react';
 import { trpc } from '@/lib/trpc';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { Text, Icon, Button, PageLoading, Divider } from '@/components/ui';
+import { RadioGroup } from '@/components/ui/Switch';
 import { spacing, borderRadius } from '@dibgifts/shared';
+
+// Normalize deprecated visibility values to current options
+function normalizeVisibility(
+  vis: string
+): 'PRIVATE' | 'MUTUAL_GROUP_MEMBERS' | 'PUBLIC' {
+  if (vis === 'PUBLIC') return 'PUBLIC';
+  if (vis === 'PRIVATE') return 'PRIVATE';
+  // ALL_MY_GROUPS, GROUPS_AND_LINK, SPECIFIC_GROUPS -> MUTUAL_GROUP_MEMBERS
+  return 'MUTUAL_GROUP_MEMBERS';
+}
 
 export default function EditWishlistScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +38,7 @@ export default function EditWishlistScreen() {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<'PRIVATE' | 'MUTUAL_GROUP_MEMBERS' | 'PUBLIC'>('MUTUAL_GROUP_MEMBERS');
 
   const wishlistQuery = trpc.wishlist.getById.useQuery({ id: id! }, { enabled: !!id });
 
@@ -55,6 +67,20 @@ export default function EditWishlistScreen() {
     },
   });
 
+  const updateVisibilityMutation = trpc.wishlist.updateVisibility.useMutation({
+    onSuccess: () => {
+      utils.wishlist.getById.invalidate({ id });
+      utils.wishlist.listByUser.invalidate();
+    },
+    onError: (error) => {
+      Alert.alert('Error', error.message);
+      // Reset to server value on error
+      if (wishlistQuery.data) {
+        setVisibility(normalizeVisibility(wishlistQuery.data.visibility));
+      }
+    },
+  });
+
   const handleArchive = () => {
     Alert.alert(
       'Archive Wishlist',
@@ -74,6 +100,7 @@ export default function EditWishlistScreen() {
     if (wishlistQuery.data) {
       setName(wishlistQuery.data.name || '');
       setDescription(wishlistQuery.data.description || '');
+      setVisibility(normalizeVisibility(wishlistQuery.data.visibility));
     }
   }, [wishlistQuery.data]);
 
@@ -88,6 +115,34 @@ export default function EditWishlistScreen() {
       name: name.trim(),
     });
   };
+
+  const handleVisibilityChange = (newVisibility: 'PRIVATE' | 'MUTUAL_GROUP_MEMBERS' | 'PUBLIC') => {
+    setVisibility(newVisibility);
+    updateVisibilityMutation.mutate({
+      wishlistId: id!,
+      visibility: newVisibility,
+    });
+  };
+
+  const visibilityOptions = [
+    {
+      value: 'PRIVATE' as const,
+      label: 'Private',
+      description: 'Only you can view this list',
+    },
+    {
+      value: 'MUTUAL_GROUP_MEMBERS' as const,
+      label: 'Mutual group members',
+      description: 'Only people who share a group with you',
+    },
+    {
+      value: 'PUBLIC' as const,
+      label: 'Anyone with link',
+      description: 'Anyone with the link can view',
+    },
+  ];
+
+  const isEventWishlist = !!wishlistQuery.data?.event;
 
   const isSubmitting = renameMutation.isPending;
 
@@ -170,6 +225,50 @@ export default function EditWishlistScreen() {
               </Text>
             </RNView>
           </RNView>
+
+          {/* Visibility Section - only for personal (non-event) lists */}
+          {!isEventWishlist && (
+            <RNView style={styles.visibilitySection}>
+              <RNView style={styles.visibilityHeader}>
+                <Text variant="label" color="muted">Visibility</Text>
+                {updateVisibilityMutation.isPending && (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                )}
+              </RNView>
+              <RNView
+                style={[
+                  styles.visibilityCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <RadioGroup
+                  value={visibility}
+                  onValueChange={handleVisibilityChange}
+                  options={visibilityOptions}
+                />
+              </RNView>
+              <Text variant="caption" color="muted" style={styles.visibilityHint}>
+                Controls who can see this list and its items
+              </Text>
+            </RNView>
+          )}
+
+          {isEventWishlist && (
+            <RNView style={styles.visibilitySection}>
+              <Text variant="label" color="muted">Visibility</Text>
+              <RNView
+                style={[
+                  styles.eventVisibilityCard,
+                  { backgroundColor: colors.base200, borderColor: colors.border },
+                ]}
+              >
+                <Icon name="users" size="sm" color="muted" />
+                <Text variant="bodySm" color="muted">
+                  Event lists are always visible to group members
+                </Text>
+              </RNView>
+            </RNView>
+          )}
 
           <Button
             variant="primary"
@@ -278,5 +377,31 @@ const styles = StyleSheet.create({
   archiveHint: {
     textAlign: 'center',
     marginTop: spacing[2],
+  },
+  visibilitySection: {
+    marginTop: spacing[6],
+    gap: spacing[2],
+  },
+  visibilityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginLeft: spacing[1],
+  },
+  visibilityCard: {
+    borderWidth: 1,
+    borderRadius: borderRadius.lg,
+    padding: spacing[3],
+  },
+  visibilityHint: {
+    marginLeft: spacing[1],
+  },
+  eventVisibilityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    borderWidth: 1,
+    borderRadius: borderRadius.lg,
+    padding: spacing[4],
   },
 });

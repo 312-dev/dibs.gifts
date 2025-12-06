@@ -82,7 +82,7 @@ export function Icon({
   };
 
   return (
-    <View style={style}>
+    <View style={[styles.iconWrapper, style]}>
       <FontAwesome
         name={name}
         size={getIconSize()}
@@ -190,6 +190,10 @@ export const Icons = {
 };
 
 const styles = StyleSheet.create({
+  iconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',

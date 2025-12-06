@@ -5,6 +5,7 @@ import { VerificationToken } from '@/entities/auth/VerificationToken.entity';
 import { MagicLinkSession, MagicLinkSessionStatus } from '@/entities/auth/MagicLinkSession.entity';
 import { Wishlist, WishlistType } from '@/entities/wishlist/Wishlist.entity';
 import { getPossessive } from '@/lib/utils/wishlist-name';
+import { generateAvatar } from '@/lib/utils/avatar';
 
 export async function GET(request: NextRequest) {
   try {
@@ -45,11 +46,15 @@ export async function GET(request: NextRequest) {
     let user = await em.findOne(User, { email: normalizedEmail });
 
     if (!user) {
-      // Create new user
-      user = em.create(User, {
-        email: normalizedEmail,
-        emailVerified: new Date(),
-      });
+      // Create new user with required fields
+      const displayName = normalizedEmail.split('@')[0];
+      const birthDate = new Date('2000-01-01'); // Placeholder - user can update later
+
+      user = new User(normalizedEmail, displayName, birthDate);
+      user.emailVerified = new Date();
+      user.generatedAvatarUrl = generateAvatar(user.id, user.avatarStyle);
+      user.shippingAddress = { encrypted: '' };
+
       await em.persistAndFlush(user);
 
       // Create birthday wishlist for new user
@@ -70,7 +75,7 @@ export async function GET(request: NextRequest) {
 
       // If account was scheduled for deletion, recover it
       if (user.deletedAt) {
-        user.deletedAt = null;
+        user.deletedAt = undefined;
         await em.flush();
         console.log('[mobile-magic-link] Recovered account for:', normalizedEmail);
       }

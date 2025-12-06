@@ -3,7 +3,9 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useShareIntent } from 'expo-share-intent';
+import { useEffect, useState, useRef } from 'react';
+import { Platform } from 'react-native';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
@@ -70,11 +72,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     const inAuthGroup = segments[0] === '(auth)';
     const isInviteRoute = segments[0] === 'invite';
+    const isShareRoute = segments[0] === 'share';
     const isOnboardingRoute = segments[0] === 'onboarding';
     const isPasswordRecoveryRoute = segments[0] === 'password-recovery';
 
-    // Allow invite and password recovery routes to handle their own auth
-    if (isInviteRoute || isPasswordRecoveryRoute) return;
+    // Allow invite, share, and password recovery routes to handle their own auth
+    if (isInviteRoute || isShareRoute || isPasswordRecoveryRoute) return;
 
     if (!isAuthenticated && !inAuthGroup) {
       // Redirect to login if not authenticated
@@ -84,7 +87,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       if (onboardingQuery.data && !onboardingQuery.data.hasCompletedOnboarding) {
         router.replace('/onboarding');
       } else if (onboardingQuery.data?.hasCompletedOnboarding) {
-        router.replace('/(tabs)');
+        router.replace('/(tabs)/home');
       }
     } else if (isAuthenticated && !isOnboardingRoute && !onboardingQuery.isLoading) {
       // If authenticated and onboarding not complete, redirect to onboarding
@@ -98,18 +101,97 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Extracts URL from shared text content
+ * Handles cases where the shared text contains a URL along with other text
+ */
+function extractUrlFromText(text: string): string | null {
+  if (!text) return null;
+
+  // Try to find a URL in the text
+  const urlRegex = /https?:\/\/[^\s]+/gi;
+  const matches = text.match(urlRegex);
+
+  if (matches && matches.length > 0) {
+    // Return the first URL found
+    return matches[0];
+  }
+
+  // If the whole text looks like a URL (no spaces), return it
+  if (!text.includes(' ') && (text.includes('.') || text.startsWith('http'))) {
+    return text.startsWith('http') ? text : `https://${text}`;
+  }
+
+  return null;
+}
+
+/**
+ * Component to handle incoming share intents from other apps
+ * Uses expo-share-intent for native iOS/Android share extension support
+ */
+function ShareIntentHandler() {
+  const router = useRouter();
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
+
+  useEffect(() => {
+    if (hasShareIntent && shareIntent) {
+      // Extract URL from shared content
+      let sharedUrl: string | null = null;
+
+      // Check for web URL first
+      if (shareIntent.webUrl) {
+        sharedUrl = shareIntent.webUrl;
+      }
+      // Then check text content for URLs
+      else if (shareIntent.text) {
+        sharedUrl = extractUrlFromText(shareIntent.text);
+      }
+
+      if (sharedUrl) {
+        // Navigate to share screen with the URL
+        router.push({
+          pathname: '/share',
+          params: { url: sharedUrl },
+        });
+
+        // Reset the share intent after handling
+        resetShareIntent();
+      }
+    }
+  }, [hasShareIntent, shareIntent, router, resetShareIntent]);
+
+  return null;
+}
+
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
+  const isDarkMode = colorScheme === 'dark';
+
+  // iOS Liquid Glass header options
+  const glassHeaderOptions = Platform.OS === 'ios' ? {
+    headerTransparent: true,
+    headerBlurEffect: isDarkMode ? 'systemMaterialDark' : 'systemMaterial',
+    headerStyle: { backgroundColor: 'transparent' },
+  } as const : {};
 
   return (
     <TRPCProvider>
       <AuthProvider apiBaseUrl={config.apiBaseUrl}>
         <BiometricProvider>
-          <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <ThemeProvider value={isDarkMode ? DarkTheme : DefaultTheme}>
+            <ShareIntentHandler />
             <AuthGate>
-              <Stack>
+              <Stack
+                screenOptions={{
+                  ...glassHeaderOptions,
+                  headerTitleStyle: {
+                    fontWeight: '600',
+                    fontSize: 17,
+                  },
+                }}
+              >
               <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
               <Stack.Screen name="group/[id]" options={{ title: 'Group' }} />
               <Stack.Screen name="group/[id]/edit" options={{ title: 'Edit Group', presentation: 'modal' }} />
               <Stack.Screen name="group/[id]/invite" options={{ title: 'Invite Members', presentation: 'modal' }} />
@@ -140,6 +222,7 @@ function RootLayoutNav() {
               <Stack.Screen name="drafts" options={{ title: 'Drafts' }} />
               <Stack.Screen name="invite" options={{ headerShown: false }} />
               <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+              <Stack.Screen name="share" options={{ title: 'Add to Wishlist', presentation: 'modal' }} />
               <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
               <Stack.Screen name="group-dib/[itemId]" options={{ title: 'Group Dib', presentation: 'modal' }} />
               </Stack>

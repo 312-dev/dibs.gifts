@@ -19,7 +19,7 @@ export default function NotFoundScreen() {
           This screen doesn't exist.
         </Text>
 
-        <Link href="/" asChild>
+        <Link href="/(tabs)/home" asChild>
           <Button variant="primary" style={styles.button}>
             Go to Home
           </Button>

@@ -18,7 +18,8 @@ import { Text } from './Text';
 import { Avatar, AvatarSize } from './Avatar';
 import { Badge, BadgeVariant } from './Badge';
 import { Divider } from './Divider';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
+import { Icon } from './Icon';
 
 // List Item
 export interface ListItemProps {
@@ -80,7 +81,7 @@ export function ListItem({
       {right && <View style={styles.listItemRight}>{right}</View>}
 
       {chevron && (
-        <Text color="muted" style={styles.chevron}>›</Text>
+        <Icon name="chevron-right" size="xs" color="muted" style={styles.chevron} />
       )}
     </View>
   );
@@ -154,7 +155,7 @@ export function ListSection({
   title,
   footer,
   children,
-  card = false,
+  card = true,
   dividers = true,
   style,
 }: ListSectionProps) {
@@ -174,8 +175,11 @@ export function ListSection({
           styles.sectionContent,
           card && {
             backgroundColor: colors.surface,
-            borderRadius: borderRadius.md,
+            borderRadius: borderRadius.lg,
+            borderWidth: 1,
+            borderColor: colors.border,
             overflow: 'hidden',
+            ...shadows.sm,
           },
         ]}
       >
@@ -298,30 +302,32 @@ const styles = StyleSheet.create({
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing[3],
+    paddingVertical: spacing[3.5],
     paddingHorizontal: spacing[4],
-    minHeight: 48,
+    minHeight: 56,
   },
   listItemLeft: {
     marginRight: spacing[3],
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   listItemContent: {
     flex: 1,
-    gap: spacing[0.5],
+    gap: spacing[1],
   },
   listItemRight: {
     marginLeft: spacing[3],
   },
   chevron: {
-    fontSize: 20,
     marginLeft: spacing[2],
   },
   section: {
-    marginBottom: spacing[4],
+    marginBottom: spacing[5],
   },
   sectionTitle: {
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[2],
+    paddingHorizontal: spacing[1],
+    paddingBottom: spacing[2.5],
   },
   sectionContent: {},
   sectionFooter: {
@@ -329,7 +335,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
   },
   listDivider: {
-    marginLeft: spacing[4],
+    marginLeft: spacing[14],
   },
   emptyState: {
     padding: spacing[8],

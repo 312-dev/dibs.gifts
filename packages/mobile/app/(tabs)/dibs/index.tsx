@@ -25,7 +25,7 @@ import {
   PageLoading,
   PriceDisplay,
 } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 export default function DibsScreen() {
   const { user } = useAuth();
@@ -238,13 +238,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[8],
   },
   section: {
-    marginBottom: spacing[6],
+    marginBottom: spacing[7],
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
     marginBottom: spacing[3],
+    paddingHorizontal: spacing[0.5],
   },
   dibsList: {
     gap: spacing[3],
@@ -252,12 +253,13 @@ const styles = StyleSheet.create({
   dibCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing[3],
-    borderRadius: borderRadius.md,
+    padding: spacing[3.5],
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
+    ...shadows.sm,
   },
   dibCardPurchased: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   dibCardContent: {
     flex: 1,
@@ -266,14 +268,14 @@ const styles = StyleSheet.create({
     gap: spacing[3],
   },
   itemImage: {
-    width: 60,
-    height: 60,
-    borderRadius: borderRadius.DEFAULT,
+    width: 64,
+    height: 64,
+    borderRadius: borderRadius.md,
   },
   itemImagePlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: borderRadius.DEFAULT,
+    width: 64,
+    height: 64,
+    borderRadius: borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -297,11 +299,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing[2],
     paddingVertical: spacing[1],
-    borderRadius: borderRadius.DEFAULT,
+    borderRadius: borderRadius.md,
     gap: spacing[1],
   },
   purchaseButton: {
-    padding: spacing[2],
+    padding: spacing[3],
     marginLeft: spacing[2],
   },
 });

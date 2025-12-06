@@ -62,7 +62,7 @@ export default function OnboardingScreen() {
       setTimeout(() => {
         utils.user.me.invalidate();
         utils.onboarding.checkOnboardingStatus.invalidate();
-        router.replace('/(tabs)');
+        router.replace('/(tabs)/home');
       }, 2000);
     },
     onError: (error) => {

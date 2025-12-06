@@ -11,7 +11,7 @@ import {
   Image,
   View as RNView,
 } from 'react-native';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { trpc } from '@/lib/trpc';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { Text, Icon, Button, PageLoading } from '@/components/ui';
@@ -34,6 +34,10 @@ export default function EditItemScreen() {
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageChanged, setImageChanged] = useState(false);
+  const [isFetchingMetadata, setIsFetchingMetadata] = useState(false);
+  const [metadataImageUrl, setMetadataImageUrl] = useState<string | null>(null);
+  const lastFetchedUrl = useRef<string>('');
+  const originalUrl = useRef<string>('');
 
   // Fetch existing item data
   const itemQuery = trpc.item.getById.useQuery({ id: id! }, { enabled: !!id });
@@ -93,6 +97,9 @@ export default function EditItemScreen() {
       if (item.thumbnailUrl) {
         setExistingImageUrl(item.thumbnailUrl);
       }
+      // Track original URL to detect changes
+      originalUrl.current = item.url || '';
+      lastFetchedUrl.current = item.url || '';
     }
   }, [itemQuery.data]);
 
@@ -141,16 +148,77 @@ export default function EditItemScreen() {
     Alert.alert('Change Image', 'Choose an option', [
       { text: 'Take Photo', onPress: takePhoto },
       { text: 'Choose from Library', onPress: pickImage },
-      ...(existingImageUrl || imageUri
+      ...(existingImageUrl || imageUri || metadataImageUrl
         ? [{ text: 'Remove Image', style: 'destructive' as const, onPress: () => {
             setImageUri(null);
             setExistingImageUrl(null);
+            setMetadataImageUrl(null);
             setImageChanged(true);
           }}]
         : []),
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
+
+  // Fetch OpenGraph metadata when URL changes
+  const handleUrlBlur = useCallback(async () => {
+    const trimmedUrl = url.trim();
+
+    // Only fetch if URL is different from what we've already fetched
+    // and different from the original item URL
+    if (!trimmedUrl || trimmedUrl === lastFetchedUrl.current) {
+      return;
+    }
+
+    // Validate URL format
+    try {
+      new URL(trimmedUrl.startsWith('http') ? trimmedUrl : `https://${trimmedUrl}`);
+    } catch {
+      return;
+    }
+
+    lastFetchedUrl.current = trimmedUrl;
+    setIsFetchingMetadata(true);
+
+    try {
+      // Step 1: Expand shortened URLs (a.co, bit.ly, etc.)
+      let urlToFetch = trimmedUrl;
+      try {
+        const expandResult = await utils.item.expandUrl.fetch({ url: trimmedUrl });
+        if (expandResult.expanded) {
+          urlToFetch = expandResult.url;
+          setUrl(expandResult.url);
+          lastFetchedUrl.current = expandResult.url;
+        }
+      } catch {
+        // Continue with original URL if expansion fails
+      }
+
+      // Step 2: Fetch OpenGraph metadata
+      const result = await utils.item.fetchMetadata.fetch({ url: urlToFetch });
+
+      if (result.success && result.data) {
+        // Only update empty fields (don't overwrite existing data)
+        if (!name && result.data.title) {
+          setName(result.data.title);
+        }
+        if (!price && result.data.price) {
+          setPrice(result.data.price.toString());
+        }
+        if (!notes && result.data.description) {
+          setNotes(result.data.description);
+        }
+        // Only update image if no existing image and no user-picked image
+        if (!existingImageUrl && !imageUri && result.data.image) {
+          setMetadataImageUrl(result.data.image);
+        }
+      }
+    } catch (error) {
+      console.log('Failed to fetch URL metadata:', error);
+    } finally {
+      setIsFetchingMetadata(false);
+    }
+  }, [url, name, price, notes, existingImageUrl, imageUri, utils]);
 
   const handleSubmit = async () => {
     if (!name.trim()) {
@@ -189,6 +257,9 @@ export default function EditItemScreen() {
         // Image was removed
         thumbnailUrl = null;
       }
+    } else if (metadataImageUrl && !existingImageUrl && !imageUri) {
+      // Use metadata image if no existing image and no user-picked image
+      thumbnailUrl = metadataImageUrl;
     }
 
     updateMutation.mutate({
@@ -205,7 +276,7 @@ export default function EditItemScreen() {
   };
 
   const isSubmitting = updateMutation.isPending || isUploadingImage;
-  const displayImageUri = imageUri || existingImageUrl;
+  const displayImageUri = imageUri || existingImageUrl || metadataImageUrl;
 
   if (itemQuery.isLoading) {
     return (
@@ -266,6 +337,13 @@ export default function EditItemScreen() {
               {displayImageUri ? (
                 <RNView style={styles.imageContainer}>
                   <Image source={{ uri: displayImageUri }} style={styles.previewImage} />
+                  {/* Show "From URL" badge when image is from metadata */}
+                  {metadataImageUrl && !imageUri && !existingImageUrl && (
+                    <RNView style={[styles.metadataImageBadge, { backgroundColor: colors.primary }]}>
+                      <Icon name="link" size="xs" customColor="#fff" />
+                      <Text variant="caption" style={styles.metadataImageBadgeText}>From URL</Text>
+                    </RNView>
+                  )}
                   <RNView style={styles.changeImageOverlay}>
                     <Icon name="camera" size="lg" customColor="#fff" />
                     <Text variant="label" style={styles.changeImageText}>Change</Text>
@@ -305,17 +383,34 @@ export default function EditItemScreen() {
             </RNView>
 
             <RNView style={styles.field}>
-              <Text variant="label" color="muted" style={styles.label}>Link (URL)</Text>
+              <RNView style={styles.labelRow}>
+                <Text variant="label" color="muted">Link (URL)</Text>
+                {isFetchingMetadata && (
+                  <RNView style={styles.fetchingIndicator}>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text variant="caption" color="primary">Fetching details...</Text>
+                  </RNView>
+                )}
+              </RNView>
               <TextInput
                 style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-                placeholder="https://..."
+                placeholder="Paste a link to auto-fill details"
                 placeholderTextColor={colors.textMuted}
                 value={url}
-                onChangeText={setUrl}
+                onChangeText={(text) => {
+                  setUrl(text);
+                  if (!text.trim()) {
+                    setMetadataImageUrl(null);
+                  }
+                }}
+                onBlur={handleUrlBlur}
                 keyboardType="url"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
+              <Text variant="caption" color="muted" style={styles.hint}>
+                Product details will be auto-filled from the link
+              </Text>
             </RNView>
 
             <RNView style={styles.row}>
@@ -469,6 +564,20 @@ const styles = StyleSheet.create({
   changeImageText: {
     color: '#fff',
   },
+  metadataImageBadge: {
+    position: 'absolute',
+    bottom: spacing[10],
+    left: spacing[2],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: borderRadius.md,
+  },
+  metadataImageBadgeText: {
+    color: '#fff',
+  },
   field: {
     gap: spacing[1.5],
   },
@@ -480,6 +589,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   label: {
+    marginLeft: spacing[1],
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fetchingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1.5],
+  },
+  hint: {
+    marginTop: spacing[1],
     marginLeft: spacing[1],
   },
   input: {

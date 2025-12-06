@@ -44,8 +44,8 @@ export default function HelpScreen() {
     await WebBrowser.openBrowserAsync('https://dibgifts.com/help');
   };
 
-  const contactSupport = () => {
-    Linking.openURL('mailto:support@dibgifts.com?subject=Dibgifts Mobile App Support');
+  const contactSupport = async () => {
+    await WebBrowser.openBrowserAsync('https://dibgifts.com/help/contact');
   };
 
   return (

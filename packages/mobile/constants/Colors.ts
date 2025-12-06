@@ -85,6 +85,10 @@ export const light = {
   input: lightTheme.surface,
   inputBorder: lightTheme.border,
   inputFocus: lightTheme.primary,
+
+  // Skeleton loading colors
+  skeleton: '#e5e7eb',
+  skeletonHighlight: '#f3f4f6',
 };
 
 // Dark theme colors
@@ -165,6 +169,10 @@ export const dark = {
   input: darkTheme.surface,
   inputBorder: darkTheme.border,
   inputFocus: darkTheme.primary,
+
+  // Skeleton loading colors
+  skeleton: '#374151',
+  skeletonHighlight: '#4b5563',
 };
 
 // Export both themes
@@ -256,4 +264,8 @@ export interface ThemeColors {
   input: string;
   inputBorder: string;
   inputFocus: string;
+
+  // Skeleton loading colors
+  skeleton: string;
+  skeletonHighlight: string;
 }

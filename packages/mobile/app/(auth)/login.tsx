@@ -8,12 +8,13 @@ import {
   ActivityIndicator,
   Alert,
   View as RNView,
+  ScrollView,
 } from 'react-native';
 import { Link, router } from 'expo-router';
 import { useAuth } from '@/lib/auth';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { Text, Icon, Button } from '@/components/ui';
-import { spacing, borderRadius } from '@dibgifts/shared';
+import { spacing, borderRadius, shadows } from '@dibgifts/shared';
 
 type AuthMode = 'magic-link' | 'password';
 
@@ -28,7 +29,7 @@ export default function LoginScreen() {
   // Navigate to main app when magic link auth completes
   useEffect(() => {
     if (magicLinkStatus === 'completed') {
-      router.replace('/(tabs)');
+      router.replace('/(tabs)/home');
     }
   }, [magicLinkStatus]);
 
@@ -66,7 +67,7 @@ export default function LoginScreen() {
     setIsLoading(false);
 
     if (result.success) {
-      router.replace('/(tabs)');
+      router.replace('/(tabs)/home');
     } else {
       Alert.alert('Login Failed', result.error || 'Please check your credentials');
     }
@@ -184,80 +185,120 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <RNView style={styles.inner}>
-        <Text variant="h1" style={styles.title}>Dibgifts</Text>
-        <Text variant="body" color="muted" style={styles.subtitle}>
-          {authMode === 'magic-link'
-            ? 'Sign in with a magic link sent to your email'
-            : 'Sign in to your account'}
-        </Text>
-
-        <RNView style={styles.form}>
-          <TextInput
-            style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-            placeholder="Email"
-            placeholderTextColor={colors.textMuted}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            autoComplete="email"
-          />
-
-          {authMode === 'password' && (
-            <>
-              <TextInput
-                style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-                placeholder="Password"
-                placeholderTextColor={colors.textMuted}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoComplete="password"
-              />
-
-              <Pressable
-                style={styles.forgotPassword}
-                onPress={() => router.push('/password-recovery')}
-              >
-                <Text variant="body" weight="medium" color="primary">
-                  Forgot Password?
-                </Text>
-              </Pressable>
-            </>
-          )}
-
-          <Button
-            variant="primary"
-            onPress={authMode === 'magic-link' ? handleMagicLink : handlePasswordLogin}
-            disabled={isLoading}
-            loading={isLoading}
-            fullWidth
-            style={styles.button}
-          >
-            {authMode === 'magic-link' ? 'Send Magic Link' : 'Sign In'}
-          </Button>
-
-          {/* Mode switch link */}
-          <Pressable
-            style={styles.modeSwitch}
-            onPress={() => handleModeSwitch(authMode === 'magic-link' ? 'password' : 'magic-link')}
-          >
-            <Text variant="body" weight="medium" color="primary">
-              {authMode === 'magic-link' ? 'Use password instead' : 'Use magic link instead'}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <RNView style={styles.inner}>
+          {/* Logo/Brand Section */}
+          <RNView style={styles.brandSection}>
+            <RNView style={[styles.logoContainer, { backgroundColor: colors.primary }]}>
+              <Icon name="gift" size="xl" customColor="#fff" />
+            </RNView>
+            <Text variant="h1" style={styles.brandTitle}>Dibgifts</Text>
+            <Text variant="body" color="muted" style={styles.brandTagline}>
+              The gift coordination app for families
             </Text>
-          </Pressable>
-        </RNView>
+          </RNView>
 
-        <RNView style={styles.footer}>
-          <Text variant="body" color="muted">Don't have an account? </Text>
-          <Link href="/(auth)/register" asChild>
-            <Pressable>
-              <Text variant="body" weight="semibold" color="primary">Sign Up</Text>
+          {/* Form Card */}
+          <RNView style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text variant="h4" style={styles.formTitle}>
+              {authMode === 'magic-link' ? 'Sign in with email' : 'Welcome back'}
+            </Text>
+            <Text variant="bodySm" color="muted" style={styles.formSubtitle}>
+              {authMode === 'magic-link'
+                ? 'We\'ll send you a magic link to sign in'
+                : 'Enter your credentials to continue'}
+            </Text>
+
+            <RNView style={styles.form}>
+              <RNView style={styles.inputGroup}>
+                <Text variant="label" style={styles.inputLabel}>Email</Text>
+                <TextInput
+                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.base200 }]}
+                  placeholder="you@example.com"
+                  placeholderTextColor={colors.textMuted}
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  autoComplete="email"
+                />
+              </RNView>
+
+              {authMode === 'password' && (
+                <>
+                  <RNView style={styles.inputGroup}>
+                    <RNView style={styles.labelRow}>
+                      <Text variant="label" style={styles.inputLabel}>Password</Text>
+                      <Pressable onPress={() => router.push('/password-recovery')}>
+                        <Text variant="caption" weight="medium" color="primary">
+                          Forgot?
+                        </Text>
+                      </Pressable>
+                    </RNView>
+                    <TextInput
+                      style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.base200 }]}
+                      placeholder="Enter your password"
+                      placeholderTextColor={colors.textMuted}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry
+                      autoComplete="password"
+                    />
+                  </RNView>
+                </>
+              )}
+
+              <Button
+                variant="primary"
+                onPress={authMode === 'magic-link' ? handleMagicLink : handlePasswordLogin}
+                disabled={isLoading}
+                loading={isLoading}
+                fullWidth
+                size="lg"
+                style={styles.submitButton}
+              >
+                {authMode === 'magic-link' ? 'Send Magic Link' : 'Sign In'}
+              </Button>
+            </RNView>
+
+            {/* Divider */}
+            <RNView style={styles.dividerContainer}>
+              <RNView style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+              <Text variant="caption" color="muted" style={styles.dividerText}>or</Text>
+              <RNView style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            </RNView>
+
+            {/* Mode switch */}
+            <Pressable
+              style={[styles.altMethodButton, { borderColor: colors.border }]}
+              onPress={() => handleModeSwitch(authMode === 'magic-link' ? 'password' : 'magic-link')}
+            >
+              <Icon
+                name={authMode === 'magic-link' ? 'lock' : 'magic'}
+                size="sm"
+                customColor={colors.textMuted}
+              />
+              <Text variant="body" weight="medium" style={{ color: colors.text }}>
+                {authMode === 'magic-link' ? 'Use password instead' : 'Use magic link instead'}
+              </Text>
             </Pressable>
-          </Link>
+          </RNView>
+
+          {/* Footer */}
+          <RNView style={styles.footer}>
+            <Text variant="body" color="muted">Don't have an account? </Text>
+            <Link href="/(auth)/register" asChild>
+              <Pressable>
+                <Text variant="body" weight="semibold" color="primary">Sign Up</Text>
+              </Pressable>
+            </Link>
+          </RNView>
         </RNView>
-      </RNView>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -266,11 +307,107 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   inner: {
     flex: 1,
     justifyContent: 'center',
-    padding: spacing[6],
+    padding: spacing[5],
+    paddingTop: spacing[10],
+    paddingBottom: spacing[8],
   },
+  // Brand section
+  brandSection: {
+    alignItems: 'center',
+    marginBottom: spacing[8],
+  },
+  logoContainer: {
+    width: 72,
+    height: 72,
+    borderRadius: borderRadius.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing[4],
+    ...shadows.md,
+  },
+  brandTitle: {
+    textAlign: 'center',
+    marginBottom: spacing[1],
+  },
+  brandTagline: {
+    textAlign: 'center',
+  },
+  // Form card
+  formCard: {
+    borderRadius: borderRadius.xl,
+    borderWidth: 1,
+    padding: spacing[5],
+    ...shadows.sm,
+  },
+  formTitle: {
+    textAlign: 'center',
+    marginBottom: spacing[1],
+  },
+  formSubtitle: {
+    textAlign: 'center',
+    marginBottom: spacing[5],
+  },
+  form: {
+    gap: spacing[4],
+  },
+  inputGroup: {
+    gap: spacing[1.5],
+  },
+  inputLabel: {
+    marginLeft: spacing[0.5],
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  input: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing[4],
+    fontSize: 16,
+  },
+  submitButton: {
+    marginTop: spacing[2],
+  },
+  // Divider
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing[5],
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    paddingHorizontal: spacing[3],
+  },
+  // Alt method button
+  altMethodButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing[2],
+    height: 48,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+  },
+  // Footer
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: spacing[6],
+  },
+  // Magic link states
   title: {
     textAlign: 'center',
     marginBottom: spacing[2],
@@ -279,16 +416,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: spacing[8],
     lineHeight: 24,
-  },
-  form: {
-    gap: spacing[4],
-  },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing[4],
-    fontSize: 16,
   },
   button: {
     marginTop: spacing[2],
@@ -300,19 +427,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     marginTop: spacing[4],
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: spacing[6],
-  },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-    marginTop: -spacing[2],
-  },
-  modeSwitch: {
-    alignSelf: 'center',
-    marginTop: spacing[2],
   },
   iconContainer: {
     width: 96,
