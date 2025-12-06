@@ -111,6 +111,37 @@ function getUpcomingBirthdays(members: any[] | undefined, days = 30) {
     .sort((a, b) => a.daysUntil - b.daysUntil);
 }
 
+/**
+ * Get ALL birthdays for linking to events (no date filtering).
+ * Returns this year's birthday with a hasPassed flag.
+ */
+function getBirthdaysForLinking(members: any[] | undefined) {
+  if (!members) return [];
+  const now = new Date();
+  const todayUTC = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+
+  return members
+    .filter((m) => m.user.birthDate)
+    .map((m) => {
+      const birthDate = new Date(m.user.birthDate!);
+      const birthMonth = birthDate.getUTCMonth();
+      const birthDay = birthDate.getUTCDate();
+      const birthYear = birthDate.getUTCFullYear();
+
+      // This year's birthday
+      const thisYear = new Date(Date.UTC(todayUTC.getUTCFullYear(), birthMonth, birthDay));
+      const hasPassed = thisYear < todayUTC;
+      const turningAge = todayUTC.getUTCFullYear() - birthYear;
+      const birthdayDisplay = thisYear.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+
+      return { member: m, turningAge, birthdayDisplay, thisYearBirthday: thisYear, hasPassed };
+    });
+}
+
 function filterMembers(members: any[] | undefined, query: string) {
   if (!members) return [];
   const lower = query.toLowerCase().trim();
@@ -232,6 +263,7 @@ export default function GroupDetailPage() {
 
   // Memoized computed values
   const upcomingBirthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
+  const birthdaysForLinking = useMemo(() => getBirthdaysForLinking(members), [members]);
   const filteredMembers = useMemo(() => filterMembers(members, memberSearchQuery), [members, memberSearchQuery]);
 
   // Create a map: userId -> eventId (for users whose birthday is linked to an event)
@@ -255,17 +287,17 @@ export default function GroupDetailPage() {
   // Combined calendar items (events + birthdays) for the Events tab
   // Events can have nestedBirthdays when users link their birthday wishlist to an event wishlist
   type CalendarItem =
-    | { type: 'event'; data: EventWithStats; date: Date; nestedBirthdays: typeof upcomingBirthdays }
+    | { type: 'event'; data: EventWithStats; date: Date; nestedBirthdays: typeof birthdaysForLinking }
     | { type: 'birthday'; data: typeof upcomingBirthdays[number]; date: Date };
 
   const upcomingCalendarItems: CalendarItem[] = useMemo(() => {
     const items: CalendarItem[] = [];
 
     // Collect birthdays that are linked to each event
-    // Always collect these - nested birthdays show on events even if group birthdays are disabled
-    const eventNestedBirthdays = new Map<string, typeof upcomingBirthdays>();
+    // Use birthdaysForLinking to include passed birthdays for upcoming events
+    const eventNestedBirthdays = new Map<string, typeof birthdaysForLinking>();
 
-    upcomingBirthdays.forEach((birthday) => {
+    birthdaysForLinking.forEach((birthday) => {
       const linkedEventId = birthdayToEventMap.get(birthday.member.user.id);
       if (linkedEventId) {
         const existing = eventNestedBirthdays.get(linkedEventId) || [];
@@ -300,7 +332,7 @@ export default function GroupDetailPage() {
 
     // Sort by date
     return items.sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [upcomingEvents, upcomingBirthdays, group?.settings?.enableBirthdays, birthdayToEventMap]);
+  }, [upcomingEvents, birthdaysForLinking, upcomingBirthdays, group?.settings?.enableBirthdays, birthdayToEventMap]);
 
   // tRPC utilities for invalidating queries
   const utils = trpc.useUtils();
@@ -823,6 +855,7 @@ export default function GroupDetailPage() {
                                           eventId={event.id}
                                           isFirst={idx === 0}
                                           isLast={idx === item.nestedBirthdays!.length - 1}
+                                          hasPassed={birthday.hasPassed}
                                         />
                                       ))}
                                     </div>
@@ -1294,6 +1327,7 @@ export default function GroupDetailPage() {
                                         eventId={event.id}
                                         isFirst={idx === 0}
                                         isLast={idx === item.nestedBirthdays!.length - 1}
+                                        hasPassed={birthday.hasPassed}
                                       />
                                     ))}
                                   </div>
