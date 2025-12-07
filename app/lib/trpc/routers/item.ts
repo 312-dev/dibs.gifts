@@ -280,9 +280,21 @@ export const itemRouter = router({
         }
       );
 
+      // Check if this is a SINGLE_SHARED_LIST event and viewer is a recipient
+      // Recipients are users who cannot see dib activity OR gift ideas (they're receiving gifts)
+      // This check must happen BEFORE filtering so gift ideas can be excluded
+      let isRecipient = false;
+      if (viewer && wishlist.type === WishlistType.EVENT && wishlist.event) {
+        const event = await ctx.em.findOne(Event, { id: wishlist.event.id });
+        if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+          isRecipient = await isWishlistRecipient(ctx.em, wishlist.id, viewer.id);
+        }
+      }
+
       // Filter items based on type, visibility, and draft rules:
       // - Owner: sees ITEM type including drafts (never sees GIFT_IDEA)
-      // - Non-owner: sees ITEM type (excluding drafts) + GIFT_IDEA where:
+      // - Recipient: sees ITEM type (excluding drafts) ONLY (never sees GIFT_IDEA - they're receiving gifts)
+      // - Non-owner/non-recipient: sees ITEM type (excluding drafts) + GIFT_IDEA where:
       //   - visibleToGroup is true OR
       //   - addedByUser is current user (creator always sees their own ideas)
       const items = allItems.filter((item) => {
@@ -303,7 +315,13 @@ export const itemRouter = router({
           return false;
         }
 
-        // Gift idea visibility for non-owners:
+        // Gift ideas: recipients of SINGLE_SHARED_LIST events NEVER see them
+        // (they're the people receiving gifts - gift ideas are suggestions for what to buy them)
+        if (isRecipient) {
+          return false;
+        }
+
+        // Gift idea visibility for non-owners/non-recipients:
         // - Visible if visibleToGroup is true
         // - Always visible to creator
         return item.visibleToGroup || item.addedByUser?.id === currentUserId;
@@ -340,16 +358,6 @@ export const itemRouter = router({
 
       // Add effective display names using the pre-loaded membership map (O(1) lookups)
       const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
-
-      // Check if this is a SINGLE_SHARED_LIST event and viewer is a recipient
-      // Recipients are users who cannot see dib activity (they're receiving gifts)
-      let isRecipient = false;
-      if (viewer && wishlist.type === WishlistType.EVENT && wishlist.event) {
-        const event = await ctx.em.findOne(Event, { id: wishlist.event.id });
-        if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
-          isRecipient = await isWishlistRecipient(ctx.em, wishlist.id, viewer.id);
-        }
-      }
 
       const itemsWithDisplay = items.map((item) => {
         // PRIVACY: Owners should NOT see any dib information on their own items
