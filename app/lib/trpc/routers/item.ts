@@ -15,10 +15,11 @@ import { getEffectiveUserDisplay } from '../../utils/identity';
 import { uploadImage } from '../../storage';
 import { NotificationService } from '../../services/notification.service';
 import { canManageWishlistItems } from './wishlistCollaborator';
+import { isWishlistRecipient } from './wishlistRecipient';
 import { randomUUID } from 'crypto';
 import { getActiveSupportSessionForGroup } from '../middleware/admin';
 import { SupportPermission } from '@/shared/types/support-permission';
-import { Event } from '../../../entities/event/Event.entity';
+import { Event, EventListMode } from '../../../entities/event/Event.entity';
 import { addEffectiveDisplayFields } from '../../services/user-display.service';
 
 /** Bookmarklet token expiry in days */
@@ -339,13 +340,26 @@ export const itemRouter = router({
 
       // Add effective display names using the pre-loaded membership map (O(1) lookups)
       const isPublicWishlist = wishlist.visibility === WishlistVisibility.PUBLIC;
+
+      // Check if this is a SINGLE_SHARED_LIST event and viewer is a recipient
+      // Recipients are users who cannot see dib activity (they're receiving gifts)
+      let isRecipient = false;
+      if (viewer && wishlist.type === WishlistType.EVENT && wishlist.event) {
+        const event = await ctx.em.findOne(Event, { id: wishlist.event.id });
+        if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+          isRecipient = await isWishlistRecipient(ctx.em, wishlist.id, viewer.id);
+        }
+      }
+
       const itemsWithDisplay = items.map((item) => {
         // PRIVACY: Owners should NOT see any dib information on their own items
         // This prevents any "tell" that would reveal if/who dibbed their items
         // PRIVACY: PUBLIC wishlists should NOT expose dibber identities to anyone
         // to maintain anonymity for public wishlist interactions
-        const dibsWithDisplay = (isOwner || isPublicWishlist)
-          ? [] // Return empty array - owners never see dibs, public wishlists keep dibbers anonymous
+        // PRIVACY: Recipients of SINGLE_SHARED_LIST events should NOT see dibs
+        // (they are the people receiving gifts and shouldn't see who is getting what)
+        const dibsWithDisplay = (isOwner || isPublicWishlist || isRecipient)
+          ? [] // Return empty array - owners, recipients, and public wishlist viewers don't see dibs
           : item.dibs.getItems().map((dib) => {
               const membership = membershipMap ? (membershipMap.get(dib.user.id) ?? null) : null;
 

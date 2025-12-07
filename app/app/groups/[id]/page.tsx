@@ -225,7 +225,7 @@ export default function GroupDetailPage() {
   const [eventMembershipMode, setEventMembershipMode] = useState<'ALL_MEMBERS' | 'SELECTED_USERS'>('ALL_MEMBERS');
   const [eventListMode, setEventListMode] = useState<'ONE_LIST_PER_MEMBER' | 'SINGLE_SHARED_LIST'>('ONE_LIST_PER_MEMBER');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
+  const [selectedRecipientIds, setSelectedRecipientIds] = useState<string[]>([]);
   const [isRepositioning, setIsRepositioning] = useState(false);
   const [showBannerSelector, setShowBannerSelector] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<'overview' | 'events' | 'members'>('overview');
@@ -462,7 +462,7 @@ export default function GroupDetailPage() {
         membershipMode: eventMembershipMode,
         listMode: eventListMode,
         selectedUserIds: eventMembershipMode === 'SELECTED_USERS' ? selectedUserIds : undefined,
-        collaboratorIds: eventListMode === 'SINGLE_SHARED_LIST' ? selectedCollaboratorIds : undefined,
+        recipientIds: eventListMode === 'SINGLE_SHARED_LIST' ? selectedRecipientIds : undefined,
       });
       setShowCreateEventDialog(false);
       setNewEventName('');
@@ -473,7 +473,7 @@ export default function GroupDetailPage() {
       setEventMembershipMode('ALL_MEMBERS');
       setEventListMode('ONE_LIST_PER_MEMBER');
       setSelectedUserIds([]);
-      setSelectedCollaboratorIds([]);
+      setSelectedRecipientIds([]);
       refetchEvents();
       notifications.success('Event created!');
     } catch (error) {
@@ -1670,7 +1670,7 @@ export default function GroupDetailPage() {
               setEventMembershipMode('ALL_MEMBERS');
               setEventListMode('ONE_LIST_PER_MEMBER');
               setSelectedUserIds([]);
-              setSelectedCollaboratorIds([]);
+              setSelectedRecipientIds([]);
             }}
             title="Create New Event"
             size="lg"
@@ -1852,24 +1852,24 @@ export default function GroupDetailPage() {
 
               {eventListMode === 'SINGLE_SHARED_LIST' && (
                 <div className="space-y-3 pt-2 border-t border-base-300">
-                  <Label>Select Collaborators (Optional - can add later)</Label>
+                  <Label>Select Recipients (Optional - can add later)</Label>
                   <p className="text-xs text-base-content/60">
-                    You&apos;ll be the list owner. Select other group members who can add, edit, and organize items on the shared list.
+                    Select who will be receiving gifts from this list. Recipients won&apos;t be able to see who has dibbed items.
                   </p>
                   {(() => {
-                    const otherMembers = members?.filter((member: any) => member.user.id !== session?.user?.id) ?? [];
-                    return otherMembers.length > 0 ? (
+                    const allMembers = members ?? [];
+                    return allMembers.length > 0 ? (
                       <>
                         <div className="max-h-64 overflow-y-auto space-y-2 rounded-lg border border-base-300 p-3 scrollbar-none">
-                          {otherMembers.map((member: any) => (
+                          {allMembers.map((member: any) => (
                             <Checkbox
                               key={member.user.id}
-                              checked={selectedCollaboratorIds.includes(member.user.id)}
+                              checked={selectedRecipientIds.includes(member.user.id)}
                               onChange={(e) => {
                                 if (e.currentTarget.checked) {
-                                  setSelectedCollaboratorIds([...selectedCollaboratorIds, member.user.id]);
+                                  setSelectedRecipientIds([...selectedRecipientIds, member.user.id]);
                                 } else {
-                                  setSelectedCollaboratorIds(selectedCollaboratorIds.filter(id => id !== member.user.id));
+                                  setSelectedRecipientIds(selectedRecipientIds.filter(id => id !== member.user.id));
                                 }
                               }}
                               label={
@@ -1888,17 +1888,17 @@ export default function GroupDetailPage() {
                             />
                           ))}
                         </div>
-                        {selectedCollaboratorIds.length > 0 && (
+                        {selectedRecipientIds.length > 0 && (
                           <p className="text-xs text-base-content/60">
-                            {selectedCollaboratorIds.length} collaborator{selectedCollaboratorIds.length !== 1 ? 's' : ''} selected
+                            {selectedRecipientIds.length} recipient{selectedRecipientIds.length !== 1 ? 's' : ''} selected
                           </p>
                         )}
                       </>
                     ) : (
                       <div className="rounded-lg border border-base-300 p-4 text-center">
-                        <p className="text-sm text-base-content/60">No other group members yet</p>
+                        <p className="text-sm text-base-content/60">No group members yet</p>
                         <p className="text-xs text-base-content/40 mt-1">
-                          Invite people to this group first, then you can add them as collaborators
+                          Invite people to this group first, then you can add them as recipients
                         </p>
                       </div>
                     );
@@ -1912,7 +1912,7 @@ export default function GroupDetailPage() {
                   setEventMembershipMode('ALL_MEMBERS');
                   setEventListMode('ONE_LIST_PER_MEMBER');
                   setSelectedUserIds([]);
-                  setSelectedCollaboratorIds([]);
+                  setSelectedRecipientIds([]);
                 }}>
                   Cancel
                 </Button>
