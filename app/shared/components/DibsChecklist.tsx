@@ -406,6 +406,19 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
     }
   }, []);
 
+  // Direct toggle for row click - immediately marks as complete without confirmation dialog
+  const handleRowToggle = useCallback(
+    async (e: React.MouseEvent, dibId: string, itemName: string, currentPurchased: boolean, isGroupDibParticipant: boolean = false) => {
+      // Don't toggle if clicking a link
+      if ((e.target as HTMLElement).closest('a')) {
+        return;
+      }
+      const newPurchased = !currentPurchased;
+      await executePurchase(dibId, itemName, newPurchased, isGroupDibParticipant);
+    },
+    [executePurchase]
+  );
+
   const handleCopyAddressLine = useCallback((line: string) => {
     navigator.clipboard.writeText(line);
     setCopiedLine(line);
@@ -1002,14 +1015,14 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                 <div
                   key={dib.id}
                   className="relative min-h-16 py-2 flex items-center pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/5"
-                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType, itemData, shippingAddress, recipientName)}
+                  onClick={(e) => handleRowToggle(e, dib.id, itemName, isChecked, isGroupDibParticipant)}
                 >
                   {/* Checkbox centered in the left margin area */}
                   <div className="absolute left-0 w-10 sm:w-14 top-0 bottom-0 flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType, itemData, shippingAddress, recipientName)}
+                      onChange={() => executePurchase(dib.id, itemName, !isChecked, isGroupDibParticipant)}
                       className="checkbox checkbox-sm checkbox-primary pointer-events-auto"
                       onClick={(e) => e.stopPropagation()}
                     />
