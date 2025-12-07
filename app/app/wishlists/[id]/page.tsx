@@ -1816,8 +1816,8 @@ export default function WishlistDetailPage() {
       totalClaimed: Array.isArray(item.dibs) ? item.dibs.reduce((sum: number, dib: { quantity?: number }) => sum + (dib.quantity || 1), 0) : 0,
     };
 
-    // Determine if dibs should be shown (not for owners or collaborators)
-    const showDibs = !isOwnWishlist && !isCollaborator;
+    // Determine if dibs should be shown (not for owners, collaborators, or recipients)
+    const showDibs = !isOwnWishlist && !isCollaborator && !isRecipient;
 
     return (
       <Card className="border border-base-300">
@@ -2820,6 +2820,19 @@ export default function WishlistDetailPage() {
           </div>
         </div>
 
+        {/* Recipient notice - shown to recipients of shared list events */}
+        {isRecipient && (
+          <div className="alert alert-info mb-4">
+            <Info className="h-5 w-5" />
+            <div>
+              <p className="font-medium">You&apos;re a recipient of this shared list</p>
+              <p className="text-sm opacity-80">
+                As a recipient, you can only see items you&apos;ve added. You cannot see other items or the status of any items to keep your gifts a surprise!
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Items List with Drag-and-Drop */}
         {itemsLoading ? (
           <div className="space-y-4">
@@ -3122,19 +3135,6 @@ export default function WishlistDetailPage() {
                 } : undefined}
               />
             )}
-          </div>
-        )}
-
-        {/* Recipient notice - shown to recipients of shared list events */}
-        {isRecipient && (
-          <div className="alert alert-info mt-6">
-            <Info className="h-5 w-5" />
-            <div>
-              <p className="font-medium">You&apos;re a recipient of this shared list</p>
-              <p className="text-sm opacity-80">
-                You can only see items you&apos;ve added. Other items and their statuses are hidden to keep your gifts a surprise!
-              </p>
-            </div>
           </div>
         )}
 

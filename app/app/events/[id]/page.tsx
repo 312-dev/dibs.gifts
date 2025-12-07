@@ -1315,6 +1315,19 @@ export default function EventDetailPage() {
                 hideAddButton={!sortedItems || sortedItems.length === 0}
               />
 
+              {/* Recipient notice - shown to recipients of shared list events */}
+              {isRecipientOfSharedList && (
+                <div className="alert alert-info mb-4">
+                  <Info className="h-5 w-5" />
+                  <div>
+                    <p className="font-medium">You&apos;re a recipient of this shared list</p>
+                    <p className="text-sm opacity-80">
+                      As a recipient, you can only see items you&apos;ve added. You cannot see other items or the status of any items to keep your gifts a surprise!
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {itemsLoading || wishlistsLoading ? (
                 <div className="flex flex-col gap-3">
                   {[...Array(3)].map((_, i) => (
@@ -1394,13 +1407,13 @@ export default function EventDetailPage() {
                                 <WishlistItemCard
                                   item={itemData}
                                   renderWithoutCard={true}
-                                  canDib={true}
-                                  onCallDibs={(cardItem: WishlistItemData, buttonRect?: DOMRect) => handleCallDibs(cardItem.id, buttonRect)}
-                                  onUndoDibs={(cardItem: WishlistItemData) => hookUndoDibs(cardItem.id)}
-                                  onStartGroupDib={(cardItem: WishlistItemData, buttonRect?: DOMRect) => openStartGroupDib(cardItem as WishlistItemWithDibs, buttonRect)}
-                                  onJoinGroupDib={(cardItem: WishlistItemData, buttonRect?: DOMRect) => openJoinGroupDib(cardItem as WishlistItemWithDibs, buttonRect)}
-                                  onGroupDibSettings={(cardItem: WishlistItemData) => openGroupDibSettings(cardItem as WishlistItemWithDibs)}
-                                  onLeaveGroupDib={(cardItem: WishlistItemData) => openLeaveGroupDib(cardItem as WishlistItemWithDibs)}
+                                  canDib={!isRecipientOfSharedList}
+                                  onCallDibs={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => handleCallDibs(cardItem.id, buttonRect) : undefined}
+                                  onUndoDibs={!isRecipientOfSharedList ? (cardItem: WishlistItemData) => hookUndoDibs(cardItem.id) : undefined}
+                                  onStartGroupDib={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => openStartGroupDib(cardItem as WishlistItemWithDibs, buttonRect) : undefined}
+                                  onJoinGroupDib={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => openJoinGroupDib(cardItem as WishlistItemWithDibs, buttonRect) : undefined}
+                                  onGroupDibSettings={!isRecipientOfSharedList ? (cardItem: WishlistItemData) => openGroupDibSettings(cardItem as WishlistItemWithDibs) : undefined}
+                                  onLeaveGroupDib={!isRecipientOfSharedList ? (cardItem: WishlistItemData) => openLeaveGroupDib(cardItem as WishlistItemWithDibs) : undefined}
                                   isDibPending={isDibbing || isUndoing}
                                   canManageItem={true}
                                   onEdit={(cardItem: WishlistItemData) => handleOpenEditDialog(cardItem)}
@@ -1503,18 +1516,6 @@ export default function EventDetailPage() {
                 </Card>
               )}
 
-              {/* Recipient notice - shown to recipients of shared list events */}
-              {isRecipientOfSharedList && (
-                <div className="alert alert-info mt-6">
-                  <Info className="h-5 w-5" />
-                  <div>
-                    <p className="font-medium">You&apos;re a recipient of this shared list</p>
-                    <p className="text-sm opacity-80">
-                      You can only see items you&apos;ve added. Other items and their statuses are hidden to keep your gifts a surprise!
-                    </p>
-                  </div>
-                </div>
-              )}
             </>
           ) : (
             /* Regular events: Show wishlist rows */
