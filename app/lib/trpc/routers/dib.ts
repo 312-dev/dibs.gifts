@@ -699,6 +699,11 @@ export const dibRouter = router({
             url: item.url,
             shipDirectlyToOwner: item.shipDirectlyToOwner,
             itemType: item.type,
+            // Item preferences for purchase confirmation
+            notes: item.notes,
+            size: item.size,
+            color: item.color,
+            colorHex: item.colorHex,
             // Gift idea fields (included in item now)
             addedByUserId: item.addedByUser?.id,
             addedByUserDisplayName: item.addedByUser?.displayName,

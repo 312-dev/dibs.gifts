@@ -349,6 +349,9 @@ export default function EventDetailPage() {
   const [sortBy, setSortBy] = useState<SortBy>('priority');
   const [hideClaimedItems, setHideClaimedItems] = useState(false);
 
+  // Store button rect for confetti when using multi-quantity selector
+  const [pendingConfettiButtonRect, setPendingConfettiButtonRect] = useState<DOMRect | undefined>(undefined);
+
   // Helper to check if item is fully claimed
   const isItemFullyClaimed = useCallback((item: unknown) => {
     return dibHelpers.isItemFullyClaimed(item as WishlistItemWithDibs);
@@ -381,15 +384,34 @@ export default function EventDetailPage() {
   );
 
   // Wrapper for calling dibs that also triggers confetti
-  const handleCallDibs = useCallback(async (itemId: string, buttonRect?: DOMRect) => {
+  const handleCallDibs = useCallback(async (itemId: string, quantity?: number, buttonRect?: DOMRect) => {
     try {
-      await hookCallDibs(itemId);
+      await hookCallDibs(itemId, quantity);
       // Trigger confetti after successful dib from button position
       triggerConfetti(buttonRect);
     } catch {
       // Error is already handled by hookCallDibs
     }
   }, [hookCallDibs, triggerConfetti]);
+
+  // Handle dib button click - show selector for multi-quantity items
+  const handleDibButtonClick = useCallback((item: WishlistItemData, buttonRect?: DOMRect) => {
+    const availableQty = dibHelpers.getAvailableQuantity(item as WishlistItemWithDibs);
+
+    // If item is fully claimed, don't allow dib
+    if (availableQty === 0) {
+      return;
+    }
+
+    if (availableQty === 1) {
+      // Single item or only 1 remaining - dib immediately
+      handleCallDibs(item.id, 1, buttonRect);
+    } else {
+      // Multi-quantity - show selector (store button rect for later confetti)
+      setPendingConfettiButtonRect(buttonRect);
+      openQuantitySelector(item as WishlistItemWithDibs);
+    }
+  }, [dibHelpers, handleCallDibs, openQuantitySelector]);
 
   // Callback to collapse comments when drag starts
   const handleDragStartCallback = useCallback(() => {
@@ -1408,7 +1430,7 @@ export default function EventDetailPage() {
                                   item={itemData}
                                   renderWithoutCard={true}
                                   canDib={!isRecipientOfSharedList}
-                                  onCallDibs={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => handleCallDibs(cardItem.id, buttonRect) : undefined}
+                                  onCallDibs={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => handleDibButtonClick(cardItem, buttonRect) : undefined}
                                   onUndoDibs={!isRecipientOfSharedList ? (cardItem: WishlistItemData) => hookUndoDibs(cardItem.id) : undefined}
                                   onStartGroupDib={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => openStartGroupDib(cardItem as WishlistItemWithDibs, buttonRect) : undefined}
                                   onJoinGroupDib={!isRecipientOfSharedList ? (cardItem: WishlistItemData, buttonRect?: DOMRect) => openJoinGroupDib(cardItem as WishlistItemWithDibs, buttonRect) : undefined}
@@ -2706,6 +2728,77 @@ export default function EventDetailPage() {
           isInitiator={selectedGroupDibItem ? dibHelpers.isUserGroupDibInitiator(selectedGroupDibItem as WishlistItemWithDibs) : false}
           onSuccess={handleGroupDibSuccess}
         />
+
+        {/* Quantity Selector Modal for multi-quantity items */}
+        <Modal
+          opened={showQuantitySelector}
+          onClose={() => closeQuantitySelector()}
+          title="How many would you like to dib?"
+          size="sm"
+        >
+          {quantitySelectorItem && (
+            <Stack gap="md">
+              <div className="flex items-center gap-3 p-3 bg-base-200 rounded-lg">
+                {quantitySelectorItem.thumbnailUrl ? (
+                  <img
+                    src={quantitySelectorItem.thumbnailUrl}
+                    alt={quantitySelectorItem.name}
+                    className="h-16 w-16 rounded object-cover"
+                  />
+                ) : (
+                  <div className="h-16 w-16 rounded bg-base-300 flex items-center justify-center">
+                    <Package className="h-6 w-6 text-base-content/40" />
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-medium">{quantitySelectorItem.name}</h4>
+                  <p className="text-sm text-base-content/60">
+                    {dibHelpers.getAvailableQuantity(quantitySelectorItem)} of {quantitySelectorItem.quantity} available
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-4">
+                <button
+                  onClick={() => setSelectedQuantity(Math.max(1, selectedQuantity - 1))}
+                  disabled={selectedQuantity <= 1}
+                  className="btn btn-circle btn-outline"
+                >
+                  −
+                </button>
+                <span className="text-3xl font-bold min-w-[3rem] text-center">{selectedQuantity}</span>
+                <button
+                  onClick={() => setSelectedQuantity(Math.min(dibHelpers.getAvailableQuantity(quantitySelectorItem), selectedQuantity + 1))}
+                  disabled={selectedQuantity >= dibHelpers.getAvailableQuantity(quantitySelectorItem)}
+                  className="btn btn-circle btn-outline"
+                >
+                  +
+                </button>
+              </div>
+
+              <Group justify="end" className="mt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => closeQuantitySelector()}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={async () => {
+                    if (quantitySelectorItem) {
+                      await handleCallDibs(quantitySelectorItem.id, selectedQuantity, pendingConfettiButtonRect);
+                      closeQuantitySelector();
+                    }
+                  }}
+                  disabled={isDibbing}
+                >
+                  <Gift className="mr-2 h-4 w-4" />
+                  dib {selectedQuantity}
+                </Button>
+              </Group>
+            </Stack>
+          )}
+        </Modal>
       </div>
 
       {/* Confetti celebration effect for dibs */}

@@ -566,8 +566,8 @@ export function WishlistItemCard({
                 <span className="hidden group-hover/dib:inline">undo</span>
               </span>
             </button>
-          ) : !isItemDibbed ? (
-            /* Item not claimed - show dib button */
+          ) : !isItemFullyClaimed() ? (
+            /* Item has available quantity - show dib button */
             item.quantity === 1 && isGroupDibEligible() ? (
               /* Single quantity eligible item - show dib button + group dib row */
               <div className={cn('flex flex-col gap-0.5 md:gap-1', buttonSize)}>

@@ -26,6 +26,22 @@ interface PendingPurchase {
   itemName: string;
   isGroupDib: boolean;
   isGroupDibParticipant: boolean;
+  // Item preferences for confirmation display
+  itemUrl?: string | null;
+  notes?: string | null;
+  size?: string | null;
+  color?: string | null;
+  colorHex?: string | null;
+  quantity?: number;
+  shipDirectlyToOwner?: boolean;
+  shippingAddress?: {
+    street: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    country: string;
+  } | null;
+  recipientName?: string;
 }
 
 interface PendingShopLink {
@@ -37,7 +53,14 @@ interface PendingShopLink {
     state: string;
     zipCode: string;
     country: string;
-  };
+  } | null;
+  // Item preferences
+  notes?: string | null;
+  size?: string | null;
+  color?: string | null;
+  colorHex?: string | null;
+  quantity?: number;
+  itemName: string;
 }
 
 // Helper to check if a dib is a group dib
@@ -276,7 +299,23 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
   );
 
   const handleTogglePurchased = useCallback(
-    async (dibId: string, itemName: string, currentPurchased: boolean, dibType?: string | null) => {
+    async (
+      dibId: string,
+      itemName: string,
+      currentPurchased: boolean,
+      dibType?: string | null,
+      itemData?: {
+        url?: string | null;
+        notes?: string | null;
+        size?: string | null;
+        color?: string | null;
+        colorHex?: string | null;
+        shipDirectlyToOwner?: boolean;
+        quantity?: number;
+      },
+      shippingAddress?: PendingShopLink['shippingAddress'] | null,
+      recipientName?: string
+    ) => {
       const newPurchased = !currentPurchased;
 
       // If marking as purchased, show confirmation dialog
@@ -286,6 +325,15 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
           itemName,
           isGroupDib: isGroupDib(dibType),
           isGroupDibParticipant: dibType === 'GROUP_PARTICIPANT',
+          itemUrl: itemData?.url,
+          notes: itemData?.notes,
+          size: itemData?.size,
+          color: itemData?.color,
+          colorHex: itemData?.colorHex,
+          quantity: itemData?.quantity,
+          shipDirectlyToOwner: itemData?.shipDirectlyToOwner,
+          shippingAddress,
+          recipientName,
         });
         return;
       }
@@ -330,12 +378,27 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
     url: string,
     shipDirectlyToOwner: boolean,
     recipientName: string,
-    shippingAddress: PendingShopLink['shippingAddress'] | null
+    shippingAddress: PendingShopLink['shippingAddress'] | null,
+    itemName: string,
+    itemPrefs?: { notes?: string | null; size?: string | null; color?: string | null; colorHex?: string | null; quantity?: number }
   ) => {
     e.stopPropagation();
-    if (shipDirectlyToOwner && shippingAddress) {
-      // Show modal with shipping address before opening link
-      setPendingShopLink({ url, recipientName, shippingAddress });
+    const hasPrefs = !!(itemPrefs?.notes || itemPrefs?.size || itemPrefs?.color || (itemPrefs?.quantity && itemPrefs.quantity > 1));
+    const hasShipping = !!(shipDirectlyToOwner && shippingAddress);
+
+    if (hasPrefs || hasShipping) {
+      // Show modal with preferences and/or shipping address before opening link
+      setPendingShopLink({
+        url,
+        recipientName,
+        shippingAddress: hasShipping ? shippingAddress : null,
+        notes: itemPrefs?.notes,
+        size: itemPrefs?.size,
+        color: itemPrefs?.color,
+        colorHex: itemPrefs?.colorHex,
+        quantity: itemPrefs?.quantity,
+        itemName,
+      });
       setCopiedLine(null);
     } else {
       // Open link directly
@@ -505,133 +568,274 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
       mode === 'popup' && "flex flex-col h-full overflow-hidden"
     )}>
       {/* Purchase Confirmation Dialog */}
-      {pendingPurchase && (
-        <div className="modal modal-open px-4">
-          <div className="modal-box max-w-sm w-full">
-            <h3 className="font-bold text-lg">
-              {pendingPurchase.isGroupDibParticipant ? 'Mark as Settled?' : 'Mark as Purchased?'}
-            </h3>
-            <p className="py-4 text-base-content/80">
-              {pendingPurchase.isGroupDibParticipant ? (
-                <>
-                  Marking <strong>{pendingPurchase.itemName}</strong> as settled confirms you&apos;ve paid your share to the group dib organizer.
-                </>
-              ) : pendingPurchase.isGroupDib ? (
-                <>
-                  Marking <strong>{pendingPurchase.itemName}</strong> as purchased will notify all participants in this group dib.
-                </>
-              ) : (
-                <>
-                  Mark <strong>{pendingPurchase.itemName}</strong> as purchased?
-                </>
-              )}
-            </p>
-            <div className="modal-action">
-              <button
-                onClick={handleCancelPurchase}
-                className="btn btn-ghost"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmPurchase}
-                disabled={markPurchased.isPending}
-                className="btn btn-primary"
-              >
-                {markPurchased.isPending ? (
-                  <span className="loading loading-spinner loading-sm"></span>
-                ) : pendingPurchase.isGroupDibParticipant ? (
-                  'Mark Settled'
-                ) : (
-                  'Mark Purchased'
-                )}
-              </button>
-            </div>
-          </div>
-          <div className="modal-backdrop" onClick={handleCancelPurchase}>
-            <button>close</button>
-          </div>
-        </div>
-      )}
+      {pendingPurchase && (() => {
+        const hasPrefs = !!(pendingPurchase.notes || pendingPurchase.size || pendingPurchase.color || (pendingPurchase.quantity && pendingPurchase.quantity > 1));
+        const hasShipping = !!(pendingPurchase.shipDirectlyToOwner && pendingPurchase.shippingAddress);
+        const hasSpecialInfo = hasPrefs || hasShipping;
 
-      {/* Shipping Address Confirmation Dialog */}
-      {pendingShopLink && (
-        <div className="modal modal-open px-4">
-          <div className="modal-box max-w-sm w-full">
-            <h3 className="font-bold text-lg flex items-center gap-2">
-              <Package className="h-5 w-5 text-warning" />
-              Ship to {pendingShopLink.recipientName}
-            </h3>
-            <p className="text-sm text-base-content/70 mt-2">
-              This item should be shipped directly to the recipient. Copy their address below:
-            </p>
-            {(() => {
-              // Build full address for copy all
-              const addressLines = [
-                pendingShopLink.recipientName,
-                pendingShopLink.shippingAddress.street,
-                [
-                  pendingShopLink.shippingAddress.city,
-                  pendingShopLink.shippingAddress.state,
-                  pendingShopLink.shippingAddress.zipCode,
-                ].filter(Boolean).join(', '),
-                pendingShopLink.shippingAddress.country &&
-                  pendingShopLink.shippingAddress.country !== 'US' &&
-                  pendingShopLink.shippingAddress.country !== 'USA'
-                  ? pendingShopLink.shippingAddress.country
-                  : null,
-              ].filter(Boolean) as string[];
-              const fullAddress = addressLines.join('\n');
+        return (
+          <div className="modal modal-open px-4">
+            <div className="modal-box max-w-md w-full">
+              <h3 className="font-bold text-lg">
+                {hasSpecialInfo
+                  ? 'Before You Buy'
+                  : pendingPurchase.isGroupDibParticipant
+                  ? 'Mark as Settled?'
+                  : 'Mark as Purchased?'}
+              </h3>
 
-              return (
-                <>
-                  <div className="mt-3 bg-base-200 rounded-lg p-2">
-                    {addressLines.map((line, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => handleCopyAddressLine(line)}
-                        className="w-full text-left px-2 py-1 rounded hover:bg-base-content/10 transition-colors flex items-center justify-between group text-sm"
-                      >
-                        <span className={idx === 0 ? 'font-medium' : ''}>{line}</span>
-                        {copiedLine === line ? (
-                          <Check className="h-3.5 w-3.5 text-success" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5 text-transparent group-hover:text-base-content/60 transition-colors" />
+              {/* Item name */}
+              <p className="py-2 text-base-content/80">
+                <strong>{pendingPurchase.itemName}</strong>
+              </p>
+
+              {/* Special Requests Section */}
+              {hasPrefs && (
+                <div className="mt-3">
+                  <p className="text-sm font-medium text-base-content/80 mb-2">Special Requests:</p>
+                  <div className="bg-base-300 rounded-lg p-3 space-y-2">
+                    {pendingPurchase.quantity && pendingPurchase.quantity > 1 && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Quantity:</span>
+                        <span className="text-base-content font-medium">{pendingPurchase.quantity}</span>
+                      </div>
+                    )}
+                    {pendingPurchase.notes && (
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-base-content/60">Notes:</span>
+                        <span className="text-base-content">{pendingPurchase.notes}</span>
+                      </div>
+                    )}
+                    {pendingPurchase.size && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Size:</span>
+                        <span className="text-base-content font-medium">{pendingPurchase.size}</span>
+                      </div>
+                    )}
+                    {pendingPurchase.color && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Color:</span>
+                        {pendingPurchase.colorHex && (
+                          <span
+                            className="w-4 h-4 rounded border border-base-content/20"
+                            style={{ backgroundColor: pendingPurchase.colorHex }}
+                          />
                         )}
-                      </button>
-                    ))}
+                        <span className="text-base-content font-medium">{pendingPurchase.color}</span>
+                      </div>
+                    )}
                   </div>
+                </div>
+              )}
+
+              {/* Shipping Section */}
+              {hasShipping && pendingPurchase.shippingAddress && (() => {
+                const addr = pendingPurchase.shippingAddress;
+                if (!addr) return null;
+                return (
+                  <div className="mt-3">
+                    <p className="text-sm font-medium text-warning mb-2 flex items-center gap-1">
+                      <Package className="h-4 w-4" />
+                      Ship Directly to {pendingPurchase.recipientName}
+                    </p>
+                    <div className="bg-warning/10 border border-warning/30 rounded-lg p-3 text-sm">
+                      <p>{pendingPurchase.recipientName}</p>
+                      <p className="text-base-content/70">{addr.street}</p>
+                      <p className="text-base-content/70">
+                        {addr.city}, {addr.state} {addr.zipCode}
+                      </p>
+                      {addr.country && addr.country !== 'US' && addr.country !== 'USA' && (
+                        <p className="text-base-content/70">{addr.country}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Group dib message */}
+              {!hasSpecialInfo && (
+                <p className="py-2 text-base-content/80">
+                  {pendingPurchase.isGroupDibParticipant ? (
+                    <>This confirms you&apos;ve paid your share to the group dib organizer.</>
+                  ) : pendingPurchase.isGroupDib ? (
+                    <>This will notify all participants in this group dib.</>
+                  ) : null}
+                </p>
+              )}
+
+              <div className="modal-action">
+                <button
+                  onClick={handleCancelPurchase}
+                  className="btn btn-ghost"
+                >
+                  Cancel
+                </button>
+                {hasSpecialInfo && pendingPurchase.itemUrl ? (
                   <button
-                    onClick={() => handleCopyAddressLine(fullAddress)}
-                    className="btn btn-ghost btn-sm w-full mt-2 text-xs"
+                    onClick={() => {
+                      window.open(pendingPurchase.itemUrl!, '_blank', 'noopener,noreferrer');
+                      handleConfirmPurchase();
+                    }}
+                    disabled={markPurchased.isPending}
+                    className="btn btn-primary"
                   >
-                    {copiedLine === fullAddress ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-success" />
-                        Copied!
-                      </>
+                    {markPurchased.isPending ? (
+                      <span className="loading loading-spinner loading-sm"></span>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5" />
-                        Copy full address
+                        <ExternalLink className="h-4 w-4" />
+                        Continue to Purchase
                       </>
                     )}
                   </button>
-                </>
-              );
-            })()}
-            <div className="modal-action mt-3">
-              <button
-                onClick={handleCancelShopLink}
-                className="btn btn-ghost btn-sm"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmShopLink}
-                className="btn btn-warning btn-sm"
-              >
-                <ExternalLink className="h-4 w-4" />
+                ) : (
+                  <button
+                    onClick={handleConfirmPurchase}
+                    disabled={markPurchased.isPending}
+                    className="btn btn-primary"
+                  >
+                    {markPurchased.isPending ? (
+                      <span className="loading loading-spinner loading-sm"></span>
+                    ) : pendingPurchase.isGroupDibParticipant ? (
+                      'Mark Settled'
+                    ) : (
+                      'Mark Purchased'
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="modal-backdrop" onClick={handleCancelPurchase}>
+              <button>close</button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Shop Link Confirmation Dialog (with preferences and/or shipping) */}
+      {pendingShopLink && (() => {
+        const hasPrefs = !!(pendingShopLink.notes || pendingShopLink.size || pendingShopLink.color || (pendingShopLink.quantity && pendingShopLink.quantity > 1));
+        const hasShipping = !!pendingShopLink.shippingAddress;
+
+        return (
+          <div className="modal modal-open px-4">
+            <div className="modal-box max-w-md w-full">
+              <h3 className="font-bold text-lg">
+                Before You Shop
+              </h3>
+
+              {/* Item name */}
+              <p className="py-2 text-base-content/80">
+                <strong>{pendingShopLink.itemName}</strong>
+              </p>
+
+              {/* Special Requests Section */}
+              {hasPrefs && (
+                <div className="mt-3">
+                  <p className="text-sm font-medium text-base-content/80 mb-2">Special Requests:</p>
+                  <div className="bg-base-300 rounded-lg p-3 space-y-2">
+                    {pendingShopLink.quantity && pendingShopLink.quantity > 1 && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Quantity:</span>
+                        <span className="text-base-content font-medium">{pendingShopLink.quantity}</span>
+                      </div>
+                    )}
+                    {pendingShopLink.notes && (
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-base-content/60">Notes:</span>
+                        <span className="text-base-content">{pendingShopLink.notes}</span>
+                      </div>
+                    )}
+                    {pendingShopLink.size && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Size:</span>
+                        <span className="text-base-content font-medium">{pendingShopLink.size}</span>
+                      </div>
+                    )}
+                    {pendingShopLink.color && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="text-base-content/60">Color:</span>
+                        {pendingShopLink.colorHex && (
+                          <span
+                            className="w-4 h-4 rounded border border-base-content/20"
+                            style={{ backgroundColor: pendingShopLink.colorHex }}
+                          />
+                        )}
+                        <span className="text-base-content font-medium">{pendingShopLink.color}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Shipping Section */}
+              {hasShipping && pendingShopLink.shippingAddress && (() => {
+                const addr = pendingShopLink.shippingAddress;
+                if (!addr) return null;
+                const addressLines = [
+                  pendingShopLink.recipientName,
+                  addr.street,
+                  [addr.city, addr.state, addr.zipCode].filter(Boolean).join(', '),
+                  addr.country && addr.country !== 'US' && addr.country !== 'USA'
+                    ? addr.country
+                    : null,
+                ].filter(Boolean) as string[];
+                const fullAddress = addressLines.join('\n');
+
+                return (
+                  <div className="mt-3">
+                    <p className="text-sm font-medium text-warning mb-2 flex items-center gap-1">
+                      <Package className="h-4 w-4" />
+                      Ship Directly to {pendingShopLink.recipientName}
+                    </p>
+                    <div className="bg-warning/10 border border-warning/30 rounded-lg p-2">
+                      {addressLines.map((line, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleCopyAddressLine(line)}
+                          className="w-full text-left px-2 py-1 rounded hover:bg-base-content/10 transition-colors flex items-center justify-between group text-sm"
+                        >
+                          <span className={idx === 0 ? 'font-medium' : 'text-base-content/70'}>{line}</span>
+                          {copiedLine === line ? (
+                            <Check className="h-3.5 w-3.5 text-success" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-transparent group-hover:text-base-content/60 transition-colors" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => handleCopyAddressLine(fullAddress)}
+                      className="btn btn-ghost btn-sm w-full mt-2 text-xs"
+                    >
+                      {copiedLine === fullAddress ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-success" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy full address
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })()}
+
+              <div className="modal-action mt-3">
+                <button
+                  onClick={handleCancelShopLink}
+                  className="btn btn-ghost btn-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmShopLink}
+                  className={cn("btn btn-sm", hasShipping ? "btn-warning" : "btn-primary")}
+                >
+                  <ExternalLink className="h-4 w-4" />
                 Open Store
               </button>
             </div>
@@ -640,7 +844,8 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
             <button>close</button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Undo Toast */}
       {undoToast && (
@@ -772,19 +977,39 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
               const shipDirectlyToOwner = dib.item?.shipDirectlyToOwner ?? false;
               const shippingAddress = dib.shippingAddress;
               const recipientName = dib.wishlist.owner.displayName;
+              // Item preferences for purchase confirmation
+              const itemNotes = dib.item?.notes;
+              const itemSize = dib.item?.size;
+              const itemColor = dib.item?.color;
+              const itemColorHex = dib.item?.colorHex;
+              const dibQuantity = dib.quantity;
+              const hasPreferences = !!(itemNotes || itemSize || itemColor || dibQuantity > 1);
+              const hasShippingRequest = !!(shipDirectlyToOwner && shippingAddress);
+              const hasSpecialRequests = hasPreferences || hasShippingRequest;
+
+              // Item data for purchase confirmation
+              const itemData = {
+                url: itemUrl,
+                notes: itemNotes,
+                size: itemSize,
+                color: itemColor,
+                colorHex: itemColorHex,
+                quantity: dibQuantity,
+                shipDirectlyToOwner,
+              };
 
               return (
                 <div
                   key={dib.id}
                   className="relative min-h-16 py-2 flex items-center pl-14 pr-4 sm:pl-18 sm:pr-6 group hover:bg-base-content/5 transition-colors cursor-pointer border-b border-base-content/5"
-                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType)}
+                  onClick={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType, itemData, shippingAddress, recipientName)}
                 >
                   {/* Checkbox centered in the left margin area */}
                   <div className="absolute left-0 w-10 sm:w-14 top-0 bottom-0 flex items-center justify-center pointer-events-none">
                     <input
                       type="checkbox"
                       checked={isChecked}
-                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType)}
+                      onChange={() => handleTogglePurchased(dib.id, itemName, dib.purchased, dib.dibType, itemData, shippingAddress, recipientName)}
                       className="checkbox checkbox-sm checkbox-primary pointer-events-auto"
                       onClick={(e) => e.stopPropagation()}
                     />
@@ -898,19 +1123,44 @@ export function DibsChecklist({ mode = 'main' }: { mode?: 'main' | 'popup' } = {
                       )}
                       {itemUrl && (
                         <Tooltip
-                          label={shipDirectlyToOwner && shippingAddress ? "Shop (special shipping)" : "Open product link"}
+                          label={
+                            hasShippingRequest
+                              ? "Shop (ship to recipient)"
+                              : hasPreferences
+                              ? "Shop (has special requests)"
+                              : "Open product link"
+                          }
                           position="top"
                         >
                           <button
-                            onClick={(e) => handleShopClick(e, itemUrl, shipDirectlyToOwner, recipientName, shippingAddress)}
+                            onClick={(e) => handleShopClick(
+                              e,
+                              itemUrl,
+                              shipDirectlyToOwner,
+                              recipientName,
+                              shippingAddress,
+                              itemName,
+                              { notes: itemNotes, size: itemSize, color: itemColor, colorHex: itemColorHex, quantity: dibQuantity }
+                            )}
                             className={cn(
                               "btn btn-outline btn-sm",
-                              shipDirectlyToOwner && shippingAddress
+                              hasShippingRequest
                                 ? "border-warning text-warning hover:border-warning hover:bg-base-content/10"
                                 : "text-base-content"
                             )}
                           >
                             <ShoppingCart className="h-4 w-4" />
+                            {/* Asterisk indicator for items with special requests */}
+                            {hasSpecialRequests && (
+                              <span
+                                className={cn(
+                                  "text-xs font-bold",
+                                  hasShippingRequest ? "text-warning" : "text-base-content/60"
+                                )}
+                              >
+                                *
+                              </span>
+                            )}
                           </button>
                         </Tooltip>
                       )}
