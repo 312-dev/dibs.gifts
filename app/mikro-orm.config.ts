@@ -13,6 +13,7 @@ import { EventSchema } from './entities/event/Event.entity';
 import { WishlistSchema } from './entities/wishlist/Wishlist.entity';
 import { WishlistLinkSchema } from './entities/wishlist/WishlistLink.entity';
 import { WishlistCollaboratorSchema } from './entities/wishlist/WishlistCollaborator.entity';
+import { WishlistRecipientSchema } from './entities/wishlist/WishlistRecipient.entity';
 import { WishlistFollowerSchema } from './entities/wishlist/WishlistFollower.entity';
 import { WishlistInviteSchema } from './entities/wishlist/WishlistInvite.entity';
 import { ItemSchema } from './entities/item/Item.entity';
@@ -68,6 +69,7 @@ export default defineConfig({
     WishlistSchema,
     WishlistLinkSchema,
     WishlistCollaboratorSchema,
+    WishlistRecipientSchema,
     WishlistFollowerSchema,
     WishlistInviteSchema,
     ItemSchema,
