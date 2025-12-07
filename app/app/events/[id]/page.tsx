@@ -17,6 +17,7 @@ import {
   LeaveGroupDibDialog,
   GroupDibSettingsDialog,
 } from '@/shared/components/GroupDibDialog';
+import { GroupDibOnboardingModal } from '@/shared/components/GroupDibOnboardingModal';
 import { DynamicCanvasConfettiEffect } from '@/shared/components/DynamicConfetti';
 import {
   Card,
@@ -88,6 +89,7 @@ import {
   Package,
   ExternalLink,
   Expand,
+  Info,
 } from 'lucide-react';
 import { useItemReactions } from '@/shared/hooks/useItemReactions';
 import { ItemReactionBar } from '@/shared/components/ItemReactionBar';
@@ -210,10 +212,12 @@ export default function EventDetailPage() {
   const sharedWishlistId = event?.sharedWishlistId;
 
   // Fetch items for single shared list events
-  const { data: sharedListItems, isLoading: itemsLoading, refetch: refetchItems } = trpc.item.listByWishlist.useQuery(
+  const { data: sharedListData, isLoading: itemsLoading, refetch: refetchItems } = trpc.item.listByWishlist.useQuery(
     { wishlistId: sharedWishlistId! },
     { enabled: isSingleSharedList && !!sharedWishlistId }
   );
+  const sharedListItems = sharedListData?.items;
+  const isRecipientOfSharedList = sharedListData?.isRecipient ?? false;
 
   // Fetch wishlist details for settings (description, settings, etc.)
   const { data: sharedWishlist } = trpc.wishlist.getById.useQuery(
@@ -314,6 +318,8 @@ export default function EventDetailPage() {
     confettiKey,
     confettiButtonRect,
     triggerConfetti,
+    showGroupDibOnboarding,
+    handleOnboardingComplete,
     isDibbing,
     isUndoing,
     helpers: dibHelpers,
@@ -1496,6 +1502,19 @@ export default function EventDetailPage() {
                   </CardContent>
                 </Card>
               )}
+
+              {/* Recipient notice - shown to recipients of shared list events */}
+              {isRecipientOfSharedList && (
+                <div className="alert alert-info mt-6">
+                  <Info className="h-5 w-5" />
+                  <div>
+                    <p className="font-medium">You&apos;re a recipient of this shared list</p>
+                    <p className="text-sm opacity-80">
+                      You can only see items you&apos;ve added. Other items and their statuses are hidden to keep your gifts a surprise!
+                    </p>
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             /* Regular events: Show wishlist rows */
@@ -2609,6 +2628,11 @@ export default function EventDetailPage() {
         </Modal>
 
         {/* Group Dib Dialogs for inline items */}
+        <GroupDibOnboardingModal
+          isOpen={showGroupDibOnboarding}
+          onComplete={handleOnboardingComplete}
+        />
+
         <StartGroupDibDialog
           isOpen={showStartGroupDibDialog}
           onClose={closeGroupDibDialogs}

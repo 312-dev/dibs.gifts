@@ -229,8 +229,8 @@ export function WishlistItemCard({
   };
 
   const isGroupDibEligible = () => {
-    const price = item.price ? Number(item.price) : 0;
-    return price > 30 || price === 0;
+    // All items are now eligible for group dibs (no minimum price)
+    return true;
   };
 
   // Get single dibber's display name (for non-group dibs)

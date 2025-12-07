@@ -293,11 +293,19 @@ export const itemRouter = router({
 
       // Filter items based on type, visibility, and draft rules:
       // - Owner: sees ITEM type including drafts (never sees GIFT_IDEA)
-      // - Recipient: sees ITEM type (excluding drafts) ONLY (never sees GIFT_IDEA - they're receiving gifts)
+      // - Recipient: sees ONLY items they added themselves (no dibs, no gift ideas, no items from others)
       // - Non-owner/non-recipient: sees ITEM type (excluding drafts) + GIFT_IDEA where:
       //   - visibleToGroup is true OR
       //   - addedByUser is current user (creator always sees their own ideas)
       const items = allItems.filter((item) => {
+        // Recipients only see items they added themselves
+        // This ensures they don't see what others are planning to get them
+        if (isRecipient) {
+          // Only show items the recipient added (addedByUser matches current user)
+          // Note: older items without addedByUser are hidden from recipients
+          return item.addedByUser?.id === currentUserId;
+        }
+
         if (item.type === ItemType.ITEM) {
           // Owner sees all items including drafts
           if (isOwner) {
@@ -312,12 +320,6 @@ export const itemRouter = router({
 
         // Gift ideas: owner NEVER sees them
         if (isOwner) {
-          return false;
-        }
-
-        // Gift ideas: recipients of SINGLE_SHARED_LIST events NEVER see them
-        // (they're the people receiving gifts - gift ideas are suggestions for what to buy them)
-        if (isRecipient) {
           return false;
         }
 
@@ -414,7 +416,10 @@ export const itemRouter = router({
         };
       });
 
-      return itemsWithDisplay;
+      return {
+        items: itemsWithDisplay,
+        isRecipient,
+      };
     }),
 
   create: protectedProcedure
@@ -452,12 +457,32 @@ export const itemRouter = router({
       const isGiftIdea = input.type === 'GIFT_IDEA';
       const isOwner = wishlist.owner.id === currentUserId;
 
+      // Check if this is a SINGLE_SHARED_LIST event where recipients can add their own items
+      let isSingleSharedList = false;
+      let isRecipientAddingItem = false;
+      if (wishlist.type === WishlistType.EVENT && wishlist.event) {
+        const event = await ctx.em.findOne(Event, { id: wishlist.event.id });
+        if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+          isSingleSharedList = true;
+          // Check if the current user is a recipient of this wishlist
+          isRecipientAddingItem = await isWishlistRecipient(ctx.em, wishlist.id, currentUserId || '');
+        }
+      }
+
       if (isGiftIdea) {
         // Gift ideas: cannot add to own wishlist
         if (isOwner) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'You cannot add gift suggestions to your own wishlist',
+          });
+        }
+
+        // Recipients cannot add gift ideas (they're receiving gifts, not suggesting them)
+        if (isRecipientAddingItem) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Recipients cannot add gift suggestions',
           });
         }
 
@@ -469,22 +494,27 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: owner, collaborator, or support session with EDIT_ITEMS can add
-        const wishlistGroupId = wishlist.event?.group?.id;
-        const supportSession = wishlistGroupId
-          ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
-          : null;
-        const canManage = await canManageWishlistItems(
-          ctx.em,
-          wishlist.id,
-          currentUserId || '',
-          supportSession
-        );
-        if (!canManage) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Only the wishlist owner or collaborators can add items',
-          });
+        // Regular items: owner, collaborator, recipient (for shared lists), or support session can add
+        if (isRecipientAddingItem) {
+          // Recipients of SINGLE_SHARED_LIST can add their own items
+          // No further authorization check needed
+        } else {
+          const wishlistGroupId = wishlist.event?.group?.id;
+          const supportSession = wishlistGroupId
+            ? await getActiveSupportSessionForGroup(ctx, wishlistGroupId)
+            : null;
+          const canManage = await canManageWishlistItems(
+            ctx.em,
+            wishlist.id,
+            currentUserId || '',
+            supportSession
+          );
+          if (!canManage) {
+            throw new TRPCError({
+              code: 'FORBIDDEN',
+              message: 'Only the wishlist owner or collaborators can add items',
+            });
+          }
         }
       }
 
@@ -500,17 +530,20 @@ export const itemRouter = router({
       if (input.colorHex) item.colorHex = input.colorHex;
       if (input.shipDirectlyToOwner !== undefined) item.shipDirectlyToOwner = input.shipDirectlyToOwner;
 
+      // Track who added the item - needed for SINGLE_SHARED_LIST events and gift ideas
+      // This allows recipients to see only items they added themselves
+      if (isGiftIdea || isSingleSharedList) {
+        const currentUser = await ctx.em.findOne(User, { id: currentUserId });
+        if (currentUser) {
+          item.addedByUser = currentUser;
+        }
+      }
+
       // Gift idea specific fields
       if (isGiftIdea) {
         item.type = ItemType.GIFT_IDEA;
         item.visibleToGroup = input.visibleToGroup ?? true;
         item.allowGroupDibs = input.allowGroupDibs ?? false;
-
-        // Set addedByUser for gift ideas
-        const currentUser = await ctx.em.findOne(User, { id: currentUserId });
-        if (currentUser) {
-          item.addedByUser = currentUser;
-        }
       }
 
       // Draft support - only for regular items (not gift ideas)

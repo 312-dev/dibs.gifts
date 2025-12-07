@@ -3,6 +3,7 @@
 import { useState, useCallback } from 'react';
 import { trpc } from '@/lib/trpc/client';
 import { notifications } from '@/shared/lib/toast';
+import { hasSeenGroupDibOnboarding } from '@/shared/components/GroupDibOnboardingModal';
 
 // Types for items with dibs
 export interface DibInfo {
@@ -84,6 +85,10 @@ export interface UseDibActionsReturn {
   confettiButtonRect: DOMRect | undefined;
   triggerConfetti: (buttonRect?: DOMRect) => void;
 
+  // Onboarding
+  showGroupDibOnboarding: boolean;
+  handleOnboardingComplete: () => void;
+
   // Loading states
   isDibbing: boolean;
   isUndoing: boolean;
@@ -134,6 +139,14 @@ export function useDibActions({
   // Store button rect for group dib dialogs (for confetti on success)
   const [pendingGroupDibButtonRect, setPendingGroupDibButtonRect] = useState<DOMRect | undefined>(undefined);
 
+  // Onboarding state
+  const [showGroupDibOnboarding, setShowGroupDibOnboarding] = useState(false);
+  const [pendingOnboardingAction, setPendingOnboardingAction] = useState<{
+    type: 'start' | 'join';
+    item: WishlistItemWithDibs;
+    buttonRect?: DOMRect;
+  } | null>(null);
+
   // Mutations
   const callDibsMutation = trpc.dib.callDibs.useMutation({
     onSuccess: () => {
@@ -182,8 +195,8 @@ export function useDibActions({
   }, [currentUserEmail]);
 
   const isGroupDibEligible = useCallback((item: WishlistItemWithDibs): boolean => {
-    const price = item.price ? Number(item.price) : 0;
-    return price > 30 || price === 0;
+    // All items are now eligible for group dibs (no minimum price)
+    return true;
   }, []);
 
   const hasGroupDib = useCallback((item: WishlistItemWithDibs): boolean => {
@@ -268,12 +281,24 @@ export function useDibActions({
 
   // Group dib dialog handlers
   const openStartGroupDib = useCallback((item: WishlistItemWithDibs, buttonRect?: DOMRect) => {
+    // Check if user has seen onboarding
+    if (!hasSeenGroupDibOnboarding()) {
+      setPendingOnboardingAction({ type: 'start', item, buttonRect });
+      setShowGroupDibOnboarding(true);
+      return;
+    }
     setSelectedGroupDibItem(item);
     setPendingGroupDibButtonRect(buttonRect);
     setShowStartGroupDibDialog(true);
   }, []);
 
   const openJoinGroupDib = useCallback((item: WishlistItemWithDibs, buttonRect?: DOMRect) => {
+    // Check if user has seen onboarding
+    if (!hasSeenGroupDibOnboarding()) {
+      setPendingOnboardingAction({ type: 'join', item, buttonRect });
+      setShowGroupDibOnboarding(true);
+      return;
+    }
     setSelectedGroupDibItem(item);
     setPendingGroupDibButtonRect(buttonRect);
     setShowJoinGroupDibDialog(true);
@@ -296,6 +321,25 @@ export function useDibActions({
     setShowGroupDibSettingsDialog(false);
     setSelectedGroupDibItem(null);
   }, []);
+
+  // Onboarding completion handler - resumes the pending action
+  const handleOnboardingComplete = useCallback(() => {
+    setShowGroupDibOnboarding(false);
+    if (pendingOnboardingAction) {
+      const { type, item, buttonRect } = pendingOnboardingAction;
+      setPendingOnboardingAction(null);
+      // Proceed to the actual dialog
+      if (type === 'start') {
+        setSelectedGroupDibItem(item);
+        setPendingGroupDibButtonRect(buttonRect);
+        setShowStartGroupDibDialog(true);
+      } else {
+        setSelectedGroupDibItem(item);
+        setPendingGroupDibButtonRect(buttonRect);
+        setShowJoinGroupDibDialog(true);
+      }
+    }
+  }, [pendingOnboardingAction]);
 
   // Note: handleGroupDibSuccess is defined below after triggerConfetti
 
@@ -399,6 +443,10 @@ export function useDibActions({
     confettiKey,
     confettiButtonRect,
     triggerConfetti,
+
+    // Onboarding
+    showGroupDibOnboarding,
+    handleOnboardingComplete,
 
     // Loading states
     isDibbing: callDibsMutation.isPending,
