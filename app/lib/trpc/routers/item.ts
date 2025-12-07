@@ -1096,6 +1096,7 @@ export const itemRouter = router({
 
   // Get wishlists for a user via bookmarklet token (public)
   // Returns both own wishlists and wishlists they can add gift ideas to
+  // For SINGLE_SHARED_LIST events, non-recipients can add items like owners
   listWishlistsByToken: publicProcedure
     .input(z.object({ token: z.string().max(64) }))
     .query(async ({ ctx, input }) => {
@@ -1103,7 +1104,8 @@ export const itemRouter = router({
       validateBookmarkletToken(user);
 
       // Import Event entity for querying
-      const { Event } = await import('../../../entities/event/Event.entity');
+      const { Event, EventListMode } = await import('../../../entities/event/Event.entity');
+      const { WishlistRecipient } = await import('../../../entities/wishlist/WishlistRecipient.entity');
 
       // Run independent queries in parallel for better performance
       const [ownWishlists, memberships] = await Promise.all([
@@ -1121,7 +1123,20 @@ export const itemRouter = router({
         isOwn: true as const,
         ownerName: null as string | null,
         allowsGiftIdeas: false, // Not relevant for own wishlists
+        isSharedEventList: false,
       }));
+
+      // Track wishlists that should be treated as "own" (user can add regular items)
+      const sharedListWishlists: Array<{
+        id: string;
+        name: string;
+        type: typeof ownWishlistResults[0]['type'];
+        eventName: string | undefined;
+        isOwn: true;
+        ownerName: string | null;
+        allowsGiftIdeas: false;
+        isSharedEventList: true;
+      }> = [];
 
       const groupIds = memberships.map((m) => m.group.id);
       const giftIdeaWishlists: Array<{
@@ -1155,8 +1170,40 @@ export const itemRouter = router({
             { populate: ['owner', 'event'] }
           );
 
+          // Create a map of eventId -> event for quick lookup
+          const eventMap = new Map(events.map((e) => [e.id, e]));
+
           for (const wishlist of wishlists) {
-            // Only include wishlists that allow offlist ideas
+            const event = eventMap.get(wishlist.event!.id);
+
+            // Check if this is a SINGLE_SHARED_LIST event
+            if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+              // For shared lists, check if user is a recipient
+              const isRecipient = await ctx.em.findOne(WishlistRecipient, {
+                wishlist: { id: wishlist.id },
+                user: { id: user.id },
+              });
+
+              if (!isRecipient) {
+                // Non-recipients can add items like owners - treat as own wishlist
+                sharedListWishlists.push({
+                  id: wishlist.id,
+                  name: wishlist.name,
+                  type: wishlist.type,
+                  eventName: wishlist.event?.name,
+                  isOwn: true as const,
+                  ownerName: null,
+                  allowsGiftIdeas: false as const,
+                  isSharedEventList: true as const,
+                });
+                continue;
+              }
+              // Recipients of shared lists don't see them in bookmarklet at all
+              // (they add items through the main UI where they see only their own items)
+              continue;
+            }
+
+            // For regular events, only include wishlists that allow offlist ideas
             if (wishlist.settings.allowOfflistIdeas === false) continue;
 
             giftIdeaWishlists.push({
@@ -1200,6 +1247,8 @@ export const itemRouter = router({
         if (wishlist.settings.allowOfflistIdeas === false) continue;
         // Skip wishlists already in giftIdeaWishlists (to avoid duplicates)
         if (giftIdeaWishlists.some((w) => w.id === wishlist.id)) continue;
+        // Skip wishlists already in sharedListWishlists (to avoid duplicates)
+        if (sharedListWishlists.some((w) => w.id === wishlist.id)) continue;
 
         followedWishlists.push({
           id: wishlist.id,
@@ -1213,7 +1262,8 @@ export const itemRouter = router({
       }
 
       return {
-        ownWishlists: ownWishlistResults,
+        // Include shared event lists in "own" wishlists since non-recipients can add regular items
+        ownWishlists: [...ownWishlistResults, ...sharedListWishlists],
         giftIdeaWishlists,
         followedWishlists,
       };
@@ -1231,7 +1281,7 @@ export const itemRouter = router({
     }),
 
   // Create item via bookmarklet token (public)
-  // Supports both regular items (own wishlists) and gift ideas (others' wishlists)
+  // Supports both regular items (own wishlists and shared event lists) and gift ideas (others' wishlists)
   createByToken: publicProcedure
     .input(
       z.object({
@@ -1272,9 +1322,27 @@ export const itemRouter = router({
       const isOwn = wishlist.owner.id === user.id;
       const isGiftIdea = input.type === 'GIFT_IDEA';
 
+      // Check if this is a SINGLE_SHARED_LIST event where non-recipients can add regular items
+      let canAddAsNonOwner = false;
+      if (!isOwn && wishlist.event) {
+        const { Event, EventListMode } = await import('../../../entities/event/Event.entity');
+        const { WishlistRecipient } = await import('../../../entities/wishlist/WishlistRecipient.entity');
+
+        const event = await ctx.em.findOne(Event, { id: wishlist.event.id });
+        if (event?.listMode === EventListMode.SINGLE_SHARED_LIST) {
+          // Check if user is a recipient (recipients can only add through main UI)
+          const isRecipient = await ctx.em.findOne(WishlistRecipient, {
+            wishlist: { id: wishlist.id },
+            user: { id: user.id },
+          });
+          // Non-recipients can add regular items to shared event lists
+          canAddAsNonOwner = !isRecipient;
+        }
+      }
+
       if (isGiftIdea) {
-        // Gift ideas: cannot add to own wishlist
-        if (isOwn) {
+        // Gift ideas: cannot add to own wishlist or shared event lists
+        if (isOwn || canAddAsNonOwner) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'You cannot add gift suggestions to your own wishlist',
@@ -1289,8 +1357,8 @@ export const itemRouter = router({
           });
         }
       } else {
-        // Regular items: must be own wishlist
-        if (!isOwn) {
+        // Regular items: must be own wishlist OR non-recipient of shared event list
+        if (!isOwn && !canAddAsNonOwner) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'You can only add items to your own wishlists',
@@ -1314,6 +1382,9 @@ export const itemRouter = router({
         item.type = ItemType.GIFT_IDEA;
         item.visibleToGroup = input.visibleToGroup ?? true;
         item.allowGroupDibs = input.allowGroupDibs ?? false;
+        item.addedByUser = user;
+      } else if (canAddAsNonOwner) {
+        // For shared event lists, track who added the item (for visibility filtering)
         item.addedByUser = user;
       }
 
