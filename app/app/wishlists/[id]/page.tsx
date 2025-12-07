@@ -27,6 +27,7 @@ import {
   LeaveGroupDibDialog,
   GroupDibSettingsDialog,
 } from '@/shared/components/GroupDibDialog';
+import { GroupDibOnboardingModal } from '@/shared/components/GroupDibOnboardingModal';
 import {
   Card,
   CardContent,
@@ -268,10 +269,12 @@ export default function WishlistDetailPage() {
     shareToken,
   });
   const {
-    data: items,
+    data: itemsData,
     isLoading: itemsLoading,
     refetch: refetchItems,
   } = trpc.item.listByWishlist.useQuery({ wishlistId, shareToken });
+  const items = itemsData?.items;
+  const isRecipient = itemsData?.isRecipient ?? false;
   const { data: spendingData } = trpc.spend.getSpendingByWishlistOwner.useQuery(
     { wishlistId },
     { enabled: !!wishlistId }
@@ -710,6 +713,8 @@ export default function WishlistDetailPage() {
     confettiKey: hookConfettiKey,
     confettiButtonRect: hookConfettiButtonRect,
     triggerConfetti: hookTriggerConfetti,
+    showGroupDibOnboarding: hookShowGroupDibOnboarding,
+    handleOnboardingComplete: hookHandleOnboardingComplete,
     isDibbing: hookIsDibbing,
     isUndoing: hookIsUndoing,
     helpers: dibHelpers,
@@ -3120,8 +3125,21 @@ export default function WishlistDetailPage() {
           </div>
         )}
 
-        {/* Offlist Ideas Section - only for visitors when enabled */}
-        {!isOwnWishlist && !isCollaborator && (wishlist?.settings?.allowOfflistIdeas ?? true) && (
+        {/* Recipient notice - shown to recipients of shared list events */}
+        {isRecipient && (
+          <div className="alert alert-info mt-6">
+            <Info className="h-5 w-5" />
+            <div>
+              <p className="font-medium">You&apos;re a recipient of this shared list</p>
+              <p className="text-sm opacity-80">
+                You can only see items you&apos;ve added. Other items and their statuses are hidden to keep your gifts a surprise!
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Offlist Ideas Section - only for visitors when enabled, hidden from recipients */}
+        {!isOwnWishlist && !isCollaborator && !isRecipient && (wishlist?.settings?.allowOfflistIdeas ?? true) && (
           <div className="mt-8">
             <div className="flex items-center gap-3 mb-4">
               <Lightbulb className="h-5 w-5 text-warning" />
@@ -4837,6 +4855,11 @@ export default function WishlistDetailPage() {
         />
 
         {/* Group Dib Dialogs */}
+        <GroupDibOnboardingModal
+          isOpen={hookShowGroupDibOnboarding}
+          onComplete={hookHandleOnboardingComplete}
+        />
+
         <StartGroupDibDialog
           isOpen={showStartGroupDibDialog}
           onClose={() => {

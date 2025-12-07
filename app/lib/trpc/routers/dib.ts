@@ -250,10 +250,8 @@ export const dibRouter = router({
         // Check if user already joined this group dib (as participant OR initiator)
         if (participatingGroupDibIds.has(dib.groupDibId)) continue;
 
-        // Check price eligibility: price > $30 OR price is null/0 (unpriced)
+        // All items are now eligible for group dibs (no minimum price)
         const price = item.price ? Number(item.price) : 0;
-        const priceEligible = price > 30 || price === 0;
-        if (!priceEligible) continue;
 
         // Check deadline hasn't passed
         if (dib.deadline && dib.deadline < new Date()) continue;
@@ -751,9 +749,9 @@ export const dibRouter = router({
       const user = await ctx.em.findOne(User, { email: ctx.user.email });
       if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-      // Check price eligibility: price > $30 OR price is null/0 (unpriced)
+      // All items are now eligible for group dibs (no minimum price)
       const price = item.price ? Number(item.price) : 0;
-      const priceEligible = price > 30 || price === 0;
+      const priceEligible = true;
 
       // Check if there's an existing group dib
       const existingDibs = await ctx.em.find(Dib, { item }, { populate: ['user', 'group'] });
@@ -988,15 +986,8 @@ export const dibRouter = router({
         const user = await em.findOne(User, { email: ctx.user.email });
         if (!user) throw new TRPCError({ code: 'NOT_FOUND' });
 
-        // Check group dib eligibility: price > $30 OR price is null/0 (unpriced)
+        // All items are now eligible for group dibs (no minimum price)
         const price = item.price ? Number(item.price) : 0;
-        const isEligible = price > 30 || price === 0;
-        if (!isEligible) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'Group dibs are only available for items over $30 or unpriced items',
-          });
-        }
 
         // Check if item is already claimed
         const existingDibs = await em.find(Dib, { item });

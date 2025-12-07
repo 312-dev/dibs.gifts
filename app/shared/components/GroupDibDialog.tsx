@@ -226,7 +226,8 @@ export function JoinGroupDibDialog({
   }, [isOpen]);
 
   // The contribution to display and submit
-  const displayContribution = customContribution ?? estimatedShare;
+  // First joiner defaults to 50% (can adjust lower to make owner pay more)
+  const displayContribution = customContribution ?? (isFirstJoiner ? price * 0.5 : estimatedShare);
   // When adjusting, the initiator gets the remainder
   const adjustedOthersTotal = customContribution !== null ? (price - customContribution) : othersTotal;
 
