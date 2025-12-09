@@ -151,8 +151,8 @@ export const wishlistFollowerRouter = router({
     const wishlists = follows.map((f) => f.wishlist);
     const wishlistIds = wishlists.map((w) => w.id);
 
-    // Get item counts for all wishlists
-    const allItems = await ctx.em.find(Item, { wishlist: { id: { $in: wishlistIds } } });
+    // Get item counts for all wishlists (excluding drafts)
+    const allItems = await ctx.em.find(Item, { wishlist: { id: { $in: wishlistIds } }, isDraft: false });
     const itemCountByWishlist = new Map<string, number>();
     for (const item of allItems) {
       const count = itemCountByWishlist.get(item.wishlist.id) || 0;

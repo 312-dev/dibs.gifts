@@ -426,7 +426,7 @@ export const itemRouter = router({
     .input(
       z.object({
         wishlistId: z.string(),
-        name: z.string().min(1).max(200),
+        name: z.string().min(1).max(500),
         notes: z.string().max(2000).optional(),
         url: z.string().url().max(2000).optional().or(z.literal('')),
         price: z.number().min(0).max(1000000).optional(),
@@ -587,7 +587,7 @@ export const itemRouter = router({
     .input(
       z.object({
         id: z.string(),
-        name: z.string().min(1).max(200).optional(),
+        name: z.string().min(1).max(500).optional(),
         notes: z.string().max(2000).optional().nullable(),
         url: z.string().url().max(2000).optional().nullable().or(z.literal('')),
         price: z.number().min(0).max(1000000).optional().nullable(),
@@ -1287,7 +1287,7 @@ export const itemRouter = router({
       z.object({
         token: z.string().max(64),
         wishlistId: z.string(),
-        name: z.string().min(1).max(200),
+        name: z.string().min(1).max(500),
         notes: z.string().max(2000).optional(),
         url: z.string().url().max(2000).optional().or(z.literal('')),
         price: z.number().min(0).max(1000000).optional(),

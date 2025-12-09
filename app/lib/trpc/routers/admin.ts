@@ -2249,10 +2249,10 @@ export const adminRouter = router({
       const hasMore = wishlists.length > limit;
       const items = wishlists.slice(0, limit);
 
-      // Get item counts for each wishlist
+      // Get item counts for each wishlist (excluding drafts)
       const wishlistsWithCounts = await Promise.all(
         items.map(async (wishlist) => {
-          const itemCount = await em.count(Item, { wishlist: wishlist.id });
+          const itemCount = await em.count(Item, { wishlist: wishlist.id, isDraft: false });
           return {
             id: wishlist.id,
             name: wishlist.name,
@@ -2311,7 +2311,7 @@ export const adminRouter = router({
         }
       }
 
-      const itemCount = await em.count(Item, { wishlist: wishlist.id });
+      const itemCount = await em.count(Item, { wishlist: wishlist.id, isDraft: false });
 
       return {
         id: wishlist.id,
@@ -3048,10 +3048,10 @@ export const adminRouter = router({
       const hasMore = wishlists.length > limit;
       const items = wishlists.slice(0, limit);
 
-      // Get item counts for each wishlist
+      // Get item counts for each wishlist (excluding drafts)
       const wishlistsWithCounts = await Promise.all(
         items.map(async (wishlist) => {
-          const itemCount = await em.count(Item, { wishlist: wishlist.id });
+          const itemCount = await em.count(Item, { wishlist: wishlist.id, isDraft: false });
           return {
             id: wishlist.id,
             name: wishlist.name,

@@ -170,7 +170,7 @@ export const eventRouter = router({
           wishlistsByEvent.get(eventId)!.push(wishlist);
         }
 
-        // Batch query 2: Get all items for all events (excluding current user's items)
+        // Batch query 2: Get all items for all events (excluding current user's items and drafts)
         const allItems = await ctx.em.find(
           Item,
           {
@@ -178,7 +178,8 @@ export const eventRouter = router({
               event: { id: { $in: eventIds } },
               status: WishlistStatus.ACTIVE,
               owner: { id: { $ne: ctx.user.id } }
-            }
+            },
+            isDraft: false,
           },
           { populate: ['wishlist.event', 'dibs'] }
         );
