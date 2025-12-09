@@ -289,10 +289,10 @@ export const wishlistLinkRouter = router({
       const collaborativeWishlistIds = new Set(wishlistsWithCollaborators.map((c) => c.wishlist.id));
       const filteredWishlists = availableWishlists.filter((w) => !collaborativeWishlistIds.has(w.id));
 
-      // Get item counts for all wishlists
+      // Get item counts for all wishlists (excluding drafts)
       const wishlistsWithCounts = await Promise.all(
         filteredWishlists.map(async (w) => {
-          const itemCount = await em.count(Item, { wishlist: { id: w.id } });
+          const itemCount = await em.count(Item, { wishlist: { id: w.id }, isDraft: false });
           return {
             id: w.id,
             name: w.name,

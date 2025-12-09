@@ -291,10 +291,11 @@ export const wishlistRouter = router({
         return [];
       }
 
-      // Batch query 1: Get item counts for all wishlists at once
+      // Batch query 1: Get item counts for all wishlists at once (excluding drafts)
       const wishlistIds = wishlists.map((w) => w.id);
       const allItems = await ctx.em.find(Item, {
         wishlist: { id: { $in: wishlistIds } },
+        isDraft: false,
       });
       const itemCountByWishlist = new Map<string, number>();
       for (const item of allItems) {
@@ -381,9 +382,10 @@ export const wishlistRouter = router({
       // Combine all wishlist IDs (parent + linked) for item queries
       const allWishlistIdsForItems = [...wishlistIds, ...linkedWishlistIds];
 
-      // Batch query 1: Get all items for these wishlists (including linked) at once
+      // Batch query 1: Get all items for these wishlists (including linked) at once (excluding drafts)
       const allItems = await ctx.em.find(Item, {
         wishlist: { id: { $in: allWishlistIdsForItems } },
+        isDraft: false,
       });
       const itemCountByWishlist = new Map<string, number>();
       const itemIdsByWishlist = new Map<string, string[]>();
@@ -781,9 +783,10 @@ export const wishlistRouter = router({
       const wishlistIds = wishlists.map(w => w.id);
       const ownerIds = [...new Set(wishlists.map(w => w.owner.id))];
 
-      // Batch query 1: Get all items for these wishlists at once
+      // Batch query 1: Get all items for these wishlists at once (excluding drafts)
       const allItems = await ctx.em.find(Item, {
         wishlist: { id: { $in: wishlistIds } },
+        isDraft: false,
       });
       const itemCountByWishlist = new Map<string, number>();
       const itemIdsByWishlist = new Map<string, string[]>();
@@ -1084,10 +1087,11 @@ export const wishlistRouter = router({
         return [];
       }
 
-      // Get item counts for all wishlists in a single batch query
+      // Get item counts for all wishlists in a single batch query (excluding drafts)
       const wishlistIds = wishlists.map(w => w.id);
       const items = await ctx.em.find(Item, {
         wishlist: { id: { $in: wishlistIds } },
+        isDraft: false,
       });
       const itemCountByWishlist = new Map<string, number>();
       for (const item of items) {
@@ -1269,10 +1273,11 @@ export const wishlistRouter = router({
         return [];
       }
 
-      // Get item counts for all wishlists
+      // Get item counts for all wishlists (excluding drafts)
       const wishlistIds = allWishlists.map(w => w.id);
       const allItems = await ctx.em.find(Item, {
         wishlist: { id: { $in: wishlistIds } },
+        isDraft: false,
       });
       const itemCountByWishlist = new Map<string, number>();
       for (const item of allItems) {

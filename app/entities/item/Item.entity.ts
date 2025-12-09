@@ -63,7 +63,7 @@ export const ItemSchema = new EntitySchema<Item>({
     addedByUser: { kind: 'm:1', entity: () => User, nullable: true, index: true },
     assignedTo: { kind: 'm:1', entity: () => User, nullable: true },
     type: { enum: true, items: () => ItemType, default: ItemType.ITEM, index: true },
-    name: { type: 'string' },
+    name: { type: 'string', length: 500 },
     notes: { type: 'text', nullable: true },
     url: { type: 'text', nullable: true },
     price: { type: 'decimal', precision: 10, scale: 2, nullable: true },
