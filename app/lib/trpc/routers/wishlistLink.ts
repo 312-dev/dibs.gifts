@@ -55,6 +55,10 @@ export const wishlistLinkRouter = router({
         ? link.wishlistB
         : link.wishlistA;
 
+      // PRIVACY: Check if viewer owns the linked wishlist - they should NOT see dib info
+      // This prevents owners from seeing which of their items have been dibbed (spoils the surprise)
+      const isLinkedWishlistOwner = linkedWishlist.owner.id === user?.id;
+
       // Privacy protection: When a public list links to a private/group-restricted list,
       // we must protect the identities of group members from public viewers.
       // However, if the viewer shares a mutual group with a dibber, they can see that dibber's identity.
@@ -134,7 +138,8 @@ export const wishlistLinkRouter = router({
       };
 
       // Transform items to include dib status
-      // For non-owners, hide detailed dib info but show claim status
+      // PRIVACY: Linked wishlist owners should NOT see any dib information
+      // This prevents them from seeing which of their items have been dibbed (spoils the surprise)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const transformedItems = items.map((item: any) => {
         const dibsArray = Array.isArray(item.dibs) ? item.dibs : item.dibs?.getItems?.() || [];
@@ -155,10 +160,10 @@ export const wishlistLinkRouter = router({
           color: item.color,
           colorHex: item.colorHex,
           createdAt: item.createdAt,
-          // Include dibs info - all viewers need to see dib details to interact
-          // When privacy protection is active, only show identity if viewer shares a group with dibber
+          // PRIVACY: Hide all dib info from linked wishlist owners
+          // For others: show dib details, with identity filtered based on mutual group membership
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          dibs: dibsArray.map((d: any) => {
+          dibs: isLinkedWishlistOwner ? [] : dibsArray.map((d: any) => {
             const canSeeIdentity = viewerSharesGroupWith(d.user?.id);
             return {
               id: d.id,
@@ -171,9 +176,9 @@ export const wishlistLinkRouter = router({
               user: canSeeIdentity && d.user ? { email: d.user.email, displayName: d.user.displayName } : undefined,
             };
           }),
-          hasDibs: dibsArray.length > 0,
+          hasDibs: isLinkedWishlistOwner ? false : dibsArray.length > 0,
           hasNonMutualGroupDib: false, // Will be computed based on group membership
-          totalClaimed,
+          totalClaimed: isLinkedWishlistOwner ? 0 : totalClaimed,
         };
       });
 

@@ -942,15 +942,8 @@ export const dibRouter = router({
             await em.flush();
           }
 
-          // Send anonymous dib notification to wishlist owner
-          await NotificationService.notifyPublicWishlistItemDibbed(
-            em,
-            item.wishlist.owner.id,
-            item.name,
-            item.wishlist.id,
-            item.wishlist.name,
-            item.id
-          );
+          // PRIVACY: Do NOT notify wishlist owner about dibs - even anonymous notifications
+          // reveal which specific items are being purchased, spoiling the gift surprise
         }
 
         return dib;
