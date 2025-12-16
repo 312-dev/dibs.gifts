@@ -180,7 +180,7 @@ const { handlers, auth: nextAuthAuth, signIn, signOut } = NextAuth({
   },
   session: {
     strategy: 'jwt',
-    maxAge: 24 * 60 * 60, // 24 hours - reduced from 7 days for security
+    maxAge: 21 * 24 * 60 * 60, // 3 weeks
   },
   callbacks: {
     async jwt({ token, user, trigger }) {
