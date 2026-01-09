@@ -50,6 +50,10 @@ build/
 *.crt
 .secrets/
 
+# DigitalOcean App Platform config (contains secrets)
+app.yaml
+*.app.yaml
+
 # Logs
 logs/
 *.log
