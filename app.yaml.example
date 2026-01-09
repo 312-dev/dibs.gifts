@@ -1,0 +1,114 @@
+# DigitalOcean App Platform Specification
+# Copy this to app.yaml and configure via DO Console
+# DO NOT commit app.yaml with actual secrets!
+#
+# For deployment:
+# 1. Use DO Console to create/update the app
+# 2. Set secrets via App Settings → Environment Variables
+# 3. Or use: doctl apps create --spec app.yaml.example
+
+alerts:
+- rule: DEPLOYMENT_FAILED
+- rule: DOMAIN_FAILED
+
+domains:
+- domain: yourdomain.com
+  type: PRIMARY
+- domain: www.yourdomain.com
+  type: ALIAS
+
+envs:
+# Non-sensitive configuration (safe to commit)
+- key: NODE_ENV
+  scope: RUN_AND_BUILD_TIME
+  value: production
+- key: STORAGE_PROVIDER
+  scope: RUN_AND_BUILD_TIME
+  value: s3
+- key: S3_ENDPOINT
+  scope: RUN_AND_BUILD_TIME
+  value: https://nyc3.digitaloceanspaces.com
+- key: S3_REGION
+  scope: RUN_AND_BUILD_TIME
+  value: nyc3
+- key: AUTH_TRUST_HOST
+  scope: RUN_AND_BUILD_TIME
+  value: "true"
+
+# URLs (configure for your domain)
+- key: NEXTAUTH_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://yourdomain.com
+- key: NEXT_PUBLIC_APP_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://yourdomain.com
+
+# Email sender (not a secret)
+- key: EMAIL_FROM
+  scope: RUN_AND_BUILD_TIME
+  value: "YourApp <noreply@yourdomain.com>"
+- key: SMTP_FROM
+  scope: RUN_AND_BUILD_TIME
+  value: "YourApp <noreply@yourdomain.com>"
+- key: VAPID_SUBJECT
+  scope: RUN_AND_BUILD_TIME
+  value: mailto:support@yourdomain.com
+
+# =====================================================
+# SECRETS - Set these via DO Console, NOT in this file
+# =====================================================
+# Go to: App → Settings → App-Level Environment Variables
+#
+# Required secrets to configure:
+# - DATABASE_URL (PostgreSQL connection string)
+# - DATABASE_URL_DIRECT (Direct connection, bypassing pooler)
+# - NEXTAUTH_SECRET (openssl rand -base64 32)
+# - ENCRYPTION_KEY (32-char string)
+# - CRON_SECRET (openssl rand -base64 32)
+# - S3_BUCKET
+# - S3_ACCESS_KEY
+# - S3_SECRET_KEY
+# - CDN_URL
+# - RESEND_API_KEY
+# - OPENGRAPH_API_KEY (optional)
+# - NEXT_PUBLIC_UNSPLASH_ACCESS_KEY (optional)
+# - NEXT_PUBLIC_VAPID_PUBLIC_KEY
+# - VAPID_PRIVATE_KEY
+
+features:
+- buildpack-stack=ubuntu-22
+
+ingress:
+  rules:
+  - component:
+      name: dibs-gifts
+    match:
+      authority:
+        exact: ""
+      path:
+        prefix: /
+
+name: dibgifts
+region: nyc
+
+services:
+- build_command: npm install && npm run migration:up:direct && npm run build
+  environment_slug: node-js
+  github:
+    branch: main
+    deploy_on_push: true
+    repo: 312-dev/dibs.gifts
+  health_check:
+    failure_threshold: 5
+    http_path: /api/health
+    initial_delay_seconds: 30
+    period_seconds: 10
+    port: 8080
+    success_threshold: 1
+    timeout_seconds: 5
+  http_port: 8080
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  name: dibs-gifts
+  run_command: npm run start -- -p 8080
+  source_dir: /app
